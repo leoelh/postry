@@ -39,12 +39,8 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
   <!-- ============ HERO: full-screen video loop behind the giant headline ============ -->
   <section class="hero">
     <div class="hero__media" aria-hidden="true">
-      <picture>
-        <source media="(max-aspect-ratio: 1/1)" srcset="/media/hero.webp" width="720" height="1280" />
-        <img src="/media/hero-wide.webp" alt="" width="1920" height="1080" fetchpriority="high" decoding="async" />
-      </picture>
-      <video class="hero__video" muted loop playsinline preload="none" data-hero-video
-        data-wide="/media/hero-wide.mp4" data-tall="/media/hero.mp4"></video>
+      <img src="/media/hero.webp" alt="" width="720" height="1280" fetchpriority="high" decoding="async" />
+      <video class="hero__video" muted loop playsinline preload="none" data-hero-video data-src="/media/hero.mp4"></video>
     </div>
     <div class="hero__shade" aria-hidden="true"></div>
     <div class="container hero__inner">
@@ -278,21 +274,16 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
 </Base>
 
 <script>
-  // Hero video: the owner's vertical clip on portrait screens, the gallery-wall
-  // loop on wide ones. It starts after the page has loaded (the still image shows until then), plays
+  // Hero video: the owner's apartment clip on every screen. It starts after the
+  // page has loaded (the still image shows until then), plays
   // for everyone (owner's choice), pauses off-screen, and the button stops it.
   const video = document.querySelector<HTMLVideoElement>('[data-hero-video]');
   const btn = document.querySelector<HTMLButtonElement>('[data-hero-pause]');
   if (video && btn) {
-    const tall = matchMedia('(max-aspect-ratio: 1/1)');
     let userPaused = false;
     let visible = true;
     const play = () => { if (!userPaused && visible) video.play().catch(() => {}); };
-    const pick = () => {
-      const src = tall.matches ? video.dataset.tall! : video.dataset.wide!;
-      if (video.getAttribute('src') !== src) { video.src = src; play(); }
-    };
-    tall.addEventListener('change', pick);
+    const pick = () => { video.src = video.dataset.src!; play(); };
     video.addEventListener('playing', () => { video.classList.add('is-playing'); btn.hidden = false; });
     btn.addEventListener('click', () => {
       userPaused = !userPaused;

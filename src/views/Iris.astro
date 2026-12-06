@@ -2,7 +2,6 @@
 import Base from '../layouts/Base.astro';
 import Frame from '../components/Frame.astro';
 import Icon from '../components/Icon.astro';
-import IrisArt from '../components/IrisArt.astro';
 import SplitText from '../components/SplitText.astro';
 import PriceStrip from '../components/PriceStrip.astro';
 import { t, fill, priceTag, money } from '../i18n/index.js';
@@ -24,7 +23,6 @@ const formats = [
   { id: 'duo', key: 'iris_price_2', dots: 2 },
   { id: 'family', key: 'iris_price_3', dots: 3 },
 ] as const;
-const seeds = [7, 21, 33, 45, 58, 71];
 const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
 ---
 <Base lang={lang} slug="iris" title={I.title} description={I.lead}>
@@ -220,7 +218,7 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
     </li>
   </template>
   <template id="ph-tpl">
-    {seeds.map((s, i) => <IrisArt square seed={s} palette={(i % 2) as 0 | 1} id={`ph${i}`} />)}
+    {[1, 2, 3, 4, 5].map((n) => <img class="eye__ph" src={`/iris/sample-${n}.webp`} alt="" width="360" height="360" decoding="async" />)}
   </template>
   <script type="application/json" id="iris-t" set:html={JSON.stringify(pageT).replace(/</g, '\\u003c')}></script>
 </Base>
@@ -255,7 +253,7 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
   // ---------- Preview ----------
   const art = $('[data-pv-art]');
   const phTpl = $('#ph-tpl') as HTMLTemplateElement;
-  const placeholders = [...phTpl.content.children] as SVGElement[];
+  const placeholders = [...phTpl.content.children] as HTMLElement[];
 
   function paintPreview() {
     const n = count();
@@ -659,8 +657,8 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
   }
   .pv__art.is-merge :global(.eye) { mix-blend-mode: screen; }
   .pv__art.is-merge[data-bg='white'] :global(.eye) { mix-blend-mode: multiply; }
-  .pv__art :global(.eye > svg) { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.55; transition: opacity 400ms ease; }
-  .pv__art :global(.eye.has-photo > svg) { opacity: 0; }
+  .pv__art :global(.eye__ph) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity 400ms ease; }
+  .pv__art :global(.eye.has-photo .eye__ph) { opacity: 0; }
   .pv__art :global(.eye__img) { position: absolute; max-width: none; object-fit: fill !important; opacity: 0; transition: opacity 400ms ease; }
   .pv__art :global(.eye.has-photo .eye__img) { opacity: 1; }
   .pv__text {
@@ -671,7 +669,7 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
   .pv__art[data-bg='white'] .pv__text { color: var(--ink); }
   :lang(ar) .pv__text { letter-spacing: 0; font-family: var(--sans); }
   .pv__line { font-size: var(--fs-sm); color: var(--on-dark); text-align: center; margin-block-start: var(--s-3); }
-  .pv__line strong { color: var(--cream-3); font-weight: 800; }
+  .pv__line strong { color: #f4efe7; font-weight: 800; }
   .pv__note { font-size: var(--fs-xs); text-align: center; max-width: 34ch; }
   @media (prefers-reduced-motion: reduce) {
     .pv__halo { animation: none; }
