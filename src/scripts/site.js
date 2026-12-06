@@ -104,6 +104,19 @@ captureSource();
 // ---- Live prices and products from the Google Sheet (when connected) ----
 loadLive();
 
+// ---- Product pictures hosted on Google Drive ----
+// Google sometimes refuses a burst of Drive picture requests for a moment; the
+// picture then shows as broken. Ask again a little later (up to 3 times).
+document.addEventListener('error', (e) => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement) || !img.currentSrc.includes('googleusercontent.com')) return;
+  const n = Number(img.dataset.retry || 0);
+  if (n >= 3) return;
+  img.dataset.retry = String(n + 1);
+  const src = img.src;
+  setTimeout(() => { if (img.src === src) img.src = src; }, 1500 * 2 ** n);
+}, true);
+
 // ---- Dark mode switch (the choice is saved; the page starts light) ----
 const themeBtn = document.querySelector('[data-theme-toggle]');
 if (themeBtn) {

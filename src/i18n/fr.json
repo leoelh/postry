@@ -32,7 +32,12 @@
     "Ville": "Ville",
     "Morocco": "Maroc",
     "Nature": "Nature",
-    "Abstract": "Abstrait"
+    "Abstract": "Abstrait",
+    "Anime": "Anime",
+    "Musique": "Musique",
+    "Voitures": "Voitures",
+    "Sport": "Sport",
+    "Pop Culture": "Pop culture"
   },
   "hero": {
     "eyebrow": "Atelier d'affiches encadrées",
@@ -272,7 +277,10 @@
       "off": "−{pct} %"
     },
     "closed": "La boutique est fermée pour le moment. Revenez très vite.",
-    "search": "Rechercher une affiche"
+    "search": "Rechercher une affiche",
+    "loading": "Chargement des affiches…",
+    "loadFail": "Impossible de charger les affiches pour le moment.",
+    "retry": "Réessayer"
   },
   "cart": {
     "title": "Votre panier",

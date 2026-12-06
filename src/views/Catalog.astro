@@ -5,17 +5,17 @@ import ProductCard from '../components/ProductCard.astro';
 import Icon from '../components/Icon.astro';
 import SplitText from '../components/SplitText.astro';
 import PriceStrip from '../components/PriceStrip.astro';
-import { t, href, fill, plural, priceTag } from '../i18n/index.js';
-import { DEFAULT_SETTINGS as S, DEFAULT_PRODUCTS } from '../data/defaults.js';
+import ProductSkeleton from '../components/ProductSkeleton.astro';
+import { t, href, fill, priceTag } from '../i18n/index.js';
+import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
 
 interface Props { lang: string }
 const { lang } = Astro.props;
 const T = t(lang);
 const C = T.catalog;
 const p = (key: keyof typeof S) => priceTag(key, S[key] as number, lang);
-const products = [...DEFAULT_PRODUCTS].sort((a, b) => a.position - b.position);
-const cats = [...new Set(products.map((x) => x.category))].filter(Boolean); // uncategorised posters show under "All" only
-const base = href(lang, 'catalogue');
+// Products come only from the Products sheet (active rows, by position), built
+// in the browser; the HTML carries loading placeholders, never an old list.
 const perkIcons = ['cash', 'truck', 'check'] as const;
 ---
 <Base lang={lang} slug="catalogue" title={C.title} description={C.lead}>
@@ -37,19 +37,15 @@ const perkIcons = ['cash', 'truck', 'check'] as const;
       <div class="cat__bar">
         <div class="chips" role="group" aria-label={C.filter} data-chips>
           <button type="button" class="chip" data-cat="" aria-pressed="true">{C.all}</button>
-          {cats.map((c) => <button type="button" class="chip" data-cat={c} aria-pressed="false">{T.cat[c as keyof typeof T.cat] ?? c}</button>)}
         </div>
-        <p class="cat__count" data-count aria-live="polite">{plural(C.count, products.length, lang)}</p>
+        <p class="cat__count" data-count aria-live="polite">{C.loading}</p>
       </div>
 
-      <ul class="grid" role="list" data-grid>
-        {products.map((prod, i) => (
-          <li class="grid__item" data-cat={prod.category} data-id={prod.id} data-names={[prod.name.fr, prod.name.en, prod.name.ar].join(' ').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()} style={`--i:${i % 4}; view-transition-name: p-${prod.id}`} data-reveal>
-            <ProductCard lang={lang} product={prod} link={`${base}?p=${prod.id}`} level={2} eager={i < 4} />
-          </li>
-        ))}
+      <ul class="grid" role="list" data-grid aria-busy="true">
+        {Array.from({ length: 8 }, () => <ProductSkeleton />)}
       </ul>
       <p class="cat__empty" data-empty hidden>{C.empty}</p>
+      <p class="cat__empty" data-load-fail hidden>{C.loadFail} <button type="button" class="link-arrow" data-retry>{C.retry}</button></p>
 
       <!-- Clone source for cards when live products arrive from the sheet. -->
       <template id="card-tpl"><li class="grid__item"><ProductCard lang={lang} level={2} /></li></template>
@@ -76,7 +72,7 @@ const perkIcons = ['cash', 'truck', 'check'] as const;
       <button class="qv__x" type="button" data-qv-close aria-label={T.nav.close}><Icon name="close" /></button>
       <div class="qv__visual">
         <div class="qv__frame" data-qv-frame data-size="a4">
-          <Frame size="a4"><img data-qv-img src="/art/toi-contre-toi.webp" alt="" width="300" height="424" decoding="async" /></Frame>
+          <Frame size="a4"><img data-qv-img alt="" width="300" height="424" decoding="async" /></Frame>
         </div>
       </div>
       <div class="qv__body">
@@ -127,7 +123,7 @@ const perkIcons = ['cash', 'truck', 'check'] as const;
 <script>
   import * as cart from '../lib/cart.js';
   import { unitPrice } from '../lib/pricing.js';
-  import { state, T, lang, links, catLabel, findProduct, storeOpen } from '../lib/store.js';
+  import { state, T, lang, links, catLabel, findProduct, storeOpen, retryLive } from '../lib/store.js';
   import { money, fill, plural } from '../lib/format.js';
   import { initTilt } from '../lib/tilt.js';
   import { track } from '../lib/track.js';
@@ -195,11 +191,12 @@ const perkIcons = ['cash', 'truck', 'check'] as const;
     li.querySelector('[data-cat-label]')!.textContent = catLabel(prod.category);
   }
   const sig = (list: any[]) => list.map((p) => `${p.id}|${p.image}|${p.category}|${p.name?.[lang]}`).join(',');
-  let builtSig = sig(state.live ? [] : state.products); // the build-time cards
+  let builtSig: string | null = null; // nothing built yet: the HTML only has placeholders
   function renderGrid() {
     const next = sig(state.products);
     if (next === builtSig) return;
     builtSig = next;
+    grid.removeAttribute('aria-busy');
     grid.replaceChildren(
       ...state.products.map((prod) => {
         const li = tpl.content.firstElementChild!.cloneNode(true) as HTMLElement;
@@ -225,11 +222,33 @@ const perkIcons = ['cash', 'truck', 'check'] as const;
     applyFilter(current);
     initTilt(grid);
   }
-  document.addEventListener('store:update', () => {
+  // A ?p= link opens its poster once the sheet has answered, and only if that
+  // poster is still active there; otherwise the link just shows the catalogue.
+  let pendingP = params.get('p');
+  const failEl = document.querySelector<HTMLElement>('[data-load-fail]')!;
+  function onStore() {
+    if (!state.ready) {
+      failEl.hidden = !state.failed;
+      grid.hidden = state.failed;
+      if (state.failed) countEl.textContent = '';
+      else countEl.textContent = C.loading;
+      return;
+    }
+    failEl.hidden = true;
+    grid.hidden = false;
     renderGrid();
     paintStatic();
-    if (qv.open) paintQv();
-  });
+    if (pendingP !== null) {
+      const id = pendingP;
+      pendingP = null;
+      if (findProduct(id)) openQv(id);
+      else setParam('p', null);
+    }
+    if (qv.open && prod && !findProduct(prod.id)) qv.close(); // switched off meanwhile
+    else if (qv.open) paintQv();
+  }
+  document.addEventListener('store:update', onStore);
+  document.querySelector('[data-retry]')!.addEventListener('click', () => retryLive());
 
   // ---------- Quick view ----------
   const qv = document.querySelector<HTMLDialogElement>('[data-qv]')!;
@@ -317,10 +336,8 @@ const perkIcons = ['cash', 'truck', 'check'] as const;
   }
 
   // ---------- Start ----------
-  if (state.live) { renderGrid(); paintStatic(); } // live data landed before this script ran
-  applyFilter(chipsBox.querySelector(`[data-cat="${CSS.escape(current)}"]`) ? current : '');
-  const pid = params.get('p');
-  if (pid) openQv(pid);
+  // The category from ?cat= is kept until the sheet's categories are known.
+  onStore();
 </script>
 
 <style>
@@ -368,6 +385,7 @@ const perkIcons = ['cash', 'truck', 'check'] as const;
   .grid__item[hidden] { display: none; }
   @media (min-width: 48rem) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-7) var(--s-5); } }
   @media (min-width: 72rem) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-8) var(--s-6); } }
+  .grid[hidden], .cat__empty[hidden] { display: none; }
   .cat__empty { padding-block: var(--s-8); text-align: center; color: var(--ink-2); }
 
   /* Cards gliding between filter states */

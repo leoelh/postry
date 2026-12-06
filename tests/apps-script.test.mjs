@@ -99,7 +99,8 @@ test('order: refusals', () => {
   assert.equal(bad({ customer: { ...customer, phone: '0812345678' } }), 'invalid');
   assert.equal(bad({ customer: { ...customer, address: '' } }), 'invalid');
   assert.equal(bad({ items: [] }), 'empty');
-  assert.equal(bad({ items: [{ type: 'catalog', id: 'nope', size: 'a4' }] }), 'invalid');
+  assert.equal(bad({ items: [{ type: 'catalog', id: 'nope', size: 'a4' }] }), 'unavailable');
+  assert.equal(bad({ items: [{ type: 'catalog', id: 'old', size: 'a4' }] }), 'unavailable', 'switched off in the sheet');
   assert.equal(bad({ items: [{ type: 'mystery' }] }), 'invalid');
   assert.equal(bad({ items: Array.from({ length: 7 }, () => ({ type: 'design', size: 'a4' })) }), 'too-many-designs');
   assert.equal(env.post({ action: 'nope' }).error, 'unknown-action');

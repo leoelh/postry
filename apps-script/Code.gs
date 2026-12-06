@@ -259,7 +259,7 @@ function cleanItems_(raw, settings) {
     if (!it || typeof it !== 'object') fail_('invalid');
     if (it.type === 'catalog') {
       const p = products[String(it.id)];
-      if (!p) fail_('invalid');
+      if (!p || !p.active) fail_('unavailable'); // deleted or switched off in the sheet
       return { type: 'catalog', id: p.id, name: p.name.fr || p.name.en, size: size(it.size), qty: qty(it.qty) };
     }
     if (it.type === 'design') {

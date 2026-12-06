@@ -10,7 +10,7 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import CartDrawer from '../components/CartDrawer.astro';
 import Pixels from '../components/Pixels.astro';
-import { DEFAULT_SETTINGS, DEFAULT_PRODUCTS } from '../data/defaults.js';
+import { DEFAULT_SETTINGS } from '../data/defaults.js';
 import { LANGS, LANG_META, href, t } from '../i18n/index.js';
 
 interface Props { lang: string; slug?: string; title?: string; description?: string; headerBg?: string; noindex?: boolean }
@@ -21,12 +21,13 @@ const pageTitle = title ? `${title} · Postry` : T.meta.title;
 const pageDesc = description ?? T.meta.description;
 const site = Astro.site ?? new URL('https://postry.store');
 const canonical = new URL(href(lang, slug), site).href;
-// Data the browser needs: build-time defaults (refreshed from the sheet when
-// connected) and only this language's shop strings.
+// Data the browser needs: build-time settings (refreshed from the sheet) and
+// only this language's shop strings. Products are never embedded: they come
+// from the sheet, so a poster switched off there can't show up from old HTML.
 const pageData = JSON.stringify({
   lang,
   settings: DEFAULT_SETTINGS,
-  products: DEFAULT_PRODUCTS,
+  products: [],
   t: { cart: T.cart, catalog: T.catalog, cat: T.cat },
   links: { catalog: href(lang, 'catalogue'), checkout: href(lang, 'commande'), thanks: href(lang, 'commande/merci'), terms: href(lang, 'conditions'), home: href(lang) },
 }).replace(/</g, '\\u003c');

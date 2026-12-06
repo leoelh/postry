@@ -1,0 +1,25 @@
+---
+/**
+ * Placeholder card shown while products load from the sheet. Same footprint as
+ * ProductCard (4:5 tile, name, category, price) so nothing jumps on arrival.
+ */
+---
+<li class="skel" aria-hidden="true">
+  <span class="skel__tile"></span>
+  <span class="skel__line"></span>
+  <span class="skel__line skel__line--short"></span>
+</li>
+
+<style>
+  .skel { display: grid; gap: var(--s-3); align-content: start; list-style: none; }
+  .skel__tile { aspect-ratio: 4 / 5; border-radius: var(--radius); }
+  .skel__line { height: 0.9rem; width: 70%; border-radius: 3px; }
+  .skel__line--short { width: 40%; }
+  .skel__tile, .skel__line {
+    display: block;
+    background: linear-gradient(100deg, var(--cream-3) 40%, var(--cream-2) 50%, var(--cream-3) 60%) 0 0 / 300% 100%;
+    animation: shimmer 1.4s linear infinite;
+  }
+  @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+  @media (prefers-reduced-motion: reduce) { .skel__tile, .skel__line { animation: none; } }
+</style>

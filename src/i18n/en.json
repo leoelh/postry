@@ -32,7 +32,12 @@
     "Ville": "City",
     "Morocco": "Morocco",
     "Nature": "Nature",
-    "Abstract": "Abstract"
+    "Abstract": "Abstract",
+    "Anime": "Anime",
+    "Musique": "Music",
+    "Voitures": "Cars",
+    "Sport": "Sports",
+    "Pop Culture": "Pop Culture"
   },
   "hero": {
     "eyebrow": "Framed poster studio",
@@ -272,7 +277,10 @@
       "off": "−{pct}%"
     },
     "closed": "The shop is closed for now. Back very soon.",
-    "search": "Search posters"
+    "search": "Search posters",
+    "loading": "Loading posters…",
+    "loadFail": "We couldn’t load the posters right now.",
+    "retry": "Try again"
   },
   "cart": {
     "title": "Your cart",

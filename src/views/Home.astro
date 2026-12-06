@@ -7,15 +7,17 @@ import SplitText from '../components/SplitText.astro';
 import Stories from '../components/Stories.astro';
 import { HIGHLIGHTS } from '../data/reviews.js';
 import { t, href, fill, currency, priceTag } from '../i18n/index.js';
-import { DEFAULT_SETTINGS as S, DEFAULT_PRODUCTS } from '../data/defaults.js';
+import ProductSkeleton from '../components/ProductSkeleton.astro';
+import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
 
 interface Props { lang: string }
 const { lang } = Astro.props;
 const T = t(lang);
 const p = (key: string) => priceTag(key, S[key], lang);
 
-const featured = DEFAULT_PRODUCTS.slice(0, 8);
-const styles = [...new Set(DEFAULT_PRODUCTS.map((x) => x.category))].filter(Boolean);
+// Favourites and style tiles are built in the browser from the Products sheet
+// (active rows, by position); the HTML only carries loading placeholders.
+const FAVS = 8;
 
 // Pricing ladder tiers, all values from Settings keys.
 const tiers = [
@@ -94,16 +96,19 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
         </div>
         <a class="btn btn--outline" href={href(lang, 'catalogue')} data-reveal>{T.featured.link} <Icon name="arrow" /></a>
       </div>
-      <ul class="products" role="list">
-        {featured.map((prod, i) => (
-          <li data-reveal style={`--i:${i % 4}`}>
-            <ProductCard lang={lang} product={prod} link={`${href(lang, 'catalogue')}?p=${prod.id}`} eager={i < 2} />
-            <button type="button" class="quick" data-quick-add={prod.id} data-added={T.featured.added} aria-label={fill(T.featured.addAria, { name: prod.name[lang] ?? prod.name.fr })}>
-              <Icon name="plus" /> <span data-quick-label>{T.featured.add}</span> · A4
-            </button>
-          </li>
-        ))}
+      <ul class="products" role="list" data-favs data-count={FAVS} aria-busy="true">
+        {Array.from({ length: FAVS }, () => <ProductSkeleton />)}
       </ul>
+      <p class="visually-hidden" role="status" data-favs-status>{T.catalog.loading}</p>
+      <p class="load-fail" data-load-fail hidden>{T.catalog.loadFail} <button type="button" class="link-arrow" data-retry>{T.catalog.retry}</button></p>
+      <template id="fav-tpl">
+        <li>
+          <ProductCard lang={lang} />
+          <button type="button" class="quick" data-quick-add="" data-added={T.featured.added} data-aria={T.featured.addAria}>
+            <Icon name="plus" /> <span data-quick-label>{T.featured.add}</span> · A4
+          </button>
+        </li>
+      </template>
     </div>
   </section>
 
@@ -151,23 +156,21 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
   </section>
 
   <!-- ============ SHOP BY STYLE ============ -->
-  <section class="section section--tight tone-plum tone-alt" aria-labelledby="styles-title">
+  <section class="section section--tight tone-plum tone-alt" aria-labelledby="styles-title" data-styles-section>
     <div class="container">
       <div class="section-head">
         <p class="eyebrow" data-reveal>{T.styles.eyebrow}</p>
         <SplitText as="h2" id="styles-title" text={T.styles.title} lang={lang} />
       </div>
-      <ul class="styles" role="list">
-        {styles.map((c) => {
-          const cover = DEFAULT_PRODUCTS.find((x) => x.category === c);
-          return (
-            <li><a class="style lift-host" href={`${href(lang, 'catalogue')}?cat=${encodeURIComponent(c)}`}>
-              <span class="style__img"><img src={cover?.image} alt="" width="200" height="283" loading="lazy" decoding="async" /></span>
-              <span class="style__name">{T.cat[c as keyof typeof T.cat] ?? c}</span>
-            </a></li>
-          );
-        })}
+      <ul class="styles" role="list" data-styles aria-busy="true">
+        {Array.from({ length: 4 }, () => <li class="style style--skel" aria-hidden="true"><span class="style__img"></span><span class="style__bar"></span></li>)}
       </ul>
+      <template id="style-tpl">
+        <li><a class="style lift-host" href="">
+          <span class="style__img"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" width="200" height="283" loading="lazy" decoding="async" /></span>
+          <span class="style__name"></span>
+        </a></li>
+      </template>
     </div>
   </section>
 
@@ -299,20 +302,90 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
     if (document.readyState === 'complete') start(); else addEventListener('load', start, { once: true });
   }
 
-  // Quick add (A4) from the best-sellers.
+  // ---------- Favourites + style tiles, from the Products sheet ----------
   import * as cart from '../lib/cart.js';
-  import { findProduct } from '../lib/store.js';
-  import { DEFAULT_PRODUCTS } from '../data/defaults.js';
-  document.querySelectorAll<HTMLButtonElement>('[data-quick-add]').forEach((b) => {
+  import { state, lang, links, catLabel, findProduct, retryLive } from '../lib/store.js';
+  import { fill } from '../lib/format.js';
+  import { initTilt } from '../lib/tilt.js';
+
+  const favs = document.querySelector<HTMLElement>('[data-favs]')!;
+  const favTpl = document.querySelector<HTMLTemplateElement>('#fav-tpl')!;
+  const favStatus = document.querySelector<HTMLElement>('[data-favs-status]')!;
+  const failEl = document.querySelector<HTMLElement>('[data-load-fail]')!;
+  const stylesSec = document.querySelector<HTMLElement>('[data-styles-section]')!;
+  const stylesEl = document.querySelector<HTMLElement>('[data-styles]')!;
+  const styleTpl = document.querySelector<HTMLTemplateElement>('#style-tpl')!;
+  const nameOf = (p: any) => p.name?.[lang] ?? p.name?.fr ?? p.id;
+  const productLink = (id: string) => `${links.catalog}?p=${encodeURIComponent(id)}`;
+  let shownSig: string | null = null;
+
+  function renderFavs() {
+    const list = state.products.slice(0, Number(favs.dataset.count) || 8);
+    favs.replaceChildren(...list.map((p: any, i: number) => {
+      const li = favTpl.content.firstElementChild!.cloneNode(true) as HTMLElement;
+      const a = li.querySelector<HTMLAnchorElement>('.product')!;
+      a.href = productLink(p.id);
+      a.dataset.product = p.id;
+      const img = li.querySelector('img')!;
+      img.src = p.image;
+      img.alt = nameOf(p);
+      if (i < 2) img.loading = 'eager';
+      li.querySelector('[data-name]')!.textContent = nameOf(p);
+      li.querySelector('[data-cat-label]')!.textContent = catLabel(p.category);
+      const b = li.querySelector<HTMLButtonElement>('[data-quick-add]')!;
+      b.dataset.quickAdd = p.id;
+      b.setAttribute('aria-label', fill(b.dataset.aria!, { name: nameOf(p) }));
+      return li;
+    }));
+    initTilt(favs);
+  }
+
+  function renderStyles() {
+    const cats = [...new Set(state.products.map((p: any) => p.category))].filter(Boolean) as string[];
+    stylesSec.hidden = cats.length === 0;
+    stylesEl.replaceChildren(...cats.map((c) => {
+      const li = styleTpl.content.firstElementChild!.cloneNode(true) as HTMLElement;
+      li.querySelector<HTMLAnchorElement>('a')!.href = `${links.catalog}?cat=${encodeURIComponent(c)}`;
+      li.querySelector('img')!.src = state.products.find((p: any) => p.category === c)!.image;
+      li.querySelector('.style__name')!.textContent = catLabel(c);
+      return li;
+    }));
+  }
+
+  function paintProducts() {
+    if (!state.ready) {
+      // Still loading, or the sheet could not be reached.
+      failEl.hidden = !state.failed;
+      favs.hidden = state.failed;
+      if (state.failed) stylesSec.hidden = true;
+      return;
+    }
+    const sig = state.products.map((p: any) => `${p.id}|${p.image}|${p.category}|${nameOf(p)}`).join(',');
+    if (sig === shownSig) return;
+    shownSig = sig;
+    failEl.hidden = true;
+    favs.hidden = false;
+    favs.removeAttribute('aria-busy');
+    stylesEl.removeAttribute('aria-busy');
+    favStatus.textContent = '';
+    renderFavs();
+    renderStyles();
+  }
+  document.addEventListener('store:update', paintProducts);
+  paintProducts();
+  document.querySelector('[data-retry]')!.addEventListener('click', () => retryLive());
+
+  // Quick add (A4) from the favourites.
+  favs.addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLButtonElement>('[data-quick-add]');
+    if (!b) return;
+    const p = findProduct(b.dataset.quickAdd!);
+    if (!p) return;
+    cart.add({ type: 'catalog', id: p.id, size: 'a4', qty: 1, name: p.name, image: p.image, category: p.category });
     const label = b.querySelector('[data-quick-label]')!;
-    const base = label.textContent;
-    b.addEventListener('click', () => {
-      const p = findProduct(b.dataset.quickAdd!) ?? DEFAULT_PRODUCTS.find((x) => x.id === b.dataset.quickAdd);
-      if (!p) return;
-      cart.add({ type: 'catalog', id: p.id, size: 'a4', qty: 1, name: p.name, image: p.image, category: p.category });
-      b.classList.add('is-done'); label.textContent = b.dataset.added!;
-      setTimeout(() => { b.classList.remove('is-done'); label.textContent = base; }, 1600);
-    });
+    const base = b.dataset.base ?? (b.dataset.base = label.textContent!);
+    b.classList.add('is-done'); label.textContent = b.dataset.added!;
+    setTimeout(() => { b.classList.remove('is-done'); label.textContent = base; }, 1600);
   });
 
   // Sticky order bar: on after the hero, off over the footer.
@@ -489,6 +562,10 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
   .style__img { display: block; width: 100%; aspect-ratio: 1; padding: 14%; background: var(--cream-3); border-radius: 6px; }
   .style__img img { width: 100%; height: 100%; object-fit: contain; border: 6px solid #141312; box-shadow: var(--shadow-frame); transition: transform var(--dur-ui) var(--ease-out); }
   @media (hover: hover) and (pointer: fine) { .style:hover .style__img img { transform: translateY(-4px); } }
+  .style--skel .style__img, .style__bar { background: var(--cream-3); }
+  .style__bar { display: block; width: 50%; height: 0.75rem; border-radius: 3px; }
+  .load-fail[hidden], .products[hidden], [data-styles-section][hidden] { display: none; }
+  .load-fail { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; padding: var(--s-5); border: 1px dashed var(--line-strong); border-radius: var(--radius); font-size: var(--fs-sm); }
   .style__name { font-size: var(--fs-xs); font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; }
   :lang(ar) .style__name { letter-spacing: 0; font-size: var(--fs-sm); }
 

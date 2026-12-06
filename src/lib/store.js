@@ -1,8 +1,11 @@
 // Browser-side shop data: settings, products and the current language's strings.
-// The page embeds build-time defaults (#postry-data); when CONFIG.APPS_SCRIPT_URL
-// is set, the live Google Sheet replaces them and every [data-price] refreshes.
+// The page embeds build-time settings (#postry-data) but no products: the
+// product list comes only from the live Google Sheet (active rows, by position).
+// Until it arrives state.ready is false and pages show a loading state; if it
+// cannot be loaded state.failed is true. Every change fires "store:update".
 import { apiUrl } from './api.js';
 import { amount } from './format.js';
+import { keepCatalog } from './cart.js';
 import { DEFAULT_PRODUCTS } from '../data/defaults.js';
 
 const el = document.getElementById('postry-data');
@@ -13,8 +16,10 @@ export const T = DATA.t;
 export const links = DATA.links;
 export const state = {
   settings: DATA.settings,
-  products: normalizeProducts(DATA.products),
+  products: [],
   live: false,
+  ready: false,  // products have arrived from the sheet
+  failed: false, // the sheet could not be reached
 };
 
 const yes = (v) => v === true || String(v).trim().toUpperCase() === 'TRUE';
@@ -22,8 +27,8 @@ export const storeOpen = () => state.settings.store_open === undefined || yes(st
 export const findProduct = (id) => state.products.find((p) => p.id === id);
 export const catLabel = (c) => (T.cat && T.cat[c]) || c;
 
-// The starter posters ship with their images in /public/art; any other product
-// needs an image link in the sheet, and is left out until it has one.
+// The starter posters have image files in /public/art, used when their sheet row
+// has no image link; any other product is left out until it has one.
 const BUILT_IN_ART = new Set(DEFAULT_PRODUCTS.map((p) => p.id));
 
 /** Products from the sheet: active only, with an image, sorted. */
@@ -57,22 +62,28 @@ export function hydrate(root = document) {
 }
 
 const CACHE_KEY = 'postry-live';
-const CACHE_MS = 5 * 60 * 1000;
+// Same as the Apps Script's own catalog cache, so a product switched off in the
+// sheet disappears within about two minutes at most.
+const CACHE_MS = 60 * 1000;
+
+const changed = () => document.dispatchEvent(new CustomEvent('store:update'));
 
 function apply(data) {
   if (data.settings && typeof data.settings === 'object') state.settings = { ...state.settings, ...data.settings };
-  // A sheet list with nothing showable (e.g. old rows mid-update) keeps the built-in posters.
-  const live = normalizeProducts(data.products);
-  if (live.length) state.products = live;
+  state.products = normalizeProducts(data.products);
   state.live = true;
+  state.ready = true;
+  state.failed = false;
+  // Posters switched off or deleted in the sheet leave the cart too.
+  keepCatalog(new Set(state.products.map((p) => p.id)));
   hydrate();
-  document.dispatchEvent(new CustomEvent('store:update'));
+  changed();
 }
 
-/** Load the live catalog once per page (cached for 5 minutes per tab). */
+/** Load the live catalog (shared by the tab's pages for a minute). */
 export async function loadLive() {
   const url = apiUrl();
-  if (!url) return;
+  if (!url) { state.failed = true; return changed(); }
   try {
     const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null');
     if (cached && Date.now() - cached.at < CACHE_MS) return apply(cached.data);
@@ -80,10 +91,18 @@ export async function loadLive() {
   try {
     const res = await fetch(`${url}?action=catalog`, { redirect: 'follow' });
     const data = await res.json();
-    if (!data || data.ok === false) return;
+    if (!data || data.ok === false || !Array.isArray(data.products)) throw new Error('catalog');
     try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), data })); } catch {}
     apply(data);
   } catch {
-    // Offline or script not deployed yet: keep the built-in defaults.
+    state.failed = true;
+    changed();
   }
+}
+
+/** Try again after a failed load (the "Retry" button). */
+export function retryLive() {
+  state.failed = false;
+  changed();
+  return loadLive();
 }

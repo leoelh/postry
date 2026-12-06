@@ -28,6 +28,13 @@ function write(items, detail = {}) {
   document.dispatchEvent(new CustomEvent('cart:change', { detail: { items, ...detail } }));
 }
 
+/** Drop catalog posters that are no longer in the shop (inactive or deleted in the sheet). */
+export function keepCatalog(ids) {
+  const items = read();
+  const kept = items.filter((i) => i.type !== 'catalog' || ids.has(String(i.id)));
+  if (kept.length !== items.length) write(kept, { pruned: items.length - kept.length });
+}
+
 export const count = (items = read()) => items.reduce((n, i) => n + clampQty(i.qty), 0);
 export const catalogKey = (id, size) => `c:${id}:${size}`;
 

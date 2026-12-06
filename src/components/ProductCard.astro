@@ -20,12 +20,14 @@ interface Props {
 const { lang, product, link = '#', level = 3, ph = false, eager = false } = Astro.props;
 const T = t(lang);
 const H = level === 2 ? 'h2' : 'h3';
+// The blank card (cloned in the browser) gets its picture from the sheet.
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 const name = product?.name[lang] ?? product?.name.fr ?? '';
 const cat = product ? (T.cat[product.category] ?? product.category) : '';
 ---
 <a class="product lift-host" href={link} data-product={product?.id}>
   <div class="product__tile">
-    <div class="product__tilt" data-tilt><Frame src={product?.image ?? '/art/toi-contre-toi.webp'} alt={name} size="a4" eager={eager} /></div>
+    <div class="product__tilt" data-tilt><Frame src={product?.image ?? BLANK} alt={name} size="a4" eager={eager} /></div>
     {ph && <span class="ph-label">{T.ph.photo}</span>}
   </div>
   <div class="product__meta">
