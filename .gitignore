@@ -5,3 +5,5 @@ dist/
 
 # Raw files from the owner (processed copies go to public/)
 incoming/
+# Print-ready files (kept locally, not published)
+print-files/

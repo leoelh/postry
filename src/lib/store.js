@@ -3,6 +3,7 @@
 // is set, the live Google Sheet replaces them and every [data-price] refreshes.
 import { apiUrl } from './api.js';
 import { amount } from './format.js';
+import { DEFAULT_PRODUCTS } from '../data/defaults.js';
 
 const el = document.getElementById('postry-data');
 const DATA = el ? JSON.parse(el.textContent) : { lang: 'fr', settings: {}, products: [], t: {}, links: {} };
@@ -23,7 +24,7 @@ export const catLabel = (c) => (T.cat && T.cat[c]) || c;
 
 // The starter posters ship with their images in /public/art; any other product
 // needs an image link in the sheet, and is left out until it has one.
-const BUILT_IN_ART = new Set(['toi-contre-toi', 'tout-va-bien', 'liberte', 'canard-perplexe', 'beurk-les-gens']);
+const BUILT_IN_ART = new Set(DEFAULT_PRODUCTS.map((p) => p.id));
 
 /** Products from the sheet: active only, with an image, sorted. */
 function normalizeProducts(list) {

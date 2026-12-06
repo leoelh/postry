@@ -25,11 +25,25 @@ export const DEFAULT_SETTINGS = {
   iris_free_delivery: true,
 };
 
-// The starter posters; their images ship with the site in /public/art.
+// The starter posters (the owner's 5, then the Postry Originals); images ship in /public/art.
 export const DEFAULT_PRODUCTS = [
   { id: 'toi-contre-toi', name: { en: "It's You vs You", fr: 'Toi contre toi', ar: 'أنت ضد نفسك' }, category: 'Motivation', image: '/art/toi-contre-toi.webp', position: 1 },
   { id: 'tout-va-bien', name: { en: "I'm OK", fr: 'Tout va bien', ar: 'أنا بخير' }, category: 'Humour', image: '/art/tout-va-bien.webp', position: 2 },
   { id: 'liberte', name: { en: 'Freedom', fr: 'Liberté', ar: 'الحرية' }, category: 'Ville', image: '/art/liberte.webp', position: 3 },
   { id: 'canard-perplexe', name: { en: 'Puzzled Duck', fr: 'Le canard perplexe', ar: 'البطة الحائرة' }, category: 'Humour', image: '/art/canard-perplexe.webp', position: 4 },
   { id: 'beurk-les-gens', name: { en: 'Ew, People', fr: 'Beurk, les gens', ar: 'أُف، الناس' }, category: 'Humour', image: '/art/beurk-les-gens.webp', position: 5 },
+  { id: 'do-more', name: { en: "Do More", fr: "Fais plus", ar: "افعل المزيد" }, category: 'Motivation', image: '/art/do-more.webp', position: 6 },
+  { id: 'formes', name: { en: "Shapes", fr: "Formes", ar: "أشكال" }, category: 'Art', image: '/art/formes.webp', position: 7 },
+  { id: 'chat-noir', name: { en: "Meow", fr: "Miaou", ar: "مياو" }, category: 'Art', image: '/art/chat-noir.webp', position: 8 },
+  { id: 'un-pourcent', name: { en: "1% Better Every Day", fr: "1 % chaque jour", ar: "أفضل بـ1٪ كل يوم" }, category: 'Motivation', image: '/art/un-pourcent.webp', position: 9 },
+  { id: 'soleil-retro', name: { en: "Golden Hour", fr: "Soleil", ar: "الشمس" }, category: 'Art', image: '/art/soleil-retro.webp', position: 10 },
+  { id: 'vinyle-rose', name: { en: "Play It Loud", fr: "Play it loud", ar: "شغّلها بصوت عالٍ" }, category: 'Art', image: '/art/vinyle-rose.webp', position: 11 },
+  { id: 'discipline', name: { en: "Discipline", fr: "Discipline", ar: "الانضباط" }, category: 'Motivation', image: '/art/discipline.webp', position: 12 },
+  { id: 'marguerite', name: { en: "Daisy", fr: "Marguerite", ar: "زهرة الأقحوان" }, category: 'Art', image: '/art/marguerite.webp', position: 13 },
+  { id: 'cafe-dabord', name: { en: "But First, Coffee", fr: "D'abord, un café", ar: "القهوة أولًا" }, category: 'Humour', image: '/art/cafe-dabord.webp', position: 14 },
+  { id: 'decoupages', name: { en: "Cut-Outs", fr: "Découpages", ar: "قصاصات" }, category: 'Art', image: '/art/decoupages.webp', position: 15 },
+  { id: 'routine', name: { en: "Gym, Study, Sleep, Repeat", fr: "La routine", ar: "رياضة، دراسة، نوم، تكرار" }, category: 'Motivation', image: '/art/routine.webp', position: 16 },
+  { id: 'arches-boho', name: { en: "Arches", fr: "Arches", ar: "أقواس" }, category: 'Art', image: '/art/arches-boho.webp', position: 17 },
+  { id: 'focus', name: { en: "Focus", fr: "Focus", ar: "تركيز" }, category: 'Motivation', image: '/art/focus.webp', position: 18 },
+  { id: 'citrons', name: { en: "Lemonade", fr: "Limonade", ar: "ليموناضة" }, category: 'Art', image: '/art/citrons.webp', position: 19 },
 ];
