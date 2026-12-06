@@ -418,6 +418,141 @@ function telegramChat_(token) {
   return String(msg.chat.id);
 }
 
+// ---------------------------------------------------------------- products from a Drive folder
+// Drop a photo in Drive "Postry products/<Category>/" named with the French
+// title (e.g. "Nuit au Sahara.jpg"). Every 10 minutes importProducts() adds the
+// row: id, names (FR + automatic EN/AR translation), category, image link,
+// next position, Active TRUE. Photos already in the Products tab are skipped,
+// so renaming or moving the file later changes nothing on the site.
+
+const PRODUCTS_FOLDER = 'Postry products';
+const CATEGORIES = ['Morocco', 'Nature', 'Abstract'];
+
+function productsFolder_() {
+  const props = PropertiesService.getScriptProperties();
+  const saved = props.getProperty('productsFolderId');
+  if (saved) {
+    try { return DriveApp.getFolderById(saved); } catch (err) { /* deleted: make a new one */ }
+  }
+  const found = DriveApp.getFoldersByName(PRODUCTS_FOLDER);
+  const folder = found.hasNext() ? found.next() : DriveApp.createFolder(PRODUCTS_FOLDER);
+  props.setProperty('productsFolderId', folder.getId());
+  return folder;
+}
+
+/** Run by the 10-minute trigger (or by hand). Returns the names it added. */
+function importProducts() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return [];
+  try {
+    const sheet = SpreadsheetApp.getActive().getSheetByName(PRODUCTS);
+    const rows = sheet.getDataRange().getValues();
+    const head = rows[0].map((h) => String(h).trim().toLowerCase());
+    const col = (start) => head.findIndex((h) => h.indexOf(start) === 0);
+    const c = { id: col('id'), image: col('image'), position: col('position') };
+    const known = rows.slice(1).map((r) => String(r[c.image] || '')).join(' ');
+    const ids = new Set(rows.slice(1).map((r) => String(r[c.id]).trim()));
+    let position = rows.slice(1).reduce((m, r) => Math.max(m, Number(r[c.position]) || 0), 0);
+
+    const root = productsFolder_();
+    const sources = [{ folder: root, category: '' }];
+    const subs = root.getFolders();
+    while (subs.hasNext()) {
+      const f = subs.next();
+      sources.push({ folder: f, category: f.getName().trim() });
+    }
+
+    const added = [];
+    sources.forEach((src) => {
+      const files = src.folder.getFiles();
+      while (files.hasNext()) {
+        const file = files.next();
+        if (!/^image\//.test(file.getMimeType())) continue;
+        if (known.indexOf(file.getId()) >= 0) continue;
+
+        const fr = titleFromFile_(file.getName());
+        if (!fr) continue;
+        const id = uniqueId_(slugify_(fr), ids);
+        ids.add(id);
+        const en = translate_(fr, 'en');
+        const ar = translate_(fr, 'ar');
+        try {
+          file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+          PropertiesService.getScriptProperties().setProperty('shared:' + file.getId(), '1');
+        } catch (err) {
+          console.warn('Could not share ' + file.getName() + ': ' + err);
+        }
+        position += 1;
+        const row = head.map((h) => {
+          if (h.indexOf('active') === 0) return true;
+          if (h.indexOf('id') === 0) return id;
+          if (h.indexOf('name en') === 0) return safe_(en);
+          if (h.indexOf('name fr') === 0) return safe_(fr);
+          if (h.indexOf('name ar') === 0) return safe_(ar);
+          if (h.indexOf('category') === 0) return safe_(src.category);
+          if (h.indexOf('image') === 0) return file.getUrl();
+          if (h.indexOf('position') === 0) return position;
+          return '';
+        });
+        sheet.appendRow(row);
+        added.push(fr + (src.category ? ' (' + src.category + ')' : ''));
+      }
+    });
+
+    if (added.length) {
+      CacheService.getScriptCache().remove('catalog');
+      notifyProducts_(added);
+    }
+    return added;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** "nuit_au-sahara (1).JPG" -> "Nuit au sahara" */
+function titleFromFile_(name) {
+  const t = String(name)
+    .replace(/\.[a-z0-9]{2,5}$/i, '')
+    .replace(/\s*\(\d+\)\s*$/, '')
+    .replace(/[_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60);
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
+}
+
+function slugify_(s) {
+  return String(s).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'poster';
+}
+
+function uniqueId_(base, ids) {
+  if (!ids.has(base)) return base;
+  let n = 2;
+  while (ids.has(base + '-' + n)) n++;
+  return base + '-' + n;
+}
+
+function translate_(text, to) {
+  try {
+    return LanguageApp.translate(text, 'fr', to) || text;
+  } catch (err) {
+    console.warn('Translation failed: ' + err);
+    return text;
+  }
+}
+
+function notifyProducts_(added) {
+  const msg = 'New poster' + (added.length > 1 ? 's' : '') + ' on the site:\n' + added.map((a) => '• ' + a).join('\n');
+  try {
+    const token = PropertiesService.getScriptProperties().getProperty('TELEGRAM_TOKEN');
+    const chat = token && telegramChat_(token);
+    if (chat) telegram_(token, 'sendMessage', { chat_id: chat, text: msg + '\n\nFix names in the Products tab if needed.' });
+  } catch (err) {
+    console.error('Telegram product alert failed: ' + err);
+  }
+}
+
 // ---------------------------------------------------------------- ids, folders, keys
 
 const ID_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L
@@ -607,6 +742,23 @@ function testNotify() {
   });
   console.log('Sent. Email to ' + (props.getProperty('NOTIFY_EMAIL') || Session.getEffectiveUser().getEmail()) +
     (token ? ' and Telegram chat ' + (props.getProperty('TELEGRAM_CHAT_ID') || '(not found yet)') : ' (Telegram not set: add TELEGRAM_TOKEN)') + '.');
+}
+
+/**
+ * Run once (Run ▸ setupProducts): creates Drive "Postry products" with one
+ * sub-folder per category and checks it for new photos every 10 minutes.
+ */
+function setupProducts() {
+  const root = productsFolder_();
+  CATEGORIES.forEach((name) => {
+    if (!root.getFoldersByName(name).hasNext()) root.createFolder(name);
+  });
+  ScriptApp.getProjectTriggers()
+    .filter((t) => t.getHandlerFunction() === 'importProducts')
+    .forEach((t) => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('importProducts').timeBased().everyMinutes(10).create();
+  const added = importProducts();
+  console.log('Ready. Drop photos in: ' + root.getUrl() + (added.length ? ' | Added now: ' + added.join(', ') : ''));
 }
 
 /** Optional check after setup: logs the catalog the site will receive. */

@@ -166,3 +166,34 @@ test('alerts: no Telegram without a token; a failing email never loses the order
   assert.equal(env.sheets.Orders.rows.length, 2);
   assert.equal(env.sent.telegram.length, 0);
 });
+
+test('products: photos dropped in Drive become rows once, translated and live', () => {
+  const env = makeEnv(DEFAULT_SETTINGS, { props: { TELEGRAM_TOKEN: '123:abc', TELEGRAM_CHAT_ID: '4242' } });
+  const root = env.makeFolder('Postry products');
+  env.props.set('productsFolderId', root.id);
+  const nature = root.createFolder('Nature');
+  nature.addPhoto('nuit_au sahara (1).JPG');
+  nature.addPhoto('Majorelle.png'); // same title as an existing product id
+  nature.addPhoto('notes.pdf', 'application/pdf'); // not an image: ignored
+  root.addPhoto('Sans catégorie.webp');
+  env.get('catalog'); // fills the catalog cache
+
+  const added = env.ctx.importProducts();
+  assert.deepEqual([...added].sort(), ['Majorelle (Nature)', 'Nuit au sahara (Nature)', 'Sans catégorie']);
+  const rows = env.sheets.Products.rows;
+  const row = rows.find((r) => r[3] === 'Nuit au sahara');
+  assert.deepEqual(row.slice(0, 6), [true, 'nuit-au-sahara', '[en] Nuit au sahara', 'Nuit au sahara', '[ar] Nuit au sahara', 'Nature']);
+  assert.match(row[6], /^https:\/\/drive\.google\.com\/file\/d\/F/);
+  assert.deepEqual(rows.slice(4).map((r) => r[7]).sort(), [4, 5, 6]); // after the 3 existing positions
+  assert.ok(rows.some((r) => r[1] === 'majorelle-2'), 'id kept unique');
+  assert.equal(env.shared.filter((id) => id.startsWith('F')).length, 3, 'new images shared by link');
+
+  // the site sees them at once (catalog cache cleared)
+  const ids = env.get('catalog').products.map((p) => p.id);
+  assert.ok(ids.includes('nuit-au-sahara') && ids.includes('majorelle-2'));
+  assert.match(env.sent.telegram.at(-1).body.text, /New posters on the site/);
+
+  // second run: nothing new, nothing duplicated
+  assert.deepEqual([...env.ctx.importProducts()], []);
+  assert.equal(env.sheets.Products.rows.length, rows.length);
+});

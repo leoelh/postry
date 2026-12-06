@@ -15,6 +15,7 @@ function fakeSheet(rows) {
     formats,
     getDataRange: () => ({ getValues: () => rows.map((r) => r.slice()) }),
     getLastRow: () => rows.length,
+    appendRow: (r) => { rows.push(r.slice()); },
     getRange(a, c, nr, nc) {
       if (typeof a === 'string') {
         return {
@@ -50,7 +51,17 @@ export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
     const f = {
       id: randomUUID(), name, files: [], children: [],
       getId: () => f.id, getUrl: () => `https://drive.google.com/drive/folders/${f.id}`,
+      getName: () => f.name,
       createFolder: (n) => { const c = makeFolder(n); f.children.push(c); return c; },
+      getFolders: () => { const list = f.children.slice(); return { hasNext: () => list.length > 0, next: () => list.shift() }; },
+      getFoldersByName: (n) => { const hit = f.children.filter((c) => c.name === n); return { hasNext: () => hit.length > 0, next: () => hit[0] }; },
+      getFiles: () => { const list = f.files.filter((x) => x.getId); return { hasNext: () => list.length > 0, next: () => list.shift() }; },
+      addPhoto: (name, mime = 'image/jpeg') => {
+        const id = 'F' + randomUUID().replace(/-/g, '').slice(0, 24);
+        const file = { name, getId: () => id, getName: () => name, getMimeType: () => mime, getUrl: () => `https://drive.google.com/file/d/${id}/view?usp=drivesdk`, setSharing: () => shared.push(id) };
+        f.files.push(file);
+        return file;
+      },
       createFile: (blob) => { f.files.push(blob); return blob; },
       getFilesByName: (n) => { const hit = f.files.filter((b) => b.name === n); return { hasNext: () => hit.length > 0, next: () => hit[0] }; },
       searchFolders: (q) => {
@@ -67,7 +78,8 @@ export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
     SpreadsheetApp: { getActive: () => ({ getSheetByName: (n) => sheets[n], getUrl: () => 'https://docs.google.com/spreadsheets/d/x' }), flush() {}, newDataValidation() { return { requireValueInList() { return this; }, setAllowInvalid() { return this; }, build() {} }; } },
     CacheService: { getScriptCache: () => ({ get: (k) => cacheMap.get(k) ?? null, put: (k, v) => cacheMap.set(k, v), remove: (k) => cacheMap.delete(k) }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props.get(k) ?? null, setProperty: (k, v) => props.set(k, v) }) },
-    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+    LockService: { getScriptLock: () => ({ waitLock() {}, tryLock: () => true, releaseLock() {} }) },
+    LanguageApp: { translate: (t, from, to) => `[${to}] ${t}` },
     DriveApp: {
       Access: { ANYONE_WITH_LINK: 'link' }, Permission: { VIEW: 'view' },
       getFileById: (id) => ({ setSharing: () => shared.push(id) }),
@@ -100,6 +112,6 @@ export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
   vm.runInContext(CODE, ctx);
   const post = (body) => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(body) } }).body);
   const get = (action) => JSON.parse(ctx.doGet({ parameter: { action } }).body);
-  return { ctx, sheets, folders, shared, cacheMap, props, sent, post, get };
+  return { ctx, sheets, folders, shared, cacheMap, props, sent, post, get, makeFolder };
 }
 

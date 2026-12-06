@@ -77,13 +77,34 @@ c. Test both alerts:
 
 d. Publish the new version: **Deploy ▸ Manage deployments ▸ ✏ ▸ Version: New version ▸ Deploy**.
 
+## 6. Adding posters from Drive (works from your phone)
+
+Run once:
+1. Paste the latest `Code.gs`.
+2. Choose **setupProducts** in the function picker and click **▷ Run**. Allow the new permission; it lets the script check the folder on a schedule.
+3. Publish the new version: **Deploy ▸ Manage deployments ▸ ✏ ▸ Version: New version ▸ Deploy**.
+
+This creates a Drive folder **Postry products** with sub-folders **Morocco**, **Nature** and **Abstract**.
+
+To add a poster:
+- Put the image in the right category sub-folder, from your computer or the Google Drive app on your phone.
+- Name the file with the poster's **French title**, e.g. `Nuit au Sahara.jpg`.
+- Within 10 minutes it's on the site. The script fills the row in **Products**: id, French name, English and Arabic translations, category, image link, position. It also makes the image viewable and sends you a Telegram message.
+
+Tips:
+- Use the **artwork itself**: a flat, portrait image in A4/A3 proportions (1 : 1.41), at least 1600 px wide. Not a photo of a framed poster, because the site draws the frame.
+- The translations are automatic. Fix any name directly in the Products tab.
+- A new sub-folder (e.g. `Cities`) becomes a new filter on the site. Its name shows exactly as you type it, in every language.
+- To hide a poster, set **Active** to `FALSE`. Deleting or renaming the file in Drive doesn't change the site once the poster has been added.
+- To reorder posters, change the **Position** numbers (1 shows first).
+
 ## Day-to-day, in the sheet
 
 | You want to… | Do this |
 | --- | --- |
 | Change a price, the delivery fee or the discount | Edit the **Value** column in **Settings**. The site picks it up within a few minutes. |
 | Pause orders (holidays) | Set `store_open` to `FALSE`. The site shows a notice and the order button is disabled. |
-| Add a poster | Add a row in **Products**: `TRUE`, a short id without spaces (e.g. `sahara-night`), the three names, the category, the Google Drive link of the image, and the position. A row without an image link stays hidden. |
+| Add a poster | Drop the image in Drive ▸ **Postry products** ▸ category folder, named with the French title (see section 6). Or add a row by hand: `TRUE`, a short id without spaces, the three names, the category, the Drive link of the image and the position. A row without an image link stays hidden. |
 | Hide a poster | Set **Active** to `FALSE`. |
 | Follow an order | Change **Status**. Open the **Design files** link to see the customer's photos. |
 
