@@ -14,7 +14,7 @@ const T = t(lang);
 const C = T.catalog;
 const p = (key: keyof typeof S) => priceTag(key, S[key] as number, lang);
 const products = [...DEFAULT_PRODUCTS].sort((a, b) => a.position - b.position);
-const cats = [...new Set(products.map((x) => x.category))];
+const cats = [...new Set(products.map((x) => x.category))].filter(Boolean); // uncategorised posters show under "All" only
 const base = href(lang, 'catalogue');
 const perkIcons = ['cash', 'truck', 'check'] as const;
 ---
@@ -196,7 +196,7 @@ const perkIcons = ['cash', 'truck', 'check'] as const;
         return li;
       }),
     );
-    const cats = [...new Set(state.products.map((p) => p.category))];
+    const cats = [...new Set(state.products.map((p) => p.category))].filter(Boolean);
     chipsBox.replaceChildren(
       chipsBox.querySelector('[data-cat=""]')!,
       ...cats.map((c) => {
@@ -344,10 +344,10 @@ const perkIcons = ['cash', 'truck', 'check'] as const;
   @media (min-width: 48rem) { .chips { margin-inline: 0; padding-inline: 0; } }
 
   /* Grid */
-  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s-7) var(--s-4); }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-7) var(--s-4); }
   .grid__item[hidden] { display: none; }
-  @media (min-width: 48rem) { .grid { grid-template-columns: repeat(3, 1fr); gap: var(--s-7) var(--s-5); } }
-  @media (min-width: 72rem) { .grid { grid-template-columns: repeat(4, 1fr); gap: var(--s-8) var(--s-6); } }
+  @media (min-width: 48rem) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-7) var(--s-5); } }
+  @media (min-width: 72rem) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-8) var(--s-6); } }
   .cat__empty { padding-block: var(--s-8); text-align: center; color: var(--ink-2); }
 
   /* Cards gliding between filter states */

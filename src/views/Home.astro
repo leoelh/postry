@@ -415,8 +415,8 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
   @media (hover: hover) and (pointer: fine) { .hero__pause:hover { background: rgb(18 15 12 / 0.6); } }
 
   /* =================== PRODUCTS =================== */
-  .products { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s-6) var(--s-4); }
-  @media (min-width: 60rem) { .products { grid-template-columns: repeat(4, 1fr); gap: var(--s-6); } }
+  .products { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-6) var(--s-4); }
+  @media (min-width: 60rem) { .products { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-6); } }
 
   /* =================== THREE WAYS =================== */
   .ways__grid { display: grid; gap: var(--s-7); }

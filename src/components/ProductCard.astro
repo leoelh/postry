@@ -36,7 +36,7 @@ const cat = product ? (T.cat[product.category] ?? product.category) : '';
 </a>
 
 <style>
-  .product { display: grid; gap: var(--s-3); color: inherit; }
+  .product { display: grid; gap: var(--s-3); color: inherit; min-width: 0; }
   .product__tile {
     position: relative; display: grid; place-items: center; aspect-ratio: 4 / 5; padding: 14% 20%;
     background: var(--cream-3); border-radius: var(--radius);
@@ -44,7 +44,7 @@ const cat = product ? (T.cat[product.category] ?? product.category) : '';
   }
   .product__tilt { width: 100%; }
   .product__meta { display: grid; gap: 0.2rem; }
-  .product__name { font-size: clamp(1.25rem, 1.05rem + 0.8vw, 1.65rem); line-height: 1.1; }
+  .product__name { font-size: clamp(1.25rem, 1.05rem + 0.8vw, 1.65rem); line-height: 1.1; overflow-wrap: anywhere; }
   .product__cat { font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); letter-spacing: 0.04em; }
   .product__price { font-size: var(--fs-sm); font-weight: 800; color: var(--accent-ink); }
   .product:focus-visible { outline: none; }
