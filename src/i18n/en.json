@@ -22,7 +22,8 @@
     "frame": "Frame close-up coming soon",
     "packaging": "Packaging photo coming soon",
     "roomAlt": "A framed Postry poster resting on a bed",
-    "frameAlt": "A Postry poster in its black frame, held in a hand"
+    "frameAlt": "A Postry poster in its black frame, held in a hand",
+    "wallAlt": "Wall of framed Postry posters above a plant"
   },
   "cat": {
     "Humour": "Funny",
@@ -81,7 +82,8 @@
       "title": "Iris",
       "text": "A photo of your eye becomes a one-of-a-kind artwork. Solo, as a couple or as a family, in an A5 frame.",
       "price": "From {price} · free delivery",
-      "link": "Discover Iris"
+      "link": "Discover Iris",
+      "photoAlt": "Iris Duo frame held in a hand: two irises side by side"
     },
     "customEyebrow": "Made for you",
     "customTitle": "Your image, your artwork"
@@ -463,7 +465,8 @@
       "video": "Tutorial: taking the eye photo",
       "videoPause": "Pause the tutorial",
       "videoPlay": "Play the tutorial",
-      "videoCaption": "Tip from the video: light the eye from the side with a second phone's torch, then zoom in."
+      "videoCaption": "Tip from the video: light the eye from the side with a second phone's torch, then zoom in.",
+      "howto": "The 3 steps: light from the side, phone close to the eye, a sharp photo of the iris"
     },
     "style": {
       "title": "The style of your piece",
@@ -510,7 +513,12 @@
       "family": "Iris Family",
       "bgBlack": "black background",
       "bgWhite": "white background"
-    }
+    },
+    "shots": [
+      "Iris Duo frame, two irises on black",
+      "“Together forever” Iris Duo"
+    ],
+    "shotsTitle": "What it looks like"
   },
   "checkout": {
     "eyebrow": "Checkout",
@@ -710,8 +718,22 @@
     }
   },
   "reviews": {
-    "eyebrow": "Reviews",
-    "title": "Walls our customers framed"
+    "eyebrow": "Customer reviews",
+    "title": "They framed their walls",
+    "note": "Real customer messages · names hidden",
+    "labels": {
+      "walls": "Your walls",
+      "reviews": "Reviews",
+      "delivery": "Delivery"
+    },
+    "open": "Watch the “{label}” stories",
+    "alt": "Message from a Postry customer",
+    "close": "Close",
+    "prev": "Previous story",
+    "next": "Next story",
+    "pause": "Pause",
+    "play": "Resume",
+    "cta": "Shop the posters"
   },
   "styles": {
     "eyebrow": "By style",

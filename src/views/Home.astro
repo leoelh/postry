@@ -2,10 +2,10 @@
 import Base from '../layouts/Base.astro';
 import Frame from '../components/Frame.astro';
 import ProductCard from '../components/ProductCard.astro';
-import IrisArt from '../components/IrisArt.astro';
 import Icon from '../components/Icon.astro';
 import SplitText from '../components/SplitText.astro';
-import { REVIEWS } from '../data/reviews.js';
+import Stories from '../components/Stories.astro';
+import { HIGHLIGHTS } from '../data/reviews.js';
 import { t, href, fill, currency, priceTag } from '../i18n/index.js';
 import { DEFAULT_SETTINGS as S, DEFAULT_PRODUCTS } from '../data/defaults.js';
 
@@ -78,7 +78,17 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
     </button>
   </section>
 
-  <!-- ============ FEATURED PRODUCTS (right after the hero) ============ -->
+  <!-- ============ CUSTOMER PROOF: story highlights ============ -->
+  {HIGHLIGHTS.length > 0 && (
+    <section class="proof tone-orange" aria-labelledby="reviews-title">
+      <div class="container">
+        <h2 class="eyebrow proof__title" id="reviews-title">{T.reviews.eyebrow}</h2>
+        <Stories lang={lang} />
+      </div>
+    </section>
+  )}
+
+  <!-- ============ FEATURED PRODUCTS ============ -->
   <section class="section tone-orange" aria-labelledby="featured-title">
     <div class="container">
       <div class="section-head section-head--row">
@@ -144,21 +154,6 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
     </div>
   </section>
 
-  <!-- ============ CUSTOMER PROOF (shown once there are reviews) ============ -->
-  {REVIEWS.length > 0 && (
-    <section class="section tone-plum" aria-labelledby="reviews-title">
-      <div class="container">
-        <div class="section-head">
-          <p class="eyebrow" data-reveal>{T.reviews.eyebrow}</p>
-          <SplitText as="h2" id="reviews-title" text={T.reviews.title} lang={lang} />
-        </div>
-        <ul class="reviews" role="list">
-          {REVIEWS.map((r) => <li><img src={r.src} alt={r.alt ?? T.reviews.eyebrow} width={r.w} height={r.h} loading="lazy" decoding="async" /></li>)}
-        </ul>
-      </div>
-    </section>
-  )}
-
   <!-- ============ SHOP BY STYLE ============ -->
   <section class="section section--tight tone-plum tone-alt" aria-labelledby="styles-title">
     <div class="container">
@@ -191,7 +186,7 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
         <a class="way way--iris lift-host" href={href(lang, 'iris')} data-reveal style="--i:0">
           <div class="way__visual">
             <span class="way__tag">{T.ways.iris.tag}</span>
-            <div class="way__tilt way__tilt--a5" data-tilt><Frame size="a5" dark><IrisArt eyes={2} seed={21} id="way-iris" caption="SALMA & YOUSSEF · 2026" /></Frame></div>
+            <img class="way__photo" src="/iris/frame-hand.webp" alt={T.ways.iris.photoAlt} width="1000" height="800" loading="lazy" decoding="async" />
           </div>
           <div class="way__body">
             <h3>{T.ways.iris.title}</h3>
@@ -243,10 +238,13 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
           ))}
         </ul>
         <div class="quality__media">
-          <figure class="ph ph--photo" data-reveal>
-            <img src="/photos/room.webp" alt={T.ph.roomAlt} width="736" height="921" loading="lazy" decoding="async" />
+          <figure class="ph ph--photo ph--tall" data-reveal>
+            <img src="/photos/wall.webp" alt={T.ph.wallAlt} width="736" height="1275" loading="lazy" decoding="async" />
           </figure>
           <figure class="ph ph--photo" data-reveal style="--i:1">
+            <img src="/photos/room.webp" alt={T.ph.roomAlt} width="736" height="921" loading="lazy" decoding="async" />
+          </figure>
+          <figure class="ph ph--photo" data-reveal style="--i:2">
             <img src="/photos/closeup.webp" alt={T.ph.frameAlt} width="736" height="981" loading="lazy" decoding="async" />
           </figure>
         </div>
@@ -491,11 +489,6 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
 
   .section--tight { padding-block: var(--s-7); }
 
-  /* Reviews: screenshots, swipeable on phones. */
-  .reviews { display: grid; grid-auto-flow: column; grid-auto-columns: 72%; gap: var(--s-4); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
-  .reviews > li { scroll-snap-align: start; }
-  .reviews img { width: 100%; height: auto; border-radius: 10px; box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.25); }
-  @media (min-width: 60rem) { .reviews { grid-auto-flow: row; grid-template-columns: repeat(4, 1fr); } }
 
   /* Shop by style */
   .styles { display: grid; grid-auto-flow: column; grid-auto-columns: 40%; gap: var(--s-4); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); }
@@ -538,6 +531,9 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
     transition: border-radius 400ms var(--ease-out);
   }
   .way--iris .way__visual { background: var(--night); }
+  .way__photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 600ms var(--ease-out); }
+  .way__tag { z-index: 1; background: rgb(18 21 19 / 0.55); }
+  @media (hover: hover) and (pointer: fine) { .way:hover .way__photo { transform: scale(1.03); } }
   .way__tilt { width: 100%; max-width: 13rem; }
   .way__tilt--a5 { max-width: 10.5rem; }
   .way__num {
@@ -665,6 +661,9 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
   .ph :global(.room) { aspect-ratio: auto; height: 100%; }
   .ph--photo { margin: 0; background: var(--cream-2); }
   .ph--photo img { width: 100%; height: 100%; object-fit: cover; }
+  .ph--tall { grid-row: span 2; aspect-ratio: auto; }
+  .proof { padding-block: var(--s-6) var(--s-2); }
+  .proof__title { justify-content: center; margin-block-end: var(--s-4); }
   .ph--pack { display: grid; place-items: center; background: var(--cream-2); }
   .pack {
     width: 56%; aspect-ratio: 1 / 1.25; position: relative;

@@ -1,0 +1,253 @@
+---
+/**
+ * Customer proof as Instagram-style story highlights: a row of circles, each
+ * opening a full-screen viewer that plays its screenshots as stories.
+ * Tap the end side for the next story, the start side for the previous one,
+ * hold to pause, swipe down (or Esc) to close. Seen highlights lose their ring.
+ */
+import Icon from './Icon.astro';
+import { HIGHLIGHTS } from '../data/reviews.js';
+import { t, href, fill } from '../i18n/index.js';
+
+interface Props { lang: string }
+const { lang } = Astro.props;
+const T = t(lang);
+const R = T.reviews;
+const data = HIGHLIGHTS.map((h) => ({ id: h.id, label: R.labels[h.label as keyof typeof R.labels], items: h.items }));
+const ui = { alt: R.alt, pause: R.pause, play: R.play };
+---
+<div class="hl" data-stories>
+  <ul class="hl__row" role="list">
+    {HIGHLIGHTS.map((h, i) => {
+      const label = R.labels[h.label as keyof typeof R.labels];
+      return (
+        <li>
+          <button type="button" class="hl__item" data-story-open={i} aria-label={fill(R.open, { label })} aria-haspopup="dialog">
+            <span class="hl__ring" data-ring={h.id}>
+              <span class="hl__cover">
+                {'src' in h.cover
+                  ? <img src={h.cover.src} alt="" width="120" height="120" loading="lazy" decoding="async" />
+                  : <Icon name={h.cover.icon as any} />}
+              </span>
+            </span>
+            <span class="hl__label">{label}</span>
+          </button>
+        </li>
+      );
+    })}
+  </ul>
+  <p class="hl__note">{R.note}</p>
+
+  <dialog class="sv" data-sv aria-label={R.eyebrow}>
+    <div class="sv__card">
+      <div class="sv__bars" data-sv-bars aria-hidden="true"></div>
+      <div class="sv__head">
+        <span class="sv__who"><span class="sv__dot" aria-hidden="true">P</span><span data-sv-label></span></span>
+        <button type="button" class="sv__icon" data-sv-pause aria-pressed="false" aria-label={R.pause}>
+          <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg>
+          <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
+        </button>
+        <button type="button" class="sv__icon" data-sv-close aria-label={R.close}><Icon name="close" /></button>
+      </div>
+      <div class="sv__stage" data-sv-stage>
+        <img class="sv__img" data-sv-img alt="" width="720" height="1480" decoding="async" />
+        <button type="button" class="sv__zone sv__zone--prev" data-sv-prev aria-label={R.prev}></button>
+        <button type="button" class="sv__zone sv__zone--next" data-sv-next aria-label={R.next}></button>
+      </div>
+      <a class="sv__cta" href={href(lang, 'catalogue')}>{R.cta} <Icon name="arrow" /></a>
+    </div>
+  </dialog>
+  <script type="application/json" data-sv-data set:html={JSON.stringify({ hl: data, ui }).replace(/</g, '\\u003c')}></script>
+</div>
+
+<script>
+  const DURATION = 6000; // ms per story
+  const HOLD = 220;      // a press longer than this pauses instead of tapping
+  const SEEN_KEY = 'postry-stories-seen';
+
+  document.querySelectorAll<HTMLElement>('[data-stories]').forEach((root) => {
+    const { hl, ui } = JSON.parse(root.querySelector('[data-sv-data]')!.textContent!);
+    const dlg = root.querySelector<HTMLDialogElement>('[data-sv]')!;
+    const bars = root.querySelector<HTMLElement>('[data-sv-bars]')!;
+    const img = root.querySelector<HTMLImageElement>('[data-sv-img]')!;
+    const label = root.querySelector<HTMLElement>('[data-sv-label]')!;
+    const stage = root.querySelector<HTMLElement>('[data-sv-stage]')!;
+    const pauseBtn = root.querySelector<HTMLButtonElement>('[data-sv-pause]')!;
+    const rtl = document.documentElement.dir === 'rtl';
+
+    let seen: string[] = [];
+    try { seen = JSON.parse(localStorage.getItem(SEEN_KEY) || '[]'); } catch {}
+    const paint = () => root.querySelectorAll<HTMLElement>('[data-ring]').forEach((r) => r.classList.toggle('is-seen', seen.includes(r.dataset.ring!)));
+    paint();
+
+    let h = 0, s = 0, anim: Animation | null = null, userPaused = false, token = 0;
+
+    const fills = () => [...bars.querySelectorAll<HTMLElement>('i')];
+    function buildBars() {
+      bars.innerHTML = hl[h].items.map(() => '<span><i></i></span>').join('');
+      label.textContent = hl[h].label;
+      if (!seen.includes(hl[h].id)) { seen.push(hl[h].id); try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch {} paint(); }
+    }
+
+    function show() {
+      const item = hl[h].items[s];
+      const my = ++token;
+      anim?.cancel(); anim = null;
+      fills().forEach((f, k) => { f.style.transform = `scaleX(${k < s ? 1 : 0})`; });
+      img.classList.remove('is-in');
+      img.alt = `${ui.alt} (${s + 1}/${hl[h].items.length})`;
+      img.src = item.src;
+      const start = () => {
+        if (my !== token || !dlg.open) return;
+        img.classList.add('is-in');
+        anim = fills()[s].animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: DURATION, easing: 'linear', fill: 'forwards' });
+        anim.onfinish = () => { if (my === token) next(); };
+        if (userPaused) anim.pause();
+      };
+      img.decode ? img.decode().then(start, start) : (img.complete ? start() : img.addEventListener('load', start, { once: true }));
+      // warm up the next picture
+      const n = hl[h].items[s + 1] ?? hl[h + 1]?.items[0];
+      if (n) { const pre = new Image(); pre.src = n.src; }
+    }
+
+    function next() {
+      if (s < hl[h].items.length - 1) { s++; show(); }
+      else if (h < hl.length - 1) { h++; s = 0; buildBars(); show(); }
+      else dlg.close();
+    }
+    function prev() {
+      if (s > 0) { s--; show(); }
+      else if (h > 0) { h--; s = hl[h].items.length - 1; buildBars(); show(); }
+      else show(); // restart the first story
+    }
+    function setPaused(p: boolean) {
+      if (!anim) return;
+      p ? anim.pause() : anim.play();
+    }
+    function togglePause() {
+      userPaused = !userPaused;
+      setPaused(userPaused);
+      pauseBtn.setAttribute('aria-pressed', String(userPaused));
+      pauseBtn.setAttribute('aria-label', userPaused ? ui.play : ui.pause);
+    }
+
+    root.querySelectorAll<HTMLElement>('[data-story-open]').forEach((b) => b.addEventListener('click', () => {
+      h = Number(b.dataset.storyOpen); s = 0; userPaused = false;
+      pauseBtn.setAttribute('aria-pressed', 'false'); pauseBtn.setAttribute('aria-label', ui.pause);
+      buildBars();
+      dlg.showModal();
+      show();
+    }));
+    dlg.addEventListener('close', () => { token++; anim?.cancel(); anim = null; img.removeAttribute('src'); });
+    root.querySelector('[data-sv-close]')!.addEventListener('click', () => dlg.close());
+    pauseBtn.addEventListener('click', togglePause);
+    // Clicking the dimmed backdrop (the dialog box itself) closes it.
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+    dlg.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') { e.preventDefault(); rtl ? prev() : next(); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); rtl ? next() : prev(); }
+    });
+
+    // Press handling on the stage: tap = navigate, hold = pause, swipe down = close.
+    let downAt = 0, y0 = 0, held = false, swallow = false;
+    stage.addEventListener('pointerdown', (e) => {
+      downAt = performance.now(); y0 = e.clientY; held = false; swallow = false;
+      window.setTimeout(() => { if (downAt && performance.now() - downAt >= HOLD) { held = true; setPaused(true); stage.classList.add('is-held'); } }, HOLD);
+    });
+    const release = (e: PointerEvent) => {
+      if (!downAt) return;
+      const dy = e.clientY - y0;
+      downAt = 0;
+      stage.classList.remove('is-held');
+      if (dy > 90) { swallow = true; dlg.close(); return; }
+      if (held) { held = false; swallow = true; if (!userPaused) setPaused(false); }
+    };
+    stage.addEventListener('pointerup', release);
+    stage.addEventListener('pointercancel', release);
+    // A hold must not also count as a tap on the zone underneath.
+    const zone = (fn: () => void) => (e: Event) => { if (swallow) { swallow = false; e.preventDefault(); return; } fn(); };
+    root.querySelector('[data-sv-prev]')!.addEventListener('click', zone(prev));
+    root.querySelector('[data-sv-next]')!.addEventListener('click', zone(next));
+    stage.addEventListener('contextmenu', (e) => e.preventDefault());
+    // Pause while the tab is hidden.
+    document.addEventListener('visibilitychange', () => { if (dlg.open) setPaused(document.hidden || userPaused); });
+  });
+</script>
+
+<style>
+  .hl { display: grid; gap: var(--s-3); justify-items: center; }
+  .hl__row { display: flex; gap: var(--s-5); justify-content: center; overflow-x: auto; scrollbar-width: none; padding: var(--s-1); max-width: 100%; }
+  .hl__item { display: grid; justify-items: center; gap: var(--s-2); width: 5.25rem; color: inherit; -webkit-tap-highlight-color: transparent; }
+  .hl__ring {
+    display: grid; place-items: center; width: 4.75rem; aspect-ratio: 1; border-radius: 50%; padding: 3px;
+    background: conic-gradient(from 210deg, var(--green), var(--brass), var(--green));
+    transition: transform var(--dur-press) var(--ease-out);
+  }
+  .hl__ring.is-seen { background: var(--line-strong); }
+  .hl__cover {
+    display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; overflow: hidden;
+    border: 3px solid var(--bg); background: var(--cream-3); color: var(--green); font-size: 1.75rem;
+  }
+  .hl__cover img { width: 100%; height: 100%; object-fit: cover; }
+  .hl__item:active .hl__ring { transform: scale(0.95); }
+  .hl__label { font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; }
+  .hl__note { font-size: var(--fs-xs); color: var(--ink-2); text-align: center; }
+  @media (hover: hover) and (pointer: fine) { .hl__item:hover .hl__ring { transform: scale(1.04); } }
+
+  /* ---- Viewer ---- */
+  .sv {
+    width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
+    background: transparent; color: #fff;
+    opacity: 1; transform: none;
+    transition: opacity var(--dur-ui) var(--ease-out), transform var(--dur-ui) var(--ease-out), overlay var(--dur-ui) allow-discrete, display var(--dur-ui) allow-discrete;
+  }
+  .sv:not([open]) { opacity: 0; transform: scale(0.96); }
+  @starting-style { .sv[open] { opacity: 0; transform: scale(0.96); } }
+  .sv::backdrop { background: rgb(8 8 7 / 0.92); }
+  .sv[open] { display: grid; place-items: center; }
+  .sv__card {
+    position: relative; display: grid; grid-template-rows: 1fr auto; overflow: hidden;
+    width: 100%; height: 100%; background: #0d0d0c;
+  }
+  @media (min-width: 40rem) {
+    .sv__card { width: auto; height: min(92dvh, 52rem); aspect-ratio: 9 / 17.5; border-radius: 14px; }
+  }
+  .sv__bars { position: absolute; z-index: 3; top: max(env(safe-area-inset-top), 0.6rem); inset-inline: 0.6rem; display: flex; gap: 4px; }
+  .sv__bars :global(span) { flex: 1; height: 2.5px; border-radius: 2px; background: rgb(255 255 255 / 0.35); overflow: hidden; }
+  .sv__bars :global(i) { display: block; height: 100%; background: #fff; transform: scaleX(0); transform-origin: left center; }
+  :global([dir='rtl']) .sv__bars :global(i) { transform-origin: right center; }
+  .sv__head {
+    position: absolute; z-index: 3; top: calc(max(env(safe-area-inset-top), 0.6rem) + 0.7rem); inset-inline: 0.6rem;
+    display: flex; align-items: center; gap: var(--s-1);
+  }
+  .sv__who { display: flex; align-items: center; gap: var(--s-2); margin-inline-end: auto; font-size: var(--fs-sm); font-weight: 700; text-shadow: 0 1px 4px rgb(0 0 0 / 0.6); }
+  .sv__dot { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; background: #163d33; color: #f4efe7; font-family: 'Anton', Impact, sans-serif; font-size: 0.95rem; }
+  .sv__icon { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; color: #fff; font-size: 1.35rem; filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.6)); }
+  .sv__icon svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .sv__icon .i-play { fill: currentColor; }
+  .sv__icon .i-play, .sv__icon[aria-pressed='true'] .i-pause { display: none; }
+  .sv__icon[aria-pressed='true'] .i-play { display: block; }
+  .sv__icon :global(.icon) { width: 1.35rem; height: 1.35rem; stroke-width: 2; }
+  .sv__stage { position: relative; min-height: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .sv__img { width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity 180ms var(--ease-out); pointer-events: none; }
+  .sv__img.is-in { opacity: 1; }
+  .sv__zone { position: absolute; inset-block: 0; z-index: 2; -webkit-tap-highlight-color: transparent; }
+  .sv__zone--prev { inset-inline-start: 0; width: 34%; }
+  .sv__zone--next { inset-inline-end: 0; width: 66%; }
+  .sv__zone:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+  .sv__stage.is-held ~ .sv__cta, .sv__card:has(.is-held) .sv__head, .sv__card:has(.is-held) .sv__bars { opacity: 0; }
+  .sv__head, .sv__bars, .sv__cta { transition: opacity 160ms var(--ease-out); }
+  .sv__cta {
+    display: flex; align-items: center; justify-content: center; gap: var(--s-2);
+    margin: var(--s-3) var(--s-4) calc(max(env(safe-area-inset-bottom), 0px) + var(--s-4));
+    padding: 0.95rem 1rem; border-radius: var(--pill); background: #f4efe7; color: #163d33;
+    font-size: var(--fs-sm); font-weight: 800; letter-spacing: 0.04em;
+  }
+  :global([dir='rtl']) .sv__cta :global(.icon) { transform: scaleX(-1); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sv:not([open]) { transform: none; }
+    @starting-style { .sv[open] { transform: none; } }
+    .hl__ring { transition: none; }
+  }
+</style>

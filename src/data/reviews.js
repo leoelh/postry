@@ -1,3 +1,11 @@
-// Customer reviews (WhatsApp screenshots, names and numbers blurred) shown on
-// the home page. Files live in /public/reviews; the section hides when empty.
-export const REVIEWS = [];
+// Customer proof shown as Instagram-style story highlights on the home page.
+// Screenshots live in /public/reviews (names, numbers and profile pictures
+// blurred). Each highlight is one circle; its items play as stories in order.
+// `label` is a key of T.reviews.labels; `cover` is an image or an icon name.
+const shot = (n) => ({ src: `/reviews/review-${n}.webp`, w: 720, h: 1480 });
+
+export const HIGHLIGHTS = [
+  { id: 'walls', label: 'walls', cover: { src: '/reviews/review-1.webp' }, items: [1, 4, 14].map(shot) },
+  { id: 'reviews', label: 'reviews', cover: { icon: 'chat' }, items: [10, 9, 16].map(shot) },
+  { id: 'delivery', label: 'delivery', cover: { icon: 'truck' }, items: [13, 17].map(shot) },
+];

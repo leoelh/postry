@@ -22,7 +22,8 @@
     "frame": "Gros plan du cadre à venir",
     "packaging": "Photo de l'emballage à venir",
     "roomAlt": "Affiche Postry encadrée, posée sur un lit",
-    "frameAlt": "Affiche Postry dans son cadre noir, tenue à la main"
+    "frameAlt": "Affiche Postry dans son cadre noir, tenue à la main",
+    "wallAlt": "Mur d’affiches Postry encadrées, au-dessus d’une plante"
   },
   "cat": {
     "Humour": "Humour",
@@ -81,7 +82,8 @@
       "title": "Iris",
       "text": "La photo de votre œil devient une œuvre unique. Seul, à deux ou en famille, dans un cadre A5.",
       "price": "Dès {price} · livraison offerte",
-      "link": "Découvrir Iris"
+      "link": "Découvrir Iris",
+      "photoAlt": "Cadre Iris Duo tenu à la main : deux iris côte à côte"
     },
     "customEyebrow": "Sur mesure",
     "customTitle": "Votre image, votre œuvre"
@@ -463,7 +465,8 @@
       "video": "Tutoriel : prendre la photo de l'œil",
       "videoPause": "Mettre le tutoriel en pause",
       "videoPlay": "Lire le tutoriel",
-      "videoCaption": "Astuce de la vidéo : éclairez l'œil de côté avec la lampe d'un 2e téléphone, puis zoomez."
+      "videoCaption": "Astuce de la vidéo : éclairez l'œil de côté avec la lampe d'un 2e téléphone, puis zoomez.",
+      "howto": "Les 3 étapes : lampe sur le côté, téléphone tout près de l’œil, photo nette de l’iris"
     },
     "style": {
       "title": "Le style de votre œuvre",
@@ -510,7 +513,12 @@
       "family": "Iris Famille",
       "bgBlack": "fond noir",
       "bgWhite": "fond blanc"
-    }
+    },
+    "shots": [
+      "Cadre Iris Duo, deux iris sur fond noir",
+      "Iris Duo « Together forever »"
+    ],
+    "shotsTitle": "Le rendu, en vrai"
   },
   "checkout": {
     "eyebrow": "Commande",
@@ -711,7 +719,21 @@
   },
   "reviews": {
     "eyebrow": "Avis clients",
-    "title": "Ils ont encadré leurs murs"
+    "title": "Ils ont encadré leurs murs",
+    "note": "Vrais messages de clients · noms masqués",
+    "labels": {
+      "walls": "Chez vous",
+      "reviews": "Vos avis",
+      "delivery": "Livraison"
+    },
+    "open": "Voir les stories « {label} »",
+    "alt": "Message d’un client Postry",
+    "close": "Fermer",
+    "prev": "Story précédente",
+    "next": "Story suivante",
+    "pause": "Mettre en pause",
+    "play": "Reprendre",
+    "cta": "Voir les affiches"
   },
   "styles": {
     "eyebrow": "Par style",

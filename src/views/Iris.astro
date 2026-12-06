@@ -37,6 +37,12 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
       </div>
       <PriceStrip lang={lang} items={strip} />
     </div>
+    <div class="container">
+      <ul class="shots" role="list" aria-label={I.shotsTitle}>
+        <li data-reveal><img src="/iris/frame-hand.webp" alt={I.shots[0]} width="1000" height="800" decoding="async" fetchpriority="high" /></li>
+        <li data-reveal style="--i:1"><img src="/iris/together.webp" alt={I.shots[1]} width="1000" height="667" loading="lazy" decoding="async" /></li>
+      </ul>
+    </div>
   </section>
 
   <section id="creer" class="builder tone-violet tone-alt" aria-label={I.start}>
@@ -111,7 +117,7 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
                 </div>
                 <div class="ex">
                   <figure class="ex__item ex__item--good">
-                    <div class="ex__img"><IrisArt square seed={12} id="ex-good" /></div>
+                    <div class="ex__img"><img src="/iris/iris-macro.webp" alt="" width="480" height="480" loading="lazy" decoding="async" /></div>
                     <figcaption><span class="ex__badge ex__badge--ok"><Icon name="check" /></span>{I.guide.good}</figcaption>
                   </figure>
                   <figure class="ex__item">
@@ -121,14 +127,15 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
                     <figcaption><span class="ex__badge"><Icon name="close" /></span>{I.guide.badWhy[0]}</figcaption>
                   </figure>
                   <figure class="ex__item">
-                    <div class="ex__img ex__img--blur"><IrisArt square seed={12} id="ex-blur" /></div>
+                    <div class="ex__img ex__img--blur"><img src="/iris/iris-macro.webp" alt="" width="480" height="480" loading="lazy" decoding="async" /></div>
                     <figcaption><span class="ex__badge"><Icon name="close" /></span>{I.guide.badWhy[1]}</figcaption>
                   </figure>
                   <figure class="ex__item">
-                    <div class="ex__img ex__img--flash"><IrisArt square seed={12} id="ex-flash" /><span class="ex__glare"></span></div>
+                    <div class="ex__img ex__img--flash"><img src="/iris/iris-macro.webp" alt="" width="480" height="480" loading="lazy" decoding="async" /><span class="ex__glare"></span></div>
                     <figcaption><span class="ex__badge"><Icon name="close" /></span>{I.guide.badWhy[2]}</figcaption>
                   </figure>
                 </div>
+                <figure class="howto"><img src="/iris/how-to.webp" alt={I.guide.howto} width="900" height="830" loading="lazy" decoding="async" /></figure>
                 <p class="guide__tip">{I.guide.tip}</p>
               </div>
             </details>
@@ -611,6 +618,11 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
   .ih__intro { display: grid; gap: var(--s-4); justify-items: start; }
   .ih :global(.ih__title) { font-size: var(--fs-xl); line-height: 1.05; }
   .ih__lead { max-width: 54ch; color: var(--ink); }
+  .shots { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); margin-block-start: var(--s-6); }
+  .shots li { border-radius: var(--radius); overflow: hidden; background: var(--night); aspect-ratio: 4 / 3; }
+  .shots img { width: 100%; height: 100%; object-fit: cover; }
+  .shots li:nth-child(2) img { object-fit: contain; }
+  @media (max-width: 39.99rem) { .shots { margin-block-start: var(--s-5); } .shots li { aspect-ratio: 1; } }
   @media (min-width: 64rem) { .ih__inner { grid-template-columns: 1fr minmax(0, 34rem); align-items: end; gap: var(--s-8); } }
 
   /* ---------- Builder layout ---------- */
@@ -761,6 +773,10 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
   .ex__img { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: var(--radius); background: #000; }
   .ex__img :global(svg) { width: 100%; height: 100%; display: block; }
   .ex__img--blur :global(svg) { filter: blur(3px); transform: scale(1.06); }
+  .ex__img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .ex__img--blur img { filter: blur(4px); transform: scale(1.08); }
+  .howto { margin: 0; border-radius: var(--radius); overflow: hidden; background: #000; }
+  .howto img { width: 100%; height: auto; display: block; }
   .ex__glare { position: absolute; left: 30%; top: 26%; width: 34%; height: 26%; border-radius: 50%; background: radial-gradient(closest-side, #fff, rgb(255 255 255 / 0.85) 45%, transparent); }
   .ex__item:not(.ex__item--good) .ex__img { opacity: 0.85; }
   .ex__item figcaption { display: flex; align-items: center; gap: var(--s-1); font-size: 0.6875rem; font-weight: 700; color: var(--ink-2); line-height: 1.3; }
