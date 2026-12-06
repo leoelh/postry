@@ -21,9 +21,9 @@ export const storeOpen = () => state.settings.store_open === undefined || yes(st
 export const findProduct = (id) => state.products.find((p) => p.id === id);
 export const catLabel = (c) => (T.cat && T.cat[c]) || c;
 
-// The starter posters have built-in artwork in /public/art; any other product
+// The starter posters ship with their images in /public/art; any other product
 // needs an image link in the sheet, and is left out until it has one.
-const BUILT_IN_ART = new Set(['majorelle', 'atlas', 'zellige', 'dunes', 'arches', 'essaouira', 'sun', 'riad']);
+const BUILT_IN_ART = new Set(['toi-contre-toi', 'tout-va-bien', 'liberte', 'canard-perplexe', 'beurk-les-gens']);
 
 /** Products from the sheet: active only, with an image, sorted. */
 function normalizeProducts(list) {
@@ -34,7 +34,7 @@ function normalizeProducts(list) {
       id: String(p.id),
       name: typeof p.name === 'object' ? p.name : { fr: p.name, en: p.name, ar: p.name },
       category: p.category || '',
-      image: p.image || `/art/${p.id}.svg`,
+      image: p.image || `/art/${p.id}.webp`,
       position: Number(p.position) || 999,
     }))
     .sort((a, b) => a.position - b.position);
@@ -60,7 +60,9 @@ const CACHE_MS = 5 * 60 * 1000;
 
 function apply(data) {
   if (data.settings && typeof data.settings === 'object') state.settings = { ...state.settings, ...data.settings };
-  if (Array.isArray(data.products) && data.products.length) state.products = normalizeProducts(data.products);
+  // A sheet list with nothing showable (e.g. old rows mid-update) keeps the built-in posters.
+  const live = normalizeProducts(data.products);
+  if (live.length) state.products = live;
   state.live = true;
   hydrate();
   document.dispatchEvent(new CustomEvent('store:update'));

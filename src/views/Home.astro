@@ -2,7 +2,6 @@
 import Base from '../layouts/Base.astro';
 import Frame from '../components/Frame.astro';
 import ProductCard from '../components/ProductCard.astro';
-import RoomScene from '../components/RoomScene.astro';
 import IrisArt from '../components/IrisArt.astro';
 import Icon from '../components/Icon.astro';
 import SplitText from '../components/SplitText.astro';
@@ -36,8 +35,17 @@ const [line1, line2] = T.hero.giant;
 const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/ /g, '')].length;
 ---
 <Base lang={lang}>
-  <!-- ============ HERO: two-line giant headline, posters fanned in front ============ -->
-  <section class="hero tone-teal">
+  <!-- ============ HERO: full-screen video loop behind the giant headline ============ -->
+  <section class="hero">
+    <div class="hero__media" aria-hidden="true">
+      <picture>
+        <source media="(max-aspect-ratio: 1/1)" srcset="/media/hero-tall.webp" width="1080" height="1920" />
+        <img src="/media/hero-wide.webp" alt="" width="1920" height="1080" fetchpriority="high" decoding="async" />
+      </picture>
+      <video class="hero__video" muted loop playsinline preload="none" data-hero-video
+        data-wide="/media/hero-wide.mp4" data-tall="/media/hero-tall.mp4"></video>
+    </div>
+    <div class="hero__shade" aria-hidden="true"></div>
     <div class="container hero__inner">
       <nav class="hero__kicker" aria-label={T.nav.menu}>
         {kicker.map((k, i) => (
@@ -51,17 +59,6 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
         <span class="visually-hidden">: {T.hero.hidden}</span>
       </h1>
 
-      <div class="hero__stage">
-        <div class="hero__parallax">
-          <div class="fan" data-tilt>
-            <div class="fan__item fan__item--start"><div class="fan__float"><Frame src="/art/atlas.svg" alt="" size="a4" eager /></div></div>
-            <div class="fan__item fan__item--end"><div class="fan__float"><Frame src="/art/zellige.svg" alt="" size="a4" eager /></div></div>
-            <div class="fan__item fan__item--center"><div class="fan__float"><Frame src="/art/sun.svg" alt="" size="a3" eager /></div></div>
-          </div>
-        </div>
-        <span class="ph-label">{T.ph.photo}</span>
-      </div>
-
       <div class="hero__left">
         <span class="hero__rule" aria-hidden="true"></span>
         <p class="caps">{T.hero.tagline.map((l, i) => <Fragment>{l}{i < T.hero.tagline.length - 1 && <br />}</Fragment>)}</p>
@@ -74,6 +71,10 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
         ))}
       </ul>
     </div>
+    <button type="button" class="hero__pause" data-hero-pause aria-pressed="false" aria-label={T.hero.pause} data-label-pause={T.hero.pause} data-label-play={T.hero.play} hidden>
+      <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg>
+      <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
+    </button>
   </section>
 
   <Marquee items={T.marquee} />
@@ -91,7 +92,7 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
       <ul class="products" role="list">
         {featured.map((prod, i) => (
           <li data-reveal style={`--i:${i}`}>
-            <ProductCard lang={lang} product={prod} link={`${href(lang, 'catalogue')}?p=${prod.id}`} ph />
+            <ProductCard lang={lang} product={prod} link={`${href(lang, 'catalogue')}?p=${prod.id}`} />
           </li>
         ))}
       </ul>
@@ -109,7 +110,7 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
         <a class="way lift-host" href={href(lang, 'catalogue')} data-reveal style="--i:0">
           <div class="way__visual">
             <span class="way__num num" aria-hidden="true">01</span>
-            <div class="way__tilt" data-tilt><Frame src="/art/dunes.svg" size="a4" /></div>
+            <div class="way__tilt" data-tilt><Frame src="/art/tout-va-bien.webp" size="a4" /></div>
           </div>
           <div class="way__body">
             <h3>{T.ways.catalog.title}</h3>
@@ -245,11 +246,12 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
           ))}
         </ul>
         <div class="quality__media">
-          <div class="ph" data-reveal><RoomScene label={T.ph.room} /></div>
-          <div class="ph ph--closeup" data-reveal style="--i:1" role="img" aria-label={T.ph.frame}>
-            <Frame src="/art/zellige.svg" size="a3" class="closeup__frame" />
-            <span class="ph-label">{T.ph.frame}</span>
-          </div>
+          <figure class="ph ph--photo" data-reveal>
+            <img src="/photos/room.webp" alt={T.ph.roomAlt} width="736" height="921" loading="lazy" decoding="async" />
+          </figure>
+          <figure class="ph ph--photo" data-reveal style="--i:1">
+            <img src="/photos/closeup.webp" alt={T.ph.frameAlt} width="736" height="981" loading="lazy" decoding="async" />
+          </figure>
           <div class="ph ph--pack" data-reveal style="--i:2" role="img" aria-label={T.ph.packaging}>
             <div class="pack" aria-hidden="true"><span class="pack__stamp">Postry</span></div>
             <span class="ph-label">{T.ph.packaging}</span>
@@ -280,17 +282,66 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
   </section>
 </Base>
 
+<script>
+  // Hero video: the tall cut on portrait screens, the wide one elsewhere. It
+  // starts after the page has loaded (the still image shows until then), plays
+  // for everyone (owner's choice), pauses off-screen, and the button stops it.
+  const video = document.querySelector<HTMLVideoElement>('[data-hero-video]');
+  const btn = document.querySelector<HTMLButtonElement>('[data-hero-pause]');
+  if (video && btn) {
+    const tall = matchMedia('(max-aspect-ratio: 1/1)');
+    let userPaused = false;
+    let visible = true;
+    const play = () => { if (!userPaused && visible) video.play().catch(() => {}); };
+    const pick = () => {
+      const src = tall.matches ? video.dataset.tall! : video.dataset.wide!;
+      if (video.getAttribute('src') !== src) { video.src = src; play(); }
+    };
+    video.addEventListener('playing', () => { video.classList.add('is-playing'); btn.hidden = false; });
+    btn.addEventListener('click', () => {
+      userPaused = !userPaused;
+      btn.setAttribute('aria-pressed', String(userPaused));
+      btn.setAttribute('aria-label', userPaused ? btn.dataset.labelPlay! : btn.dataset.labelPause!);
+      if (userPaused) video.pause(); else play();
+    });
+    new IntersectionObserver(([e]) => {
+      visible = e.isIntersecting;
+      if (visible) play(); else video.pause();
+    }).observe(video);
+    tall.addEventListener('change', pick);
+    const start = () => (window.requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 300)))(pick);
+    if (document.readyState === 'complete') start(); else addEventListener('load', start, { once: true });
+  }
+</script>
+
 <style>
   .head-stack { display: grid; gap: var(--s-5); justify-items: start; }
 
   /* =================== HERO =================== */
-  .hero { position: relative; overflow: hidden; padding-block: var(--s-4) var(--s-8); }
+  .hero {
+    position: relative; isolation: isolate; overflow: hidden;
+    display: grid; min-height: calc(100svh - var(--header-h));
+    background: #2b2621; color: var(--on-dark);
+    --fg: var(--on-dark); --bg: #2b2621;
+  }
+  .hero__media { position: absolute; inset: 0; z-index: -2; }
+  .hero__media img, .hero__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .hero__media img, .hero__video { filter: saturate(0.8); }
+  .hero__video { opacity: 0; transition: opacity 900ms ease; }
+  .hero__video.is-playing { opacity: 1; }
+  .hero__shade {
+    position: absolute; inset: 0; z-index: -1;
+    background:
+      radial-gradient(110% 75% at 50% 45%, rgb(18 15 12 / 0.5), rgb(18 15 12 / 0.72)),
+      linear-gradient(180deg, rgb(18 15 12 / 0.3), rgb(18 15 12 / 0) 30%, rgb(18 15 12 / 0) 60%, rgb(18 15 12 / 0.5));
+  }
   .hero__inner {
     display: grid;
     grid-template-columns: 1fr;
-    grid-template-areas: 'kicker' 'title' 'stage' 'left' 'features';
-    justify-items: center;
-    text-align: center;
+    grid-template-rows: auto 1fr auto auto;
+    grid-template-areas: 'kicker' 'title' 'left' 'features';
+    justify-items: center; text-align: center;
+    padding-block: var(--s-4) var(--s-7);
   }
   .hero__kicker {
     grid-area: kicker;
@@ -302,52 +353,21 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
   .hero__kicker a { transition: opacity var(--dur-hover) ease; }
   @media (hover: hover) and (pointer: fine) { .hero__kicker a:hover { opacity: 0.6; } }
 
-  .hero__title { grid-area: title; display: grid; font-size: var(--giant); line-height: 1.15; position: relative; z-index: 1; }
+  .hero__title {
+    grid-area: title; align-self: center; display: grid;
+    font-size: var(--giant); line-height: 1.15; color: var(--cream-3);
+    text-shadow: 0 2px 30px rgb(0 0 0 / 0.25);
+  }
   .hero__title :global(.hero__line) { display: block; white-space: nowrap; }
   :lang(ar) .hero__title { line-height: 1.3; }
 
-  /* Three posters fanned out in front of the second line. */
-  .hero__stage {
-    grid-area: stage; position: relative; z-index: 2;
-    width: min(46vw, 17rem);
-    margin-block-start: calc(var(--giant) * -0.06);
-  }
-  .hero__stage .ph-label {
-    inset-block-start: calc(-1 * var(--s-4)); inset-block-end: auto; inset-inline-start: auto; inset-inline-end: -18%;
-    white-space: nowrap; transform: rotate(5deg); z-index: 5;
-  }
-  @media (max-width: 63.99rem) {
-    .hero__stage .ph-label { inset-block-start: auto; inset-block-end: var(--s-3); inset-inline-end: var(--s-3); transform: none; }
-  }
-  .fan { position: relative; }
-  .fan__item--center { position: relative; z-index: 2; }
-  .fan__item--start, .fan__item--end { position: absolute; top: 14%; width: 74%; z-index: 1; }
-  .fan__item--start { inset-inline-start: -50%; transform: rotate(-9deg); }
-  .fan__item--end { inset-inline-end: -50%; transform: rotate(9deg); }
-  [dir='rtl'] .fan__item--start { transform: rotate(9deg); }
-  [dir='rtl'] .fan__item--end { transform: rotate(-9deg); }
-
-  /* Entrance: the posters rise from a stack and fan out, one after another. */
-  .fan__item { animation: fan-in 1200ms var(--ease-out) both; }
-  .fan__item--center { animation-name: fan-in-center; animation-delay: 200ms; }
-  .fan__item--start { animation-delay: 380ms; }
-  .fan__item--end { animation-delay: 480ms; }
-  @keyframes fan-in { from { transform: translate(0, 80px) rotate(0deg) scale(0.9); } }
-  @keyframes fan-in-center { from { transform: translateY(80px) scale(0.92); } }
-  .fan__float { animation: float 7s ease-in-out 1500ms infinite alternate; }
-  .fan__item--start .fan__float { animation-duration: 8s; animation-delay: 1700ms; }
-  .fan__item--end .fan__float { animation-duration: 6s; animation-delay: 1900ms; }
-  @keyframes float { from { transform: translateY(0); } to { transform: translateY(-10px); } }
-
-  /* Scroll parallax (CSS-only, where supported): posters rise, headline sinks. */
+  /* Scroll (CSS-only, where supported): the headline sinks and fades as you leave. */
   @supports (animation-timeline: scroll()) {
-    .hero__parallax { animation: hero-parallax linear both; animation-timeline: scroll(root); animation-range: 0 90vh; }
     .hero__title { animation: hero-sink linear both; animation-timeline: scroll(root); animation-range: 0 90vh; }
-    @keyframes hero-parallax { to { transform: translateY(-12%); } }
-    @keyframes hero-sink { to { transform: translateY(14%); opacity: 0.5; } }
+    @keyframes hero-sink { to { transform: translateY(14%); opacity: 0.4; } }
   }
 
-  .hero__left { grid-area: left; display: grid; gap: var(--s-5); justify-items: center; margin-block-start: var(--s-7); }
+  .hero__left { grid-area: left; display: grid; gap: var(--s-5); justify-items: center; margin-block-start: var(--s-6); }
   .hero__rule { width: 2.5rem; height: 2px; background: var(--fg); }
   .hero__features {
     grid-area: features;
@@ -363,22 +383,35 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
   .hero__features :global(.icon) { font-size: 1.75rem; flex: none; }
 
   @media (min-width: 64rem) {
-    .hero { padding-block: var(--s-2) var(--s-6); }
     .hero__inner {
-      grid-template-columns: 1fr minmax(0, 17rem) 1fr;
-      grid-template-areas: 'kicker kicker kicker' 'title title title' 'left stage features';
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: auto 1fr auto;
+      grid-template-areas: 'kicker kicker' 'title title' 'left features';
       align-items: end;
+      padding-block: var(--s-2) var(--s-7);
     }
-    .hero__stage { width: 100%; margin-block-start: calc(var(--giant) * -0.4); }
-    .hero__left { justify-self: start; justify-items: start; text-align: start; margin: 0 0 var(--s-6); }
+    .hero__left { justify-self: start; justify-items: start; text-align: start; margin: 0; }
     .hero__features {
-      justify-self: end; flex-direction: column; align-items: flex-start; gap: var(--s-5);
-      margin: 0 0 var(--s-6); padding-inline-start: var(--s-6); border-inline-start: 1.5px solid var(--fg);
+      justify-self: end; flex-direction: column; align-items: flex-start; gap: var(--s-4);
+      margin: 0; padding-inline-start: var(--s-6); border-inline-start: 1.5px solid var(--fg);
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .fan__item, .fan__float, .hero__parallax, .hero__title { animation: none !important; }
+    .hero__title { animation: none !important; }
   }
+
+  /* Pause / play: anything that moves on its own for over 5 s must be stoppable. */
+  .hero__pause {
+    position: absolute; inset-block-end: var(--s-4); inset-inline-end: var(--s-4); z-index: 2;
+    display: grid; place-items: center; width: 2.5rem; height: 2.5rem;
+    color: var(--cream-3); background: rgb(18 15 12 / 0.35); border: 1px solid rgb(255 255 255 / 0.35); border-radius: 50%;
+    backdrop-filter: blur(6px); transition: background var(--dur-hover) ease;
+  }
+  .hero__pause[hidden] { display: none; }
+  .hero__pause svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .hero__pause .i-play { fill: currentColor; stroke: none; }
+  .hero__pause[aria-pressed='false'] .i-play, .hero__pause[aria-pressed='true'] .i-pause { display: none; }
+  @media (hover: hover) and (pointer: fine) { .hero__pause:hover { background: rgb(18 15 12 / 0.6); } }
 
   /* =================== PRODUCTS =================== */
   .products { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s-6) var(--s-4); }
@@ -519,8 +552,8 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
   .quality__media { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-3); margin-block-start: var(--s-3); }
   .ph { position: relative; overflow: hidden; border-radius: var(--radius); aspect-ratio: 1; }
   .ph :global(.room) { aspect-ratio: auto; height: 100%; }
-  .ph--closeup { background: linear-gradient(160deg, #f3ece2, #e2d8c9); }
-  .ph--closeup :global(.closeup__frame) { position: absolute; width: 190%; top: 16%; inset-inline-start: 18%; }
+  .ph--photo { margin: 0; background: var(--cream-2); }
+  .ph--photo img { width: 100%; height: 100%; object-fit: cover; }
   .ph--pack { display: grid; place-items: center; background: var(--cream-2); }
   .pack {
     width: 56%; aspect-ratio: 1 / 1.25; position: relative;

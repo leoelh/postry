@@ -2,3 +2,6 @@ node_modules/
 dist/
 .astro/
 .DS_Store
+
+# Raw files from the owner (processed copies go to public/)
+incoming/

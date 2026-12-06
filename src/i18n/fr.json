@@ -19,9 +19,14 @@
     "photo": "Photo à venir",
     "room": "Photo d'ambiance à venir",
     "frame": "Gros plan du cadre à venir",
-    "packaging": "Photo de l'emballage à venir"
+    "packaging": "Photo de l'emballage à venir",
+    "roomAlt": "Affiche Postry encadrée, posée sur un lit",
+    "frameAlt": "Affiche Postry dans son cadre noir, tenue à la main"
   },
   "cat": {
+    "Humour": "Humour",
+    "Motivation": "Motivation",
+    "Ville": "Ville",
     "Morocco": "Maroc",
     "Nature": "Nature",
     "Abstract": "Abstrait"
@@ -48,7 +53,9 @@
       "Paiement à la livraison",
       "Livraison partout au Maroc",
       "Encadré à la main"
-    ]
+    ],
+    "pause": "Mettre la vidéo en pause",
+    "play": "Lire la vidéo"
   },
   "ways": {
     "eyebrow": "Trois façons de commander",

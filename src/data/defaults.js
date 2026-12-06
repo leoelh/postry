@@ -25,14 +25,11 @@ export const DEFAULT_SETTINGS = {
   iris_free_delivery: true,
 };
 
-// Placeholder artwork lives in /public/art until real product images arrive.
+// The starter posters; their images ship with the site in /public/art.
 export const DEFAULT_PRODUCTS = [
-  { id: 'majorelle', name: { en: 'Majorelle', fr: 'Majorelle', ar: 'ماجوريل' }, category: 'Morocco', image: '/art/majorelle.svg', position: 1 },
-  { id: 'atlas', name: { en: 'Atlas Dusk', fr: "Crépuscule de l'Atlas", ar: 'غروب الأطلس' }, category: 'Nature', image: '/art/atlas.svg', position: 2 },
-  { id: 'zellige', name: { en: 'Zellige', fr: 'Zellige', ar: 'زليج' }, category: 'Abstract', image: '/art/zellige.svg', position: 3 },
-  { id: 'dunes', name: { en: 'Erg Chebbi', fr: 'Erg Chebbi', ar: 'عرق الشبي' }, category: 'Nature', image: '/art/dunes.svg', position: 4 },
-  { id: 'arches', name: { en: 'Medina Arches', fr: 'Arches de la Médina', ar: 'أقواس المدينة' }, category: 'Morocco', image: '/art/arches.svg', position: 5 },
-  { id: 'essaouira', name: { en: 'Essaouira Blue', fr: 'Essaouira Bleue', ar: 'الصويرة الزرقاء' }, category: 'Morocco', image: '/art/essaouira.svg', position: 6 },
-  { id: 'sun', name: { en: 'Sahara Sun', fr: 'Soleil du Sahara', ar: 'شمس الصحراء' }, category: 'Abstract', image: '/art/sun.svg', position: 7 },
-  { id: 'riad', name: { en: 'Riad Fountain', fr: 'Fontaine du Riad', ar: 'نافورة الرياض' }, category: 'Abstract', image: '/art/riad.svg', position: 8 },
+  { id: 'toi-contre-toi', name: { en: "It's You vs You", fr: 'Toi contre toi', ar: 'أنت ضد نفسك' }, category: 'Motivation', image: '/art/toi-contre-toi.webp', position: 1 },
+  { id: 'tout-va-bien', name: { en: "I'm OK", fr: 'Tout va bien', ar: 'أنا بخير' }, category: 'Humour', image: '/art/tout-va-bien.webp', position: 2 },
+  { id: 'liberte', name: { en: 'Freedom', fr: 'Liberté', ar: 'الحرية' }, category: 'Ville', image: '/art/liberte.webp', position: 3 },
+  { id: 'canard-perplexe', name: { en: 'Puzzled Duck', fr: 'Le canard perplexe', ar: 'البطة الحائرة' }, category: 'Humour', image: '/art/canard-perplexe.webp', position: 4 },
+  { id: 'beurk-les-gens', name: { en: 'Ew, People', fr: 'Beurk, les gens', ar: 'أُف، الناس' }, category: 'Humour', image: '/art/beurk-les-gens.webp', position: 5 },
 ];

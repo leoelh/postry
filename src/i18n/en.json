@@ -19,9 +19,14 @@
     "photo": "Photo coming soon",
     "room": "Lifestyle photo coming soon",
     "frame": "Frame close-up coming soon",
-    "packaging": "Packaging photo coming soon"
+    "packaging": "Packaging photo coming soon",
+    "roomAlt": "A framed Postry poster resting on a bed",
+    "frameAlt": "A Postry poster in its black frame, held in a hand"
   },
   "cat": {
+    "Humour": "Funny",
+    "Motivation": "Motivation",
+    "Ville": "City",
     "Morocco": "Morocco",
     "Nature": "Nature",
     "Abstract": "Abstract"
@@ -48,7 +53,9 @@
       "Cash on delivery",
       "Delivery across Morocco",
       "Framed by hand"
-    ]
+    ],
+    "pause": "Pause the video",
+    "play": "Play the video"
   },
   "ways": {
     "eyebrow": "Three ways to order",

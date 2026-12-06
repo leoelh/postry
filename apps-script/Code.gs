@@ -426,7 +426,7 @@ function telegramChat_(token) {
 // so renaming or moving the file later changes nothing on the site.
 
 const PRODUCTS_FOLDER = 'Postry products';
-const CATEGORIES = ['Morocco', 'Nature', 'Abstract'];
+const CATEGORIES = ['Humour', 'Motivation', 'Ville'];
 
 function productsFolder_() {
   const props = PropertiesService.getScriptProperties();
