@@ -13,7 +13,8 @@
     "close": "Fermer",
     "language": "Langue",
     "skip": "Aller au contenu",
-    "home": "Accueil Postry"
+    "home": "Accueil Postry",
+    "theme": "Mode sombre"
   },
   "ph": {
     "photo": "Photo à venir",
@@ -52,11 +53,13 @@
     ],
     "features": [
       "Paiement à la livraison",
-      "Livraison partout au Maroc",
+      "Livrée en 2 à 5 jours",
       "Encadré à la main"
     ],
     "pause": "Mettre la vidéo en pause",
-    "play": "Lire la vidéo"
+    "play": "Lire la vidéo",
+    "offer": "Encadrées et livrées · dès {price}",
+    "cta": "Voir les affiches"
   },
   "ways": {
     "eyebrow": "Trois façons de commander",
@@ -79,7 +82,9 @@
       "text": "La photo de votre œil devient une œuvre unique. Seul, à deux ou en famille, dans un cadre A5.",
       "price": "Dès {price} · livraison offerte",
       "link": "Découvrir Iris"
-    }
+    },
+    "customEyebrow": "Sur mesure",
+    "customTitle": "Votre image, votre œuvre"
   },
   "ladder": {
     "eyebrow": "Tarifs",
@@ -97,13 +102,17 @@
     "free": "Offerte",
     "extra": "−{pct} % sur le total",
     "exampleLabel": "Exemple",
-    "exampleNote": "livraison offerte"
+    "exampleNote": "livraison offerte",
+    "best": "Le plus choisi"
   },
   "featured": {
     "eyebrow": "Catalogue",
     "title": "Les favoris de l'atelier",
     "link": "Tout le catalogue",
-    "from": "Dès {price}"
+    "from": "Dès {price}",
+    "add": "Ajouter",
+    "addAria": "Ajouter « {name} » au panier (A4)",
+    "added": "Ajoutée"
   },
   "iris": {
     "eyebrow": "Iris · Signature Postry",
@@ -169,7 +178,7 @@
       },
       {
         "q": "Livrez-vous dans tout le Maroc ?",
-        "a": "Oui, dans toutes les villes du Maroc. Nous confirmons chaque commande par téléphone ou WhatsApp avant l'envoi."
+        "a": "Oui, dans toutes les villes du Maroc, en 2 à 5 jours. Nous confirmons chaque commande par téléphone ou WhatsApp avant l'envoi."
       },
       {
         "q": "Combien coûte la livraison ?",
@@ -260,7 +269,8 @@
       "free": "livraison offerte",
       "off": "−{pct} %"
     },
-    "closed": "La boutique est fermée pour le moment. Revenez très vite."
+    "closed": "La boutique est fermée pour le moment. Revenez très vite.",
+    "search": "Rechercher une affiche"
   },
   "cart": {
     "title": "Votre panier",
@@ -698,5 +708,17 @@
         }
       ]
     }
+  },
+  "reviews": {
+    "eyebrow": "Avis clients",
+    "title": "Ils ont encadré leurs murs"
+  },
+  "styles": {
+    "eyebrow": "Par style",
+    "title": "Trouvez votre style"
+  },
+  "sticky": {
+    "cta": "Commander · dès {price}",
+    "wa": "Nous écrire sur WhatsApp"
   }
 }

@@ -30,6 +30,10 @@ const perkIcons = ['cash', 'truck', 'check'] as const;
         <PriceStrip lang={lang} />
       </header>
 
+      <label class="search">
+        <Icon name="search" />
+        <input type="search" data-search placeholder={C.search} aria-label={C.search} enterkeyhint="search" autocomplete="off" />
+      </label>
       <div class="cat__bar">
         <div class="chips" role="group" aria-label={C.filter} data-chips>
           <button type="button" class="chip" data-cat="" aria-pressed="true">{C.all}</button>
@@ -40,7 +44,7 @@ const perkIcons = ['cash', 'truck', 'check'] as const;
 
       <ul class="grid" role="list" data-grid>
         {products.map((prod, i) => (
-          <li class="grid__item" data-cat={prod.category} data-id={prod.id} style={`--i:${i % 4}; view-transition-name: p-${prod.id}`} data-reveal>
+          <li class="grid__item" data-cat={prod.category} data-id={prod.id} data-names={[prod.name.fr, prod.name.en, prod.name.ar].join(' ').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()} style={`--i:${i % 4}; view-transition-name: p-${prod.id}`} data-reveal>
             <ProductCard lang={lang} product={prod} link={`${base}?p=${prod.id}`} level={2} eager={i < 4} />
           </li>
         ))}
@@ -144,11 +148,17 @@ const perkIcons = ['cash', 'truck', 'check'] as const;
   };
 
   // ---------- Filter ----------
+  // Search by name, in any of the 3 languages, accents ignored.
+  const norm = (s: string) => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  const searchEl = document.querySelector<HTMLInputElement>('[data-search]')!;
+  let query = '';
+  searchEl.addEventListener('input', () => { query = norm(searchEl.value); applyFilter(current); });
+
   function applyFilter(cat: string) {
     current = cat;
     let shown = 0;
     grid.querySelectorAll<HTMLElement>('.grid__item').forEach((li) => {
-      const on = !cat || li.dataset.cat === cat;
+      const on = (!cat || li.dataset.cat === cat) && (!query || (li.dataset.names ?? '').includes(query));
       li.hidden = !on;
       if (on) shown++;
     });
@@ -173,6 +183,7 @@ const perkIcons = ['cash', 'truck', 'check'] as const;
     const name = prod.name?.[lang] ?? prod.name?.fr ?? prod.id;
     li.dataset.cat = prod.category;
     li.dataset.id = prod.id;
+    li.dataset.names = norm([prod.name?.fr, prod.name?.en, prod.name?.ar, prod.id].filter(Boolean).join(' '));
     li.style.setProperty('view-transition-name', `p-${CSS.escape(prod.id)}`);
     const a = li.querySelector<HTMLAnchorElement>('.product')!;
     a.href = `${links.catalog}?p=${encodeURIComponent(prod.id)}`;
@@ -324,6 +335,15 @@ const perkIcons = ['cash', 'truck', 'check'] as const;
   }
 
   /* Filter bar */
+  .search {
+    display: flex; align-items: center; gap: var(--s-3); margin-block-end: var(--s-4);
+    padding-inline: var(--s-4); min-height: 3.1rem; max-width: 34rem;
+    background: var(--cream-3); border: 1px solid var(--line-strong); border-radius: var(--pill);
+    color: var(--ink-2); font-size: 1.15rem;
+  }
+  .search:focus-within { border-color: var(--green); box-shadow: 0 0 0 1px var(--green); }
+  .search input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: 1rem; color: var(--ink-deep); outline: none; }
+  .search input::placeholder { color: var(--ink-2); }
   .cat__bar {
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-4);
     margin-block-end: var(--s-6);

@@ -50,7 +50,7 @@ const pageData = JSON.stringify({
     <meta property="og:url" content={canonical} />
     <meta name="theme-color" content="#f4ede4" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <script is:inline>document.documentElement.classList.add('js');</script>
+    <script is:inline>document.documentElement.classList.add('js');try{if(localStorage.getItem('postry-theme')==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script>
     <Pixels />
   </head>
   <body style={headerBg ? `--header-bg:${headerBg}` : undefined}>

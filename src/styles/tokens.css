@@ -110,3 +110,25 @@
 .tone-alt  { --bg: var(--cream-2); }
 .solid-orange, .solid-teal { --bg: var(--green-2); --fg: var(--on-dark); --fg-2: var(--on-dark-2); --accent: var(--cream-3); --accent-ink: var(--brass); --line: var(--line-dark); }
 [class*='tone-'], [class*='solid-'] { background-color: var(--bg); color: var(--fg-2); }
+
+/* Dark mode (header switch, saved per visitor). Surfaces go warm charcoal,
+   text goes cream, and the green turns to a light sage so it still reads as
+   the accent; buttons invert to sage with dark text. */
+:root { --field: #fff; }
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --cream: #141311;
+  --cream-2: #1b1917;
+  --cream-3: #23201d;
+  --green: #9cc5b2;
+  --brass: #c2a576;
+  --ink-deep: #f2ece2;
+  --ink: #ddd5c9;
+  --ink-2: #a69d8f;
+  --line: rgb(255 255 255 / 0.1);
+  --line-strong: rgb(255 255 255 / 0.22);
+  --focus: #9cc5b2;
+  --field: #1b1917;
+  --shadow-frame: 0 18px 40px -16px rgb(0 0 0 / 0.7);
+}
+:root[data-theme='dark'] .solid-orange, :root[data-theme='dark'] .solid-teal { --accent: var(--on-dark); }

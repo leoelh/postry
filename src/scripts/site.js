@@ -103,3 +103,17 @@ captureSource();
 
 // ---- Live prices and products from the Google Sheet (when connected) ----
 loadLive();
+
+// ---- Dark mode switch (the choice is saved; the page starts light) ----
+const themeBtn = document.querySelector('[data-theme-toggle]');
+if (themeBtn) {
+  const root = document.documentElement;
+  const sync = () => themeBtn.setAttribute('aria-pressed', String(root.dataset.theme === 'dark'));
+  sync();
+  themeBtn.addEventListener('click', () => {
+    const dark = root.dataset.theme !== 'dark';
+    if (dark) root.dataset.theme = 'dark'; else delete root.dataset.theme;
+    try { localStorage.setItem('postry-theme', dark ? 'dark' : 'light'); } catch {}
+    sync();
+  });
+}

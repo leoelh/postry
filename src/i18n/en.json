@@ -13,7 +13,8 @@
     "close": "Close",
     "language": "Language",
     "skip": "Skip to content",
-    "home": "Postry home"
+    "home": "Postry home",
+    "theme": "Dark mode"
   },
   "ph": {
     "photo": "Photo coming soon",
@@ -52,11 +53,13 @@
     ],
     "features": [
       "Cash on delivery",
-      "Delivery across Morocco",
+      "Delivered in 2–5 days",
       "Framed by hand"
     ],
     "pause": "Pause the video",
-    "play": "Play the video"
+    "play": "Play the video",
+    "offer": "Framed and delivered · from {price}",
+    "cta": "See the posters"
   },
   "ways": {
     "eyebrow": "Three ways to order",
@@ -79,7 +82,9 @@
       "text": "A photo of your eye becomes a one-of-a-kind artwork. Solo, as a couple or as a family, in an A5 frame.",
       "price": "From {price} · free delivery",
       "link": "Discover Iris"
-    }
+    },
+    "customEyebrow": "Made for you",
+    "customTitle": "Your image, your artwork"
   },
   "ladder": {
     "eyebrow": "Pricing",
@@ -97,13 +102,17 @@
     "free": "Free",
     "extra": "−{pct}% off the total",
     "exampleLabel": "Example",
-    "exampleNote": "free delivery"
+    "exampleNote": "free delivery",
+    "best": "Most chosen"
   },
   "featured": {
     "eyebrow": "Catalog",
     "title": "Studio favourites",
     "link": "The full catalog",
-    "from": "From {price}"
+    "from": "From {price}",
+    "add": "Add",
+    "addAria": "Add “{name}” to cart (A4)",
+    "added": "Added"
   },
   "iris": {
     "eyebrow": "Iris · A Postry signature",
@@ -169,7 +178,7 @@
       },
       {
         "q": "Do you deliver all over Morocco?",
-        "a": "Yes, to every city in Morocco. We confirm each order by phone or WhatsApp before it ships."
+        "a": "Yes, to every city in Morocco, in 2 to 5 days. We confirm each order by phone or WhatsApp before shipping."
       },
       {
         "q": "How much is delivery?",
@@ -260,7 +269,8 @@
       "free": "free delivery",
       "off": "−{pct}%"
     },
-    "closed": "The shop is closed for now. Back very soon."
+    "closed": "The shop is closed for now. Back very soon.",
+    "search": "Search posters"
   },
   "cart": {
     "title": "Your cart",
@@ -698,5 +708,17 @@
         }
       ]
     }
+  },
+  "reviews": {
+    "eyebrow": "Reviews",
+    "title": "Walls our customers framed"
+  },
+  "styles": {
+    "eyebrow": "By style",
+    "title": "Find your style"
+  },
+  "sticky": {
+    "cta": "Order · from {price}",
+    "wa": "Message us on WhatsApp"
   }
 }
