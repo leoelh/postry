@@ -1,0 +1,168 @@
+// Runs apps-script/Code.gs in a sandbox with small fakes of the Google services,
+// so the server's pricing, validation, dedupe and uploads are checked offline.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { priceCart } from '../src/lib/pricing.js';
+import { DEFAULT_SETTINGS } from '../src/data/defaults.js';
+import { makeEnv } from './support/gas-sandbox.mjs';
+
+const customer = { name: 'Salma Bennani', phone: '+212 6 12 34 56 78', city: 'Rabat', address: 'Agdal, rue 12', note: '=HYPERLINK("x")' };
+const items = [
+  { type: 'catalog', id: 'majorelle', name: 'Majorelle', size: 'a3', qty: 1, unit: 1 },
+  { type: 'design', size: 'a4', qty: 2, fit: 'cover', orient: 'landscape', fileName: 'Vacances.jpg', width: 4000, height: 3000, unit: 1 },
+  { type: 'iris', qty: 1, eyes: 2, format: 'duo', bg: 'black', layout: 'merge', names: 'Sara & Youssef', date: '2026',
+    eyesDetail: [{ label: 'Vous', width: 3000, height: 4000, crop: { x: 0.5, y: 0.5, z: 1.6 } }, { label: 'Partenaire', width: 3000, height: 4000, crop: { x: 0.4, y: 0.5, z: 2 } }] },
+];
+
+test('server pricing is identical to the site pricing (random carts)', () => {
+  const { ctx } = makeEnv();
+  let seed = 7;
+  const rnd = (n) => { seed = (seed * 1103515245 + 12345) % 2 ** 31; return seed % n; };
+  const settingsSets = [DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, iris_free_delivery: 'FALSE', discount_from: '0', free_delivery_from: '4', a3_price_2: '155' }];
+  for (const s of settingsSets) {
+    for (let k = 0; k < 400; k++) {
+      const cart = Array.from({ length: rnd(6) }, () => {
+        const t = ['catalog', 'design', 'iris'][rnd(3)];
+        return t === 'iris' ? { type: t, eyes: 1 + rnd(6), qty: 1 + rnd(3) } : { type: t, size: rnd(2) ? 'a3' : 'a4', qty: 1 + rnd(4) };
+      });
+      const a = priceCart(cart, s);
+      const b = ctx.priceCart(cart, Object.fromEntries(Object.entries(s).map(([key, v]) => [key, String(v)])));
+      assert.deepEqual(
+        [b.total, b.discount, b.delivery, b.subtotal, b.lines.map((l) => l.unit)],
+        [a.total, a.discount, a.delivery, a.subtotal, a.lines.map((l) => l.unit)],
+        JSON.stringify(cart),
+      );
+    }
+  }
+});
+
+test('catalog: active products, sorted, Drive links turned into image URLs', () => {
+  const { get, shared } = makeEnv();
+  const c = get('catalog');
+  assert.equal(c.ok, true);
+  assert.deepEqual(c.products.map((p) => p.id), ['atlas', 'majorelle']);
+  assert.equal(c.products[1].image, 'https://lh3.googleusercontent.com/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345=w1600');
+  assert.deepEqual(shared, ['1AbCdEfGhIjKlMnOpQrStUvWxYz012345']);
+  assert.equal(c.settings.a4_price_1, '139');
+  assert.equal(c.products[0].name.ar, 'غروب الأطلس');
+});
+
+test('order: row written with server total, text phone, safe notes, Drive folder', () => {
+  const env = makeEnv();
+  const res = env.post({ action: 'order', token: 'tok1', lang: 'ar', customer, items, files: 3, clientTotal: 999, source: { label: 'facebook / cpc / promo', utm_content: 'video1', landing: '/ar/iris' } });
+  assert.equal(res.ok, true);
+  assert.match(res.id, /^PST-261206-[A-Z2-9]{4}$/);
+  assert.equal(res.total, 149 + 198 + 269);
+  assert.ok(res.uploadKey.length >= 20);
+  const row = env.sheets.Orders.rows[1];
+  assert.equal(row[0], res.id);
+  assert.equal(row[3], '0612345678');
+  assert.equal(env.sheets.Orders.formats['2,4'], '@');
+  assert.equal(row[7], 4); // 3 posters + 1 iris
+  assert.equal(row[8], 616);
+  assert.equal(row[9], 'New');
+  assert.match(row[6], /1 × Majorelle · A3 = 149 MAD/);
+  assert.match(row[6], /2 × Custom design · A4 · landscape = 198 MAD/);
+  assert.match(row[6], /Iris Duo · 2 eyes · black background · merged · "Sara & Youssef · 2026" = 269 MAD/);
+  assert.match(row[6], /Delivery: free/);
+  assert.ok(row[10].startsWith("'="), 'formula-looking note is neutralised');
+  assert.match(row[10], /Language: Arabic/);
+  assert.match(row[10], /site showed 999 MAD/);
+  assert.match(row[11], /^https:\/\/drive\.google\.com\/drive\/folders\//);
+  assert.equal(row[12], 'facebook / cpc / promo | content: video1 | landing: /ar/iris');
+  const folder = env.folders.find((f) => f.name.startsWith(res.id));
+  assert.equal(folder.name, `${res.id} - Salma Bennani`);
+  assert.equal(folder.files[0].name, '00-order-details.json');
+  assert.equal(JSON.parse(folder.files[0].data).items[2].eyesDetail[1].crop.z, 2);
+});
+
+test('order: same token twice -> one row, same answer', () => {
+  const env = makeEnv();
+  const a = env.post({ action: 'order', token: 'same', lang: 'fr', customer, items });
+  const b = env.post({ action: 'order', token: 'same', lang: 'fr', customer, items });
+  assert.deepEqual(a, b);
+  assert.equal(env.sheets.Orders.rows.length, 2);
+});
+
+test('order: catalog-only has no folder and no upload key; delivery charged', () => {
+  const env = makeEnv();
+  const res = env.post({ action: 'order', token: 't', lang: 'fr', customer, items: [{ type: 'catalog', id: 'atlas', size: 'a4', qty: 1 }] });
+  assert.equal(res.total, 139 + 35);
+  assert.equal(res.uploadKey, undefined);
+  assert.equal(env.sheets.Orders.rows[1][11], '');
+  assert.match(env.sheets.Orders.rows[1][6], /Delivery: 35 MAD/);
+});
+
+test('order: refusals', () => {
+  const env = makeEnv();
+  const bad = (body) => env.post({ action: 'order', lang: 'fr', customer, items, ...body }).error;
+  assert.equal(bad({ customer: { ...customer, phone: '0812345678' } }), 'invalid');
+  assert.equal(bad({ customer: { ...customer, address: '' } }), 'invalid');
+  assert.equal(bad({ items: [] }), 'empty');
+  assert.equal(bad({ items: [{ type: 'catalog', id: 'nope', size: 'a4' }] }), 'invalid');
+  assert.equal(bad({ items: [{ type: 'mystery' }] }), 'invalid');
+  assert.equal(bad({ items: Array.from({ length: 7 }, () => ({ type: 'design', size: 'a4' })) }), 'too-many-designs');
+  assert.equal(env.post({ action: 'nope' }).error, 'unknown-action');
+  assert.equal(JSON.parse(env.ctx.doPost({ postData: { contents: '{oops' } }).body).error, 'bad-json');
+  assert.equal(env.sheets.Orders.rows.length, 1, 'nothing written');
+
+  const closed = makeEnv({ ...DEFAULT_SETTINGS, store_open: 'FALSE' });
+  assert.equal(closed.post({ action: 'order', lang: 'fr', customer, items }).error, 'closed');
+});
+
+test('order: quantities and eyes are clamped, prices come from the sheet', () => {
+  const env = makeEnv();
+  const res = env.post({ action: 'order', token: 'c', lang: 'fr', customer, items: [
+    { type: 'catalog', id: 'atlas', size: 'a4', qty: 500, unit: 1 },
+    { type: 'iris', eyes: 40, qty: 1, format: 'family' },
+  ] });
+  // 20 A4 at 99 = 1980, 10% off = 198; iris capped at 6 eyes = 369 + 2*50 = 469
+  assert.equal(res.total, 1980 - 198 + 469);
+});
+
+test('upload: needs the right key, saves once, rejects junk', () => {
+  const env = makeEnv();
+  const res = env.post({ action: 'order', token: 'u', lang: 'fr', customer, items });
+  const data = Buffer.from('fake jpeg bytes').toString('base64');
+  const up = (b) => env.post({ action: 'upload', id: res.id, key: res.uploadKey, name: '02-design-A4-Vacances.jpg', data, mime: 'image/jpeg', ...b });
+  assert.equal(up({ key: 'wrong' }).error, 'bad-key');
+  assert.equal(up({ id: 'PST-261206-ZZZZ' }).error, 'bad-key');
+  assert.equal(up({}).ok, true);
+  assert.equal(up({}).duplicate, true, 'a retry does not save the file twice');
+  assert.equal(up({ name: '../../evil name?.jpg' }).ok, true);
+  assert.equal(up({ data: '' }).error, 'empty');
+  const folder = env.folders.find((f) => f.name.startsWith(res.id));
+  assert.deepEqual(folder.files.map((f) => f.name), ['00-order-details.json', '02-design-A4-Vacances.jpg', 'evil-name-.jpg']);
+  assert.equal(Buffer.from(folder.files[1].data).toString(), 'fake jpeg bytes');
+
+  // the cache can be lost (it only lives 6 h): the folder is found again by search
+  env.cacheMap.clear();
+  assert.equal(up({ name: '03-iris-1-Vous.jpg' }).ok, true);
+});
+
+test('alerts: email to the owner and Telegram, once per order', () => {
+  const env = makeEnv(DEFAULT_SETTINGS, { props: { TELEGRAM_TOKEN: '123:abc' } });
+  const res = env.post({ action: 'order', token: 'n1', lang: 'ar', customer, items });
+  env.post({ action: 'order', token: 'n1', lang: 'ar', customer, items }); // retry: no second alert
+  assert.equal(env.sent.mail.length, 1);
+  const m = env.sent.mail[0];
+  assert.equal(m.to, 'owner@example.com');
+  assert.equal(m.subject, `New order ${res.id} · 616 MAD · Salma Bennani`);
+  assert.match(m.htmlBody, /https:\/\/wa\.me\/212612345678/);
+  assert.match(m.htmlBody, /Photos \(Drive\)/);
+  assert.match(m.body, /Language: Arabic/);
+  const tg = env.sent.telegram.filter((x) => x.method === 'sendMessage');
+  assert.equal(tg.length, 1);
+  assert.equal(tg[0].body.chat_id, '4242'); // found from the bot's last message, then saved
+  assert.equal(env.props.get('TELEGRAM_CHAT_ID'), '4242');
+  assert.match(tg[0].body.text, new RegExp(`<b>${res.id}</b> · <b>616 MAD</b>`));
+  assert.ok(!/<script|&(?!amp;|lt;|gt;|quot;)/.test(tg[0].body.text.replace(/<\/?(b|a)( href="[^"]*")?>/g, '')), 'text is HTML-escaped');
+});
+
+test('alerts: no Telegram without a token; a failing email never loses the order', () => {
+  const env = makeEnv(DEFAULT_SETTINGS, { mailFails: true });
+  const res = env.post({ action: 'order', token: 'n2', lang: 'fr', customer, items });
+  assert.equal(res.ok, true);
+  assert.equal(env.sheets.Orders.rows.length, 2);
+  assert.equal(env.sent.telegram.length, 0);
+});

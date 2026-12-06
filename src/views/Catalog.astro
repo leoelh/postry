@@ -1,0 +1,471 @@
+---
+import Base from '../layouts/Base.astro';
+import Frame from '../components/Frame.astro';
+import ProductCard from '../components/ProductCard.astro';
+import Icon from '../components/Icon.astro';
+import SplitText from '../components/SplitText.astro';
+import PriceStrip from '../components/PriceStrip.astro';
+import { t, href, fill, plural, priceTag } from '../i18n/index.js';
+import { DEFAULT_SETTINGS as S, DEFAULT_PRODUCTS } from '../data/defaults.js';
+
+interface Props { lang: string }
+const { lang } = Astro.props;
+const T = t(lang);
+const C = T.catalog;
+const p = (key: keyof typeof S) => priceTag(key, S[key] as number, lang);
+const products = [...DEFAULT_PRODUCTS].sort((a, b) => a.position - b.position);
+const cats = [...new Set(products.map((x) => x.category))];
+const base = href(lang, 'catalogue');
+const perkIcons = ['cash', 'truck', 'check'] as const;
+---
+<Base lang={lang} slug="catalogue" title={C.title} description={C.lead}>
+  <section class="cat tone-plum">
+    <div class="container">
+      <header class="cat__head">
+        <div class="cat__intro">
+          <p class="eyebrow" data-reveal>{C.eyebrow}</p>
+          <SplitText as="h1" text={C.title} lang={lang} class="cat__title" />
+          <p class="cat__lead" data-reveal style="--i:1">{C.lead}</p>
+        </div>
+        <PriceStrip lang={lang} />
+      </header>
+
+      <div class="cat__bar">
+        <div class="chips" role="group" aria-label={C.filter} data-chips>
+          <button type="button" class="chip" data-cat="" aria-pressed="true">{C.all}</button>
+          {cats.map((c) => <button type="button" class="chip" data-cat={c} aria-pressed="false">{T.cat[c as keyof typeof T.cat] ?? c}</button>)}
+        </div>
+        <p class="cat__count" data-count aria-live="polite">{plural(C.count, products.length, lang)}</p>
+      </div>
+
+      <ul class="grid" role="list" data-grid>
+        {products.map((prod, i) => (
+          <li class="grid__item" data-cat={prod.category} data-id={prod.id} style={`--i:${i % 4}; view-transition-name: p-${prod.id}`} data-reveal>
+            <ProductCard lang={lang} product={prod} link={`${base}?p=${prod.id}`} level={2} eager={i < 4} />
+          </li>
+        ))}
+      </ul>
+      <p class="cat__empty" data-empty hidden>{C.empty}</p>
+
+      <!-- Clone source for cards when live products arrive from the sheet. -->
+      <template id="card-tpl"><li class="grid__item"><ProductCard lang={lang} level={2} /></li></template>
+    </div>
+  </section>
+
+  <!-- Your own image / Iris: the other two ways to buy, kept short. -->
+  <section class="more tone-plum tone-alt">
+    <div class="container more__inner" data-reveal>
+      <div>
+        <h2 class="more__title">{C.more.title}</h2>
+        <p>{C.more.text}</p>
+      </div>
+      <div class="more__links">
+        <a class="btn btn--outline" href={href(lang, 'votre-design')}>{C.more.link} <Icon name="arrow" /></a>
+        <a class="link-arrow" href={href(lang, 'iris')}>{C.more.iris} <Icon name="arrow" class="arrow" /></a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ QUICK VIEW ============ -->
+  <dialog class="qv" data-qv aria-labelledby="qv-name">
+    <div class="qv__panel">
+      <button class="qv__x" type="button" data-qv-close aria-label={T.nav.close}><Icon name="close" /></button>
+      <div class="qv__visual">
+        <div class="qv__frame" data-qv-frame data-size="a4">
+          <Frame size="a4"><img data-qv-img src="/art/majorelle.svg" alt="" width="300" height="424" decoding="async" /></Frame>
+        </div>
+      </div>
+      <div class="qv__body">
+        <p class="eyebrow" data-qv-cat></p>
+        <h2 id="qv-name" class="qv__name" data-qv-name></h2>
+
+        <fieldset class="sizes">
+          <legend class="qv__label">{C.size}</legend>
+          {(['a4', 'a3'] as const).map((sz, i) => (
+            <label class="size">
+              <input type="radio" name="qv-size" value={sz} checked={i === 0} />
+              <span class="size__name">{sz.toUpperCase()}</span>
+              <span class="size__dim">{C.dims[sz]}</span>
+              <span class="size__price num" data-size-price={sz}></span>
+            </label>
+          ))}
+        </fieldset>
+
+        <div class="qv__tiers">
+          <p class="qv__label">{C.tiers}</p>
+          <ol role="list" data-qv-tiers>
+            {C.tierLabels.map((label, i) => (
+              <li data-tier={i}><span>{label}</span><span class="num" data-tier-price></span></li>
+            ))}
+          </ol>
+        </div>
+
+        <div class="qv__buy">
+          <div class="stepper" role="group" aria-label={C.qty}>
+            <button type="button" data-qv-dec aria-label={T.cart.decrease}><Icon name="minus" /></button>
+            <output class="num" data-qv-qty>1</output>
+            <button type="button" data-qv-inc aria-label={T.cart.increase}><Icon name="plus" /></button>
+          </div>
+          <button type="button" class="btn btn--solid qv__add" data-qv-add>
+            <span>{C.add}</span><span class="qv__sep" aria-hidden="true"></span><span class="num" data-qv-total></span>
+          </button>
+        </div>
+        <p class="qv__closed" data-qv-closed hidden>{C.closed}</p>
+
+        <ul class="qv__perks" role="list">
+          {C.perks.map((perk, i) => <li><Icon name={perkIcons[i]} /><span data-perk={i}>{fill(perk, { free: String(S.free_delivery_from) })}</span></li>)}
+        </ul>
+      </div>
+    </div>
+  </dialog>
+</Base>
+
+<script>
+  import * as cart from '../lib/cart.js';
+  import { unitPrice } from '../lib/pricing.js';
+  import { state, T, lang, links, catLabel, findProduct, storeOpen } from '../lib/store.js';
+  import { money, fill, plural } from '../lib/format.js';
+  import { initTilt } from '../lib/tilt.js';
+  import { track } from '../lib/track.js';
+
+  const C = T.catalog;
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const grid = document.querySelector<HTMLElement>('[data-grid]')!;
+  const chipsBox = document.querySelector<HTMLElement>('[data-chips]')!;
+  const countEl = document.querySelector<HTMLElement>('[data-count]')!;
+  const emptyEl = document.querySelector<HTMLElement>('[data-empty]')!;
+  const params = new URLSearchParams(location.search);
+  let current = params.get('cat') ?? '';
+
+  const setParam = (k: string, v: string | null) => {
+    const u = new URL(location.href);
+    v ? u.searchParams.set(k, v) : u.searchParams.delete(k);
+    history.replaceState(history.state, '', u);
+  };
+
+  // ---------- Filter ----------
+  function applyFilter(cat: string) {
+    current = cat;
+    let shown = 0;
+    grid.querySelectorAll<HTMLElement>('.grid__item').forEach((li) => {
+      const on = !cat || li.dataset.cat === cat;
+      li.hidden = !on;
+      if (on) shown++;
+    });
+    chipsBox.querySelectorAll<HTMLElement>('.chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cat === cat)));
+    countEl.textContent = plural(C.count, shown, lang);
+    emptyEl.hidden = shown > 0;
+  }
+  chipsBox.addEventListener('click', (e) => {
+    const chip = (e.target as Element).closest<HTMLElement>('.chip');
+    if (!chip || chip.dataset.cat === current) return;
+    const cat = chip.dataset.cat ?? '';
+    setParam('cat', cat || null);
+    // Cards glide to their new places (View Transitions), where supported.
+    const run = () => applyFilter(cat);
+    if ((document as any).startViewTransition && !reduceMotion) (document as any).startViewTransition(run);
+    else run();
+  });
+
+  // ---------- Live products from the sheet ----------
+  const tpl = document.querySelector<HTMLTemplateElement>('#card-tpl')!;
+  function fillCard(li: HTMLElement, prod: any) {
+    const name = prod.name?.[lang] ?? prod.name?.fr ?? prod.id;
+    li.dataset.cat = prod.category;
+    li.dataset.id = prod.id;
+    li.style.setProperty('view-transition-name', `p-${CSS.escape(prod.id)}`);
+    const a = li.querySelector<HTMLAnchorElement>('.product')!;
+    a.href = `${links.catalog}?p=${encodeURIComponent(prod.id)}`;
+    a.dataset.product = prod.id;
+    const img = li.querySelector('img')!;
+    img.src = prod.image;
+    img.alt = name;
+    li.querySelector('[data-name]')!.textContent = name;
+    li.querySelector('[data-cat-label]')!.textContent = catLabel(prod.category);
+  }
+  const sig = (list: any[]) => list.map((p) => `${p.id}|${p.image}|${p.category}|${p.name?.[lang]}`).join(',');
+  let builtSig = sig(state.live ? [] : state.products); // the build-time cards
+  function renderGrid() {
+    const next = sig(state.products);
+    if (next === builtSig) return;
+    builtSig = next;
+    grid.replaceChildren(
+      ...state.products.map((prod) => {
+        const li = tpl.content.firstElementChild!.cloneNode(true) as HTMLElement;
+        fillCard(li, prod);
+        return li;
+      }),
+    );
+    const cats = [...new Set(state.products.map((p) => p.category))];
+    chipsBox.replaceChildren(
+      chipsBox.querySelector('[data-cat=""]')!,
+      ...cats.map((c) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = chipsBox.querySelector('.chip')!.className;
+        // Keep Astro's scoped-style attribute so the chip keeps its look.
+        for (const at of chipsBox.querySelector('.chip')!.getAttributeNames()) if (at.startsWith('data-astro')) b.setAttribute(at, '');
+        b.dataset.cat = c;
+        b.textContent = catLabel(c);
+        return b;
+      }),
+    );
+    if (current && !cats.includes(current)) current = '';
+    applyFilter(current);
+    initTilt(grid);
+  }
+  document.addEventListener('store:update', () => {
+    renderGrid();
+    paintStatic();
+    if (qv.open) paintQv();
+  });
+
+  // ---------- Quick view ----------
+  const qv = document.querySelector<HTMLDialogElement>('[data-qv]')!;
+  const q = (sel: string): any => qv.querySelector(sel);
+  let prod: any = null;
+  let size: 'a4' | 'a3' = 'a4';
+  let qty = 1;
+
+  /** Unit prices this poster would get, given what is already in the cart. */
+  function posterCountInCart() {
+    return cart.read().filter((i: any) => i.type === 'catalog' || i.type === 'design').reduce((n: number, i: any) => n + (i.qty || 1), 0);
+  }
+
+  function paintQv() {
+    if (!prod) return;
+    const s = state.settings;
+    const after = posterCountInCart() + qty;
+    (['a4', 'a3'] as const).forEach((sz) => (q(`[data-size-price="${sz}"]`).textContent = money(unitPrice(sz, after, s), lang)));
+    const tierIdx = after >= 3 ? 2 : after - 1;
+    qv.querySelectorAll<HTMLElement>('[data-tier]').forEach((li, i) => {
+      li.querySelector('[data-tier-price]')!.textContent = money(unitPrice(size, i + 1, s), lang);
+      li.classList.toggle('is-on', i === tierIdx);
+      if (i === tierIdx) li.setAttribute('aria-current', 'true');
+      else li.removeAttribute('aria-current');
+    });
+    q('[data-qv-qty]').textContent = String(qty);
+    q('[data-qv-dec]').disabled = qty <= 1;
+    q('[data-qv-inc]').disabled = qty >= cart.MAX_QTY;
+    q('[data-qv-total]').textContent = money(unitPrice(size, after, s) * qty, lang);
+    q('[data-qv-frame]').dataset.size = size;
+    const open = storeOpen();
+    q('[data-qv-add]').disabled = !open;
+    q('[data-qv-closed]').hidden = open;
+  }
+
+  function openQv(id: string) {
+    prod = findProduct(id);
+    if (!prod) return;
+    size = 'a4';
+    qty = 1;
+    const name = prod.name?.[lang] ?? prod.name?.fr ?? prod.id;
+    q('[data-qv-name]').textContent = name;
+    q('[data-qv-cat]').textContent = catLabel(prod.category);
+    const img = q('[data-qv-img]');
+    img.src = prod.image;
+    img.alt = name;
+    q('input[value="a4"]').checked = true;
+    paintQv();
+    if (!qv.open) qv.showModal();
+    setParam('p', id);
+    track('ViewContent', { content_ids: [id], content_type: 'product', value: unitPrice('a4', posterCountInCart() + 1, state.settings) });
+  }
+
+  grid.addEventListener('click', (e) => {
+    const a = (e.target as Element).closest<HTMLElement>('[data-product]');
+    if (!a) return;
+    e.preventDefault();
+    openQv(a.dataset.product!);
+  });
+  qv.addEventListener('change', (e) => {
+    const r = e.target as HTMLInputElement;
+    if (r.name === 'qv-size') { size = r.value as 'a4' | 'a3'; paintQv(); }
+  });
+  q('[data-qv-dec]').addEventListener('click', () => { qty = Math.max(1, qty - 1); paintQv(); if (qty === 1) q('[data-qv-inc]').focus(); });
+  q('[data-qv-inc]').addEventListener('click', () => { qty = Math.min(cart.MAX_QTY, qty + 1); paintQv(); });
+  q('[data-qv-close]').addEventListener('click', () => qv.close());
+  qv.addEventListener('click', (e) => { if (e.target === qv) qv.close(); });
+  qv.addEventListener('close', () => setParam('p', null));
+
+  q('[data-qv-add]').addEventListener('click', () => {
+    if (!prod || !storeOpen()) return;
+    const value = unitPrice(size, posterCountInCart() + qty, state.settings) * qty;
+    cart.add({ type: 'catalog', id: prod.id, size, qty, name: prod.name, image: prod.image, category: prod.category });
+    track('AddToCart', { content_ids: [prod.id], content_type: 'product', value });
+    qv.close();
+    // Show the cart, with its tier progress, right after adding.
+    document.dispatchEvent(new CustomEvent('cart:open'));
+  });
+
+  // ---------- Prices that depend on settings beyond [data-price] ----------
+  function paintStatic() {
+    const s = state.settings;
+    const perk = document.querySelector('[data-perk="2"]');
+    if (perk) perk.textContent = fill(C.perks[2], { free: String(s.free_delivery_from) });
+  }
+
+  // ---------- Start ----------
+  if (state.live) { renderGrid(); paintStatic(); } // live data landed before this script ran
+  applyFilter(chipsBox.querySelector(`[data-cat="${CSS.escape(current)}"]`) ? current : '');
+  const pid = params.get('p');
+  if (pid) openQv(pid);
+</script>
+
+<style>
+  .cat { padding-block: var(--s-7) var(--s-9); }
+  .cat__head { display: grid; gap: var(--s-6); margin-block-end: var(--s-7); }
+  .cat__intro { display: grid; gap: var(--s-4); justify-items: start; }
+  .cat :global(.cat__title) { font-size: var(--fs-xl); line-height: 1.05; }
+  .cat__lead { max-width: 52ch; color: var(--ink); }
+
+  @media (min-width: 64rem) {
+    .cat__head { grid-template-columns: 1fr minmax(0, 34rem); align-items: end; gap: var(--s-8); }
+  }
+
+  /* Filter bar */
+  .cat__bar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-4);
+    margin-block-end: var(--s-6);
+  }
+  .chips { display: flex; gap: var(--s-2); overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip {
+    flex: none; min-height: 2.5rem; padding-inline: var(--s-5);
+    font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase;
+    color: var(--ink-deep); border: 1px solid var(--line-strong); border-radius: var(--pill);
+    transition: background-color var(--dur-hover) ease, color var(--dur-hover) ease, border-color var(--dur-hover) ease, transform var(--dur-press) var(--ease-out);
+  }
+  :lang(ar) .chip { letter-spacing: 0; font-size: var(--fs-sm); }
+  .chip:active { transform: scale(0.96); }
+  .chip[aria-pressed='true'] { background: var(--green); border-color: var(--green); color: var(--cream-3); }
+  @media (hover: hover) and (pointer: fine) { .chip[aria-pressed='false']:hover { border-color: var(--ink-deep); } }
+  .cat__count { font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); }
+  @media (min-width: 48rem) { .chips { margin-inline: 0; padding-inline: 0; } }
+
+  /* Grid */
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s-7) var(--s-4); }
+  .grid__item[hidden] { display: none; }
+  @media (min-width: 48rem) { .grid { grid-template-columns: repeat(3, 1fr); gap: var(--s-7) var(--s-5); } }
+  @media (min-width: 72rem) { .grid { grid-template-columns: repeat(4, 1fr); gap: var(--s-8) var(--s-6); } }
+  .cat__empty { padding-block: var(--s-8); text-align: center; color: var(--ink-2); }
+
+  /* Cards gliding between filter states */
+  :global(::view-transition-group(*)) { animation-duration: 420ms; animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+  :global(::view-transition-old(root)), :global(::view-transition-new(root)) { animation: none; }
+
+  /* Other ways to buy */
+  .more { padding-block: var(--s-8); }
+  .more__inner { display: grid; gap: var(--s-5); align-items: center; }
+  .more__title { font-size: var(--fs-lg); margin-block-end: var(--s-2); }
+  .more p { color: var(--ink); max-width: 46ch; }
+  .more__links { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-5); }
+  @media (min-width: 60rem) { .more__inner { grid-template-columns: 1fr auto; } }
+
+  /* ============ Quick view ============ */
+  .qv {
+    --d: 220ms;
+    width: min(100% - 2rem, 62rem); max-width: none; max-height: min(100dvh - 2rem, 44rem);
+    margin: auto; padding: 0; border: 0; border-radius: 6px;
+    background: var(--cream); color: var(--ink);
+    box-shadow: 0 30px 80px -20px rgb(18 21 19 / 0.5);
+    opacity: 0; transform: scale(0.96);
+    transition:
+      opacity var(--d) var(--ease-out), transform var(--d) var(--ease-out),
+      display var(--d) allow-discrete, overlay var(--d) allow-discrete;
+  }
+  .qv[open] { --d: 300ms; opacity: 1; transform: none; }
+  @starting-style { .qv[open] { opacity: 0; transform: scale(0.96); } }
+  .qv::backdrop { background: rgb(18 21 19 / 0); transition: background-color 300ms ease, display 300ms allow-discrete, overlay 300ms allow-discrete; }
+  .qv[open]::backdrop { background: rgb(18 21 19 / 0.45); }
+  @starting-style { .qv[open]::backdrop { background: rgb(18 21 19 / 0); } }
+
+  .qv__panel { position: relative; display: grid; max-height: inherit; overflow-y: auto; overscroll-behavior: contain; }
+  .qv__x {
+    position: absolute; top: var(--s-3); inset-inline-end: var(--s-3); z-index: 2;
+    display: grid; place-items: center; width: 2.5rem; height: 2.5rem;
+    font-size: 1.35rem; color: var(--ink-deep); background: rgb(251 248 243 / 0.85); border-radius: var(--pill);
+    transition: background-color var(--dur-hover) ease, transform var(--dur-press) var(--ease-out);
+  }
+  .qv__x:active { transform: scale(0.92); }
+  @media (hover: hover) and (pointer: fine) { .qv__x:hover { background: var(--cream-2); } }
+
+  .qv__visual { display: grid; place-items: center; padding: var(--s-7) var(--s-6); background: var(--cream-2); }
+  /* The frame grows when A3 is picked: the size change you can see. */
+  .qv__frame { width: min(60%, 15rem); transform-origin: 50% 60%; transition: transform 380ms var(--ease-out); }
+  .qv__frame[data-size='a4'] { transform: scale(0.84); }
+  @media (prefers-reduced-motion: reduce) { .qv__frame { transition: none; } }
+
+  .qv__body > * { min-width: 0; }
+  .qv__body { display: grid; gap: var(--s-5); align-content: start; min-width: 0; padding: var(--s-6) var(--s-5) var(--s-6); }
+  .qv__name { font-size: var(--fs-lg); line-height: 1.05; margin-block-start: calc(-1 * var(--s-3)); color: var(--ink-deep); }
+  .qv__label { margin-block-end: var(--s-3); font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-2); }
+  :lang(ar) .qv__label { letter-spacing: 0; font-size: var(--fs-xs); }
+
+  .sizes { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
+  .sizes legend { padding: 0; }
+  .size {
+    position: relative; display: grid; gap: 0.1rem; padding: var(--s-3) var(--s-4);
+    border: 1px solid var(--line-strong); border-radius: var(--radius); cursor: pointer;
+    transition: border-color var(--dur-hover) ease, background-color var(--dur-hover) ease;
+  }
+  .size input { position: absolute; opacity: 0; pointer-events: none; }
+  .size:has(input:checked) { border-color: var(--green); background: var(--cream-3); box-shadow: inset 0 0 0 1px var(--green); }
+  .size:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .size__name { font-family: var(--display); font-size: 1.5rem; line-height: 1; color: var(--ink-deep); }
+  .size__dim { font-size: var(--fs-xs); color: var(--ink-2); }
+  .size__price { margin-block-start: var(--s-2); font-size: var(--fs-sm); font-weight: 800; color: var(--green); }
+  @media (hover: hover) and (pointer: fine) { .size:hover { border-color: var(--ink-deep); } }
+
+  .qv__tiers ol { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: var(--radius); }
+  .qv__tiers li {
+    display: grid; gap: 0.1rem; padding: var(--s-2) var(--s-3);
+    font-size: var(--fs-xs); color: var(--ink-2);
+    transition: background-color var(--dur-ui) ease, color var(--dur-ui) ease;
+  }
+  .qv__tiers li + li { border-inline-start: 1px solid var(--line); }
+  .qv__tiers li .num { font-weight: 800; font-size: var(--fs-sm); color: var(--ink); }
+  .qv__tiers li.is-on { background: var(--green); color: var(--on-dark-2); }
+  .qv__tiers li.is-on .num { color: var(--cream-3); }
+
+  .qv__buy { display: flex; gap: var(--s-3); }
+  .qv__buy .stepper { height: 3.25rem; flex: none; }
+  .qv__buy .stepper button { width: 2.75rem; }
+  .qv__add { flex: 1; gap: var(--s-3); padding-inline: var(--s-5); }
+  .qv__sep { width: 1px; height: 1rem; background: currentColor; opacity: 0.35; }
+  .qv__closed { font-size: var(--fs-sm); font-weight: 600; color: var(--green); }
+
+  .qv__perks { display: grid; gap: var(--s-2); padding-block-start: var(--s-4); border-block-start: 1px solid var(--line); font-size: var(--fs-sm); color: var(--ink); }
+  .qv__perks li { display: flex; align-items: center; gap: var(--s-3); }
+  .qv__perks :global(.icon) { font-size: 1.15rem; color: var(--green); flex: none; }
+
+  @media (min-width: 52rem) {
+    .qv__panel { grid-template-columns: 1.05fr 1fr; overflow: hidden; }
+    .qv__visual { padding: var(--s-8) var(--s-6); }
+    .qv__body { padding: var(--s-7) var(--s-6); overflow-y: auto; }
+  }
+
+  /* Phones: the quick view is a bottom sheet that rises from the edge. */
+  @media (max-width: 51.99rem) {
+    .qv {
+      width: 100%; max-height: 92dvh; margin: auto 0 0; border-radius: 14px 14px 0 0;
+      opacity: 1; transform: translateY(100%);
+      transition:
+        transform var(--d) var(--ease-out),
+        display var(--d) allow-discrete, overlay var(--d) allow-discrete;
+    }
+    .qv[open] { --d: 420ms; transform: none; transition-timing-function: var(--ease-drawer); }
+    @starting-style { .qv[open] { transform: translateY(100%); opacity: 1; } }
+    .qv__visual { padding: var(--s-6) var(--s-5) var(--s-5); }
+    .qv__frame { width: min(42%, 11rem); }
+    /* The size cards already show the price; keep the button on one line. */
+    .qv__add .qv__sep, .qv__add [data-qv-total] { display: none; }
+    .qv__add { padding-inline: var(--s-4); letter-spacing: 0.14em; }
+    .qv__body { padding-block-end: max(var(--s-6), env(safe-area-inset-bottom)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .qv, .qv[open] { transform: none !important; }
+    .qv { opacity: 0; transition: opacity 200ms ease, display 200ms allow-discrete, overlay 200ms allow-discrete; }
+    .qv[open] { opacity: 1; }
+  }
+</style>

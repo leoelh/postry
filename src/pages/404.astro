@@ -1,0 +1,29 @@
+---
+// Served by Netlify for any unknown address. In French (the default language),
+// with a short line in English and Arabic.
+import Base from '../layouts/Base.astro';
+import { href } from '../i18n/index.js';
+---
+<Base lang="fr" slug="404" title="Page introuvable" noindex>
+  <section class="nf tone-plum">
+    <div class="container nf__inner">
+      <p class="eyebrow">404</p>
+      <h1 class="nf__title">Page introuvable</h1>
+      <p class="nf__lead">Cette page n'existe pas ou a été déplacée.</p>
+      <p class="nf__alt">Page not found · <span lang="ar" dir="rtl">الصفحة غير موجودة</span></p>
+      <div class="nf__actions">
+        <a class="btn btn--solid" href={href('fr', 'catalogue')}>Voir le catalogue</a>
+        <a class="btn btn--outline" href={href('fr')}>Accueil</a>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .nf { padding-block: var(--s-9); min-height: 60svh; }
+  .nf__inner { display: grid; justify-items: center; text-align: center; gap: var(--s-4); }
+  .nf__title { font-size: var(--fs-xl); line-height: 1.05; }
+  .nf__lead { color: var(--ink); }
+  .nf__alt { font-size: var(--fs-sm); color: var(--ink-2); }
+  .nf__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-3); margin-block-start: var(--s-3); }
+</style>

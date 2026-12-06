@@ -1,0 +1,50 @@
+---
+/**
+ * Headline whose words (or letters) rise out of a mask when it scrolls into
+ * view, or on page load with `onload`. Screen readers get the plain text.
+ * Arabic always splits by word: splitting letters would break their joining.
+ */
+interface Props {
+  text: string;
+  as?: 'h1' | 'h2' | 'h3' | 'p' | 'span';
+  by?: 'words' | 'chars';
+  lang?: string;
+  onload?: boolean;
+  class?: string;
+  id?: string;
+  offset?: number; // start the stagger later (e.g. a second line)
+}
+const { text, as: Tag = 'h2', by = 'words', lang, onload = false, class: cls, id, offset = 0 } = Astro.props;
+const mode = lang === 'ar' ? 'words' : by;
+const words = text.split(' ');
+let i = offset;
+const pieces = words.map((w) =>
+  mode === 'chars' ? [...w].map((c) => ({ t: c, i: i++ })) : [{ t: w, i: i++ }],
+);
+---
+<Tag class:list={['split', cls, { 'split--onload': onload }]} id={id} data-split={onload ? undefined : ''}>
+  <span class="visually-hidden">{text}</span>
+  <span aria-hidden="true">
+    {pieces.map((word, wi) => (
+      <Fragment>
+        {mode === 'chars'
+          ? <span class="split__word">{word.map((p) => <span class="split__w"><span class="split__i" style={`--i:${p.i}`}>{p.t}</span></span>)}</span>
+          : <span class="split__w"><span class="split__i" style={`--i:${word[0].i}`}>{word[0].t}</span></span>}
+        {wi < pieces.length - 1 ? ' ' : ''}
+      </Fragment>
+    ))}
+  </span>
+</Tag>
+
+<style>
+  .split__word { display: inline-block; white-space: nowrap; }
+  /* Load-time variant (the hero): a CSS animation, so it runs off the main thread. */
+  .split--onload :global(.split__i) {
+    animation: split-rise 1000ms var(--ease-out) both;
+    animation-delay: calc(var(--i) * 55ms + 80ms);
+  }
+  @keyframes split-rise { from { transform: translateY(110%); } }
+  @media (prefers-reduced-motion: reduce) {
+    .split--onload :global(.split__i) { animation: none; }
+  }
+</style>

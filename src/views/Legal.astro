@@ -1,0 +1,65 @@
+---
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import { t, href, fill, priceTag } from '../i18n/index.js';
+import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
+
+type Page = 'conditions' | 'livraison-retours' | 'confidentialite';
+interface Props { lang: string; page: Page }
+const { lang, page } = Astro.props;
+const T = t(lang);
+const L = T.legal;
+const P = L[page];
+const pages: Page[] = ['conditions', 'livraison-retours', 'confidentialite'];
+const vars = {
+  fee: priceTag('delivery_fee', S.delivery_fee, lang),
+  free: `<span class="num">${S.free_delivery_from}</span>`,
+};
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+---
+<Base lang={lang} slug={page} title={P.title}>
+  <section class="legal tone-plum">
+    <div class="container legal__grid">
+      <nav class="legal__nav" aria-label={T.footer.legal.join(' · ')}>
+        <ul role="list">
+          {pages.map((p, i) => (
+            <li><a href={href(lang, p)} aria-current={p === page ? 'page' : undefined}>{T.footer.legal[i]}</a></li>
+          ))}
+        </ul>
+      </nav>
+      <article class="legal__body">
+        <h1 class="legal__title">{P.title}</h1>
+        <p class="legal__updated">{L.updated}</p>
+        {P.sections.map((s: { h: string; p: string[] }) => (
+          <section>
+            <h2>{s.h}</h2>
+            {s.p.map((para) => <p set:html={fill(esc(para), vars)} />)}
+          </section>
+        ))}
+        <p class="legal__contact">
+          {L.contact}
+          <a class="btn btn--outline" href={`https://wa.me/${S.whatsapp}`} target="_blank" rel="noopener" data-wa-link><Icon name="whatsapp" /> WhatsApp</a>
+        </p>
+      </article>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .legal { padding-block: var(--s-7) var(--s-9); }
+  .legal__grid { display: grid; gap: var(--s-6); }
+  @media (min-width: 56rem) { .legal__grid { grid-template-columns: 14rem minmax(0, 44rem); gap: var(--s-8); } }
+  .legal__nav ul { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); }
+  @media (min-width: 56rem) { .legal__nav { position: sticky; top: calc(var(--header-h) + var(--s-5)); align-self: start; } .legal__nav ul { display: grid; gap: var(--s-3); } }
+  .legal__nav a { font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); text-decoration: none; border-block-end: 1px solid transparent; transition: color var(--dur-hover) ease, border-color var(--dur-hover) ease; }
+  .legal__nav a[aria-current] { color: var(--green); border-color: currentColor; }
+  @media (hover: hover) and (pointer: fine) { .legal__nav a:hover { color: var(--ink-deep); } }
+
+  .legal__title { font-size: var(--fs-xl); line-height: 1.05; }
+  .legal__updated { margin-block: var(--s-3) var(--s-6); font-size: var(--fs-xs); color: var(--ink-2); }
+  .legal__body section { display: grid; gap: var(--s-3); padding-block: var(--s-5); border-block-start: 1px solid var(--line); }
+  .legal__body h2 { font-size: 1.35rem; line-height: 1.15; color: var(--ink-deep); }
+  :lang(ar) .legal__body h2 { font-size: 1.15rem; font-weight: 700; line-height: 1.5; }
+  .legal__body p { max-width: 65ch; color: var(--ink); line-height: 1.7; }
+  .legal__contact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4); padding-block-start: var(--s-6); border-block-start: 1px solid var(--line); font-weight: 600; color: var(--ink-deep); }
+</style>

@@ -1,0 +1,91 @@
+---
+/**
+ * PLACEHOLDER Iris artwork, generated as SVG at build time (no image download).
+ * eyes=1 draws a solo iris; eyes=2 overlaps two irises the way a duo print is merged.
+ */
+interface Props { eyes?: 1 | 2; seed?: number; caption?: string; id?: string; square?: boolean; palette?: 0 | 1 }
+// square: one iris filling a 1:1 box (placeholder inside an Iris preview circle).
+const { eyes = 1, seed = 7, caption, id = `iris${seed}`, square = false, palette = 0 } = Astro.props;
+
+// Small deterministic PRNG so the build output never changes between builds.
+function rng(a: number) {
+  return () => {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const PALETTES = [
+  { stops: ['#2a1a0c', '#9a6526', '#5e8473', '#2c5660', '#0f1e22'], fibers: ['#e2b36a', '#9fc2b0', '#6b9aa3', '#f0d9a8'] },
+  { stops: ['#1d140c', '#6f4520', '#8a6a3c', '#4b3a2a', '#120d09'], fibers: ['#d99b55', '#c7a26b', '#f2c98c', '#8b5a2b'] },
+];
+
+function iris(cx: number, cy: number, r: number, s: number, p: (typeof PALETTES)[number], key: string) {
+  const rand = rng(s);
+  const g = `${key}g`;
+  let out = `<defs>
+    <radialGradient id="${g}" cx="${cx}" cy="${cy}" r="${r}" gradientUnits="userSpaceOnUse">
+      <stop offset="0.2" stop-color="${p.stops[0]}"/>
+      <stop offset="0.36" stop-color="${p.stops[1]}"/>
+      <stop offset="0.58" stop-color="${p.stops[2]}"/>
+      <stop offset="0.84" stop-color="${p.stops[3]}"/>
+      <stop offset="1" stop-color="${p.stops[4]}"/>
+    </radialGradient>
+    <radialGradient id="${g}v" cx="${cx}" cy="${cy}" r="${r}" gradientUnits="userSpaceOnUse">
+      <stop offset="0.78" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.85"/>
+    </radialGradient>
+  </defs>
+  <g class="iris-rot" style="transform-origin:${cx}px ${cy}px"><circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${g})"/>`;
+
+  // Radial fibres (stroma)
+  for (let i = 0; i < 260; i++) {
+    const a = rand() * Math.PI * 2;
+    const r1 = r * (0.24 + rand() * 0.12);
+    const r2 = r * (0.62 + rand() * 0.34);
+    const bend = (rand() - 0.5) * 0.12;
+    const x1 = cx + Math.cos(a) * r1, y1 = cy + Math.sin(a) * r1;
+    const x2 = cx + Math.cos(a + bend) * r2, y2 = cy + Math.sin(a + bend) * r2;
+    const col = p.fibers[Math.floor(rand() * p.fibers.length)];
+    out += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${col}" stroke-opacity="${(0.18 + rand() * 0.4).toFixed(2)}" stroke-width="${(0.3 + rand() * 0.8).toFixed(2)}" stroke-linecap="round"/>`;
+  }
+  // Crypts: dark flecks around the collarette
+  for (let i = 0; i < 22; i++) {
+    const a = rand() * Math.PI * 2, d = r * (0.4 + rand() * 0.3);
+    out += `<ellipse cx="${(cx + Math.cos(a) * d).toFixed(1)}" cy="${(cy + Math.sin(a) * d).toFixed(1)}" rx="${(1 + rand() * 2.2).toFixed(1)}" ry="${(0.6 + rand() * 1).toFixed(1)}" transform="rotate(${((a * 180) / Math.PI).toFixed(0)} ${(cx + Math.cos(a) * d).toFixed(1)} ${(cy + Math.sin(a) * d).toFixed(1)})" fill="#0b0806" fill-opacity="0.45"/>`;
+  }
+  out += `<circle cx="${cx}" cy="${cy}" r="${r * 0.4}" fill="none" stroke="${p.fibers[0]}" stroke-opacity="0.35" stroke-width="1.2" stroke-dasharray="1.5 2.5"/>`;
+  out += `</g><circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${g}v)"/>`;
+  out += `<circle cx="${cx}" cy="${cy}" r="${r * 0.23}" fill="#050505"/>`;
+  // Catchlight (a window reflection)
+  out += `<rect x="${cx - r * 0.34}" y="${cy - r * 0.4}" width="${r * 0.16}" height="${r * 0.2}" rx="${r * 0.03}" fill="#fff" fill-opacity="0.85" transform="rotate(-12 ${cx} ${cy})"/>`;
+  return out;
+}
+
+const W = 200, H = square ? 200 : 283;
+const cy = caption ? 128 : 141;
+const body = square
+  ? iris(100, 100, 100, seed, PALETTES[palette], `${id}a`)
+  : eyes === 2
+    ? `<g style="mix-blend-mode:screen">${iris(80, cy, 56, seed, PALETTES[0], `${id}a`)}</g><g style="mix-blend-mode:screen">${iris(120, cy, 56, seed + 11, PALETTES[1], `${id}b`)}</g>`
+    : iris(100, cy, 70, seed, PALETTES[0], `${id}a`);
+---
+<svg class="iris-art" viewBox={`0 0 ${W} ${H}`} xmlns="http://www.w3.org/2000/svg" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+  <rect width={W} height={H} fill="#000" />
+  <g set:html={body} />
+  {caption && (
+    <text x="100" y="236" text-anchor="middle" fill="#d9d2c5" font-family="Georgia, serif" font-size="8" letter-spacing="2.4">{caption}</text>
+  )}
+</svg>
+
+<style>
+  /* The iris turns very slowly (one turn every 2 minutes): alive, never busy.
+     The pupil and the window reflection stay still, as in a real eye. */
+  .iris-art :global(.iris-rot) { transform-box: view-box; animation: iris-turn 120s linear infinite; }
+  /* In a duo, the second eye turns the other way. */
+  .iris-art :global(g > g:nth-of-type(2) .iris-rot) { animation-direction: reverse; }
+  @keyframes iris-turn { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .iris-art :global(.iris-rot) { animation: none; } }
+</style>

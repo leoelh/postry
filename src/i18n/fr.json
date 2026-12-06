@@ -1,0 +1,690 @@
+{
+  "meta": {
+    "title": "Postry · Affiches encadrées premium",
+    "description": "Affiches encadrées A4 et A3, votre propre design ou une œuvre Iris à partir de la photo de votre œil. Livraison partout au Maroc, paiement à la livraison."
+  },
+  "nav": {
+    "catalog": "Catalogue",
+    "design": "Votre design",
+    "iris": "Iris",
+    "faq": "FAQ",
+    "cart": "Panier",
+    "menu": "Menu",
+    "close": "Fermer",
+    "language": "Langue",
+    "skip": "Aller au contenu",
+    "home": "Accueil Postry"
+  },
+  "ph": {
+    "photo": "Photo à venir",
+    "room": "Photo d'ambiance à venir",
+    "frame": "Gros plan du cadre à venir",
+    "packaging": "Photo de l'emballage à venir"
+  },
+  "cat": {
+    "Morocco": "Maroc",
+    "Nature": "Nature",
+    "Abstract": "Abstrait"
+  },
+  "hero": {
+    "eyebrow": "Atelier d'affiches encadrées",
+    "title": "L'art de vos murs,",
+    "titleEm": "encadré avec soin.",
+    "lead": "Des affiches imprimées avec soin et livrées encadrées, partout au Maroc. Choisissez nos créations, envoyez la vôtre, ou faites de votre regard une œuvre.",
+    "cta1": "Découvrir le catalogue",
+    "cta2": "Créer votre Iris",
+    "note": "Paiement à la livraison · Livraison partout au Maroc",
+    "giant": [
+      "Vos murs",
+      "encadrés"
+    ],
+    "hidden": "Affiches encadrées premium",
+    "tagline": [
+      "Des affiches premium,",
+      "imprimées et encadrées",
+      "avec soin."
+    ],
+    "features": [
+      "Paiement à la livraison",
+      "Livraison partout au Maroc",
+      "Encadré à la main"
+    ]
+  },
+  "ways": {
+    "eyebrow": "Trois façons de commander",
+    "title": "Choisissez votre œuvre",
+    "catalog": {
+      "title": "Le catalogue",
+      "text": "Nos créations, inspirées du Maroc et de la nature. En A4 ou A3.",
+      "price": "Dès {price} l'affiche",
+      "link": "Voir le catalogue"
+    },
+    "design": {
+      "title": "Votre design",
+      "text": "Votre photo ou votre illustration, imprimée et encadrée en A4 ou A3.",
+      "price": "Même prix que le catalogue",
+      "link": "Envoyer votre image"
+    },
+    "iris": {
+      "tag": "Signature",
+      "title": "Iris",
+      "text": "La photo de votre œil devient une œuvre unique. Seul, à deux ou en famille, dans un cadre A5.",
+      "price": "Dès {price} · livraison offerte",
+      "link": "Découvrir Iris"
+    }
+  },
+  "ladder": {
+    "eyebrow": "Tarifs",
+    "title": "Plus vous encadrez, moins vous payez.",
+    "lead": "Le prix de chaque affiche baisse selon le nombre d'affiches dans votre panier. Mélangez librement A4 et A3.",
+    "posters": "Affiches",
+    "tiers": [
+      "1 affiche",
+      "2 affiches",
+      "3 à 4 affiches",
+      "5 affiches et plus"
+    ],
+    "perUnit": "l'unité",
+    "delivery": "Livraison",
+    "free": "Offerte",
+    "extra": "−{pct} % sur le total",
+    "exampleLabel": "Exemple",
+    "exampleNote": "livraison offerte"
+  },
+  "featured": {
+    "eyebrow": "Catalogue",
+    "title": "Les favoris de l'atelier",
+    "link": "Tout le catalogue",
+    "from": "Dès {price}"
+  },
+  "iris": {
+    "eyebrow": "Iris · Signature Postry",
+    "title": "Le regard de ceux que vous aimez.",
+    "text": "Photographiez votre œil avec votre téléphone. Nous le transformons en œuvre d'art, seul ou réuni avec les yeux de votre partenaire ou de votre famille.",
+    "points": [
+      "Solo, duo ou famille",
+      "Cadre A5, livraison offerte",
+      "Validée par vous sur WhatsApp avant l'impression"
+    ],
+    "solo": "Solo",
+    "duo": "Duo",
+    "family": "Famille dès",
+    "cta": "Créer votre Iris"
+  },
+  "quality": {
+    "eyebrow": "Qualité",
+    "title": "Fait pour durer, emballé avec soin.",
+    "items": [
+      {
+        "t": "Impression haute définition",
+        "d": "Des couleurs profondes et des détails nets, sur un papier choisi pour sa tenue."
+      },
+      {
+        "t": "Encadré à l'atelier",
+        "d": "Chaque affiche est montée dans son cadre par nos soins, à la main."
+      },
+      {
+        "t": "Vérifié à la main",
+        "d": "Chaque commande est contrôlée avant l'envoi."
+      },
+      {
+        "t": "Emballage protégé",
+        "d": "Vos cadres voyagent bien protégés jusqu'à votre porte."
+      }
+    ]
+  },
+  "how": {
+    "eyebrow": "Commander",
+    "title": "Simple, sans paiement en ligne.",
+    "steps": [
+      {
+        "t": "Vous commandez",
+        "d": "Choisissez vos affiches et laissez votre nom, votre téléphone et votre adresse."
+      },
+      {
+        "t": "Nous vous appelons",
+        "d": "Nous confirmons votre commande par téléphone ou WhatsApp avant l'expédition."
+      },
+      {
+        "t": "Vous payez à la livraison",
+        "d": "Vous recevez vos affiches encadrées et payez en espèces au livreur."
+      }
+    ]
+  },
+  "faq": {
+    "eyebrow": "FAQ",
+    "title": "Questions fréquentes",
+    "items": [
+      {
+        "q": "Comment se passe le paiement ?",
+        "a": "Uniquement en espèces, à la livraison. Vous ne payez rien en ligne."
+      },
+      {
+        "q": "Livrez-vous dans tout le Maroc ?",
+        "a": "Oui, dans toutes les villes du Maroc. Nous confirmons chaque commande par téléphone ou WhatsApp avant l'envoi."
+      },
+      {
+        "q": "Combien coûte la livraison ?",
+        "a": "{fee} pour 1 ou 2 affiches. Offerte dès {free} affiches et pour toute commande Iris."
+      },
+      {
+        "q": "Puis-je mélanger les formats ?",
+        "a": "Oui. Le prix dépend du nombre total d'affiches dans votre panier, quel que soit le mélange de A4 et de A3."
+      },
+      {
+        "q": "Quelle image envoyer pour « Votre design » ?",
+        "a": "Une image nette d'au moins 1500 pixels sur le petit côté. Nous vous prévenons si elle est trop petite ou floue."
+      },
+      {
+        "q": "Comment prendre une bonne photo pour Iris ?",
+        "a": "En plein jour près d'une fenêtre, sans flash, en mode macro ou en gros plan, l'œil grand ouvert. Notre guide vous accompagne étape par étape."
+      },
+      {
+        "q": "Vais-je voir mon Iris avant l'impression ?",
+        "a": "Oui. Nous retouchons votre œuvre et vous l'envoyons sur WhatsApp pour validation avant de l'imprimer."
+      }
+    ],
+    "more": "Une autre question ?",
+    "moreLink": "Écrivez-nous sur WhatsApp"
+  },
+  "footer": {
+    "tagline": "Affiches encadrées, imaginées et fabriquées avec soin.",
+    "shop": "Boutique",
+    "help": "Aide",
+    "follow": "Nous suivre",
+    "legal": [
+      "Conditions de vente",
+      "Livraison et retours",
+      "Confidentialité"
+    ],
+    "rights": "© 2026 Postry. Maroc."
+  },
+  "marquee": [
+    "Catalogue",
+    "Votre design",
+    "Iris",
+    "Paiement à la livraison",
+    "Livraison offerte dès 3 affiches"
+  ],
+  "catalog": {
+    "eyebrow": "Catalogue",
+    "title": "Toutes nos affiches",
+    "lead": "Chaque affiche existe en A4 et en A3 et arrive encadrée. Le prix baisse dès la deuxième affiche : mélangez librement les formats.",
+    "all": "Tout",
+    "filter": "Filtrer par catégorie",
+    "count": {
+      "one": "{n} affiche",
+      "other": "{n} affiches"
+    },
+    "empty": "Aucune affiche dans cette catégorie pour le moment.",
+    "view": "Voir l'affiche",
+    "from": "Dès {price}",
+    "size": "Format",
+    "dims": {
+      "a4": "21 × 29,7 cm",
+      "a3": "29,7 × 42 cm"
+    },
+    "qty": "Quantité",
+    "add": "Ajouter au panier",
+    "tiers": "Prix à l'unité selon le nombre d'affiches dans votre panier",
+    "tierLabels": [
+      "1 affiche",
+      "2 affiches",
+      "3 et plus"
+    ],
+    "yourTier": "Votre prix",
+    "perks": [
+      "Paiement à la livraison",
+      "Livraison partout au Maroc",
+      "Livraison offerte dès {free} affiches"
+    ],
+    "more": {
+      "title": "Une image à vous ?",
+      "text": "Envoyez votre photo ou votre illustration : même prix, même cadre.",
+      "link": "Votre design",
+      "iris": "Ou créez votre Iris"
+    },
+    "strip": {
+      "one": "1 affiche",
+      "two": "2 affiches",
+      "three": "3 et plus",
+      "five": "{n} et plus",
+      "free": "livraison offerte",
+      "off": "−{pct} %"
+    },
+    "closed": "La boutique est fermée pour le moment. Revenez très vite."
+  },
+  "cart": {
+    "title": "Votre panier",
+    "items": {
+      "one": "{n} article",
+      "other": "{n} articles"
+    },
+    "empty": "Votre panier est vide",
+    "emptyText": "Choisissez une affiche, envoyez votre design ou créez votre Iris.",
+    "browse": "Voir le catalogue",
+    "remove": "Retirer",
+    "decrease": "Retirer un exemplaire",
+    "increase": "Ajouter un exemplaire",
+    "each": "{price} l'unité",
+    "subtotal": "Sous-total",
+    "discount": "Remise −{pct} %",
+    "delivery": "Livraison",
+    "free": "Offerte",
+    "total": "Total",
+    "cod": "Paiement en espèces à la livraison. Nous vous appelons pour confirmer avant l'envoi.",
+    "checkout": "Commander",
+    "continue": "Continuer mes achats",
+    "nudge": {
+      "tier": "Ajoutez 1 affiche : l'A4 passe à {a4} et l'A3 à {a3}.",
+      "tierFree": "Ajoutez 1 affiche : livraison offerte, A4 à {a4} et A3 à {a3}.",
+      "discount": {
+        "one": "Encore 1 affiche pour −{pct} % sur vos affiches.",
+        "other": "Encore {n} affiches pour −{pct} % sur vos affiches."
+      },
+      "best": "Meilleur prix atteint : −{pct} % appliqués.",
+      "bestNoPct": "Meilleur prix atteint."
+    },
+    "stepsLabel": "Paliers de prix",
+    "freeIris": "Livraison offerte avec Iris",
+    "design": "Votre design",
+    "iris": "Iris",
+    "irisNames": {
+      "solo": "Iris Solo",
+      "duo": "Iris Duo",
+      "family": "Iris Famille",
+      "bgBlack": "fond noir",
+      "bgWhite": "fond blanc"
+    },
+    "eyes": {
+      "one": "{n} œil",
+      "other": "{n} yeux"
+    }
+  },
+  "design": {
+    "eyebrow": "Votre design",
+    "title": "Votre image, encadrée",
+    "lead": "Une photo de famille, un voyage, une illustration : envoyez-la, nous l'imprimons et l'encadrons en A4 ou en A3. Même prix que le catalogue.",
+    "drop": "Glissez vos images ici",
+    "choose": "Choisir des images",
+    "chooseMore": "Ajouter une image",
+    "hint": "JPEG, PNG ou WebP · {max} images maximum par commande",
+    "left": {
+      "zero": "Vous avez atteint {max} images pour cette commande.",
+      "one": "Encore 1 image possible",
+      "other": "Encore {n} images possibles"
+    },
+    "limit": "Vous pouvez envoyer {max} images par commande. Les images en trop n'ont pas été ajoutées.",
+    "badFile": "« {name} » n'a pas pu être ouverte. Essayez en JPEG ou PNG.",
+    "storage": "Votre navigateur n'a pas pu garder l'image. Réessayez, ou écrivez-nous sur WhatsApp.",
+    "busy": "Préparation de l'image…",
+    "q": {
+      "good": "Bonne résolution",
+      "low": "Résolution faible : le tirage peut manquer de netteté",
+      "lowA3": "Pour l'A3, une image plus grande donne un meilleur rendu",
+      "blurry": "L'image semble floue",
+      "tiny": "Image très petite : le tirage sera flou"
+    },
+    "px": "{w} × {h} px",
+    "size": "Format",
+    "fit": "Cadrage",
+    "fill": "Remplir",
+    "whole": "Image entière",
+    "remove": "Retirer",
+    "emptyTitle": "Votre aperçu apparaîtra ici",
+    "emptyText": "Ajoutez une image pour la voir encadrée, choisir le format et le cadrage.",
+    "summary": "Votre sélection",
+    "add": {
+      "one": "Ajouter 1 affiche au panier",
+      "other": "Ajouter {n} affiches au panier"
+    },
+    "unit": "Prix à l'unité avec votre panier",
+    "check": "Nous vérifions chaque image avant l'impression et vous contactons en cas de souci.",
+    "privacy": "Vos images servent uniquement à imprimer votre commande.",
+    "tips": {
+      "title": "Pour un beau résultat",
+      "items": [
+        {
+          "t": "Envoyez l'original",
+          "d": "Les photos reçues par WhatsApp ou Messenger sont compressées. Choisissez le fichier d'origine dans votre galerie."
+        },
+        {
+          "t": "Visez la netteté",
+          "d": "Au moins 1500 pixels sur le petit côté pour l'A4, 2100 pour l'A3."
+        },
+        {
+          "t": "Choisissez le cadrage",
+          "d": "« Remplir » couvre tout le cadre, quitte à rogner les bords. « Image entière » garde tout, avec une marge blanche."
+        },
+        {
+          "t": "Nous vérifions tout",
+          "d": "Chaque image est contrôlée avant l'impression. En cas de doute, nous vous appelons."
+        }
+      ]
+    }
+  },
+  "irisPage": {
+    "eyebrow": "Iris · Signature Postry",
+    "title": "Votre regard, en œuvre d'art",
+    "lead": "Photographiez votre œil avec votre téléphone. Nous en faisons une œuvre unique, seule ou réunie avec les yeux de ceux que vous aimez, encadrée en A5.",
+    "start": "Créer mon Iris",
+    "from": "Dès {price} · livraison offerte",
+    "steps": [
+      "Format",
+      "Photos",
+      "Style"
+    ],
+    "stepOf": "Étape {n} sur 3",
+    "next": "Continuer",
+    "back": "Retour",
+    "format": {
+      "title": "Pour qui est cette œuvre ?",
+      "solo": {
+        "t": "Solo",
+        "d": "Votre œil, seul."
+      },
+      "duo": {
+        "t": "Duo",
+        "d": "Deux regards réunis : un couple, deux proches."
+      },
+      "family": {
+        "t": "Famille",
+        "d": "Trois yeux ou plus, toute la famille."
+      },
+      "eyes": {
+        "one": "{n} œil",
+        "other": "{n} yeux"
+      },
+      "people": "Nombre de personnes",
+      "extra": "+{price} par œil au-delà de 4"
+    },
+    "photos": {
+      "title": "Une photo par œil",
+      "text": "Une photo nette, de près, à la lumière du jour. Vous pourrez la recadrer juste après.",
+      "add": "Ajouter la photo",
+      "replace": "Changer",
+      "remove": "Retirer",
+      "adjust": "Glissez la photo pour centrer l'iris, puis réglez le zoom.",
+      "zoom": "Zoom",
+      "missing": {
+        "one": "Il manque 1 photo.",
+        "other": "Il manque {n} photos."
+      },
+      "you": "Vous",
+      "partner": "Votre partenaire",
+      "person": "Personne {n}",
+      "busy": "Préparation…",
+      "badFile": "« {name} » n'a pas pu être ouverte. Essayez en JPEG.",
+      "storage": "Votre navigateur n'a pas pu garder la photo. Réessayez.",
+      "q": {
+        "good": "Photo nette",
+        "low": "Photo un peu petite : approchez-vous ou utilisez le mode macro",
+        "lowA3": "Photo un peu petite : approchez-vous ou utilisez le mode macro",
+        "blurry": "La photo semble floue : refaites la mise au point",
+        "tiny": "Photo trop petite : reprenez-la de plus près"
+      }
+    },
+    "guide": {
+      "title": "Comment prendre la photo",
+      "items": [
+        "Mode macro, ou le plus près possible",
+        "Lumière du jour, près d’une fenêtre",
+        "Sans flash",
+        "Œil grand ouvert, regard vers l’objectif",
+        "Mise au point nette sur l’iris",
+        "L'œil remplit presque toute la photo"
+      ],
+      "good": "Bonne photo",
+      "bad": "À éviter",
+      "badWhy": [
+        "Trop loin",
+        "Floue",
+        "Reflet du flash"
+      ],
+      "tip": "Astuce : demandez à quelqu'un de prendre la photo, c'est plus facile."
+    },
+    "style": {
+      "title": "Le style de votre œuvre",
+      "bg": "Fond",
+      "black": "Noir",
+      "white": "Blanc",
+      "layout": "Composition",
+      "merge": "Fusion",
+      "side": "Côte à côte",
+      "text": "Texte (facultatif)",
+      "names": "Prénoms",
+      "namesPh": "Sara & Youssef",
+      "date": "Date",
+      "datePh": "14.02.2026",
+      "textHint": "Imprimé en petit sous les yeux."
+    },
+    "summary": {
+      "free": "Livraison offerte",
+      "add": "Ajouter au panier",
+      "approve": "Nous retouchons votre œuvre et vous l'envoyons sur WhatsApp pour validation avant l'impression."
+    },
+    "preview": "Aperçu",
+    "previewNote": "Aperçu indicatif : votre œuvre finale est retouchée par nos soins.",
+    "how": {
+      "title": "Comment ça marche",
+      "items": [
+        {
+          "t": "Vous photographiez",
+          "d": "Un œil par personne, avec votre téléphone, en suivant notre guide."
+        },
+        {
+          "t": "Nous créons",
+          "d": "Nous retouchons et composons votre œuvre, puis vous l'envoyons sur WhatsApp pour validation."
+        },
+        {
+          "t": "Vous recevez",
+          "d": "Imprimée et encadrée en A5, livrée gratuitement partout au Maroc. Paiement à la livraison."
+        }
+      ]
+    },
+    "cart": {
+      "solo": "Iris Solo",
+      "duo": "Iris Duo",
+      "family": "Iris Famille",
+      "bgBlack": "fond noir",
+      "bgWhite": "fond blanc"
+    }
+  },
+  "checkout": {
+    "eyebrow": "Commande",
+    "title": "Votre commande",
+    "lead": "Laissez vos coordonnées : nous vous appelons pour confirmer, puis vous payez à la livraison.",
+    "contact": "Vos coordonnées",
+    "delivery": "Livraison",
+    "name": "Nom complet",
+    "phone": "Téléphone",
+    "phoneHint": "Nous vous appelons ou vous écrivons sur WhatsApp sur ce numéro.",
+    "city": "Ville",
+    "cityPick": "Choisissez votre ville",
+    "cityOther": "Autre ville",
+    "cityOtherLabel": "Votre ville",
+    "address": "Adresse",
+    "addressHint": "Quartier, rue, numéro, repère…",
+    "note": "Note (facultatif)",
+    "notePh": "Un créneau, une précision pour la livraison…",
+    "errors": {
+      "name": "Indiquez votre nom et prénom.",
+      "phone": "Numéro marocain invalide. Exemple : 06 12 34 56 78",
+      "city": "Choisissez votre ville.",
+      "cityOther": "Indiquez votre ville.",
+      "address": "Indiquez votre adresse de livraison.",
+      "summary": "Vérifiez les champs en rouge."
+    },
+    "summary": "Récapitulatif",
+    "edit": "Modifier le panier",
+    "pay": "Paiement à la livraison",
+    "payText": "Vous payez en espèces au livreur. Aucun paiement en ligne.",
+    "submit": "Confirmer la commande",
+    "sending": "Envoi de la commande…",
+    "uploading": "Envoi de vos images {n}/{total}…",
+    "keepOpen": "Gardez cette page ouverte pendant l'envoi.",
+    "empty": "Votre panier est vide.",
+    "emptyLink": "Voir le catalogue",
+    "failTitle": "La commande n'a pas pu être envoyée",
+    "failText": "La connexion semble instable. Réessayez, ou envoyez-nous votre commande sur WhatsApp : nous la confirmerons avec vous.",
+    "retry": "Réessayer",
+    "whatsapp": "Commander sur WhatsApp",
+    "waIntro": "Bonjour Postry, je souhaite commander :",
+    "waImages": "J'ai des images à vous envoyer pour cette commande.",
+    "agree": "En confirmant, vous acceptez nos {terms}.",
+    "terms": "conditions de vente",
+    "showSummary": "Afficher le récapitulatif",
+    "hideSummary": "Masquer le récapitulatif"
+  },
+  "thanks": {
+    "eyebrow": "Merci",
+    "title": "Commande reçue",
+    "hi": "Merci {name} !",
+    "text": "Nous vous appelons ou vous écrivons sur WhatsApp pour confirmer votre commande avant l'envoi.",
+    "number": "Numéro de commande",
+    "total": "À payer à la livraison",
+    "iris": "Pour votre Iris, nous vous enverrons l'œuvre retouchée sur WhatsApp pour validation avant l'impression.",
+    "filesFailed": "Certaines images n'ont pas pu être envoyées. Envoyez-les-nous sur WhatsApp en indiquant votre numéro de commande.",
+    "wa": "Nous écrire sur WhatsApp",
+    "waMsg": "Bonjour Postry, ma commande {id}.",
+    "back": "Retour à l'accueil",
+    "missing": "Votre commande a bien été envoyée."
+  },
+  "legal": {
+    "updated": "Dernière mise à jour : décembre 2026",
+    "contact": "Une question ? Écrivez-nous sur WhatsApp.",
+    "conditions": {
+      "title": "Conditions de vente",
+      "sections": [
+        {
+          "h": "Objet",
+          "p": [
+            "Ces conditions s'appliquent à toute commande passée sur le site Postry : affiches encadrées du catalogue, affiches réalisées à partir de vos images (« Votre design ») et œuvres Iris."
+          ]
+        },
+        {
+          "h": "Commande",
+          "p": [
+            "Vous commandez sur le site sans payer en ligne. Chaque commande est confirmée avec vous par téléphone ou WhatsApp avant sa fabrication et son envoi.",
+            "Postry peut annuler une commande si les informations sont incomplètes ou si nous ne parvenons pas à vous joindre."
+          ]
+        },
+        {
+          "h": "Prix",
+          "p": [
+            "Les prix sont indiqués en dirhams marocains (MAD). Le prix de chaque affiche dépend du nombre d'affiches dans votre panier, selon la grille affichée sur le site. Le total, livraison comprise, vous est indiqué avant la confirmation et rappelé lors de notre appel."
+          ]
+        },
+        {
+          "h": "Paiement",
+          "p": [
+            "Le paiement se fait uniquement en espèces, à la livraison, auprès du livreur."
+          ]
+        },
+        {
+          "h": "Vos images",
+          "p": [
+            "Pour « Votre design » et Iris, vous confirmez avoir le droit d'utiliser les images envoyées. Nous les utilisons uniquement pour réaliser votre commande.",
+            "Nous pouvons refuser une image contraire à la loi ou aux droits d'autrui."
+          ]
+        },
+        {
+          "h": "Iris",
+          "p": [
+            "Chaque œuvre Iris est retouchée par Postry puis envoyée sur WhatsApp pour votre validation. L'impression commence après votre accord."
+          ]
+        },
+        {
+          "h": "Délais",
+          "p": [
+            "Les délais de fabrication et de livraison vous sont communiqués lors de la confirmation de la commande."
+          ]
+        },
+        {
+          "h": "Livraison et retours",
+          "p": [
+            "Les conditions de livraison, de retour et de réclamation sont détaillées sur la page Livraison et retours."
+          ]
+        }
+      ]
+    },
+    "livraison-retours": {
+      "title": "Livraison et retours",
+      "sections": [
+        {
+          "h": "Livraison",
+          "p": [
+            "Nous livrons dans tout le Maroc. La livraison coûte {fee} pour 1 ou 2 affiches. Elle est offerte dès {free} articles et pour toute commande contenant une œuvre Iris.",
+            "Les délais vous sont indiqués lors de notre appel de confirmation."
+          ]
+        },
+        {
+          "h": "À la réception",
+          "p": [
+            "Vos cadres voyagent protégés. Si possible, vérifiez l'état du colis en présence du livreur."
+          ]
+        },
+        {
+          "h": "Produit endommagé ou non conforme",
+          "p": [
+            "Contactez-nous sur WhatsApp dans les 7 jours suivant la réception, avec des photos du produit et de l'emballage. Nous trouverons une solution avec vous : remplacement ou remboursement."
+          ]
+        },
+        {
+          "h": "Droit de retour",
+          "p": [
+            "Conformément à la loi 31-08 sur la protection du consommateur, vous disposez de 7 jours après la réception pour retourner une affiche du catalogue dans son état d'origine. Les frais de retour sont à votre charge.",
+            "Les créations personnalisées (« Votre design » et Iris) sont fabriquées sur mesure : elles ne peuvent pas être reprises, sauf défaut de fabrication."
+          ]
+        },
+        {
+          "h": "Commande refusée",
+          "p": [
+            "Une commande confirmée puis refusée à la livraison sans motif entraîne des frais pour nous. Dans ce cas, nous pouvons refuser des commandes futures."
+          ]
+        }
+      ]
+    },
+    "confidentialite": {
+      "title": "Confidentialité",
+      "sections": [
+        {
+          "h": "Données collectées",
+          "p": [
+            "Lors d'une commande : votre nom, votre téléphone, votre ville, votre adresse, votre note éventuelle et les images que vous envoyez. Nous enregistrons aussi la provenance de votre visite (par exemple une publicité)."
+          ]
+        },
+        {
+          "h": "Utilisation",
+          "p": [
+            "Ces données servent à traiter, confirmer et livrer votre commande, et à mesurer l'efficacité de nos publicités. Nous ne vendons pas vos données."
+          ]
+        },
+        {
+          "h": "Partage",
+          "p": [
+            "Votre nom, votre téléphone et votre adresse sont transmis au livreur. Les commandes et les images sont stockées dans les services Google (Sheets et Drive) utilisés par Postry."
+          ]
+        },
+        {
+          "h": "Mesure d’audience",
+          "p": [
+            "Le site peut utiliser le pixel Meta (Facebook, Instagram) et, le cas échéant, le pixel TikTok pour mesurer les visites et les commandes issues de nos publicités. Votre panier est enregistré dans votre navigateur."
+          ]
+        },
+        {
+          "h": "Conservation",
+          "p": [
+            "Nous conservons vos données le temps nécessaire à votre commande, au service après-vente et à nos obligations légales."
+          ]
+        },
+        {
+          "h": "Vos droits",
+          "p": [
+            "Conformément à la loi 09-08, vous pouvez demander l'accès, la rectification ou la suppression de vos données, ou vous opposer à leur traitement. Écrivez-nous sur WhatsApp."
+          ]
+        }
+      ]
+    }
+  }
+}

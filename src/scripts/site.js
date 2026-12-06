@@ -1,0 +1,105 @@
+// Site-wide behaviour: scroll reveals, pointer tilt, price count-up,
+// header state, mobile menu, cart count.
+import { initTilt } from '../lib/tilt.js';
+import { count as cartCount } from '../lib/cart.js';
+import { loadLive } from '../lib/store.js';
+import { captureSource } from '../lib/source.js';
+
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---- Scroll reveal (marketing sections only; runs once per element) ----
+// "?reveal=off" shows everything at once (handy for full-page screenshots).
+const revealOff = new URLSearchParams(location.search).get('reveal') === 'off';
+if (revealOff) document.documentElement.classList.remove('js');
+
+const revealEls = document.querySelectorAll('[data-reveal], [data-split], [data-countup]');
+const onReveal = (el) => {
+  el.classList.add('is-in');
+  if (el.hasAttribute('data-countup')) countUp(el);
+};
+if ('IntersectionObserver' in window && !revealOff) {
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        onReveal(e.target);
+        io.unobserve(e.target);
+      }
+    },
+    { rootMargin: '0px 0px -8% 0px', threshold: 0.12 },
+  );
+  revealEls.forEach((el) => io.observe(el));
+} else {
+  revealEls.forEach((el) => el.classList.add('is-in'));
+}
+
+// ---- Prices count up once when the pricing section appears ----
+function countUp(section) {
+  if (reduceMotion || revealOff) return;
+  const nums = section.querySelectorAll('.tier__price .num');
+  const start = performance.now();
+  const DURATION = 1100;
+  const targets = [...nums].map((n) => ({ n, to: Number(n.textContent) || 0 }));
+  const ease = (x) => 1 - Math.pow(1 - x, 4); // strong ease-out
+  const frame = (now) => {
+    const k = Math.min(1, (now - start) / DURATION);
+    for (const { n, to } of targets) n.textContent = String(Math.round(to * ease(k)));
+    if (k < 1) requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+// ---- Pointer tilt on framed posters (mouse only) ----
+initTilt();
+
+// ---- Header changes colour once the page has scrolled ----
+const sentinel = document.querySelector('[data-scroll-sentinel]');
+if (sentinel && 'IntersectionObserver' in window) {
+  new IntersectionObserver(([e]) => {
+    document.documentElement.classList.toggle('is-scrolled', !e.isIntersecting);
+  }).observe(sentinel);
+}
+
+// ---- Mobile menu ----
+const menuBtn = document.querySelector('[data-menu-btn]');
+const menu = document.querySelector('[data-menu]');
+if (menuBtn && menu) {
+  const setOpen = (open) => {
+    menuBtn.setAttribute('aria-expanded', String(open));
+    menu.classList.toggle('is-open', open);
+  };
+  menuBtn.addEventListener('click', () => setOpen(menuBtn.getAttribute('aria-expanded') !== 'true'));
+  menu.addEventListener('click', (e) => { if (e.target.closest('a')) setOpen(false); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && menu.classList.contains('is-open')) { setOpen(false); menuBtn.focus(); }
+  });
+}
+
+// ---- Remember the chosen language ----
+document.querySelectorAll('[data-lang-link]').forEach((a) =>
+  a.addEventListener('click', () => { try { localStorage.setItem('postry-lang', a.lang); } catch {} }),
+);
+
+// ---- Cart count badge: live, with a small bump when something is added ----
+const badges = document.querySelectorAll('[data-cart-count]');
+const paintBadge = (bump) => {
+  const n = cartCount();
+  badges.forEach((el) => {
+    el.textContent = String(n);
+    el.hidden = n === 0;
+    if (bump && !reduceMotion && n > 0) {
+      el.animate(
+        [{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }],
+        { duration: 320, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' },
+      );
+    }
+  });
+};
+paintBadge(false);
+document.addEventListener('cart:change', (e) => paintBadge(Boolean(e.detail?.added)));
+
+// ---- Remember where the visitor came from (UTM tags, ad click ids) ----
+captureSource();
+
+// ---- Live prices and products from the Google Sheet (when connected) ----
+loadLive();

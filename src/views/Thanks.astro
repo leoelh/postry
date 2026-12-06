@@ -1,0 +1,108 @@
+---
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import { t, href } from '../i18n/index.js';
+import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
+
+interface Props { lang: string }
+const { lang } = Astro.props;
+const T = t(lang);
+const K = T.thanks;
+---
+<Base lang={lang} slug="commande/merci" title={K.title} noindex>
+  <section class="ty tone-plum">
+    <div class="container ty__inner">
+      <span class="ty__mark" aria-hidden="true">
+        <svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24" /><path d="M15 27l7.5 7.5L38 19" /></svg>
+      </span>
+      <p class="eyebrow">{K.eyebrow}</p>
+      <h1 class="ty__title" data-hi>{K.title}</h1>
+      <p class="ty__lead">{K.text}</p>
+
+      <dl class="ty__facts" data-facts hidden>
+        <div><dt>{K.number}</dt><dd class="num" dir="ltr" data-id></dd></div>
+        <div><dt>{K.total}</dt><dd class="num" data-total></dd></div>
+      </dl>
+      <p class="ty__lead" data-missing hidden>{K.missing}</p>
+
+      <p class="ty__note" data-iris hidden><Icon name="eye" /> {K.iris}</p>
+      <p class="ty__note ty__note--warn" data-failed hidden role="alert"><Icon name="alert" /> {K.filesFailed}</p>
+
+      <div class="ty__actions">
+        <a class="btn btn--solid" href={`https://wa.me/${S.whatsapp}`} target="_blank" rel="noopener" data-wa><Icon name="whatsapp" /> {K.wa}</a>
+        <a class="btn btn--outline" href={href(lang)}>{K.back}</a>
+      </div>
+    </div>
+  </section>
+  <script type="application/json" id="ty-t" set:html={JSON.stringify({ hi: K.hi, waMsg: K.waMsg }).replace(/</g, '\\u003c')}></script>
+</Base>
+
+<script>
+  import { state, lang } from '../lib/store.js';
+  import { money, fill } from '../lib/format.js';
+  import { track } from '../lib/track.js';
+
+  const K = JSON.parse(document.getElementById('ty-t')!.textContent!);
+  const $ = (s: string): any => document.querySelector(s);
+  const id = new URLSearchParams(location.search).get('id') ?? '';
+  let o: any = null;
+  try {
+    const saved = JSON.parse(sessionStorage.getItem('postry-last-order') || 'null');
+    if (saved && saved.id === id) o = saved;
+  } catch {}
+
+  if (o) {
+    if (o.name) $('[data-hi]').textContent = fill(K.hi, { name: o.name });
+    $('[data-id]').textContent = o.id;
+    $('[data-total]').textContent = money(o.total, lang);
+    $('[data-facts]').hidden = false;
+    $('[data-iris]').hidden = !o.hasIris;
+    $('[data-failed]').hidden = !o.failed;
+    // Purchase fires once per order, with the order id so Meta drops any duplicate.
+    const seen = `postry-tracked-${o.id}`;
+    if (!sessionStorage.getItem(seen)) {
+      track('Purchase', { value: o.total, num_items: o.num }, { eventID: o.id });
+      sessionStorage.setItem(seen, '1');
+    }
+  } else {
+    $('[data-missing]').hidden = false;
+  }
+
+  const setWa = () => {
+    const msg = id ? fill(K.waMsg, { id }) : '';
+    $('[data-wa]').href = `https://wa.me/${state.settings.whatsapp}${msg ? `?text=${encodeURIComponent(msg)}` : ''}`;
+  };
+  setWa();
+  document.addEventListener('store:update', setWa);
+</script>
+
+<style>
+  .ty { padding-block: var(--s-8) var(--s-9); min-height: 70svh; }
+  .ty__inner { display: grid; justify-items: center; text-align: center; gap: var(--s-4); max-width: 40rem; }
+  .ty__title { font-size: var(--fs-xl); line-height: 1.05; }
+  .ty__lead { max-width: 46ch; color: var(--ink); }
+  .ty__lead[hidden], .ty__facts[hidden], .ty__note[hidden] { display: none; }
+
+  .ty__mark { width: 4.5rem; height: 4.5rem; margin-block-end: var(--s-2); color: var(--green); }
+  .ty__mark svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .ty__mark circle { stroke-dasharray: 151; stroke-dashoffset: 151; animation: ty-draw 700ms var(--ease-out) 150ms forwards; }
+  .ty__mark path { stroke-width: 2.5; stroke-dasharray: 36; stroke-dashoffset: 36; animation: ty-draw 400ms var(--ease-out) 650ms forwards; }
+  @keyframes ty-draw { to { stroke-dashoffset: 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    .ty__mark circle, .ty__mark path { animation: none; stroke-dashoffset: 0; }
+  }
+
+  .ty__facts { display: grid; grid-template-columns: 1fr 1fr; width: 100%; margin-block: var(--s-3); background: var(--cream-3); border: 1px solid var(--line); border-radius: 6px; }
+  .ty__facts > div { display: grid; gap: var(--s-1); padding: var(--s-4) var(--s-3); }
+  .ty__facts > div + div { border-inline-start: 1px solid var(--line); }
+  .ty__facts dt { font-size: var(--fs-xs); font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-2); }
+  :lang(ar) .ty__facts dt { letter-spacing: 0; font-size: var(--fs-sm); }
+  .ty__facts dd { font-family: var(--display); font-size: 1.5rem; line-height: 1.1; color: var(--green); overflow-wrap: anywhere; }
+  :lang(ar) .ty__facts dd { font-family: var(--sans); font-weight: 700; font-size: 1.25rem; }
+
+  .ty__note { display: flex; gap: var(--s-3); align-items: flex-start; text-align: start; max-width: 46ch; padding: var(--s-4); font-size: var(--fs-sm); color: var(--ink); background: var(--cream-3); border: 1px solid var(--line); border-radius: 6px; }
+  .ty__note :global(.icon) { flex: none; margin-block-start: 0.15em; color: var(--green); }
+  .ty__note--warn { border-color: var(--brass); }
+  .ty__note--warn :global(.icon) { color: var(--brass); }
+  .ty__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-3); margin-block-start: var(--s-4); }
+</style>

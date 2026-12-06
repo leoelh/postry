@@ -1,0 +1,39 @@
+---
+/**
+ * Meta Pixel and (behind a flag) TikTok Pixel, from src/config.js.
+ * The tiny queue stubs run at once so no event is lost; the vendor scripts
+ * load only after the page has settled (load + idle), to keep the site fast.
+ */
+import { CONFIG } from '../config.js';
+const meta = CONFIG.META_PIXEL_ID;
+const tiktok = CONFIG.TIKTOK_ENABLED ? CONFIG.TIKTOK_PIXEL_ID : '';
+---
+{(meta || tiktok) && (
+  <script is:inline define:vars={{ meta, tiktok }}>
+    (function () {
+      var later = [];
+      if (meta) {
+        var f = (window.fbq = function () { f.callMethod ? f.callMethod.apply(f, arguments) : f.queue.push(arguments); });
+        if (!window._fbq) window._fbq = f;
+        f.push = f; f.loaded = true; f.version = '2.0'; f.queue = [];
+        fbq('init', meta);
+        fbq('track', 'PageView');
+        later.push('https://connect.facebook.net/en_US/fbevents.js');
+      }
+      if (tiktok) {
+        var t = (window.ttq = window.ttq || []);
+        t.methods = ['page', 'track', 'identify', 'instances', 'debug', 'on', 'off', 'once', 'ready', 'alias', 'group', 'enableCookie', 'disableCookie'];
+        t.setAndDefer = function (o, m) { o[m] = function () { o.push([m].concat(Array.prototype.slice.call(arguments, 0))); }; };
+        for (var i = 0; i < t.methods.length; i++) t.setAndDefer(t, t.methods[i]);
+        t._i = {}; t._i[tiktok] = []; t._t = {}; t._t[tiktok] = +new Date(); t._o = {}; t._o[tiktok] = {};
+        t.page();
+        later.push('https://analytics.tiktok.com/i18n/pixel/events.js?sdkid=' + tiktok + '&lib=ttq');
+      }
+      function go() {
+        later.forEach(function (src) { var s = document.createElement('script'); s.async = true; s.src = src; document.head.appendChild(s); });
+      }
+      function idle() { (window.requestIdleCallback || function (cb) { setTimeout(cb, 1500); })(go, { timeout: 4000 }); }
+      if (document.readyState === 'complete') idle(); else addEventListener('load', idle, { once: true });
+    })();
+  </script>
+)}

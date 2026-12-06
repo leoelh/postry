@@ -1,0 +1,567 @@
+---
+import Base from '../layouts/Base.astro';
+import Frame from '../components/Frame.astro';
+import ProductCard from '../components/ProductCard.astro';
+import RoomScene from '../components/RoomScene.astro';
+import IrisArt from '../components/IrisArt.astro';
+import Icon from '../components/Icon.astro';
+import SplitText from '../components/SplitText.astro';
+import Marquee from '../components/Marquee.astro';
+import { t, href, fill, currency, priceTag } from '../i18n/index.js';
+import { DEFAULT_SETTINGS as S, DEFAULT_PRODUCTS } from '../data/defaults.js';
+
+interface Props { lang: string }
+const { lang } = Astro.props;
+const T = t(lang);
+const p = (key: string) => priceTag(key, S[key], lang);
+
+const featured = DEFAULT_PRODUCTS.slice(0, 4);
+
+// Pricing ladder tiers, all values from Settings keys.
+const tiers = [
+  { label: T.ladder.tiers[0], a4: 'a4_price_1', a3: 'a3_price_1', free: false, extra: false },
+  { label: T.ladder.tiers[1], a4: 'a4_price_2', a3: 'a3_price_2', free: false, extra: false },
+  { label: T.ladder.tiers[2], a4: 'a4_price_3plus', a3: 'a3_price_3plus', free: true, extra: false },
+  { label: T.ladder.tiers[3], a4: 'a4_price_3plus', a3: 'a3_price_3plus', free: true, extra: true },
+];
+const exampleTotal = 2 * S.a4_price_3plus + S.a3_price_3plus;
+const wa = `https://wa.me/${S.whatsapp}`;
+const heroIcons = ['cash', 'truck', 'pin'] as const;
+const kicker = [
+  { slug: 'catalogue', label: T.nav.catalog },
+  { slug: 'votre-design', label: T.nav.design },
+  { slug: 'iris', label: T.nav.iris },
+];
+const [line1, line2] = T.hero.giant;
+const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/ /g, '')].length;
+---
+<Base lang={lang}>
+  <!-- ============ HERO: two-line giant headline, posters fanned in front ============ -->
+  <section class="hero tone-teal">
+    <div class="container hero__inner">
+      <nav class="hero__kicker" aria-label={T.nav.menu}>
+        {kicker.map((k, i) => (
+          <Fragment>{i > 0 && <span aria-hidden="true">•</span>}<a href={href(lang, k.slug)}>{k.label}</a></Fragment>
+        ))}
+      </nav>
+
+      <h1 class="hero__title">
+        <SplitText as="span" text={line1} by="chars" lang={lang} onload class="hero__line" />
+        <SplitText as="span" text={line2} by="chars" lang={lang} onload offset={line1Count} class="hero__line" />
+        <span class="visually-hidden">: {T.hero.hidden}</span>
+      </h1>
+
+      <div class="hero__stage">
+        <div class="hero__parallax">
+          <div class="fan" data-tilt>
+            <div class="fan__item fan__item--start"><div class="fan__float"><Frame src="/art/atlas.svg" alt="" size="a4" eager /></div></div>
+            <div class="fan__item fan__item--end"><div class="fan__float"><Frame src="/art/zellige.svg" alt="" size="a4" eager /></div></div>
+            <div class="fan__item fan__item--center"><div class="fan__float"><Frame src="/art/sun.svg" alt="" size="a3" eager /></div></div>
+          </div>
+        </div>
+        <span class="ph-label">{T.ph.photo}</span>
+      </div>
+
+      <div class="hero__left">
+        <span class="hero__rule" aria-hidden="true"></span>
+        <p class="caps">{T.hero.tagline.map((l, i) => <Fragment>{l}{i < T.hero.tagline.length - 1 && <br />}</Fragment>)}</p>
+        <a class="btn btn--outline" href={href(lang, 'catalogue')}>{T.hero.cta1} <Icon name="arrow" /></a>
+      </div>
+
+      <ul class="hero__features" role="list">
+        {T.hero.features.map((f, i) => (
+          <li><Icon name={heroIcons[i]} /><span>{f}</span></li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <Marquee items={T.marquee} />
+
+  <!-- ============ FEATURED PRODUCTS (right after the hero) ============ -->
+  <section class="section tone-orange" aria-labelledby="featured-title">
+    <div class="container">
+      <div class="section-head section-head--row">
+        <div class="head-stack">
+          <p class="eyebrow" data-reveal>{T.featured.eyebrow}</p>
+          <SplitText as="h2" id="featured-title" text={T.featured.title} lang={lang} />
+        </div>
+        <a class="btn btn--outline" href={href(lang, 'catalogue')} data-reveal>{T.featured.link} <Icon name="arrow" /></a>
+      </div>
+      <ul class="products" role="list">
+        {featured.map((prod, i) => (
+          <li data-reveal style={`--i:${i}`}>
+            <ProductCard lang={lang} product={prod} link={`${href(lang, 'catalogue')}?p=${prod.id}`} ph />
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <!-- ============ THREE WAYS TO BUY ============ -->
+  <section class="section tone-plum tone-alt" aria-labelledby="ways-title">
+    <div class="container">
+      <div class="section-head">
+        <p class="eyebrow" data-reveal>{T.ways.eyebrow}</p>
+        <SplitText as="h2" id="ways-title" text={T.ways.title} lang={lang} />
+      </div>
+      <div class="ways__grid">
+        <a class="way lift-host" href={href(lang, 'catalogue')} data-reveal style="--i:0">
+          <div class="way__visual">
+            <span class="way__num num" aria-hidden="true">01</span>
+            <div class="way__tilt" data-tilt><Frame src="/art/dunes.svg" size="a4" /></div>
+          </div>
+          <div class="way__body">
+            <h3>{T.ways.catalog.title}</h3>
+            <p>{T.ways.catalog.text}</p>
+            <p class="way__price" set:html={fill(T.ways.catalog.price, { price: p('a4_price_3plus') })} />
+            <span class="link-arrow">{T.ways.catalog.link} <Icon name="arrow" class="arrow" /></span>
+          </div>
+        </a>
+        <a class="way lift-host" href={href(lang, 'votre-design')} data-reveal style="--i:1">
+          <div class="way__visual">
+            <span class="way__num num" aria-hidden="true">02</span>
+            <div class="way__tilt" data-tilt><Frame src="/art/your-design.svg" size="a4" /></div>
+          </div>
+          <div class="way__body">
+            <h3>{T.ways.design.title}</h3>
+            <p>{T.ways.design.text}</p>
+            <p class="way__price">{T.ways.design.price}</p>
+            <span class="link-arrow">{T.ways.design.link} <Icon name="arrow" class="arrow" /></span>
+          </div>
+        </a>
+        <a class="way way--iris lift-host" href={href(lang, 'iris')} data-reveal style="--i:2">
+          <div class="way__visual">
+            <span class="way__num num" aria-hidden="true">03</span>
+            <span class="way__tag">{T.ways.iris.tag}</span>
+            <div class="way__tilt way__tilt--a5" data-tilt><Frame size="a5" dark><IrisArt seed={7} id="way-iris" /></Frame></div>
+          </div>
+          <div class="way__body">
+            <h3>{T.ways.iris.title}</h3>
+            <p>{T.ways.iris.text}</p>
+            <p class="way__price" set:html={fill(T.ways.iris.price, { price: p('iris_price_1') })} />
+            <span class="link-arrow">{T.ways.iris.link} <Icon name="arrow" class="arrow" /></span>
+          </div>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PRICING LADDER ============ -->
+  <section class="section tone-teal" aria-labelledby="ladder-title" data-countup>
+    <div class="container">
+      <div class="section-head ladder__head">
+        <p class="eyebrow" data-reveal>{T.ladder.eyebrow}</p>
+        <SplitText as="h2" id="ladder-title" text={T.ladder.title} lang={lang} />
+        <p class="lead" data-reveal style="--i:2">{T.ladder.lead}</p>
+      </div>
+
+      <div class="ladder">
+        <div class="ladder__colhead" aria-hidden="true">
+          <span>{T.ladder.posters}</span><span>A4 · {currency(lang)}</span><span>A3 · {currency(lang)}</span><span>{T.ladder.delivery}</span>
+        </div>
+        {tiers.map((tier, i) => (
+          <div class:list={['tier', { 'tier--best': tier.extra }]} data-reveal style={`--i:${i}`}>
+            <p class="tier__label">{tier.label}</p>
+            <p class="tier__cell">
+              <span class="tier__size">A4</span>
+              <span class="tier__price" set:html={p(tier.a4)} />
+            </p>
+            <p class="tier__cell">
+              <span class="tier__size">A3</span>
+              <span class="tier__price" set:html={p(tier.a3)} />
+            </p>
+            <p class:list={['tier__cell tier__delivery', { 'is-free': tier.free }]}>
+              <span class="tier__size">{T.ladder.delivery}</span>
+              {tier.free ? <span>{T.ladder.free}</span> : <span set:html={p('delivery_fee')} />}
+            </p>
+            {tier.extra && (
+              <p class="tier__extra">{fill(T.ladder.extra, { pct: String(S.discount_percent) })}</p>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <div class="ladder__example" data-reveal>
+        <span class="eyebrow eyebrow--plain">{T.ladder.exampleLabel}</span>
+        <p dir="ltr" class="ladder__math num">2 × A4 + 1 × A3 = {S.a4_price_3plus} + {S.a4_price_3plus} + {S.a3_price_3plus} = <strong>{exampleTotal} MAD</strong></p>
+        <span class="ladder__free">{T.ladder.exampleNote}</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ IRIS ============ -->
+  <section class="section tone-violet tone-alt" aria-labelledby="iris-title">
+    <div class="container iris__grid">
+      <div class="iris__visual" data-reveal>
+        <div class="iris__halo" aria-hidden="true"></div>
+        <div class="iris__tilt" data-tilt>
+          <Frame size="a5" dark><IrisArt eyes={2} seed={21} id="teaser-iris" caption="SALMA & YOUSSEF · 2026" /></Frame>
+        </div>
+        <span class="ph-label">{T.ph.photo}</span>
+      </div>
+      <div class="iris__copy">
+        <p class="eyebrow" data-reveal>{T.iris.eyebrow}</p>
+        <SplitText as="h2" id="iris-title" text={T.iris.title} lang={lang} />
+        <p data-reveal style="--i:2">{T.iris.text}</p>
+        <ul class="iris__points" role="list">
+          {T.iris.points.map((pt, i) => <li data-reveal style={`--i:${i + 3}`}><Icon name="check" /> {pt}</li>)}
+        </ul>
+        <div class="iris__prices" data-reveal style="--i:6">
+          <span>{T.iris.solo} <b set:html={p('iris_price_1')} /></span>
+          <span>{T.iris.duo} <b set:html={p('iris_price_2')} /></span>
+          <span>{T.iris.family} <b set:html={p('iris_price_3')} /></span>
+        </div>
+        <a class="btn btn--solid" href={href(lang, 'iris')} data-reveal style="--i:7">{T.iris.cta} <Icon name="arrow" /></a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ HOW ORDERING WORKS + QUALITY (merged) ============ -->
+  <section class="section tone-orange" aria-labelledby="how-title">
+    <div class="container">
+      <div class="section-head">
+        <p class="eyebrow" data-reveal>{T.how.eyebrow}</p>
+        <SplitText as="h2" id="how-title" text={T.how.title} lang={lang} />
+      </div>
+      <ol class="steps" role="list">
+        {T.how.steps.map((s, i) => (
+          <li class="step" data-reveal style={`--i:${i}`}>
+            <span class="step__num num" aria-hidden="true">0{i + 1}</span>
+            <h3>{s.t}</h3>
+            <p>{s.d}</p>
+          </li>
+        ))}
+      </ol>
+
+      <div class="quality">
+        <p class="eyebrow" data-reveal>{T.quality.eyebrow}</p>
+        <ul class="quality__list" role="list">
+          {T.quality.items.map((it, i) => (
+            <li data-reveal style={`--i:${i}`}>
+              <h3>{it.t}</h3>
+              <p>{it.d}</p>
+            </li>
+          ))}
+        </ul>
+        <div class="quality__media">
+          <div class="ph" data-reveal><RoomScene label={T.ph.room} /></div>
+          <div class="ph ph--closeup" data-reveal style="--i:1" role="img" aria-label={T.ph.frame}>
+            <Frame src="/art/zellige.svg" size="a3" class="closeup__frame" />
+            <span class="ph-label">{T.ph.frame}</span>
+          </div>
+          <div class="ph ph--pack" data-reveal style="--i:2" role="img" aria-label={T.ph.packaging}>
+            <div class="pack" aria-hidden="true"><span class="pack__stamp">Postry</span></div>
+            <span class="ph-label">{T.ph.packaging}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ FAQ ============ -->
+  <section class="section tone-plum tone-alt" id="faq" aria-labelledby="faq-title">
+    <div class="container faq__grid">
+      <div class="section-head faq__head">
+        <p class="eyebrow" data-reveal>{T.faq.eyebrow}</p>
+        <SplitText as="h2" id="faq-title" text={T.faq.title} lang={lang} />
+        <p class="faq__more" data-reveal style="--i:2">{T.faq.more}</p>
+        <a class="btn btn--solid" href={wa} target="_blank" rel="noopener" data-wa-link data-reveal style="--i:3"><Icon name="whatsapp" /> {T.faq.moreLink}</a>
+      </div>
+      <div class="faq__list" data-reveal style="--i:1">
+        {T.faq.items.map((item) => (
+          <details class="faq__item">
+            <summary><span>{item.q}</span><span class="faq__icon" aria-hidden="true"><Icon name="plus" /></span></summary>
+            <p set:html={fill(item.a, { fee: p('delivery_fee'), free: `<span class="num" data-setting="free_delivery_from">${S.free_delivery_from}</span>` })} />
+          </details>
+        ))}
+      </div>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .head-stack { display: grid; gap: var(--s-5); justify-items: start; }
+
+  /* =================== HERO =================== */
+  .hero { position: relative; overflow: hidden; padding-block: var(--s-4) var(--s-8); }
+  .hero__inner {
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-areas: 'kicker' 'title' 'stage' 'left' 'features';
+    justify-items: center;
+    text-align: center;
+  }
+  .hero__kicker {
+    grid-area: kicker;
+    display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2) var(--s-4);
+    font-size: var(--fs-xs); font-weight: 800; letter-spacing: 0.24em; text-transform: uppercase; color: var(--fg);
+    margin-block: var(--s-4) var(--s-5);
+  }
+  :lang(ar) .hero__kicker { letter-spacing: 0; font-size: var(--fs-sm); }
+  .hero__kicker a { transition: opacity var(--dur-hover) ease; }
+  @media (hover: hover) and (pointer: fine) { .hero__kicker a:hover { opacity: 0.6; } }
+
+  .hero__title { grid-area: title; display: grid; font-size: var(--giant); line-height: 1.15; position: relative; z-index: 1; }
+  .hero__title :global(.hero__line) { display: block; white-space: nowrap; }
+  :lang(ar) .hero__title { line-height: 1.3; }
+
+  /* Three posters fanned out in front of the second line. */
+  .hero__stage {
+    grid-area: stage; position: relative; z-index: 2;
+    width: min(46vw, 17rem);
+    margin-block-start: calc(var(--giant) * -0.06);
+  }
+  .hero__stage .ph-label {
+    inset-block-start: calc(-1 * var(--s-4)); inset-block-end: auto; inset-inline-start: auto; inset-inline-end: -18%;
+    white-space: nowrap; transform: rotate(5deg); z-index: 5;
+  }
+  @media (max-width: 63.99rem) {
+    .hero__stage .ph-label { inset-block-start: auto; inset-block-end: var(--s-3); inset-inline-end: var(--s-3); transform: none; }
+  }
+  .fan { position: relative; }
+  .fan__item--center { position: relative; z-index: 2; }
+  .fan__item--start, .fan__item--end { position: absolute; top: 14%; width: 74%; z-index: 1; }
+  .fan__item--start { inset-inline-start: -50%; transform: rotate(-9deg); }
+  .fan__item--end { inset-inline-end: -50%; transform: rotate(9deg); }
+  [dir='rtl'] .fan__item--start { transform: rotate(9deg); }
+  [dir='rtl'] .fan__item--end { transform: rotate(-9deg); }
+
+  /* Entrance: the posters rise from a stack and fan out, one after another. */
+  .fan__item { animation: fan-in 1200ms var(--ease-out) both; }
+  .fan__item--center { animation-name: fan-in-center; animation-delay: 200ms; }
+  .fan__item--start { animation-delay: 380ms; }
+  .fan__item--end { animation-delay: 480ms; }
+  @keyframes fan-in { from { transform: translate(0, 80px) rotate(0deg) scale(0.9); } }
+  @keyframes fan-in-center { from { transform: translateY(80px) scale(0.92); } }
+  .fan__float { animation: float 7s ease-in-out 1500ms infinite alternate; }
+  .fan__item--start .fan__float { animation-duration: 8s; animation-delay: 1700ms; }
+  .fan__item--end .fan__float { animation-duration: 6s; animation-delay: 1900ms; }
+  @keyframes float { from { transform: translateY(0); } to { transform: translateY(-10px); } }
+
+  /* Scroll parallax (CSS-only, where supported): posters rise, headline sinks. */
+  @supports (animation-timeline: scroll()) {
+    .hero__parallax { animation: hero-parallax linear both; animation-timeline: scroll(root); animation-range: 0 90vh; }
+    .hero__title { animation: hero-sink linear both; animation-timeline: scroll(root); animation-range: 0 90vh; }
+    @keyframes hero-parallax { to { transform: translateY(-12%); } }
+    @keyframes hero-sink { to { transform: translateY(14%); opacity: 0.5; } }
+  }
+
+  .hero__left { grid-area: left; display: grid; gap: var(--s-5); justify-items: center; margin-block-start: var(--s-7); }
+  .hero__rule { width: 2.5rem; height: 2px; background: var(--fg); }
+  .hero__features {
+    grid-area: features;
+    display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-4) var(--s-6);
+    margin-block-start: var(--s-6);
+  }
+  .hero__features li {
+    display: flex; align-items: center; gap: var(--s-3); text-align: start;
+    font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: var(--fg);
+    max-width: 11rem; line-height: 1.4;
+  }
+  :lang(ar) .hero__features li { letter-spacing: 0; font-size: var(--fs-sm); }
+  .hero__features :global(.icon) { font-size: 1.75rem; flex: none; }
+
+  @media (min-width: 64rem) {
+    .hero { padding-block: var(--s-2) var(--s-6); }
+    .hero__inner {
+      grid-template-columns: 1fr minmax(0, 17rem) 1fr;
+      grid-template-areas: 'kicker kicker kicker' 'title title title' 'left stage features';
+      align-items: end;
+    }
+    .hero__stage { width: 100%; margin-block-start: calc(var(--giant) * -0.4); }
+    .hero__left { justify-self: start; justify-items: start; text-align: start; margin: 0 0 var(--s-6); }
+    .hero__features {
+      justify-self: end; flex-direction: column; align-items: flex-start; gap: var(--s-5);
+      margin: 0 0 var(--s-6); padding-inline-start: var(--s-6); border-inline-start: 1.5px solid var(--fg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fan__item, .fan__float, .hero__parallax, .hero__title { animation: none !important; }
+  }
+
+  /* =================== PRODUCTS =================== */
+  .products { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s-6) var(--s-4); }
+  @media (min-width: 60rem) { .products { grid-template-columns: repeat(4, 1fr); gap: var(--s-6); } }
+
+  /* =================== THREE WAYS =================== */
+  .ways__grid { display: grid; gap: var(--s-7); }
+  .way { display: grid; gap: var(--s-5); align-content: start; color: inherit; }
+  .way__visual {
+    position: relative; display: grid; place-items: center;
+    aspect-ratio: 4 / 3.6; padding: 10% 28%;
+    background: var(--cream-3); border-radius: var(--radius); overflow: hidden;
+    transition: border-radius 400ms var(--ease-out);
+  }
+  .way--iris .way__visual { background: var(--night); }
+  .way__tilt { width: 100%; max-width: 13rem; }
+  .way__tilt--a5 { max-width: 10.5rem; }
+  .way__num {
+    position: absolute; top: var(--s-4); inset-inline-start: var(--s-5);
+    font-family: 'Anton', Impact, sans-serif; font-size: 2.75rem; line-height: 1; color: var(--fg);
+  }
+  .way--iris .way__num { color: var(--brass); }
+  .way__tag {
+    position: absolute; top: var(--s-5); inset-inline-end: var(--s-5);
+    padding: 0.3rem 0.8rem; border-radius: var(--pill); border: 1px solid var(--brass); color: var(--brass);
+    font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase;
+  }
+  :lang(ar) .way__tag { letter-spacing: 0; }
+  .way__body { display: grid; gap: var(--s-3); justify-items: start; }
+  .way__body h3 { font-size: clamp(1.6rem, 1.35rem + 1vw, 2.2rem); }
+  .way__price { font-size: var(--fs-sm); font-weight: 800; color: var(--orange-ink); }
+  @media (hover: hover) and (pointer: fine) { .way:hover .way__visual { border-radius: 40px; } }
+  @media (min-width: 48rem) { .ways__grid { grid-template-columns: repeat(3, 1fr); gap: var(--s-6); } }
+
+  /* =================== PRICING LADDER =================== */
+  .ladder__head { max-width: 46rem; }
+  .ladder { display: grid; border-block-start: 2px solid var(--fg); }
+  .ladder__colhead, .tier {
+    display: grid; grid-template-columns: 1.35fr 1fr 1fr 1fr; align-items: baseline; gap: var(--s-2);
+  }
+  .ladder__colhead {
+    padding-block: var(--s-3);
+    font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-2);
+  }
+  .tier { padding-block: var(--s-4); border-block-start: 1px solid var(--line-strong); }
+  .tier__label { font-weight: 700; color: var(--ink); font-size: var(--fs-sm); }
+  .tier__size { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .tier__price { font-family: 'Anton', Impact, sans-serif; font-size: 1.75rem; color: var(--fg); line-height: 1; white-space: nowrap; }
+  .tier__price :global(.cur) { display: none; }
+  .tier__delivery { font-size: var(--fs-sm); color: var(--ink-2); }
+  .tier__delivery.is-free { color: var(--fg); font-weight: 800; }
+  .tier__extra {
+    grid-column: 1 / -1; justify-self: start;
+    padding: 0.3rem 0.8rem; border-radius: var(--pill); background: var(--fg); color: var(--cream-3);
+    font-size: var(--fs-xs); font-weight: 800;
+  }
+
+  @media (min-width: 60rem) {
+    .ladder { grid-template-columns: repeat(4, 1fr); gap: var(--s-6); border: 0; align-items: start; }
+    .ladder__colhead { display: none; }
+    .tier {
+      grid-template-columns: 1fr; gap: var(--s-3);
+      margin-block-start: calc(var(--i) * 2.25rem);
+      padding-block: var(--s-5) 0;
+      border-block-start: 2px solid var(--fg);
+    }
+    .tier__label { font-size: var(--fs-xs); font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; margin-block-end: var(--s-2); }
+    :lang(ar) .tier__label { letter-spacing: 0; font-size: var(--fs-sm); }
+    .tier__cell { display: flex; justify-content: space-between; align-items: baseline; padding-block-end: var(--s-3); border-block-end: 1px solid var(--line); }
+    .tier__size { position: static; width: auto; height: auto; overflow: visible; clip-path: none; font-size: var(--fs-sm); color: var(--ink-2); font-weight: 700; }
+    .tier__price { font-size: 3.25rem; }
+    .tier__price :global(.cur) { display: inline; font-size: 0.32em; color: var(--ink-2); font-family: var(--sans); font-weight: 700; }
+    .tier__delivery { border-block-end: 0; }
+  }
+  .ladder__example {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-2) var(--s-4);
+    margin-block-start: var(--s-7); padding: var(--s-4) var(--s-5);
+    border: 1.5px dashed var(--fg); border-radius: var(--radius);
+    font-size: var(--fs-sm); width: fit-content; max-width: 100%;
+  }
+  .ladder__math { max-width: none; }
+  .ladder__math strong, .ladder__free { color: var(--fg); font-weight: 800; }
+
+  /* =================== IRIS =================== */
+  .iris__grid { display: grid; gap: var(--s-7); align-items: center; }
+  .iris__visual {
+    position: relative; display: grid; place-items: center; overflow: hidden;
+    padding-block: var(--s-7); background: var(--night); border-radius: var(--radius);
+    isolation: isolate;
+  }
+  /* A soft warm halo that breathes behind the frame (opacity + scale only). */
+  .iris__halo {
+    position: absolute; width: 85%; aspect-ratio: 1; border-radius: 50%; z-index: -1;
+    background: radial-gradient(closest-side, rgb(168 137 92 / 0.28), rgb(168 137 92 / 0.08) 55%, transparent);
+    animation: breathe 6s ease-in-out infinite alternate;
+  }
+  @keyframes breathe { from { transform: scale(0.9); opacity: 0.7; } to { transform: scale(1.08); opacity: 1; } }
+  .iris__tilt { position: relative; width: min(56%, 16rem); }
+  .iris__visual .ph-label { background: rgb(22 12 34 / 0.7); color: var(--on-dark); border-color: rgb(248 241 232 / 0.4); }
+  .iris__copy { display: grid; gap: var(--s-5); justify-items: start; }
+  .iris__points { display: grid; gap: var(--s-3); color: var(--ink); }
+  .iris__points li { display: flex; align-items: center; gap: var(--s-3); }
+  .iris__points :global(.icon) { color: var(--fg); flex: none; font-size: 1.25rem; }
+  .iris__prices {
+    display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); font-size: var(--fs-sm);
+    padding-block: var(--s-4); border-block: 1px solid var(--line-strong); width: 100%; max-width: 34rem;
+  }
+  .iris__prices b { color: var(--fg); font-weight: 800; }
+  @media (min-width: 60rem) { .iris__grid { grid-template-columns: 5fr 6fr; gap: var(--s-8); } }
+  @media (prefers-reduced-motion: reduce) { .iris__halo { animation: none; } }
+
+  /* =================== STEPS + QUALITY =================== */
+  .steps { display: grid; gap: var(--s-4); }
+  .step {
+    display: grid; gap: var(--s-3); align-content: start;
+    padding: var(--s-5) var(--s-6); border: 2px solid var(--fg); border-radius: var(--radius);
+    transition: background-color 300ms ease, border-radius 400ms var(--ease-out);
+  }
+  .step__num {
+    font-family: 'Anton', Impact, sans-serif; font-size: 4.5rem; line-height: 0.9;
+    color: transparent; -webkit-text-stroke: 2px var(--fg);
+    transition: color 300ms ease;
+  }
+  .step h3 { font-size: clamp(1.5rem, 1.25rem + 1vw, 2rem); }
+  .step h3, .step p { transition: color 300ms ease; }
+  @media (hover: hover) and (pointer: fine) {
+    .step:hover { background: var(--fg); border-radius: 32px; }
+    .step:hover .step__num { color: var(--cream-3); -webkit-text-stroke-color: var(--cream-3); }
+    .step:hover h3, .step:hover p { color: var(--cream-3); }
+  }
+  @media (min-width: 48rem) { .steps { grid-template-columns: repeat(3, 1fr); } }
+
+  .quality { display: grid; gap: var(--s-5); margin-block-start: var(--s-8); }
+  .quality__list { display: grid; gap: var(--s-5); }
+  .quality__list li { display: grid; gap: var(--s-2); padding-block-start: var(--s-4); border-block-start: 2px solid var(--fg); }
+  .quality__list h3 { font-size: 1.35rem; }
+  .quality__list p { font-size: var(--fs-sm); }
+  .quality__media { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-3); margin-block-start: var(--s-3); }
+  .ph { position: relative; overflow: hidden; border-radius: var(--radius); aspect-ratio: 1; }
+  .ph :global(.room) { aspect-ratio: auto; height: 100%; }
+  .ph--closeup { background: linear-gradient(160deg, #f3ece2, #e2d8c9); }
+  .ph--closeup :global(.closeup__frame) { position: absolute; width: 190%; top: 16%; inset-inline-start: 18%; }
+  .ph--pack { display: grid; place-items: center; background: var(--cream-2); }
+  .pack {
+    width: 56%; aspect-ratio: 1 / 1.25; position: relative;
+    background: linear-gradient(135deg, #c9a57a, #b38d61);
+    box-shadow: 0 18px 30px -16px rgb(60 40 20 / 0.5);
+    transform: rotate(-5deg);
+  }
+  .pack::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 44%; width: 12%; background: rgb(255 255 255 / 0.35); }
+  .pack__stamp {
+    position: absolute; bottom: 14%; inset-inline: 0; text-align: center;
+    font-family: 'Anton', Impact, sans-serif; letter-spacing: 0.2em; text-transform: uppercase; font-size: 0.8rem; color: #5a3f26;
+  }
+  @media (max-width: 47.99rem) { .quality__media .ph-label { display: none; } }
+  @media (min-width: 48rem) { .quality__list { grid-template-columns: repeat(4, 1fr); gap: var(--s-6); } }
+
+  /* =================== FAQ =================== */
+  .faq__grid { display: grid; gap: var(--s-6); }
+  .faq__more { font-weight: 700; color: var(--fg); }
+  .faq__list { border-block-start: 2px solid var(--fg); }
+  .faq__item { border-block-end: 1px solid var(--line-strong); }
+  .faq__item summary {
+    display: flex; justify-content: space-between; align-items: center; gap: var(--s-4);
+    padding-block: var(--s-4); cursor: pointer; list-style: none;
+    font-size: var(--fs-md); font-weight: 800; color: var(--fg); line-height: 1.35;
+  }
+  .faq__item summary::-webkit-details-marker { display: none; }
+  .faq__icon {
+    flex: none; display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 50%;
+    border: 1.5px solid var(--fg); color: var(--fg); font-size: 1.1rem;
+    transition: transform var(--dur-ui) var(--ease-out), background-color var(--dur-hover) ease, color var(--dur-hover) ease;
+  }
+  .faq__item[open] .faq__icon { transform: rotate(45deg); background: var(--fg); color: var(--cream-3); }
+  .faq__item p { padding-block-end: var(--s-5); }
+  .faq__item::details-content {
+    block-size: 0; overflow: clip;
+    transition: block-size 280ms var(--ease-out), content-visibility 280ms allow-discrete;
+  }
+  .faq__item[open]::details-content { block-size: auto; }
+  @media (prefers-reduced-motion: reduce) { .faq__item::details-content { transition: none; } }
+  @media (min-width: 60rem) {
+    .faq__grid { grid-template-columns: 2fr 3fr; gap: var(--s-8); align-items: start; }
+    .faq__head { position: sticky; top: calc(var(--header-h) + var(--s-6)); }
+  }
+</style>

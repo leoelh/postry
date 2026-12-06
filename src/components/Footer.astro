@@ -1,0 +1,83 @@
+---
+import { t, href } from '../i18n/index.js';
+import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
+import Icon from './Icon.astro';
+import LangSwitch from './LangSwitch.astro';
+interface Props { lang: string; slug?: string }
+const { lang, slug = '' } = Astro.props;
+const T = t(lang);
+const legalSlugs = ['conditions', 'livraison-retours', 'confidentialite'];
+---
+<footer class="site-footer solid-teal">
+  <div class="container footer__grid">
+    <div class="footer__brand">
+      <p class="caps">{T.footer.tagline}</p>
+      <div class="footer__social">
+        <a class="btn btn--outline" href={S.instagram} target="_blank" rel="noopener" data-setting-href="instagram"><Icon name="instagram" /> Instagram</a>
+        <a class="btn btn--solid" href={`https://wa.me/${S.whatsapp}`} target="_blank" rel="noopener" data-wa-link><Icon name="whatsapp" /> WhatsApp</a>
+      </div>
+    </div>
+    <nav aria-label={T.footer.shop}>
+      <p class="footer__title">{T.footer.shop}</p>
+      <ul role="list">
+        <li><a href={href(lang, 'catalogue')}>{T.nav.catalog}</a></li>
+        <li><a href={href(lang, 'votre-design')}>{T.nav.design}</a></li>
+        <li><a href={href(lang, 'iris')}>{T.nav.iris}</a></li>
+      </ul>
+    </nav>
+    <nav aria-label={T.footer.help}>
+      <p class="footer__title">{T.footer.help}</p>
+      <ul role="list">
+        <li><a href={`${href(lang)}#faq`}>{T.nav.faq}</a></li>
+        {T.footer.legal.map((label, i) => <li><a href={href(lang, legalSlugs[i])}>{label}</a></li>)}
+      </ul>
+    </nav>
+    <div>
+      <p class="footer__title">{T.nav.language}</p>
+      <LangSwitch lang={lang} slug={slug} />
+    </div>
+  </div>
+
+  <!-- Giant wordmark, filled with the sunset gradient -->
+  <p class="footer__giant" aria-hidden="true" data-reveal>Postry</p>
+
+  <div class="container footer__bottom">
+    <p>{T.footer.rights}</p>
+  </div>
+</footer>
+
+<style>
+  .site-footer { padding-block: var(--s-8) var(--s-5); font-size: var(--fs-sm); overflow: hidden; }
+  .footer__grid { display: grid; gap: var(--s-7) var(--s-6); grid-template-columns: 1fr 1fr; }
+  .footer__brand { grid-column: 1 / -1; display: grid; gap: var(--s-5); justify-items: start; }
+  .footer__brand .caps { color: var(--on-dark); max-width: 26ch; }
+  .footer__social { display: flex; flex-wrap: wrap; gap: var(--s-3); }
+  .footer__title {
+    font-size: var(--fs-xs); font-weight: 800; letter-spacing: var(--tracking-caps); text-transform: uppercase;
+    color: var(--peach); margin-block-end: var(--s-4);
+  }
+  ul { display: grid; gap: var(--s-2); }
+  ul a { color: var(--on-dark-2); transition: color var(--dur-hover) ease; }
+  @media (hover: hover) and (pointer: fine) { ul a:hover { color: var(--on-dark); } }
+  .site-footer :global(.lang-switch) { color: var(--on-dark); }
+
+  .footer__giant {
+    max-width: none;
+    margin-block: var(--s-8) var(--s-6);
+    text-align: center;
+    font-family: 'Anton', Impact, sans-serif; text-transform: uppercase;
+    font-size: min(15vw, 10rem); line-height: 1; letter-spacing: 0.06em;
+    /* Tone-on-tone: a quiet signature rather than a shout. */
+    color: rgb(244 239 231 / 0.14);
+    user-select: none;
+  }
+  .footer__bottom {
+    position: relative;
+    padding-block-start: var(--s-5); border-block-start: 1px solid var(--line-dark);
+    color: var(--on-dark-2); font-size: var(--fs-xs);
+  }
+  @media (min-width: 60rem) {
+    .footer__grid { grid-template-columns: 2fr 1fr 1fr 1fr; }
+    .footer__brand { grid-column: auto; }
+  }
+</style>

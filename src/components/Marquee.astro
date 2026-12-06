@@ -1,0 +1,37 @@
+---
+/**
+ * Endless band of giant words. Pure CSS (runs off the main thread), pauses on
+ * hover, scrolls the other way in Arabic, and stands still for reduced motion.
+ */
+interface Props { items: string[]; class?: string }
+const { items, class: cls } = Astro.props;
+const row = [...items, ...items]; // one copy is enough to fill wide screens
+---
+<div class:list={['marquee solid-orange', cls]}>
+  <p class="visually-hidden">{items.join(' · ')}</p>
+  <div class="marquee__track" aria-hidden="true">
+    {[0, 1].map(() => (
+      <div class="marquee__group">
+        {row.map((it) => <span class="marquee__item">{it}<span class="marquee__star">✦</span></span>)}
+      </div>
+    ))}
+  </div>
+</div>
+
+<style>
+  .marquee { overflow: hidden; padding-block: var(--s-3); }
+  .marquee__track { display: flex; width: max-content; animation: marquee 38s linear infinite; }
+  .marquee__group { display: flex; flex: none; }
+  .marquee__item {
+    display: inline-flex; align-items: center; gap: var(--s-6); padding-inline-end: var(--s-6);
+    font-family: var(--display); text-transform: var(--display-case);
+    font-size: clamp(1.5rem, 1.2rem + 1.6vw, 2.4rem); line-height: 1.2; color: var(--on-dark); white-space: nowrap;
+  }
+  :lang(ar) .marquee__item { font-weight: 800; }
+  .marquee__star { font-family: var(--sans); font-size: 0.4em; color: var(--brass); }
+  @keyframes marquee { to { transform: translateX(-50%); } }
+  [dir='rtl'] .marquee__track { animation-name: marquee-rtl; }
+  @keyframes marquee-rtl { to { transform: translateX(50%); } }
+  @media (hover: hover) and (pointer: fine) { .marquee:hover .marquee__track { animation-play-state: paused; } }
+  @media (prefers-reduced-motion: reduce) { .marquee__track { animation: none; } }
+</style>

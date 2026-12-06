@@ -1,0 +1,88 @@
+// The cart lives in localStorage ("postry-cart") so it survives reloads and
+// is shared across tabs. Every change fires a "cart:change" event on document.
+//
+// Item shapes:
+//   catalog: { key:'c:<id>:<size>', type:'catalog', id, size:'a4'|'a3', qty, name:{fr,en,ar}, image }
+//   design:  { key:'d:<uploadId>',  type:'design', size, qty:1, name, image }   (step 3)
+//   iris:    { key:'i:<uploadId>',  type:'iris', eyes, qty:1, ... }            (step 4)
+// name/image are snapshots taken when the item is added, so a line still
+// renders if the product later disappears from the sheet.
+
+const KEY = 'postry-cart';
+export const MAX_QTY = 20;
+
+const valid = (i) => i && typeof i.key === 'string' && ['catalog', 'design', 'iris'].includes(i.type);
+const clampQty = (q) => Math.min(MAX_QTY, Math.max(1, Math.floor(Number(q) || 1)));
+
+export function read() {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) || '[]');
+    return Array.isArray(v) ? v.filter(valid) : [];
+  } catch {
+    return [];
+  }
+}
+
+function write(items, detail = {}) {
+  try { localStorage.setItem(KEY, JSON.stringify(items)); } catch {}
+  document.dispatchEvent(new CustomEvent('cart:change', { detail: { items, ...detail } }));
+}
+
+export const count = (items = read()) => items.reduce((n, i) => n + clampQty(i.qty), 0);
+export const catalogKey = (id, size) => `c:${id}:${size}`;
+
+/** Add an item; a catalog poster already in the cart in the same size gains quantity. */
+export function add(item) {
+  const items = read();
+  const key = item.key || (item.type === 'catalog' ? catalogKey(item.id, item.size) : `x:${Date.now()}`);
+  const existing = items.find((i) => i.key === key);
+  if (existing) existing.qty = clampQty((existing.qty || 1) + (item.qty || 1));
+  else items.push({ ...item, key, qty: clampQty(item.qty) });
+  write(items, { added: key });
+  return key;
+}
+
+export function setQty(key, qty) {
+  const items = read();
+  if (qty <= 0) return remove(key);
+  const it = items.find((i) => i.key === key);
+  if (!it) return;
+  it.qty = clampQty(qty);
+  write(items);
+}
+
+/** Change a poster's size. Returns the line's (possibly new) key. */
+export function setSize(key, size) {
+  const items = read();
+  const it = items.find((i) => i.key === key);
+  if (!it || it.type === 'iris' || it.size === size) return key;
+  if (it.type !== 'catalog') {
+    it.size = size;
+    write(items);
+    return key;
+  }
+  const newKey = catalogKey(it.id, size);
+  const twin = items.find((i) => i.key === newKey);
+  if (twin) {
+    twin.qty = clampQty(twin.qty + it.qty);
+    items.splice(items.indexOf(it), 1);
+  } else {
+    it.size = size;
+    it.key = newKey;
+  }
+  write(items);
+  return newKey;
+}
+
+export function remove(key) {
+  write(read().filter((i) => i.key !== key), { removed: key });
+}
+
+export function clear() {
+  write([]);
+}
+
+// Keep tabs in sync.
+addEventListener('storage', (e) => {
+  if (e.key === KEY) document.dispatchEvent(new CustomEvent('cart:change', { detail: { items: read() } }));
+});

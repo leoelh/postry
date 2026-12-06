@@ -1,0 +1,15 @@
+// Postry site configuration. Edit these values, commit, and Netlify redeploys.
+export const CONFIG = {
+  // Google Apps Script web app URL (ends in /exec). Filled in at step 6.
+  APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbwfXvBPcIH-yUotQ2a86fitNOhm4Kjjae0lKYw0VOiI31WXh1TIc_NfrFl88grEHzkbTA/exec',
+
+  // Meta (Facebook/Instagram) Pixel ID. Leave empty to disable.
+  META_PIXEL_ID: '',
+
+  // TikTok Pixel: set the ID and switch TIKTOK_ENABLED to true to turn it on.
+  TIKTOK_PIXEL_ID: '',
+  TIKTOK_ENABLED: false,
+
+  // Language served at "/" (the others live under /en and /ar).
+  DEFAULT_LANG: 'fr',
+};

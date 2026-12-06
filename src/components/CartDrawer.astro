@@ -1,0 +1,457 @@
+---
+/**
+ * Cart drawer: a modal <dialog> that slides in from the end edge.
+ * Lines, tier progress, nudge and totals are rendered in the browser from
+ * localStorage with src/lib/pricing.js (the same rules Apps Script applies).
+ */
+import Frame from './Frame.astro';
+import Icon from './Icon.astro';
+import { t, href } from '../i18n/index.js';
+import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
+interface Props { lang: string }
+const { lang } = Astro.props;
+const T = t(lang);
+const discountFrom = Number(S.discount_from);
+---
+<dialog class="drawer" data-cart aria-labelledby="cart-title">
+  <div class="drawer__panel">
+    <header class="drawer__head">
+      <h2 id="cart-title" class="drawer__title">{T.cart.title}</h2>
+      <span class="drawer__count" data-cart-items></span>
+      <button class="drawer__x" type="button" data-cart-close aria-label={T.nav.close}><Icon name="close" /></button>
+    </header>
+
+    <div class="drawer__body">
+      <p class="drawer__closed" data-store-closed hidden>{T.catalog.closed}</p>
+
+      <section class="tierbar" data-tierbar hidden aria-label={T.cart.stepsLabel}>
+        <p class="tierbar__nudge" data-nudge aria-live="polite"></p>
+        <div class="tierbar__track" data-track>
+          <span class="tierbar__rail" aria-hidden="true"><span class="tierbar__fill" data-fill></span></span>
+          <ol class="tierbar__steps" role="list">
+            <li data-step="1"><span class="dot"></span><span class="lbl num">1</span></li>
+            <li data-step="2"><span class="dot"></span><span class="lbl num">2</span></li>
+            <li data-step="3"><span class="dot"></span><span class="lbl num">3+</span><span class="sub">{T.catalog.strip.free}</span></li>
+            <li data-step={discountFrom} data-step-discount><span class="dot"></span><span class="lbl num" data-discount-from>{discountFrom}+</span><span class="sub" data-discount-pct>{T.catalog.strip.off.replace('{pct}', String(S.discount_percent))}</span></li>
+          </ol>
+        </div>
+      </section>
+
+      <ul class="lines" data-lines role="list"></ul>
+
+      <div class="drawer__empty" data-empty>
+        <span class="drawer__empty-icon" aria-hidden="true"><Icon name="frame" /></span>
+        <p class="drawer__empty-title">{T.cart.empty}</p>
+        <p>{T.cart.emptyText}</p>
+        <a class="btn btn--outline" href={href(lang, 'catalogue')}>{T.cart.browse} <Icon name="arrow" /></a>
+      </div>
+    </div>
+
+    <footer class="drawer__foot" data-summary hidden>
+      <dl class="sum">
+        <div><dt>{T.cart.subtotal}</dt><dd class="num" data-sum="subtotal"></dd></div>
+        <div data-row="discount" hidden><dt data-discount-label></dt><dd class="num sum__off" data-sum="discount"></dd></div>
+        <div><dt>{T.cart.delivery}</dt><dd class="num" data-sum="delivery"></dd></div>
+        <div class="sum__total"><dt>{T.cart.total}</dt><dd class="num" data-sum="total"></dd></div>
+      </dl>
+      <a class="btn btn--solid btn--block" href={href(lang, 'commande')} data-checkout>{T.cart.checkout} <Icon name="arrow" /></a>
+      <p class="drawer__cod"><Icon name="cash" /> <span>{T.cart.cod}</span></p>
+    </footer>
+  </div>
+
+  <template id="line-tpl">
+    <li class="line">
+      <div class="line__thumb"><Frame size="a4"><img data-img src="" alt="" width="300" height="424" loading="lazy" decoding="async" /></Frame></div>
+      <div class="line__info">
+        <p class="line__name" data-name></p>
+        <p class="line__meta" data-meta></p>
+        <p class="line__each" data-each></p>
+      </div>
+      <p class="line__total num" data-total></p>
+      <div class="line__controls">
+        <div class="seg" role="group" aria-label={T.catalog.size} data-sizes>
+          <button type="button" data-size="a4" aria-pressed="false">A4</button>
+          <button type="button" data-size="a3" aria-pressed="false">A3</button>
+        </div>
+        <div class="stepper" data-stepper>
+          <button type="button" data-dec aria-label={T.cart.decrease}><Icon name="minus" /></button>
+          <span class="num" data-qty aria-live="polite"></span>
+          <button type="button" data-inc aria-label={T.cart.increase}><Icon name="plus" /></button>
+        </div>
+        <button type="button" class="line__remove" data-remove>{T.cart.remove}</button>
+      </div>
+    </li>
+  </template>
+</dialog>
+
+<script>
+  import * as cart from '../lib/cart.js';
+  import { priceCart, unitPrice } from '../lib/pricing.js';
+  import { state, T, lang, findProduct, catLabel, storeOpen } from '../lib/store.js';
+  import { money, amount, currency, fill, plural } from '../lib/format.js';
+  import { track } from '../lib/track.js';
+  import { deleteFile } from '../lib/uploads.js';
+
+  const dlg = document.querySelector<HTMLDialogElement>('[data-cart]')!;
+  const $ = (sel: string, root: ParentNode = dlg): any => root.querySelector(sel);
+  const list = $('[data-lines]');
+  const tpl = $('#line-tpl');
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let refocus: { key: string; sel: string } | null = null;
+
+  const strong = (s: string) => `<strong>${s}</strong>`;
+  const esc = (s: string) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+  function nudgeText(r: ReturnType<typeof priceCart>) {
+    const n = r.nudge;
+    const N = T.cart.nudge;
+    if (!n) return r.irisCount ? esc(T.cart.freeIris) : '';
+    if (n.kind === 'tier') return fill(esc(n.unlocksFree ? N.tierFree : N.tier), { a4: strong(money(n.a4, lang)), a3: strong(money(n.a3, lang)) });
+    if (n.kind === 'discount') return plural(N.discount, n.add, lang, { pct: strong(String(n.pct)) });
+    return n.pct ? fill(esc(N.best), { pct: String(n.pct) }) : esc(N.bestNoPct);
+  }
+
+  function renderTiers(r: ReturnType<typeof priceCart>) {
+    const s = state.settings;
+    const from = Number(s.discount_from) || 0;
+    const discStep = $('[data-step-discount]');
+    discStep.hidden = !(from > 3);
+    discStep.dataset.step = String(from);
+    $('[data-discount-from]').textContent = `${from}+`;
+    $('[data-discount-pct]').textContent = fill(T.catalog.strip.off, { pct: String(s.discount_percent) });
+    const steps = [...dlg.querySelectorAll<HTMLElement>('[data-step]')].filter((li) => !li.hidden);
+    let reached = -1;
+    steps.forEach((li, i) => {
+      const on = r.posterCount >= Number(li.dataset.step);
+      li.classList.toggle('is-on', on);
+      if (on) reached = i;
+    });
+    const frac = steps.length > 1 ? Math.max(0, reached) / (steps.length - 1) : 0;
+    $('[data-fill]').style.transform = `scaleX(${frac})`;
+    $('[data-nudge]').innerHTML = nudgeText(r);
+    $('[data-tierbar]').hidden = r.posterCount === 0 && r.irisCount === 0;
+    $('[data-track]').hidden = r.posterCount === 0;
+  }
+
+  function fillLine(li: HTMLElement, line: any) {
+    const p = line.type === 'catalog' ? findProduct(line.id) : null;
+    const N = T.cart.irisNames ?? {};
+    const name =
+      line.type === 'iris' ? (N[line.format] ?? T.cart.iris)
+      : p?.name?.[lang] ?? line.name?.[lang] ?? line.name?.fr ?? (line.type === 'design' ? T.cart.design : line.id);
+    $('[data-name]', li).textContent = name;
+    $('[data-meta]', li).textContent =
+      line.type === 'catalog' ? catLabel(p?.category ?? line.category ?? '')
+      : line.type === 'design' ? (line.fileName ?? '')
+      : [plural(T.cart.eyes, line.eyes, lang), line.bg === 'white' ? N.bgWhite : N.bgBlack].filter(Boolean).join(' · ');
+    $('.frame', li).classList.toggle('frame--dark', line.type === 'iris' && line.bg !== 'white');
+    const img = $('[data-img]', li);
+    const src = p?.image ?? line.image ?? '';
+    if (img.getAttribute('src') !== src) img.src = src;
+    img.style.objectFit = line.fit === 'contain' ? 'contain' : '';
+    $('.frame', li).classList.toggle('frame--land', line.orient === 'landscape');
+
+    const isIris = line.type === 'iris';
+    $('[data-sizes]', li).hidden = isIris;
+    li.querySelectorAll<HTMLButtonElement>('[data-size]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.size === line.size)));
+    $('[data-stepper]', li).hidden = isIris;
+    $('[data-qty]', li).textContent = String(line.qty);
+    $('[data-dec]', li).disabled = line.qty <= 1;
+    $('[data-inc]', li).disabled = line.qty >= cart.MAX_QTY;
+
+    $('[data-total]', li).textContent = money(line.total, lang);
+    // Show the unit price when it says something: several copies, or a tier saving.
+    const base = isIris ? line.unit : unitPrice(line.size, 1, state.settings);
+    const each = $('[data-each]', li);
+    if (line.unit < base) {
+      each.innerHTML = fill(esc(T.cart.each), { price: `<s>${amount(base, lang)}</s> ${money(line.unit, lang)}` });
+    } else if (line.qty > 1) {
+      each.textContent = fill(T.cart.each, { price: money(line.unit, lang) });
+    } else each.textContent = '';
+  }
+
+  function render(entering = false) {
+    const items = cart.read();
+    const r = priceCart(items, state.settings);
+    const n = cart.count(items);
+    $('[data-cart-items]').textContent = n ? plural(T.cart.items, n, lang) : '';
+    $('[data-empty]').hidden = n > 0;
+    $('[data-summary]').hidden = n === 0;
+    renderTiers(r);
+
+    // Keyed update keeps focus and avoids re-creating untouched lines.
+    const old = new Map([...list.children].map((li) => [(li as HTMLElement).dataset.key, li as HTMLElement]));
+    r.lines.forEach((line: any, i: number) => {
+      let li = old.get(line.key);
+      if (!li) {
+        li = tpl.content.firstElementChild!.cloneNode(true) as HTMLElement;
+        li.dataset.key = line.key;
+      }
+      old.delete(line.key);
+      li.style.setProperty('--i', String(i));
+      fillLine(li, line);
+      if (list.children[i] !== li) list.insertBefore(li, list.children[i] ?? null);
+    });
+    old.forEach((li) => li.remove());
+
+    const s = state.settings;
+    $('[data-sum="subtotal"]').textContent = money(r.subtotal, lang);
+    $('[data-row="discount"]').hidden = r.discount === 0;
+    $('[data-discount-label]').textContent = fill(T.cart.discount, { pct: String(s.discount_percent) });
+    $('[data-sum="discount"]').textContent = `−${money(r.discount, lang)}`;
+    $('[data-sum="delivery"]').textContent = r.delivery === 0 ? T.cart.free : money(r.delivery, lang);
+    $('[data-sum="delivery"]').classList.toggle('is-free', r.delivery === 0);
+    $('[data-sum="total"]').textContent = money(r.total, lang);
+
+    const open = storeOpen();
+    $('[data-store-closed]').hidden = open;
+    $('[data-checkout]').toggleAttribute('aria-disabled', !open);
+    $('[data-checkout]').classList.toggle('is-disabled', !open);
+
+    if (entering && !reduceMotion) {
+      list.classList.remove('is-entering');
+      void list.offsetWidth;
+      list.classList.add('is-entering');
+    }
+    if (refocus) {
+      const li = list.querySelector<HTMLElement>(`[data-key="${CSS.escape(refocus.key)}"]`);
+      (li?.querySelector<HTMLElement>(refocus.sel) ?? $('[data-cart-close]')).focus();
+      refocus = null;
+    }
+  }
+
+  function openCart() {
+    if (dlg.open) return render();
+    render(true);
+    dlg.showModal();
+  }
+
+  // ---- Events ----
+  document.addEventListener('click', (e) => {
+    if ((e.target as Element).closest?.('[data-cart-open]')) { e.preventDefault(); openCart(); }
+  });
+  document.addEventListener('cart:open', openCart);
+  document.addEventListener('store:update', () => render());
+  document.addEventListener('cart:change', (e: any) => {
+    render();
+    const key = e.detail?.added;
+    if (key && !reduceMotion) {
+      list.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`)?.animate(
+        [{ backgroundColor: 'var(--cream-2)' }, { backgroundColor: 'transparent' }],
+        { duration: 1400, easing: 'ease-out' },
+      );
+    }
+  });
+
+  $('[data-cart-close]').addEventListener('click', () => dlg.close());
+  // A click on the dimmed area (the dialog itself, outside the panel) closes it.
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener('close', () => list.classList.remove('is-entering'));
+
+  list.addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLButtonElement>('button');
+    const li = b?.closest<HTMLElement>('.line');
+    if (!b || !li) return;
+    const key = li.dataset.key!;
+    const item = cart.read().find((i: any) => i.key === key);
+    if (!item) return;
+    if (b.dataset.size) {
+      const next = cart.setSize(key, b.dataset.size);
+      refocus = { key: next, sel: `[data-size="${b.dataset.size}"]` };
+      render();
+    } else if (b.hasAttribute('data-inc')) {
+      cart.setQty(key, item.qty + 1);
+    } else if (b.hasAttribute('data-dec')) {
+      cart.setQty(key, item.qty - 1);
+      // At 1 the minus disables itself; keep keyboard focus on the stepper.
+      if (item.qty - 1 <= 1) li.querySelector<HTMLElement>('[data-inc]')?.focus();
+    } else if (b.hasAttribute('data-remove')) {
+      // Focus moves to the next line (or the close button) once this one is gone.
+      const sib = (li.nextElementSibling ?? li.previousElementSibling) as HTMLElement | null;
+      refocus = sib ? { key: sib.dataset.key!, sel: '[data-remove]' } : { key: '', sel: '' };
+      const go = () => {
+        cart.remove(key);
+        if (item.fileId) deleteFile(item.fileId);
+        (item.files ?? []).forEach((f: any) => deleteFile(f.fileId));
+      };
+      if (reduceMotion) return go();
+      li.style.pointerEvents = 'none';
+      li.animate(
+        [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${document.dir === 'rtl' ? -16 : 16}px)` }],
+        { duration: 180, easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'forwards' },
+      ).finished.then(go, go);
+    }
+  });
+
+  $('[data-checkout]').addEventListener('click', (e) => {
+    if (!storeOpen()) { e.preventDefault(); return; }
+    const r = priceCart(cart.read(), state.settings);
+    track('InitiateCheckout', { value: r.total, num_items: r.posterCount + r.irisCount });
+  });
+
+  render();
+</script>
+
+<style>
+  /* ---- Drawer shell: full-viewport dialog, panel docked to the end edge ---- */
+  .drawer {
+    --d: 260ms; /* exit is quicker than entry */
+    position: fixed; inset: 0;
+    width: 100%; height: 100%; max-width: none; max-height: none;
+    margin: 0; padding: 0; border: 0;
+    background: transparent; color: var(--ink);
+    overflow: hidden;
+    transition: display var(--d) allow-discrete, overlay var(--d) allow-discrete;
+  }
+  .drawer[open] { --d: 420ms; }
+  .drawer::backdrop {
+    background: rgb(18 21 19 / 0);
+    transition: background-color 300ms ease, display 420ms allow-discrete, overlay 420ms allow-discrete;
+  }
+  .drawer[open]::backdrop { background: rgb(18 21 19 / 0.42); }
+  @starting-style { .drawer[open]::backdrop { background: rgb(18 21 19 / 0); } }
+
+  .drawer__panel {
+    display: flex; flex-direction: column;
+    width: min(100%, 27rem); height: 100%;
+    margin-inline-start: auto;
+    background: var(--cream);
+    box-shadow: -24px 0 60px -30px rgb(18 21 19 / 0.45);
+    transform: translateX(var(--off));
+    --off: 100%;
+    transition: transform var(--d) var(--ease-out);
+  }
+  [dir='rtl'] .drawer__panel { --off: -100%; box-shadow: 24px 0 60px -30px rgb(18 21 19 / 0.45); }
+  .drawer[open] .drawer__panel { transform: none; transition-timing-function: var(--ease-drawer); }
+  @starting-style { .drawer[open] .drawer__panel { transform: translateX(var(--off)); } }
+  @media (prefers-reduced-motion: reduce) {
+    .drawer__panel, .drawer[open] .drawer__panel { transform: none; opacity: 0; transition: opacity 200ms ease; }
+    .drawer[open] .drawer__panel { opacity: 1; }
+    @starting-style { .drawer[open] .drawer__panel { opacity: 0; transform: none; } }
+  }
+
+  /* ---- Head ---- */
+  .drawer__head {
+    display: flex; align-items: baseline; gap: var(--s-3);
+    padding: var(--s-5) var(--s-5) var(--s-4);
+    border-block-end: 1px solid var(--line);
+  }
+  .drawer__title { font-size: 1.7rem; line-height: 1; color: var(--ink-deep); }
+  :lang(ar) .drawer__title { font-size: 1.35rem; line-height: 1.4; }
+  .drawer__count { font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.08em; color: var(--ink-2); }
+  .drawer__x {
+    margin-inline-start: auto; align-self: center;
+    display: grid; place-items: center; width: 2.5rem; height: 2.5rem;
+    font-size: 1.35rem; color: var(--ink-deep); border-radius: var(--pill);
+    transition: background-color var(--dur-hover) ease, transform var(--dur-press) var(--ease-out);
+  }
+  .drawer__x:active { transform: scale(0.92); }
+  @media (hover: hover) and (pointer: fine) { .drawer__x:hover { background: var(--cream-2); } }
+
+  /* ---- Body ---- */
+  .drawer__body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: var(--s-4) var(--s-5) var(--s-5); }
+  .drawer__closed {
+    margin-block-end: var(--s-4); padding: var(--s-3) var(--s-4);
+    font-size: var(--fs-sm); font-weight: 600; color: var(--cream-3); background: var(--green-2); border-radius: var(--radius);
+  }
+
+  /* Tier progress: where this cart sits on the price ladder, and what's next. */
+  .tierbar { padding: var(--s-4); margin-block-end: var(--s-2); background: var(--cream-3); border: 1px solid var(--line); border-radius: var(--radius); }
+  .tierbar__nudge { font-size: var(--fs-sm); line-height: 1.5; color: var(--ink); }
+  .tierbar__nudge :global(strong) { color: var(--green); font-weight: 800; white-space: nowrap; }
+  .tierbar__track { position: relative; margin-block-start: var(--s-4); }
+  .tierbar__rail {
+    position: absolute; inset-inline: 0.45rem; top: 0.4rem; height: 2px;
+    background: var(--line-strong); border-radius: 2px; overflow: hidden;
+  }
+  .tierbar__fill {
+    position: absolute; inset: 0; background: var(--green);
+    transform: scaleX(0); transform-origin: left;
+    transition: transform 500ms var(--ease-out);
+  }
+  [dir='rtl'] .tierbar__fill { transform-origin: right; }
+  .tierbar__steps { position: relative; display: flex; justify-content: space-between; }
+  .tierbar__steps li { display: grid; justify-items: center; gap: 0.3rem; min-width: 0; }
+  .tierbar__steps li:first-child { justify-items: start; }
+  .tierbar__steps li:last-child { justify-items: end; }
+  .tierbar__steps li[hidden] { display: none; }
+  .dot {
+    width: 0.9rem; height: 0.9rem; border-radius: 50%;
+    background: var(--cream-3); border: 2px solid var(--line-strong);
+    transition: background-color 300ms ease, border-color 300ms ease;
+  }
+  .is-on .dot { background: var(--green); border-color: var(--green); }
+  .lbl { font-size: var(--fs-xs); font-weight: 800; color: var(--ink-2); }
+  .is-on .lbl { color: var(--ink-deep); }
+  .sub { font-size: 0.6875rem; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+  .is-on .sub { color: var(--green); }
+
+  /* ---- Lines ---- */
+  .lines { display: grid; }
+  .line {
+    display: grid; grid-template-columns: 4.25rem 1fr auto; column-gap: var(--s-4); row-gap: var(--s-3);
+    padding: var(--s-4) var(--s-2); margin-inline: calc(-1 * var(--s-2));
+    border-block-end: 1px solid var(--line); border-radius: var(--radius);
+  }
+  .line__thumb { grid-row: span 2; align-self: start; }
+  .line__thumb :global(.frame) { box-shadow: 0 1px 2px rgb(0 0 0 / 0.15), 0 8px 16px -8px rgb(0 0 0 / 0.35); }
+  .line__info { display: grid; gap: 0.15rem; align-content: start; min-width: 0; }
+  .line__name {
+    font-family: var(--display); text-transform: var(--display-case);
+    font-size: 1.15rem; line-height: 1.15; color: var(--ink-deep);
+  }
+  :lang(ar) .line__name { font-size: 1rem; font-weight: 700; line-height: 1.5; }
+  .line__meta { font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .line__thumb :global(.frame__art) { background: #fff; }
+  .line__each { font-size: 0.6875rem; color: var(--ink-2); }
+  .line__each:empty { display: none; }
+  .line__each :global(s) { opacity: 0.75; }
+  .line__total { font-weight: 800; font-size: var(--fs-sm); color: var(--ink-deep); white-space: nowrap; }
+  .line__controls { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+  .line__controls .stepper { height: 2.25rem; }
+  .line__controls .stepper button { width: 2.25rem; }
+  .line__controls [hidden] { display: none; }
+  .line__remove {
+    margin-inline-start: auto; padding: var(--s-2) 0;
+    font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2);
+    text-decoration: underline; text-underline-offset: 3px;
+  }
+  @media (hover: hover) and (pointer: fine) { .line__remove:hover { color: var(--ink-deep); } }
+
+  /* Lines settle in one after another when the drawer opens. */
+  .lines.is-entering .line { animation: line-in 420ms var(--ease-out) both; animation-delay: calc(120ms + var(--i, 0) * 45ms); }
+  @keyframes line-in { from { opacity: 0; transform: translateY(10px); } }
+
+  /* ---- Empty ---- */
+  .drawer__empty { display: grid; justify-items: center; gap: var(--s-3); padding-block: var(--s-8); text-align: center; color: var(--ink-2); }
+  .drawer__empty[hidden] { display: none; }
+  .drawer__empty-icon {
+    display: grid; place-items: center; width: 4rem; height: 4rem; margin-block-end: var(--s-2);
+    font-size: 1.8rem; color: var(--green); border: 1px solid var(--line-strong); border-radius: 50%;
+  }
+  .drawer__empty-title { font-family: var(--display); text-transform: var(--display-case); font-size: 1.5rem; color: var(--ink-deep); }
+  :lang(ar) .drawer__empty-title { font-size: 1.2rem; font-weight: 700; }
+  .drawer__empty p:not(.drawer__empty-title) { max-width: 30ch; font-size: var(--fs-sm); margin-block-end: var(--s-3); }
+
+  /* ---- Summary ---- */
+  .drawer__foot {
+    display: grid; gap: var(--s-4);
+    padding: var(--s-4) var(--s-5) max(var(--s-5), env(safe-area-inset-bottom));
+    background: var(--cream-3); border-block-start: 1px solid var(--line);
+  }
+  .drawer__foot[hidden] { display: none; }
+  .sum { display: grid; gap: var(--s-2); font-size: var(--fs-sm); }
+  .sum > div { display: flex; justify-content: space-between; gap: var(--s-4); }
+  .sum > div[hidden] { display: none; }
+  .sum dt { color: var(--ink-2); }
+  .sum dd { font-weight: 700; color: var(--ink-deep); }
+  .sum dd.is-free, .sum__off { color: var(--green); }
+  .sum__total { padding-block-start: var(--s-3); margin-block-start: var(--s-1); border-block-start: 1px solid var(--line); }
+  .sum__total dt { color: var(--ink-deep); font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; font-size: var(--fs-xs); align-self: center; }
+  :lang(ar) .sum__total dt { letter-spacing: 0; font-size: var(--fs-sm); }
+  .sum__total dd { font-family: var(--display); font-weight: 400; font-size: 1.6rem; line-height: 1; color: var(--green); }
+  :lang(ar) .sum__total dd { font-family: var(--sans); font-weight: 700; font-size: 1.35rem; }
+  .btn.is-disabled { opacity: 0.45; pointer-events: none; }
+  .drawer__cod { display: flex; gap: var(--s-2); font-size: var(--fs-xs); line-height: 1.5; color: var(--ink-2); }
+  .drawer__cod :global(.icon) { flex: none; font-size: 1.1rem; color: var(--green); margin-block-start: 1px; }
+</style>

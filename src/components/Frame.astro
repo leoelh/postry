@@ -1,0 +1,82 @@
+---
+/**
+ * A framed print mockup: black oak frame, passe-partout, artwork.
+ * Pass `src` for an image, or put custom artwork (e.g. <IrisArt/>) in the slot.
+ * Inside an element with class "lift-host", the frame lifts on hover.
+ */
+interface Props {
+  src?: string;
+  alt?: string;
+  size?: 'a4' | 'a3' | 'a5';
+  dark?: boolean;      // black mat, used for Iris
+  eager?: boolean;     // above-the-fold images
+  land?: boolean;      // landscape (hung sideways)
+  class?: string;
+}
+const { src, alt = '', size = 'a4', dark = false, eager = false, land = false, class: cls } = Astro.props;
+---
+<figure class:list={['frame', `frame--${size}`, { 'frame--dark': dark, 'frame--land': land }, cls]}>
+  <div class="frame__mat">
+    <div class="frame__art">
+      {src
+        ? <img src={src} alt={alt} width="300" height="424" loading={eager ? 'eager' : 'lazy'} decoding="async" fetchpriority={eager ? 'high' : 'auto'} />
+        : <slot />}
+    </div>
+  </div>
+</figure>
+
+<style>
+  .frame {
+    position: relative;
+    padding: 3.8%;
+    background: var(--frame);
+    border-radius: 1px;
+    /* Bevel: faint highlight on the frame face, shadow on its inner edge. */
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.06),
+      inset 0 1px 0 rgb(255 255 255 / 0.1),
+      var(--shadow-frame);
+    transition: transform var(--dur-hover) var(--ease-out);
+  }
+  /* The lifted shadow sits on a pseudo-element: we fade its opacity rather
+     than animating box-shadow, which would repaint every frame. */
+  .frame::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    box-shadow: var(--shadow-frame-lift);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dur-hover) var(--ease-out);
+  }
+  .frame--a5 { padding: 4.6%; }
+
+  /* No passe-partout: Postry frames hold the print edge to edge.
+     The wrapper stays so a mat can be switched back on with padding. */
+  .frame__mat {
+    padding: 0;
+    background: var(--cream);
+    box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.28), inset 0 0 0 1px rgb(0 0 0 / 0.04);
+  }
+  .frame--dark .frame__mat { background: #0c0c0d; box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.7); }
+
+  .frame__art {
+    aspect-ratio: 1 / 1.4142; /* ISO A-series */
+    overflow: hidden;
+    background: var(--cream-2);
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.05);
+  }
+  .frame--land .frame__art { aspect-ratio: 1.4142 / 1; }
+  .frame--dark .frame__art { background: #000; }
+  .frame__art :global(img),
+  .frame__art :global(svg) { width: 100%; height: 100%; object-fit: cover; }
+
+  /* Hover lift: mouse only (touch would leave it stuck after a tap). */
+  @media (hover: hover) and (pointer: fine) {
+    :global(.lift-host:hover) .frame { transform: translateY(-4px); }
+    :global(.lift-host:hover) .frame::after { opacity: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :global(.lift-host:hover) .frame { transform: none; }
+  }
+</style>

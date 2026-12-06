@@ -1,0 +1,36 @@
+---
+import { LANGS, LANG_META, href, t } from '../i18n/index.js';
+interface Props { lang: string; slug?: string; class?: string }
+const { lang, slug = '', class: cls } = Astro.props;
+---
+<nav class:list={['lang-switch', cls]} aria-label={t(lang).nav.language}>
+  {LANGS.map((l) => (
+    <a
+      href={href(l, slug)}
+      hreflang={l}
+      lang={l}
+      aria-current={l === lang ? 'true' : undefined}
+      title={LANG_META[l].name}
+      data-lang-link
+    >
+      <span aria-hidden="true">{LANG_META[l].short}</span>
+      <span class="visually-hidden">{LANG_META[l].name}</span>
+    </a>
+  ))}
+</nav>
+
+<style>
+  .lang-switch { display: flex; align-items: center; gap: var(--s-1); }
+  a {
+    display: grid; place-items: center;
+    min-width: 2.25rem; height: 2.25rem; padding-inline: var(--s-2);
+    font-family: 'Manrope Variable', system-ui, sans-serif;
+    font-size: var(--fs-xs); font-weight: 800; letter-spacing: 0.1em;
+    color: currentColor; opacity: 0.6;
+    border-radius: var(--pill);
+    transition: opacity var(--dur-hover) ease, background-color var(--dur-hover) ease;
+  }
+  a[lang='ar'] { font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif; font-size: var(--fs-base); letter-spacing: 0; }
+  a[aria-current] { opacity: 1; box-shadow: inset 0 0 0 1.5px currentColor; }
+  @media (hover: hover) and (pointer: fine) { a:hover { opacity: 1; } }
+</style>

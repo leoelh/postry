@@ -1,0 +1,7 @@
+---
+import Thanks from '../../../views/Thanks.astro';
+import { langPaths } from '../../../i18n/index.js';
+export const getStaticPaths = langPaths;
+const { lang } = Astro.props;
+---
+<Thanks lang={lang} />

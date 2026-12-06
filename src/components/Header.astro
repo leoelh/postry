@@ -1,0 +1,146 @@
+---
+import { t, href } from '../i18n/index.js';
+import Icon from './Icon.astro';
+import LangSwitch from './LangSwitch.astro';
+interface Props { lang: string; slug?: string }
+const { lang, slug = '' } = Astro.props;
+const T = t(lang);
+const links = [
+  { slug: 'catalogue', label: T.nav.catalog },
+  { slug: 'votre-design', label: T.nav.design },
+  { slug: 'iris', label: T.nav.iris },
+];
+---
+<header class="site-header" data-header>
+  <div class="container header__inner">
+    <button class="icon-btn header__menu" type="button" aria-expanded="false" aria-controls="mobile-nav" data-menu-btn>
+      <Icon name="menu" class="i-open" /><Icon name="close" class="i-close" />
+      <span class="visually-hidden">{T.nav.menu}</span>
+    </button>
+
+    <a class="wordmark" href={href(lang)} aria-label={T.nav.home}>Postry</a>
+
+    <nav class="header__nav" aria-label={T.nav.menu}>
+      {links.map((l) => (
+        <a href={href(lang, l.slug)} aria-current={slug === l.slug ? 'page' : undefined}>{l.label}</a>
+      ))}
+      <a href={`${href(lang)}#faq`}>{T.nav.faq}</a>
+    </nav>
+
+    <div class="header__end">
+      <LangSwitch lang={lang} slug={slug} class="header__lang" />
+      <button class="icon-btn cart-btn" type="button" data-cart-open aria-label={T.nav.cart}>
+        <Icon name="bag" />
+        <span class="cart-count num" data-cart-count hidden>0</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="mobile-nav" class="mnav" data-menu>
+    <nav class="container mnav__inner" aria-label={T.nav.menu}>
+      {links.map((l, i) => <a class="mnav__link" href={href(lang, l.slug)} style={`--i:${i}`}>{l.label}</a>)}
+      <a class="mnav__link" href={`${href(lang)}#faq`} style="--i:3">{T.nav.faq}</a>
+      <LangSwitch lang={lang} slug={slug} class="mnav__lang" />
+    </nav>
+  </div>
+</header>
+
+<style>
+  .site-header {
+    position: sticky; top: 0; z-index: 50;
+    background: var(--header-bg, var(--cream));
+    color: var(--plum);
+    border-block-end: 1px solid transparent;
+    transition: background-color var(--dur-ui) ease, border-color var(--dur-ui) ease;
+  }
+  :global(.is-scrolled) .site-header { background: var(--cream); border-block-end-color: var(--line); }
+
+  .header__inner {
+    height: var(--header-h);
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+  }
+  .header__menu { grid-column: 1; justify-self: start; margin-inline-start: calc(-1 * var(--s-2)); }
+  .wordmark {
+    grid-column: 2;
+    font-family: 'Anton', Impact, sans-serif;
+    font-size: 1.6rem; line-height: 1;
+    letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--plum);
+    margin-inline-end: -0.14em;
+  }
+  .header__nav { display: none; }
+  .header__end { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: var(--s-2); }
+  :global(.header__lang) { display: none !important; }
+
+  .icon-btn {
+    position: relative; display: grid; place-items: center;
+    width: 2.75rem; height: 2.75rem; font-size: 1.5rem; color: var(--plum);
+    transition: transform var(--dur-press) var(--ease-out);
+  }
+  .icon-btn:active { transform: scale(0.94); }
+  .header__menu :global(.i-close) { display: none; }
+  .header__menu[aria-expanded='true'] :global(.i-open) { display: none; }
+  .header__menu[aria-expanded='true'] :global(.i-close) { display: block; }
+  .cart-btn { margin-inline-end: calc(-1 * var(--s-2)); }
+  .cart-count {
+    position: absolute; top: 0.3rem; inset-inline-end: 0.2rem;
+    min-width: 1.15rem; height: 1.15rem; padding-inline: 0.25rem;
+    display: grid; place-items: center;
+    font-family: 'Manrope Variable', system-ui, sans-serif;
+    font-size: 0.65rem; font-weight: 800; line-height: 1;
+    color: var(--cream-3); background: var(--green); border-radius: 999px;
+  }
+  .cart-count[hidden] { display: none; }
+
+  /* Mobile menu: fades and drops in; links follow 40ms apart. */
+  .mnav {
+    position: absolute; inset-inline: 0; top: 100%;
+    background: var(--cream);
+    border-block-end: 2px solid var(--plum);
+    opacity: 0; visibility: hidden; transform: translateY(-8px);
+    transition:
+      opacity var(--dur-ui) var(--ease-out),
+      transform var(--dur-ui) var(--ease-out),
+      visibility 0s linear var(--dur-ui);
+  }
+  .mnav.is-open { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+  .mnav__inner { display: grid; padding-block: var(--s-4) var(--s-6); }
+  .mnav__link {
+    padding-block: var(--s-3);
+    font-family: var(--display); text-transform: var(--display-case);
+    font-size: 2.6rem; line-height: 1; color: var(--plum);
+    border-block-end: 1px solid var(--line-strong);
+    transform: translateY(10px); opacity: 0;
+    transition: transform 400ms var(--ease-out), opacity 400ms var(--ease-out);
+  }
+  :lang(ar) .mnav__link { font-size: 1.8rem; font-weight: 800; line-height: 1.5; }
+  .mnav.is-open .mnav__link { transform: none; opacity: 1; transition-delay: calc(var(--i) * 40ms); }
+  :global(.mnav__lang) { margin-block-start: var(--s-5); }
+  @media (prefers-reduced-motion: reduce) { .mnav, .mnav__link { transform: none !important; } }
+
+  @media (min-width: 64rem) {
+    :root { --header-h: 5rem; }
+    .header__menu, .mnav { display: none; }
+    .header__inner { grid-template-columns: auto 1fr auto; gap: var(--s-6); }
+    .wordmark { grid-column: 1; font-size: 1.85rem; }
+    .header__nav {
+      grid-column: 2; justify-self: center;
+      display: flex; gap: var(--s-7);
+      font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase;
+    }
+    :lang(ar) .header__nav { letter-spacing: 0; font-size: var(--fs-sm); }
+    .header__nav a { position: relative; padding-block: var(--s-2); color: var(--plum); }
+    /* Underline grows from the start edge on hover / current page. */
+    .header__nav a::after {
+      content: ''; position: absolute; inset-inline: 0; bottom: 0; height: 1.5px; background: var(--brass);
+      transform: scaleX(0); transform-origin: var(--origin, left);
+      transition: transform 300ms var(--ease-out);
+    }
+    [dir='rtl'] .header__nav a::after { --origin: right; }
+    .header__nav a[aria-current='page']::after { transform: scaleX(1); }
+    :global(.header__lang) { display: flex !important; }
+  }
+  @media (hover: hover) and (pointer: fine) { .header__nav a:hover::after { transform: scaleX(1); } }
+</style>

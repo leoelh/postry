@@ -1,0 +1,58 @@
+---
+/**
+ * A price ladder in one quiet line; prices refresh from the sheet.
+ * Default: the A4 poster tiers. Pass `items` for another ladder (Iris).
+ */
+import { t, fill, priceTag } from '../i18n/index.js';
+import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
+interface Item { k: string; v: string; x?: string }
+interface Props { lang: string; items?: Item[] }
+const { lang, items } = Astro.props;
+const C = t(lang).catalog;
+const p = (key: keyof typeof S) => priceTag(key, S[key] as number, lang);
+---
+{items ? (
+  <ol class="strip" role="list" data-reveal style="--i:2">
+    {items.map((it) => <li><span class="strip__k">{it.k}</span><span class="strip__v" set:html={it.v} />{it.x && <span class="strip__x">{it.x}</span>}</li>)}
+  </ol>
+) : (
+  <ol class="strip" role="list" data-reveal style="--i:2">
+    <li><span class="strip__k">{C.strip.one}</span><span class="strip__v" set:html={p('a4_price_1')} /></li>
+    <li><span class="strip__k">{C.strip.two}</span><span class="strip__v" set:html={p('a4_price_2')} /></li>
+    <li><span class="strip__k">{C.strip.three}</span><span class="strip__v" set:html={p('a4_price_3plus')} /><span class="strip__x">{C.strip.free}</span></li>
+    <li><span class="strip__k" data-strip-five>{fill(C.strip.five, { n: String(S.discount_from) })}</span><span class="strip__v" data-strip-off>{fill(C.strip.off, { pct: String(S.discount_percent) })}</span></li>
+  </ol>
+)}
+
+<script>
+  import { state, T } from '../lib/store.js';
+  import { fill } from '../lib/format.js';
+  const paint = () => {
+    const s = state.settings;
+    document.querySelectorAll('[data-strip-five]').forEach((el) => (el.textContent = fill(T.catalog.strip.five, { n: String(s.discount_from) })));
+    document.querySelectorAll('[data-strip-off]').forEach((el) => (el.textContent = fill(T.catalog.strip.off, { pct: String(s.discount_percent) })));
+  };
+  document.addEventListener('store:update', paint);
+  if (state.live) paint();
+</script>
+
+<style>
+  /* Price ladder in one quiet line */
+  .strip {
+    display: grid; grid-template-columns: repeat(2, 1fr);
+    border-block: 1px solid var(--line-strong);
+  }
+  .strip li { display: grid; gap: 0.15rem; align-content: start; padding: var(--s-4) var(--s-4) var(--s-4) 0; }
+  .strip li:nth-child(n + 3) { border-block-start: 1px solid var(--line); }
+  .strip__k { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-2); }
+  :lang(ar) .strip__k { letter-spacing: 0; font-size: var(--fs-xs); }
+  .strip__v { font-family: var(--display); font-size: 1.6rem; line-height: 1.1; color: var(--green); }
+  :lang(ar) .strip__v { font-family: var(--sans); font-weight: 700; font-size: 1.3rem; }
+  .strip__v :global(.cur) { font-family: var(--sans); font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.08em; }
+  .strip__x { font-size: var(--fs-xs); font-weight: 600; color: var(--brass); }
+  @media (min-width: 48rem) {
+    .strip { grid-template-columns: repeat(4, 1fr); }
+    .strip li { padding-inline: var(--s-5); border-inline-start: 1px solid var(--line); border-block-start: 0 !important; }
+    .strip li:first-child { border-inline-start: 0; padding-inline-start: 0; }
+  }
+</style>

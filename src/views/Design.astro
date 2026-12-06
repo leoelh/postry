@@ -1,0 +1,498 @@
+---
+import Base from '../layouts/Base.astro';
+import Frame from '../components/Frame.astro';
+import Icon from '../components/Icon.astro';
+import SplitText from '../components/SplitText.astro';
+import PriceStrip from '../components/PriceStrip.astro';
+import { t, fill } from '../i18n/index.js';
+import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
+
+interface Props { lang: string }
+const { lang } = Astro.props;
+const T = t(lang);
+const D = T.design;
+// Strings the page script needs (the short add label is for the phone bar).
+const pageT = { ...D, addShort: T.catalog.add };
+---
+<Base lang={lang} slug="votre-design" title={D.title} description={D.lead}>
+  <section class="dz tone-plum">
+    <div class="container">
+      <header class="dz__head">
+        <div class="dz__intro">
+          <p class="eyebrow" data-reveal>{D.eyebrow}</p>
+          <SplitText as="h1" text={D.title} lang={lang} class="dz__title" />
+          <p class="dz__lead" data-reveal style="--i:1">{D.lead}</p>
+        </div>
+        <PriceStrip lang={lang} />
+      </header>
+
+      <div class="up" data-up>
+        <div class="up__main">
+          <!-- Drop zone: the whole box is a label for the hidden file input. -->
+          <label class="drop" data-drop>
+            <input class="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/*" multiple data-input />
+            <span class="drop__icon" aria-hidden="true"><Icon name="upload" /></span>
+            <span class="drop__title">{D.drop}</span>
+            <span class="btn btn--solid drop__btn"><span data-choose-label>{D.choose}</span></span>
+            <span class="drop__hint" data-hint>{fill(D.hint, { max: String(S.max_uploads) })}</span>
+            <span class="drop__left" data-left></span>
+          </label>
+
+          <p class="alert" data-alert role="status" hidden><Icon name="alert" /><span data-alert-text></span></p>
+
+          <ul class="cards" role="list" data-cards></ul>
+
+          <ul class="notes" role="list">
+            <li><Icon name="check" /><span>{D.check}</span></li>
+            <li><Icon name="check" /><span>{D.privacy}</span></li>
+          </ul>
+        </div>
+
+        <aside class="up__aside" data-aside>
+          <!-- Before any upload: an example of the finished piece. -->
+          <div class="aside__empty" data-aside-empty>
+            <div class="aside__frame"><Frame src="/art/your-design.svg" alt="" size="a4" /></div>
+            <p class="aside__title">{D.emptyTitle}</p>
+            <p class="aside__text">{D.emptyText}</p>
+          </div>
+          <!-- After: the selection summary (a bottom bar on phones). -->
+          <div class="sel" data-sel hidden>
+            <p class="sel__title">{D.summary} <span class="sel__count" data-sel-count></span></p>
+            <dl class="sel__units">
+              <dt>{D.unit}</dt>
+              <dd><span>A4</span> <strong class="num" data-unit="a4"></strong></dd>
+              <dd><span>A3</span> <strong class="num" data-unit="a3"></strong></dd>
+            </dl>
+            <p class="sel__total num" data-sel-total></p>
+            <button type="button" class="btn btn--solid btn--block" data-add><span class="add__long" data-add-label></span><span class="add__short">{T.catalog.add}</span> <Icon name="arrow" /></button>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <section class="section tips tone-plum tone-alt" aria-labelledby="tips-title">
+    <div class="container">
+      <h2 id="tips-title" class="tips__title" data-reveal>{D.tips.title}</h2>
+      <ol class="tips__list" role="list">
+        {D.tips.items.map((tip, i) => (
+          <li data-reveal style={`--i:${i}`}>
+            <span class="tips__num num" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+            <h3>{tip.t}</h3>
+            <p>{tip.d}</p>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </section>
+
+  <template id="dcard-tpl">
+    <li class="dcard is-busy" data-fit="cover">
+      <div class="dcard__visual">
+        <div class="dcard__frame" data-size="a4">
+          <Frame size="a4"><img data-img alt="" width="300" height="424" decoding="async" /></Frame>
+        </div>
+        <span class="dcard__busy">{D.busy}</span>
+      </div>
+      <div class="dcard__body">
+        <p class="dcard__name" data-name></p>
+        <p class="dcard__px num" data-px></p>
+        <p class="q" data-q><span class="q__ok"><Icon name="check" /></span><span class="q__warn"><Icon name="alert" /></span><span data-q-text></span></p>
+        <div class="dcard__row">
+          <span class="dcard__label">{D.size}</span>
+          <div class="seg" role="group" aria-label={D.size}>
+            <button type="button" data-size="a4" aria-pressed="true">A4</button>
+            <button type="button" data-size="a3" aria-pressed="false">A3</button>
+          </div>
+        </div>
+        <div class="dcard__row">
+          <span class="dcard__label">{D.fit}</span>
+          <div class="seg" role="group" aria-label={D.fit}>
+            <button type="button" data-fit="cover" aria-pressed="true">{D.fill}</button>
+            <button type="button" data-fit="contain" aria-pressed="false">{D.whole}</button>
+          </div>
+        </div>
+        <div class="dcard__foot">
+          <p class="dcard__price num" data-price-line></p>
+          <button type="button" class="dcard__remove" data-remove>{D.remove}</button>
+        </div>
+      </div>
+    </li>
+  </template>
+  <script type="application/json" id="design-t" set:html={JSON.stringify(pageT).replace(/</g, '\\u003c')}></script>
+</Base>
+
+<script>
+  import * as cart from '../lib/cart.js';
+  import { unitPrice } from '../lib/pricing.js';
+  import { state, lang, storeOpen } from '../lib/store.js';
+  import { money, amount, fill, plural } from '../lib/format.js';
+  import { prepareImage, quality } from '../lib/images.js';
+  import { putFile, deleteFile, cleanup, newId } from '../lib/uploads.js';
+  import { track } from '../lib/track.js';
+
+  // This page's strings come from the page itself (not the shared cart bundle).
+  const D = JSON.parse(document.getElementById('design-t')!.textContent!);
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const $ = (sel: string, root: ParentNode = document): any => root.querySelector(sel);
+  const drop = $('[data-drop]');
+  const input = $('[data-input]');
+  const list = $('[data-cards]');
+  const tpl = $('#dcard-tpl') as HTMLTemplateElement;
+
+  type Staged = {
+    id: string; name: string; size: 'a4' | 'a3'; fit: 'cover' | 'contain';
+    ready: boolean; width?: number; height?: number; sharpness?: number; thumb?: string; el: HTMLElement;
+  };
+  let staged: Staged[] = [];
+
+  const maxUploads = () => Number(state.settings.max_uploads) || 6;
+  const designLinesInCart = () => cart.read().filter((i: any) => i.type === 'design').length;
+  const postersInCart = () =>
+    cart.read().filter((i: any) => i.type === 'catalog' || i.type === 'design').reduce((n: number, i: any) => n + (i.qty || 1), 0);
+  const slotsLeft = () => Math.max(0, maxUploads() - designLinesInCart() - staged.length);
+
+  let alertTimer = 0;
+  function say(msg: string) {
+    $('[data-alert-text]').textContent = msg;
+    $('[data-alert]').hidden = false;
+    clearTimeout(alertTimer);
+    alertTimer = window.setTimeout(() => ($('[data-alert]').hidden = true), 9000);
+  }
+
+  // ---------- Painting ----------
+  function paintCard(s: Staged) {
+    const el = s.el;
+    el.classList.toggle('is-busy', !s.ready);
+    el.dataset.fit = s.fit;
+    $('[data-name]', el).textContent = s.name;
+    el.querySelectorAll('[data-size]').forEach((b: any) => b.setAttribute('aria-pressed', String(b.dataset.size === s.size)));
+    el.querySelectorAll('button[data-fit]').forEach((b: any) => b.setAttribute('aria-pressed', String(b.dataset.fit === s.fit)));
+    $('.dcard__frame', el).dataset.size = s.size;
+    if (!s.ready) return;
+    const land = (s.width ?? 0) > (s.height ?? 0);
+    $('.frame', el).classList.toggle('frame--land', land);
+    el.classList.toggle('is-land', land);
+    const img = $('[data-img]', el);
+    if (img.getAttribute('src') !== s.thumb) img.src = s.thumb;
+    $('[data-px]', el).textContent = fill(D.px, { w: s.width, h: s.height });
+    const q = quality({ width: s.width!, height: s.height!, sharpness: s.sharpness! }, s.size);
+    const qEl = $('[data-q]', el);
+    qEl.dataset.level = q.level;
+    $('[data-q-text]', el).textContent = D.q[q.key];
+  }
+
+  function paint() {
+    const count = postersInCart() + staged.length;
+    const sets = state.settings;
+    let total = 0;
+    for (const s of staged) {
+      const unit = unitPrice(s.size, count, sets);
+      const base = unitPrice(s.size, 1, sets);
+      total += unit;
+      $('[data-price-line]', s.el).innerHTML =
+        unit < base ? `<s>${amount(base, lang)}</s> ${money(unit, lang)}` : money(unit, lang);
+      paintCard(s);
+    }
+    const n = staged.length;
+    $('[data-aside-empty]').hidden = n > 0;
+    $('[data-sel]').hidden = n === 0;
+    document.documentElement.classList.toggle('has-selection', n > 0);
+    $('[data-sel-count]').textContent = n ? `· ${n}` : '';
+    $('[data-unit="a4"]').textContent = money(unitPrice('a4', Math.max(1, count), sets), lang);
+    $('[data-unit="a3"]').textContent = money(unitPrice('a3', Math.max(1, count), sets), lang);
+    $('[data-sel-total]').textContent = money(total, lang);
+    $('[data-add-label]').textContent = plural(D.add, n, lang);
+    const busy = staged.some((s) => !s.ready);
+    $('[data-add]').disabled = n === 0 || busy || !storeOpen();
+
+    const left = slotsLeft();
+    $('[data-left]').textContent = plural(D.left, left, lang, { max: maxUploads() });
+    drop.classList.toggle('is-full', left === 0);
+    input.disabled = left === 0;
+    drop.classList.toggle('is-compact', n > 0);
+    $('[data-choose-label]').textContent = n > 0 ? D.chooseMore : D.choose;
+    $('[data-hint]').textContent = fill(D.hint, { max: maxUploads() });
+  }
+
+  // ---------- Adding files ----------
+  async function addFiles(files: FileList | File[]) {
+    const images = [...files];
+    if (!images.length) return;
+    const room = slotsLeft();
+    if (images.length > room) say(fill(D.limit, { max: maxUploads() }));
+    for (const file of images.slice(0, room)) {
+      const el = tpl.content.firstElementChild!.cloneNode(true) as HTMLElement;
+      const s: Staged = { id: newId(), name: file.name || 'image', size: 'a4', fit: 'cover', ready: false, el };
+      el.dataset.id = s.id;
+      el.style.setProperty('--i', String(staged.length));
+      staged.push(s);
+      list.append(el);
+      paint();
+      try {
+        const out = await prepareImage(file, { max: 3500, quality: 0.9 });
+        await putFile(s.id, out.blob).catch(() => { throw new Error('storage'); });
+        Object.assign(s, { ready: true, width: out.width, height: out.height, sharpness: out.sharpness, thumb: out.thumb });
+        // An image that can't make a good A3 starts at A4; big ones too (customer chooses).
+        paint();
+      } catch (err: any) {
+        say(err?.message === 'storage' ? D.storage : fill(D.badFile, { name: file.name }));
+        removeStaged(s.id, false);
+      }
+    }
+  }
+
+  function removeStaged(id: string, animate = true) {
+    const s = staged.find((x) => x.id === id);
+    if (!s) return;
+    staged = staged.filter((x) => x !== s);
+    deleteFile(id);
+    const done = () => { s.el.remove(); paint(); };
+    if (!animate || reduceMotion) return done();
+    s.el.style.pointerEvents = 'none';
+    s.el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.97)' }], {
+      duration: 180, easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'forwards',
+    }).finished.then(done, done);
+  }
+
+  input.addEventListener('change', () => { addFiles(input.files); input.value = ''; });
+
+  // Drag and drop (desktop). The counter avoids flicker over child elements.
+  let depth = 0;
+  drop.addEventListener('dragenter', (e: DragEvent) => { e.preventDefault(); depth++; drop.classList.add('is-over'); });
+  drop.addEventListener('dragover', (e: DragEvent) => e.preventDefault());
+  drop.addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; drop.classList.remove('is-over'); } });
+  drop.addEventListener('drop', (e: DragEvent) => {
+    e.preventDefault();
+    depth = 0;
+    drop.classList.remove('is-over');
+    if (input.disabled) return say(fill(D.limit, { max: maxUploads() }));
+    addFiles([...(e.dataTransfer?.files ?? [])].filter((f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name)));
+  });
+  // A file dropped beside the box should not open in the tab and lose the page.
+  addEventListener('dragover', (e) => e.preventDefault());
+  addEventListener('drop', (e) => e.preventDefault());
+
+  list.addEventListener('click', (e: Event) => {
+    const b = (e.target as Element).closest('button') as HTMLButtonElement | null;
+    const el = b?.closest('.dcard') as HTMLElement | null;
+    if (!b || !el) return;
+    const s = staged.find((x) => x.id === el.dataset.id);
+    if (!s) return;
+    if (b.dataset.size) s.size = b.dataset.size as 'a4' | 'a3';
+    else if (b.dataset.fit) s.fit = b.dataset.fit as 'cover' | 'contain';
+    else if (b.hasAttribute('data-remove')) {
+      const next = (el.nextElementSibling ?? el.previousElementSibling) as HTMLElement | null;
+      removeStaged(s.id);
+      (next?.querySelector('[data-remove]') as HTMLElement | null ?? input).focus();
+      return;
+    }
+    paint();
+  });
+
+  // ---------- To the cart ----------
+  $('[data-add]').addEventListener('click', () => {
+    const ready = staged.filter((s) => s.ready);
+    if (!ready.length || !storeOpen()) return;
+    let value = 0;
+    const count = postersInCart() + ready.length;
+    for (const s of ready) {
+      value += unitPrice(s.size, count, state.settings);
+      cart.add({
+        key: `d:${s.id}`, type: 'design', fileId: s.id, size: s.size, qty: 1, fit: s.fit,
+        orient: (s.width ?? 0) > (s.height ?? 0) ? 'landscape' : 'portrait',
+        image: s.thumb, fileName: s.name, width: s.width, height: s.height,
+      });
+      s.el.remove();
+    }
+    staged = staged.filter((s) => !s.ready);
+    track('AddToCart', { content_type: 'design', num_items: ready.length, value });
+    paint();
+    document.dispatchEvent(new CustomEvent('cart:open'));
+  });
+
+  document.addEventListener('cart:change', paint);
+  document.addEventListener('store:update', paint);
+
+  // Files from an earlier visit that never reached the cart are cleared.
+  cleanup(cart.read());
+  paint();
+</script>
+
+<style>
+  .dz { padding-block: var(--s-7) var(--s-9); }
+  .dz__head { display: grid; gap: var(--s-6); margin-block-end: var(--s-7); }
+  .dz__intro { display: grid; gap: var(--s-4); justify-items: start; }
+  .dz :global(.dz__title) { font-size: var(--fs-xl); line-height: 1.05; }
+  .dz__lead { max-width: 54ch; color: var(--ink); }
+  @media (min-width: 64rem) { .dz__head { grid-template-columns: 1fr minmax(0, 34rem); align-items: end; gap: var(--s-8); } }
+
+  .up { display: grid; gap: var(--s-6); align-items: start; }
+  .up__main { display: grid; gap: var(--s-5); min-width: 0; }
+  @media (min-width: 64rem) { .up { grid-template-columns: minmax(0, 1fr) 21rem; gap: var(--s-7); } }
+
+  /* ---------- Drop zone ---------- */
+  .drop {
+    position: relative; display: grid; justify-items: center; gap: var(--s-3);
+    padding: var(--s-8) var(--s-5); text-align: center; cursor: pointer;
+    background: var(--cream-3); border: 1px solid var(--line-strong); border-radius: 6px;
+    transition: background-color var(--dur-ui) ease, border-color var(--dur-ui) ease, padding var(--dur-ui) var(--ease-out);
+  }
+  .drop:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 3px; }
+  .drop__icon {
+    display: grid; place-items: center; width: 3.75rem; height: 3.75rem; margin-block-end: var(--s-2);
+    font-size: 1.6rem; color: var(--green); border: 1px solid var(--line-strong); border-radius: 50%;
+    transition: transform 300ms var(--ease-out), background-color var(--dur-ui) ease, color var(--dur-ui) ease;
+  }
+  .drop__title { font-family: var(--display); text-transform: var(--display-case); font-size: var(--fs-lg); line-height: 1.1; color: var(--ink-deep); }
+  :lang(ar) .drop__title { font-size: 1.35rem; font-weight: 700; }
+  .drop__btn { margin-block: var(--s-2); pointer-events: none; }
+  .drop__hint { font-size: var(--fs-xs); color: var(--ink-2); }
+  .drop__left { font-size: var(--fs-xs); font-weight: 700; color: var(--green); }
+  .drop__left:empty { display: none; }
+  .drop.is-over { background: var(--cream-2); border-color: var(--green); }
+  .drop.is-over .drop__icon { transform: translateY(-4px); background: var(--green); color: var(--cream-3); }
+  @media (hover: hover) and (pointer: fine) { .drop:hover { border-color: var(--ink-deep); } }
+  .drop.is-full { cursor: default; opacity: 0.6; }
+  .drop.is-full .drop__btn { display: none; }
+  /* Phones can't drag: the button does the talking. */
+  @media (pointer: coarse) { .drop__title { display: none; } }
+  /* Once images are in, the zone shrinks to a slim "add another" row. */
+  .drop.is-compact {
+    grid-template-columns: auto 1fr auto; justify-items: start; align-items: center; text-align: start;
+    padding: var(--s-4) var(--s-5); column-gap: var(--s-4); row-gap: 0;
+  }
+  .drop.is-compact .drop__icon { grid-row: span 2; width: 2.75rem; height: 2.75rem; font-size: 1.2rem; margin: 0; }
+  .drop.is-compact .drop__title { font-size: 1.1rem; }
+  .drop.is-compact .drop__btn { grid-column: 3; grid-row: 1 / span 2; margin: 0; }
+  .drop.is-compact .drop__hint, .drop.is-compact .drop__left { grid-column: 2; }
+  .drop.is-compact .drop__hint { display: none; }
+  @media (pointer: coarse) {
+    .drop.is-compact { grid-template-columns: auto 1fr; }
+    .drop.is-compact .drop__btn { grid-column: 2; grid-row: 1; justify-self: start; min-height: 2.75rem; padding-inline: var(--s-5); }
+  }
+
+  .alert {
+    display: flex; gap: var(--s-3); align-items: flex-start; padding: var(--s-3) var(--s-4);
+    font-size: var(--fs-sm); color: var(--ink-deep); background: var(--cream-3);
+    border: 1px solid var(--brass); border-radius: var(--radius);
+  }
+  .alert[hidden] { display: none; }
+  .alert :global(.icon) { flex: none; font-size: 1.15rem; color: var(--brass); margin-block-start: 1px; }
+
+  /* ---------- Image cards ---------- */
+  .cards { display: grid; gap: var(--s-4); }
+  .cards:empty { display: none; }
+  @media (min-width: 48rem) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+  .dcard {
+    display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: var(--s-4);
+    padding: var(--s-4); background: var(--cream-3); border: 1px solid var(--line); border-radius: 6px;
+    animation: card-in 360ms var(--ease-out) both;
+  }
+  @keyframes card-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
+  @media (min-width: 48rem) { .dcard { grid-template-columns: 1fr; } }
+
+  .dcard__visual {
+    position: relative; display: grid; place-items: center; align-self: start;
+    aspect-ratio: 1; padding: 12%; background: var(--cream-2); border-radius: var(--radius); overflow: hidden;
+  }
+  @media (min-width: 48rem) { .dcard__visual { aspect-ratio: 4 / 3.4; padding: 8% 22%; } .dcard.is-land .dcard__visual { padding: 12% 14%; } }
+  .dcard__frame { width: 100%; transition: transform 380ms var(--ease-out); }
+  .dcard__frame[data-size='a4'] { transform: scale(0.86); }
+  .dcard__frame :global(.frame__art) { background: #fff; }
+  .dcard[data-fit='contain'] :global(.frame__art img) { object-fit: contain; }
+  .dcard img:not([src]) { visibility: hidden; }
+  .dcard__busy {
+    position: absolute; inset: 0; display: grid; place-items: center; padding: var(--s-3); text-align: center;
+    font-size: var(--fs-xs); font-weight: 700; color: var(--ink-2); background: var(--cream-2);
+    opacity: 0; pointer-events: none; transition: opacity 300ms ease;
+  }
+  .dcard.is-busy .dcard__busy { opacity: 1; animation: busy 1.4s ease-in-out infinite alternate; }
+  @keyframes busy { to { color: var(--ink-deep); } }
+  .dcard.is-busy .dcard__body { opacity: 0.4; pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) { .dcard { animation: none; } .dcard__frame { transition: none; } .dcard.is-busy .dcard__busy { animation: none; } }
+
+  .dcard__body { display: grid; gap: var(--s-2); align-content: start; min-width: 0; transition: opacity var(--dur-ui) ease; }
+  .dcard__name { font-size: var(--fs-sm); font-weight: 700; color: var(--ink-deep); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dcard__px { margin-block-start: -0.35rem; font-size: var(--fs-xs); color: var(--ink-2); }
+  .q { display: flex; gap: var(--s-2); align-items: flex-start; font-size: var(--fs-xs); font-weight: 600; line-height: 1.4; }
+  .q :global(.icon) { font-size: 1rem; margin-block-start: 1px; }
+  .q__ok, .q__warn { display: none; flex: none; }
+  .q[data-level='ok'] { color: var(--green); }
+  .q[data-level='ok'] .q__ok { display: inline-flex; }
+  .q[data-level='warn'], .q[data-level='bad'] { color: #7a5d2e; } /* brass, darkened for 4.5:1 text contrast */
+  .q[data-level='warn'] .q__warn, .q[data-level='bad'] .q__warn { display: inline-flex; }
+  .dcard__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); }
+  .dcard__label { font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-2); }
+  :lang(ar) .dcard__label { letter-spacing: 0; font-size: var(--fs-xs); }
+  .dcard__row .seg { flex: none; }
+  .dcard__row .seg button { height: 1.75rem; padding-inline: var(--s-3); }
+  :lang(ar) .dcard__row .seg button { font-size: var(--fs-xs); letter-spacing: 0; }
+  .dcard__foot { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); padding-block-start: var(--s-2); border-block-start: 1px solid var(--line); }
+  .dcard__price { font-weight: 800; font-size: var(--fs-sm); color: var(--green); }
+  .dcard__price :global(s) { font-weight: 500; color: var(--ink-2); margin-inline-end: 0.2em; }
+  .dcard__remove { font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; padding-block: var(--s-2); }
+  @media (hover: hover) and (pointer: fine) { .dcard__remove:hover { color: var(--ink-deep); } }
+
+  .notes { display: grid; gap: var(--s-2); font-size: var(--fs-sm); color: var(--ink); }
+  .notes li { display: flex; gap: var(--s-3); align-items: flex-start; }
+  .notes :global(.icon) { flex: none; font-size: 1.1rem; color: var(--green); margin-block-start: 2px; }
+
+  /* ---------- Aside ---------- */
+  .up__aside { display: none; }
+  @media (min-width: 64rem) { .up__aside { display: block; position: sticky; top: calc(var(--header-h) + var(--s-5)); } }
+  .aside__empty { display: grid; justify-items: center; gap: var(--s-3); padding: var(--s-7) var(--s-6); text-align: center; background: var(--cream-2); border-radius: 6px; }
+  .aside__empty[hidden] { display: none; }
+  .aside__frame { width: 62%; margin-block-end: var(--s-4); }
+  .aside__title { font-family: var(--display); text-transform: var(--display-case); font-size: 1.4rem; line-height: 1.1; color: var(--ink-deep); }
+  :lang(ar) .aside__title { font-size: 1.15rem; font-weight: 700; line-height: 1.5; }
+  .aside__text { font-size: var(--fs-sm); color: var(--ink-2); max-width: 28ch; }
+
+  .sel .btn { white-space: normal; text-align: center; line-height: 1.3; padding-inline: var(--s-4); letter-spacing: 0.14em; }
+  :lang(ar) .sel .btn { letter-spacing: 0; }
+  .sel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); padding: var(--s-5); background: var(--cream-3); border: 1px solid var(--line); border-radius: 6px; }
+  .sel[hidden] { display: none; }
+  .sel__title { font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-2); }
+  :lang(ar) .sel__title { letter-spacing: 0; font-size: var(--fs-xs); }
+  .sel__units { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-1) var(--s-4); padding-block: var(--s-3); border-block: 1px solid var(--line); font-size: var(--fs-sm); }
+  .sel__units dt { grid-column: 1 / -1; font-size: var(--fs-xs); color: var(--ink-2); }
+  .sel__units dd span { color: var(--ink-2); font-weight: 600; }
+  .sel__units strong { color: var(--ink-deep); }
+  .add__short { display: none; }
+  .sel__title, .sel__total { white-space: nowrap; }
+  .sel__total { font-family: var(--display); font-size: 2.4rem; line-height: 1; color: var(--green); }
+  :lang(ar) .sel__total { font-family: var(--sans); font-weight: 700; font-size: 1.8rem; }
+
+  /* Phones: the summary becomes a bar fixed to the bottom once images are in. */
+  @media (max-width: 63.99rem) {
+    :global(html.has-selection) .up__aside {
+      display: block; position: fixed; inset-inline: 0; bottom: 0; z-index: 40;
+      padding: var(--s-3) var(--gutter) max(var(--s-3), env(safe-area-inset-bottom));
+      background: var(--cream); border-block-start: 1px solid var(--line-strong);
+      box-shadow: 0 -12px 30px -18px rgb(18 21 19 / 0.35);
+      animation: bar-in 360ms var(--ease-out) both;
+    }
+    @keyframes bar-in { from { transform: translateY(100%); } }
+    .sel { grid-template-columns: auto 1fr; align-items: center; gap: var(--s-1) var(--s-4); padding: 0; background: none; border: 0; }
+    .sel__title { grid-column: 1; }
+    .sel__units { display: none; }
+    .sel__total { grid-column: 1; grid-row: 2; font-size: 1.6rem; }
+    .sel .btn { grid-column: 2; grid-row: 1 / span 2; min-height: 3rem; padding-inline: var(--s-4); letter-spacing: 0.12em; }
+    .sel .add__long { display: none; }
+    .sel .add__short { display: inline; }
+    :global(html.has-selection) .dz { padding-block-end: 8rem; }
+  }
+  @media (max-width: 63.99rem) and (prefers-reduced-motion: reduce) { :global(html.has-selection) .up__aside { animation: none; } }
+
+  /* ---------- Tips ---------- */
+  .tips__title { font-size: var(--fs-lg); margin-block-end: var(--s-6); }
+  .tips__list { display: grid; gap: var(--s-6); }
+  .tips__list li { display: grid; gap: var(--s-2); align-content: start; padding-block-start: var(--s-4); border-block-start: 1px solid var(--line-strong); }
+  .tips__num { font-family: var(--display); font-size: 1.5rem; line-height: 1; color: var(--brass); }
+  .tips__list h3 { font-size: 1.2rem; line-height: 1.15; }
+  :lang(ar) .tips__list h3 { font-size: 1.05rem; line-height: 1.5; }
+  .tips__list p { font-size: var(--fs-sm); color: var(--ink); }
+  @media (min-width: 48rem) { .tips__list { grid-template-columns: repeat(2, 1fr); } }
+  @media (min-width: 64rem) { .tips__list { grid-template-columns: repeat(4, 1fr); } }
+</style>

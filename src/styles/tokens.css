@@ -1,0 +1,112 @@
+/* ==========================================================================
+   Postry design tokens: the single source for colour, type, space, motion.
+   Direction: bold editorial. Giant condensed headlines, flat sunset colour
+   blocks (lilac, peach, rose), deep plum ink, one orange spark.
+   ========================================================================== */
+
+:root {
+  /* Premium palette: warm cream, one deep green, near-black ink,
+     and muted brass for tiny details only (rules, stars, small labels). */
+  --cream: #f4efe7;        /* page base */
+  --cream-2: #ebe4d9;      /* alternate sections */
+  --cream-3: #fbf8f3;      /* cards, tiles */
+  --green: #163d33;        /* the one colour: hero, buttons, prices, footer */
+  --green-2: #0f2d25;      /* darker green for solid blocks */
+  --brass: #a8895c;        /* tiny details only */
+  --ink-deep: #1b1a17;     /* headlines */
+  --ink: #2c2a26;          /* body text */
+  --ink-2: #6a645b;        /* secondary text (4.9:1 on cream) */
+  --night: #121513;        /* Iris artwork tiles */
+  --on-dark: #f4efe7;
+  --on-dark-2: #c9c2b5;
+  --frame: #17161a;
+  --line: rgb(27 26 23 / 0.12);
+  --line-strong: rgb(27 26 23 / 0.26);
+  --line-dark: rgb(244 239 231 / 0.2);
+  --focus: #163d33;
+  /* Legacy names kept so older components resolve to the new palette. */
+  --teal: var(--green);
+  --orange: var(--green);
+  --orange-ink: var(--green);
+  --violet: var(--green);
+  --plum: var(--ink-deep);
+  --peach: var(--brass);
+  --lilac-2: var(--cream-2);
+
+  /* Section tone: each section sets one bold colour; children inherit it. */
+  --bg: var(--cream);
+  --fg: var(--plum);        /* headlines, rules, outlines */
+  --fg-2: var(--ink);       /* body text */
+  --accent: var(--green);   /* solid buttons, highlights */
+  --accent-ink: var(--green);/* accent for small text */
+
+  /* Type */
+  --display: 'Anton', 'Impact', 'Arial Narrow', sans-serif;
+  --sans: 'Manrope Variable', 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --tracking-caps: 0.22em;
+  --display-case: uppercase;
+
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.875rem;
+  --fs-base: 1rem;
+  --fs-md: 1.125rem;
+  --fs-lg: clamp(1.5rem, 1.2rem + 1.2vw, 2.1rem);
+  --fs-xl: clamp(2.1rem, 1.5rem + 2.8vw, 3.75rem);
+  --giant: min(19vw, 15.5rem);
+
+  /* Space (4px base) */
+  --s-1: 0.25rem;
+  --s-2: 0.5rem;
+  --s-3: 0.75rem;
+  --s-4: 1rem;
+  --s-5: 1.5rem;
+  --s-6: 2rem;
+  --s-7: 3rem;
+  --s-8: 4.5rem;
+  --s-9: clamp(3.5rem, 2.5rem + 4vw, 6.5rem); /* section padding */
+
+  --container: 80rem;
+  --gutter: clamp(1.25rem, 0.8rem + 2vw, 3rem);
+  --radius: 4px;
+  --pill: 999px;
+  --header-h: 4rem;
+
+  /* Motion (animate skill curves; never ease-in on UI) */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur-press: 140ms;
+  --dur-hover: 200ms;
+  --dur-ui: 240ms;
+  --dur-drawer: 400ms;
+  --dur-reveal: 800ms;
+  --stagger: 70ms;
+
+  --shadow-frame:
+    0 2px 2px rgb(26 10 43 / 0.12),
+    0 12px 24px -8px rgb(26 10 43 / 0.3),
+    0 40px 70px -24px rgb(26 10 43 / 0.5);
+  --shadow-frame-lift:
+    0 2px 2px rgb(26 10 43 / 0.12),
+    0 20px 34px -10px rgb(26 10 43 / 0.34),
+    0 56px 90px -28px rgb(26 10 43 / 0.6);
+}
+
+/* Arabic: heavy Kufi for display, Plex for text. No letter-spacing and no
+   uppercase (both break Arabic letter joining). */
+:lang(ar) {
+  --display: 'Noto Kufi Arabic Variable', 'Noto Kufi Arabic', system-ui, sans-serif;
+  --sans: 'IBM Plex Sans Arabic', 'Manrope Variable', system-ui, sans-serif;
+  --tracking-caps: 0;
+  --display-case: none;
+  --giant: min(20vw, 12rem);
+}
+:lang(en) { --giant: min(17.5vw, 14.25rem); }
+
+/* Section tones: headlines in ink, the green as the single accent.
+   (Tone names are historical; they all resolve to the same calm palette.) */
+.tone-plum, .tone-orange, .tone-violet { --bg: var(--cream); --fg: var(--ink-deep); --accent: var(--green); --accent-ink: var(--green); }
+.tone-teal { --bg: var(--cream); --fg: var(--green); --accent: var(--green); --accent-ink: var(--green); }
+.tone-alt  { --bg: var(--cream-2); }
+.solid-orange, .solid-teal { --bg: var(--green-2); --fg: var(--on-dark); --fg-2: var(--on-dark-2); --accent: var(--cream-3); --accent-ink: var(--brass); --line: var(--line-dark); }
+[class*='tone-'], [class*='solid-'] { background-color: var(--bg); color: var(--fg-2); }

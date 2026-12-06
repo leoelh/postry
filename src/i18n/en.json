@@ -1,0 +1,690 @@
+{
+  "meta": {
+    "title": "Postry · Premium framed posters",
+    "description": "Framed A4 and A3 posters, your own design, or an Iris artwork made from a photo of your eye. Delivery across Morocco, cash on delivery."
+  },
+  "nav": {
+    "catalog": "Catalog",
+    "design": "Your design",
+    "iris": "Iris",
+    "faq": "FAQ",
+    "cart": "Cart",
+    "menu": "Menu",
+    "close": "Close",
+    "language": "Language",
+    "skip": "Skip to content",
+    "home": "Postry home"
+  },
+  "ph": {
+    "photo": "Photo coming soon",
+    "room": "Lifestyle photo coming soon",
+    "frame": "Frame close-up coming soon",
+    "packaging": "Packaging photo coming soon"
+  },
+  "cat": {
+    "Morocco": "Morocco",
+    "Nature": "Nature",
+    "Abstract": "Abstract"
+  },
+  "hero": {
+    "eyebrow": "Framed poster studio",
+    "title": "Art for your walls,",
+    "titleEm": "framed with care.",
+    "lead": "Posters printed with care and delivered framed, anywhere in Morocco. Choose from our designs, send us yours, or turn your gaze into a work of art.",
+    "cta1": "Explore the catalog",
+    "cta2": "Create your Iris",
+    "note": "Cash on delivery · Delivery across Morocco",
+    "giant": [
+      "Your walls",
+      "framed"
+    ],
+    "hidden": "Premium framed posters",
+    "tagline": [
+      "Premium posters,",
+      "printed and framed",
+      "with care."
+    ],
+    "features": [
+      "Cash on delivery",
+      "Delivery across Morocco",
+      "Framed by hand"
+    ]
+  },
+  "ways": {
+    "eyebrow": "Three ways to order",
+    "title": "Choose your artwork",
+    "catalog": {
+      "title": "The catalog",
+      "text": "Our designs, inspired by Morocco and nature. In A4 or A3.",
+      "price": "From {price} per poster",
+      "link": "See the catalog"
+    },
+    "design": {
+      "title": "Your design",
+      "text": "Your photo or illustration, printed and framed in A4 or A3.",
+      "price": "Same prices as the catalog",
+      "link": "Upload your image"
+    },
+    "iris": {
+      "tag": "Signature",
+      "title": "Iris",
+      "text": "A photo of your eye becomes a one-of-a-kind artwork. Solo, as a couple or as a family, in an A5 frame.",
+      "price": "From {price} · free delivery",
+      "link": "Discover Iris"
+    }
+  },
+  "ladder": {
+    "eyebrow": "Pricing",
+    "title": "The more you frame, the less you pay.",
+    "lead": "The price of each poster drops with the number of posters in your cart. Mix A4 and A3 freely.",
+    "posters": "Posters",
+    "tiers": [
+      "1 poster",
+      "2 posters",
+      "3 to 4 posters",
+      "5 posters or more"
+    ],
+    "perUnit": "each",
+    "delivery": "Delivery",
+    "free": "Free",
+    "extra": "−{pct}% off the total",
+    "exampleLabel": "Example",
+    "exampleNote": "free delivery"
+  },
+  "featured": {
+    "eyebrow": "Catalog",
+    "title": "Studio favourites",
+    "link": "The full catalog",
+    "from": "From {price}"
+  },
+  "iris": {
+    "eyebrow": "Iris · A Postry signature",
+    "title": "The gaze of the people you love.",
+    "text": "Photograph your eye with your phone. We turn it into a work of art, on its own or brought together with the eyes of your partner or family.",
+    "points": [
+      "Solo, duo or family",
+      "A5 frame, free delivery",
+      "Approved by you on WhatsApp before printing"
+    ],
+    "solo": "Solo",
+    "duo": "Duo",
+    "family": "Family from",
+    "cta": "Create your Iris"
+  },
+  "quality": {
+    "eyebrow": "Quality",
+    "title": "Made to last, packed with care.",
+    "items": [
+      {
+        "t": "High-definition printing",
+        "d": "Deep colours and crisp detail, on paper chosen to last."
+      },
+      {
+        "t": "Framed in our studio",
+        "d": "Every poster is fitted into its frame by hand, in our studio."
+      },
+      {
+        "t": "Checked by hand",
+        "d": "Every order is inspected before it ships."
+      },
+      {
+        "t": "Protective packaging",
+        "d": "Your frames travel well protected all the way to your door."
+      }
+    ]
+  },
+  "how": {
+    "eyebrow": "Ordering",
+    "title": "Simple, with no online payment.",
+    "steps": [
+      {
+        "t": "You order",
+        "d": "Choose your posters and leave your name, phone number and address."
+      },
+      {
+        "t": "We call you",
+        "d": "We confirm your order by phone or WhatsApp before it ships."
+      },
+      {
+        "t": "You pay on delivery",
+        "d": "You receive your framed posters and pay the courier in cash."
+      }
+    ]
+  },
+  "faq": {
+    "eyebrow": "FAQ",
+    "title": "Frequently asked questions",
+    "items": [
+      {
+        "q": "How do I pay?",
+        "a": "In cash, on delivery only. You pay nothing online."
+      },
+      {
+        "q": "Do you deliver all over Morocco?",
+        "a": "Yes, to every city in Morocco. We confirm each order by phone or WhatsApp before it ships."
+      },
+      {
+        "q": "How much is delivery?",
+        "a": "{fee} for 1 or 2 posters. Free from {free} posters and on every Iris order."
+      },
+      {
+        "q": "Can I mix sizes?",
+        "a": "Yes. The price depends on the total number of posters in your cart, whatever the mix of A4 and A3."
+      },
+      {
+        "q": "What image should I send for “Your design”?",
+        "a": "A sharp image at least 1500 pixels on its short side. We'll warn you if it's too small or blurry."
+      },
+      {
+        "q": "How do I take a good Iris photo?",
+        "a": "In daylight near a window, no flash, in macro mode or close-up, with your eye wide open. Our guide walks you through it step by step."
+      },
+      {
+        "q": "Will I see my Iris before it's printed?",
+        "a": "Yes. We retouch your artwork and send it to you on WhatsApp for approval before printing."
+      }
+    ],
+    "more": "Another question?",
+    "moreLink": "Message us on WhatsApp"
+  },
+  "footer": {
+    "tagline": "Framed posters, designed and made with care.",
+    "shop": "Shop",
+    "help": "Help",
+    "follow": "Follow us",
+    "legal": [
+      "Terms of sale",
+      "Delivery and returns",
+      "Privacy"
+    ],
+    "rights": "© 2026 Postry. Morocco."
+  },
+  "marquee": [
+    "Catalog",
+    "Your design",
+    "Iris",
+    "Cash on delivery",
+    "Free delivery from 3 posters"
+  ],
+  "catalog": {
+    "eyebrow": "Catalog",
+    "title": "All posters",
+    "lead": "Every poster comes in A4 and A3 and arrives framed. The price drops from the second poster: mix sizes freely.",
+    "all": "All",
+    "filter": "Filter by category",
+    "count": {
+      "one": "{n} poster",
+      "other": "{n} posters"
+    },
+    "empty": "No posters in this category yet.",
+    "view": "View poster",
+    "from": "From {price}",
+    "size": "Size",
+    "dims": {
+      "a4": "21 × 29.7 cm",
+      "a3": "29.7 × 42 cm"
+    },
+    "qty": "Quantity",
+    "add": "Add to cart",
+    "tiers": "Price per poster, by the number of posters in your cart",
+    "tierLabels": [
+      "1 poster",
+      "2 posters",
+      "3 or more"
+    ],
+    "yourTier": "Your price",
+    "perks": [
+      "Cash on delivery",
+      "Delivery across Morocco",
+      "Free delivery from {free} posters"
+    ],
+    "more": {
+      "title": "Have an image of your own?",
+      "text": "Send your photo or illustration: same price, same frame.",
+      "link": "Your design",
+      "iris": "Or create your Iris"
+    },
+    "strip": {
+      "one": "1 poster",
+      "two": "2 posters",
+      "three": "3 or more",
+      "five": "{n} or more",
+      "free": "free delivery",
+      "off": "−{pct}%"
+    },
+    "closed": "The shop is closed for now. Back very soon."
+  },
+  "cart": {
+    "title": "Your cart",
+    "items": {
+      "one": "{n} item",
+      "other": "{n} items"
+    },
+    "empty": "Your cart is empty",
+    "emptyText": "Pick a poster, send your own design or create your Iris.",
+    "browse": "Browse the catalog",
+    "remove": "Remove",
+    "decrease": "Remove one",
+    "increase": "Add one",
+    "each": "{price} each",
+    "subtotal": "Subtotal",
+    "discount": "Discount −{pct}%",
+    "delivery": "Delivery",
+    "free": "Free",
+    "total": "Total",
+    "cod": "Pay cash on delivery. We call you to confirm before shipping.",
+    "checkout": "Checkout",
+    "continue": "Keep shopping",
+    "nudge": {
+      "tier": "Add 1 poster: A4 drops to {a4} and A3 to {a3}.",
+      "tierFree": "Add 1 poster: free delivery, A4 at {a4} and A3 at {a3}.",
+      "discount": {
+        "one": "1 more poster for −{pct}% off your posters.",
+        "other": "{n} more posters for −{pct}% off your posters."
+      },
+      "best": "Best price reached: −{pct}% applied.",
+      "bestNoPct": "Best price reached."
+    },
+    "stepsLabel": "Price tiers",
+    "freeIris": "Free delivery with Iris",
+    "design": "Your design",
+    "iris": "Iris",
+    "irisNames": {
+      "solo": "Iris Solo",
+      "duo": "Iris Duo",
+      "family": "Iris Family",
+      "bgBlack": "black background",
+      "bgWhite": "white background"
+    },
+    "eyes": {
+      "one": "{n} eye",
+      "other": "{n} eyes"
+    }
+  },
+  "design": {
+    "eyebrow": "Your design",
+    "title": "Your image, framed",
+    "lead": "A family photo, a trip, an illustration: send it and we print and frame it in A4 or A3. Same price as the catalog.",
+    "drop": "Drop your images here",
+    "choose": "Choose images",
+    "chooseMore": "Add an image",
+    "hint": "JPEG, PNG or WebP · up to {max} images per order",
+    "left": {
+      "zero": "You've reached {max} images for this order.",
+      "one": "1 more image allowed",
+      "other": "{n} more images allowed"
+    },
+    "limit": "You can send {max} images per order. The extra images were not added.",
+    "badFile": "\"{name}\" could not be opened. Try a JPEG or PNG.",
+    "storage": "Your browser couldn't keep the image. Try again, or message us on WhatsApp.",
+    "busy": "Preparing your image…",
+    "q": {
+      "good": "Good resolution",
+      "low": "Low resolution: the print may look soft",
+      "lowA3": "For A3, a larger image gives a better result",
+      "blurry": "The image looks blurry",
+      "tiny": "Very small image: the print will be blurry"
+    },
+    "px": "{w} × {h} px",
+    "size": "Size",
+    "fit": "Fit",
+    "fill": "Fill",
+    "whole": "Whole image",
+    "remove": "Remove",
+    "emptyTitle": "Your preview appears here",
+    "emptyText": "Add an image to see it framed and choose the size and fit.",
+    "summary": "Your selection",
+    "add": {
+      "one": "Add 1 poster to cart",
+      "other": "Add {n} posters to cart"
+    },
+    "unit": "Price each, with your cart",
+    "check": "We check every image before printing and contact you if anything looks off.",
+    "privacy": "Your images are only used to print your order.",
+    "tips": {
+      "title": "For a great result",
+      "items": [
+        {
+          "t": "Send the original",
+          "d": "Photos received on WhatsApp or Messenger are compressed. Pick the original file from your gallery."
+        },
+        {
+          "t": "Aim for sharpness",
+          "d": "At least 1500 pixels on the short side for A4, 2100 for A3."
+        },
+        {
+          "t": "Choose the fit",
+          "d": "\"Fill\" covers the whole frame and may trim the edges. \"Whole image\" keeps everything, with a white margin."
+        },
+        {
+          "t": "We check everything",
+          "d": "Every image is checked before printing. If in doubt, we'll call you."
+        }
+      ]
+    }
+  },
+  "irisPage": {
+    "eyebrow": "Iris · Postry signature",
+    "title": "Your gaze, made art",
+    "lead": "Photograph your eye with your phone. We turn it into a one-of-a-kind piece, alone or together with the eyes of the people you love, framed in A5.",
+    "start": "Create my Iris",
+    "from": "From {price} · free delivery",
+    "steps": [
+      "Format",
+      "Photos",
+      "Style"
+    ],
+    "stepOf": "Step {n} of 3",
+    "next": "Continue",
+    "back": "Back",
+    "format": {
+      "title": "Who is this piece for?",
+      "solo": {
+        "t": "Solo",
+        "d": "Your eye, on its own."
+      },
+      "duo": {
+        "t": "Duo",
+        "d": "Two gazes together: a couple, two loved ones."
+      },
+      "family": {
+        "t": "Family",
+        "d": "Three eyes or more, the whole family."
+      },
+      "eyes": {
+        "one": "{n} eye",
+        "other": "{n} eyes"
+      },
+      "people": "Number of people",
+      "extra": "+{price} per eye beyond 4"
+    },
+    "photos": {
+      "title": "One photo per eye",
+      "text": "A sharp close-up in daylight. You can reframe it right after.",
+      "add": "Add photo",
+      "replace": "Change",
+      "remove": "Remove",
+      "adjust": "Drag the photo to centre the iris, then set the zoom.",
+      "zoom": "Zoom",
+      "missing": {
+        "one": "1 photo missing.",
+        "other": "{n} photos missing."
+      },
+      "you": "You",
+      "partner": "Your partner",
+      "person": "Person {n}",
+      "busy": "Preparing…",
+      "badFile": "\"{name}\" could not be opened. Try a JPEG.",
+      "storage": "Your browser couldn't keep the photo. Please try again.",
+      "q": {
+        "good": "Sharp photo",
+        "low": "Photo a bit small: get closer or use macro mode",
+        "lowA3": "Photo a bit small: get closer or use macro mode",
+        "blurry": "The photo looks blurry: refocus and retake",
+        "tiny": "Photo too small: retake it closer"
+      }
+    },
+    "guide": {
+      "title": "How to take the photo",
+      "items": [
+        "Macro mode, or as close as you can",
+        "Daylight, near a window",
+        "No flash",
+        "Eye wide open, looking at the lens",
+        "Sharp focus on the iris",
+        "The eye fills most of the photo"
+      ],
+      "good": "Good photo",
+      "bad": "Avoid",
+      "badWhy": [
+        "Too far",
+        "Blurry",
+        "Flash glare"
+      ],
+      "tip": "Tip: ask someone to take the photo for you, it is much easier."
+    },
+    "style": {
+      "title": "The style of your piece",
+      "bg": "Background",
+      "black": "Black",
+      "white": "White",
+      "layout": "Composition",
+      "merge": "Merged",
+      "side": "Side by side",
+      "text": "Text (optional)",
+      "names": "Names",
+      "namesPh": "Sara & Youssef",
+      "date": "Date",
+      "datePh": "14.02.2026",
+      "textHint": "Printed small below the eyes."
+    },
+    "summary": {
+      "free": "Free delivery",
+      "add": "Add to cart",
+      "approve": "We retouch your piece and send it to you on WhatsApp for approval before printing."
+    },
+    "preview": "Preview",
+    "previewNote": "Indicative preview: your final piece is retouched by us.",
+    "how": {
+      "title": "How it works",
+      "items": [
+        {
+          "t": "You photograph",
+          "d": "One eye per person, with your phone, following our guide."
+        },
+        {
+          "t": "We create",
+          "d": "We retouch and compose your piece, then send it to you on WhatsApp for approval."
+        },
+        {
+          "t": "You receive",
+          "d": "Printed and framed in A5, delivered free across Morocco. Cash on delivery."
+        }
+      ]
+    },
+    "cart": {
+      "solo": "Iris Solo",
+      "duo": "Iris Duo",
+      "family": "Iris Family",
+      "bgBlack": "black background",
+      "bgWhite": "white background"
+    }
+  },
+  "checkout": {
+    "eyebrow": "Checkout",
+    "title": "Your order",
+    "lead": "Leave your details: we call you to confirm, then you pay on delivery.",
+    "contact": "Your details",
+    "delivery": "Delivery",
+    "name": "Full name",
+    "phone": "Phone",
+    "phoneHint": "We call or message you on WhatsApp on this number.",
+    "city": "City",
+    "cityPick": "Choose your city",
+    "cityOther": "Other city",
+    "cityOtherLabel": "Your city",
+    "address": "Address",
+    "addressHint": "Neighbourhood, street, number, landmark…",
+    "note": "Note (optional)",
+    "notePh": "A time slot, a delivery detail…",
+    "errors": {
+      "name": "Enter your first and last name.",
+      "phone": "Invalid Moroccan number. Example: 06 12 34 56 78",
+      "city": "Choose your city.",
+      "cityOther": "Enter your city.",
+      "address": "Enter your delivery address.",
+      "summary": "Check the fields in red."
+    },
+    "summary": "Summary",
+    "edit": "Edit cart",
+    "pay": "Cash on delivery",
+    "payText": "You pay the courier in cash. No online payment.",
+    "submit": "Confirm order",
+    "sending": "Sending your order…",
+    "uploading": "Sending your images {n}/{total}…",
+    "keepOpen": "Keep this page open while it sends.",
+    "empty": "Your cart is empty.",
+    "emptyLink": "Browse the catalog",
+    "failTitle": "Your order couldn't be sent",
+    "failText": "The connection seems unstable. Try again, or send us your order on WhatsApp and we will confirm it with you.",
+    "retry": "Try again",
+    "whatsapp": "Order on WhatsApp",
+    "waIntro": "Hello Postry, I would like to order:",
+    "waImages": "I have images to send you for this order.",
+    "agree": "By confirming, you accept our {terms}.",
+    "terms": "terms of sale",
+    "showSummary": "Show summary",
+    "hideSummary": "Hide summary"
+  },
+  "thanks": {
+    "eyebrow": "Thank you",
+    "title": "Order received",
+    "hi": "Thank you, {name}!",
+    "text": "We will call or message you on WhatsApp to confirm your order before shipping.",
+    "number": "Order number",
+    "total": "To pay on delivery",
+    "iris": "For your Iris, we will send you the retouched artwork on WhatsApp for approval before printing.",
+    "filesFailed": "Some images couldn't be sent. Send them to us on WhatsApp with your order number.",
+    "wa": "Message us on WhatsApp",
+    "waMsg": "Hello Postry, my order {id}.",
+    "back": "Back to home",
+    "missing": "Your order has been sent."
+  },
+  "legal": {
+    "updated": "Last updated: December 2026",
+    "contact": "A question? Message us on WhatsApp.",
+    "conditions": {
+      "title": "Terms of sale",
+      "sections": [
+        {
+          "h": "Scope",
+          "p": [
+            "These terms apply to every order placed on the Postry website: framed catalog posters, posters made from your images (\"Your design\") and Iris artworks."
+          ]
+        },
+        {
+          "h": "Ordering",
+          "p": [
+            "You order on the website without paying online. Every order is confirmed with you by phone or WhatsApp before it is made and shipped.",
+            "Postry may cancel an order if the details are incomplete or if we cannot reach you."
+          ]
+        },
+        {
+          "h": "Prices",
+          "p": [
+            "Prices are in Moroccan dirhams (MAD). The price of each poster depends on the number of posters in your cart, following the price grid shown on the website. The total, including delivery, is shown before you confirm and repeated during our call."
+          ]
+        },
+        {
+          "h": "Payment",
+          "p": [
+            "Payment is in cash only, on delivery, to the courier."
+          ]
+        },
+        {
+          "h": "Your images",
+          "p": [
+            "For \"Your design\" and Iris, you confirm that you have the right to use the images you send. We use them only to make your order.",
+            "We may refuse an image that breaks the law or the rights of others."
+          ]
+        },
+        {
+          "h": "Iris",
+          "p": [
+            "Every Iris artwork is retouched by Postry and sent to you on WhatsApp for approval. Printing starts once you approve."
+          ]
+        },
+        {
+          "h": "Lead times",
+          "p": [
+            "Production and delivery times are given to you when we confirm your order."
+          ]
+        },
+        {
+          "h": "Delivery and returns",
+          "p": [
+            "Delivery, return and claim conditions are set out on the Delivery and returns page."
+          ]
+        }
+      ]
+    },
+    "livraison-retours": {
+      "title": "Delivery and returns",
+      "sections": [
+        {
+          "h": "Delivery",
+          "p": [
+            "We deliver across Morocco. Delivery costs {fee} for 1 or 2 posters. It is free from {free} items and for any order that includes an Iris artwork.",
+            "Lead times are given during our confirmation call."
+          ]
+        },
+        {
+          "h": "On arrival",
+          "p": [
+            "Your frames travel well protected. If you can, check the parcel in front of the courier."
+          ]
+        },
+        {
+          "h": "Damaged or wrong item",
+          "p": [
+            "Message us on WhatsApp within 7 days of delivery, with photos of the item and the packaging. We will find a solution with you: a replacement or a refund."
+          ]
+        },
+        {
+          "h": "Right of return",
+          "p": [
+            "Under Moroccan consumer protection law 31-08, you have 7 days from delivery to return a catalog poster in its original condition. Return costs are yours.",
+            "Personalised creations (\"Your design\" and Iris) are made to order and cannot be returned, except for a manufacturing defect."
+          ]
+        },
+        {
+          "h": "Refused deliveries",
+          "p": [
+            "An order that is confirmed and then refused at delivery without reason costs us money. In that case we may decline future orders."
+          ]
+        }
+      ]
+    },
+    "confidentialite": {
+      "title": "Privacy",
+      "sections": [
+        {
+          "h": "What we collect",
+          "p": [
+            "When you order: your name, phone, city, address, any note, and the images you send. We also record where your visit came from (for example an ad)."
+          ]
+        },
+        {
+          "h": "How we use it",
+          "p": [
+            "To process, confirm and deliver your order, and to measure how well our ads work. We do not sell your data."
+          ]
+        },
+        {
+          "h": "Sharing",
+          "p": [
+            "Your name, phone and address are given to the courier. Orders and images are stored in the Google services (Sheets and Drive) that Postry uses."
+          ]
+        },
+        {
+          "h": "Measurement",
+          "p": [
+            "The website may use the Meta pixel (Facebook, Instagram) and, where enabled, the TikTok pixel to measure visits and orders from our ads. Your cart is saved in your browser."
+          ]
+        },
+        {
+          "h": "Retention",
+          "p": [
+            "We keep your data for as long as your order, after-sales service and our legal obligations require."
+          ]
+        },
+        {
+          "h": "Your rights",
+          "p": [
+            "Under Moroccan law 09-08 you can ask to access, correct or delete your data, or object to its use. Message us on WhatsApp."
+          ]
+        }
+      ]
+    }
+  }
+}
