@@ -93,9 +93,22 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
             <details class="guide" open>
               <summary><Icon name="eye" /> <span>{I.guide.title}</span><Icon name="plus" class="guide__plus" /></summary>
               <div class="guide__body">
-                <ul class="guide__tips" role="list">
-                  {I.guide.items.map((tip) => <li><Icon name="check" /><span>{tip}</span></li>)}
-                </ul>
+                <div class="guide__top">
+                  <figure class="tuto">
+                    <div class="tuto__screen">
+                      <img src="/media/iris-tuto.webp" alt="" width="720" height="976" loading="lazy" decoding="async" />
+                      <video muted loop playsinline preload="none" data-tuto data-src="/media/iris-tuto.mp4" aria-label={I.guide.video}></video>
+                      <button type="button" class="tuto__btn" data-tuto-btn aria-pressed="false" aria-label={I.guide.videoPause} data-label-pause={I.guide.videoPause} data-label-play={I.guide.videoPlay} hidden>
+                        <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg>
+                        <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
+                      </button>
+                    </div>
+                    <figcaption>{I.guide.videoCaption}</figcaption>
+                  </figure>
+                  <ul class="guide__tips" role="list">
+                    {I.guide.items.map((tip) => <li><Icon name="check" /><span>{tip}</span></li>)}
+                  </ul>
+                </div>
                 <div class="ex">
                   <figure class="ex__item ex__item--good">
                     <div class="ex__img"><IrisArt square seed={12} id="ex-good" /></div>
@@ -566,6 +579,29 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
 
   cleanup(cart.read());
   setCount();
+  // Photo tutorial: silent loop that plays while it is on screen (for everyone,
+  // the owner's choice); the button pauses it for good.
+  {
+    const tuto = document.querySelector<HTMLVideoElement>('[data-tuto]');
+    const tbtn = document.querySelector<HTMLButtonElement>('[data-tuto-btn]');
+    if (tuto && tbtn) {
+      let stopped = false;
+      tuto.addEventListener('playing', () => { tuto.classList.add('is-playing'); tbtn.hidden = false; });
+      new IntersectionObserver(([e]) => {
+        if (e.isIntersecting && !stopped) {
+          if (!tuto.getAttribute('src')) tuto.src = tuto.dataset.src!;
+          tuto.play().catch(() => {});
+        } else tuto.pause();
+      }, { threshold: 0.4 }).observe(tuto);
+      tbtn.addEventListener('click', () => {
+        stopped = !stopped;
+        tbtn.setAttribute('aria-pressed', String(stopped));
+        tbtn.setAttribute('aria-label', stopped ? tbtn.dataset.labelPlay! : tbtn.dataset.labelPause!);
+        if (stopped) tuto.pause(); else tuto.play().catch(() => {});
+      });
+    }
+  }
+
 </script>
 
 <style>
@@ -700,8 +736,24 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
   .guide summary :global(.guide__plus) { margin-inline-start: auto; color: var(--ink-2); transition: transform 300ms var(--ease-out); }
   .guide[open] summary :global(.guide__plus) { transform: rotate(45deg); }
   .guide__body { display: grid; gap: var(--s-5); padding: 0 var(--s-4) var(--s-5); }
+  .guide__top { display: grid; gap: var(--s-5); align-items: start; }
+  @media (min-width: 40rem) { .guide__top { grid-template-columns: 11rem 1fr; } }
+  .tuto { display: grid; gap: var(--s-2); margin: 0; justify-items: center; }
+  .tuto__screen { position: relative; width: min(100%, 13rem); aspect-ratio: 720 / 976; overflow: hidden; border-radius: 10px; background: #000; }
+  .tuto__screen img, .tuto__screen video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .tuto__screen video { opacity: 0; transition: opacity 500ms ease; }
+  .tuto__screen video.is-playing { opacity: 1; }
+  .tuto figcaption { font-size: var(--fs-xs); color: var(--ink-2); text-align: center; max-width: 16rem; }
+  .tuto__btn {
+    position: absolute; inset-block-end: 0.5rem; inset-inline-end: 0.5rem; z-index: 1;
+    display: grid; place-items: center; width: 2rem; height: 2rem;
+    color: #fff; background: rgb(0 0 0 / 0.45); border: 1px solid rgb(255 255 255 / 0.35); border-radius: 50%;
+  }
+  .tuto__btn[hidden] { display: none; }
+  .tuto__btn svg { width: 0.85rem; height: 0.85rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .tuto__btn .i-play { fill: currentColor; stroke: none; }
+  .tuto__btn[aria-pressed='false'] .i-play, .tuto__btn[aria-pressed='true'] .i-pause { display: none; }
   .guide__tips { display: grid; gap: var(--s-2); font-size: var(--fs-sm); }
-  @media (min-width: 40rem) { .guide__tips { grid-template-columns: 1fr 1fr; gap: var(--s-2) var(--s-5); } }
   .guide__tips li { display: flex; gap: var(--s-2); align-items: flex-start; }
   .guide__tips :global(.icon) { flex: none; color: var(--green); margin-block-start: 3px; }
   .ex { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s-3); }

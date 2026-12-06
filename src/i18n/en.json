@@ -448,7 +448,11 @@
         "Blurry",
         "Flash glare"
       ],
-      "tip": "Tip: ask someone to take the photo for you, it is much easier."
+      "tip": "Tip: ask someone to take the photo for you, it is much easier.",
+      "video": "Tutorial: taking the eye photo",
+      "videoPause": "Pause the tutorial",
+      "videoPlay": "Play the tutorial",
+      "videoCaption": "Tip from the video: light the eye from the side with a second phone's torch, then zoom in."
     },
     "style": {
       "title": "The style of your piece",

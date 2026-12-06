@@ -448,7 +448,11 @@
         "Floue",
         "Reflet du flash"
       ],
-      "tip": "Astuce : demandez à quelqu'un de prendre la photo, c'est plus facile."
+      "tip": "Astuce : demandez à quelqu'un de prendre la photo, c'est plus facile.",
+      "video": "Tutoriel : prendre la photo de l'œil",
+      "videoPause": "Mettre le tutoriel en pause",
+      "videoPlay": "Lire le tutoriel",
+      "videoCaption": "Astuce de la vidéo : éclairez l'œil de côté avec la lampe d'un 2e téléphone, puis zoomez."
     },
     "style": {
       "title": "Le style de votre œuvre",

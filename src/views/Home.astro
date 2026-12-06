@@ -39,11 +39,11 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
   <section class="hero">
     <div class="hero__media" aria-hidden="true">
       <picture>
-        <source media="(max-aspect-ratio: 1/1)" srcset="/media/hero-tall.webp" width="1080" height="1920" />
+        <source media="(max-aspect-ratio: 1/1)" srcset="/media/hero.webp" width="720" height="1280" />
         <img src="/media/hero-wide.webp" alt="" width="1920" height="1080" fetchpriority="high" decoding="async" />
       </picture>
       <video class="hero__video" muted loop playsinline preload="none" data-hero-video
-        data-wide="/media/hero-wide.mp4" data-tall="/media/hero-tall.mp4"></video>
+        data-wide="/media/hero-wide.mp4" data-tall="/media/hero.mp4"></video>
     </div>
     <div class="hero__shade" aria-hidden="true"></div>
     <div class="container hero__inner">
@@ -283,8 +283,8 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
 </Base>
 
 <script>
-  // Hero video: the tall cut on portrait screens, the wide one elsewhere. It
-  // starts after the page has loaded (the still image shows until then), plays
+  // Hero video: the owner's vertical clip on portrait screens, the gallery-wall
+  // loop on wide ones. It starts after the page has loaded (the still image shows until then), plays
   // for everyone (owner's choice), pauses off-screen, and the button stops it.
   const video = document.querySelector<HTMLVideoElement>('[data-hero-video]');
   const btn = document.querySelector<HTMLButtonElement>('[data-hero-pause]');
@@ -297,6 +297,7 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
       const src = tall.matches ? video.dataset.tall! : video.dataset.wide!;
       if (video.getAttribute('src') !== src) { video.src = src; play(); }
     };
+    tall.addEventListener('change', pick);
     video.addEventListener('playing', () => { video.classList.add('is-playing'); btn.hidden = false; });
     btn.addEventListener('click', () => {
       userPaused = !userPaused;
@@ -308,7 +309,6 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
       visible = e.isIntersecting;
       if (visible) play(); else video.pause();
     }).observe(video);
-    tall.addEventListener('change', pick);
     const start = () => (window.requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 300)))(pick);
     if (document.readyState === 'complete') start(); else addEventListener('load', start, { once: true });
   }
@@ -335,6 +335,7 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
       radial-gradient(110% 75% at 50% 45%, rgb(18 15 12 / 0.5), rgb(18 15 12 / 0.72)),
       linear-gradient(180deg, rgb(18 15 12 / 0.3), rgb(18 15 12 / 0) 30%, rgb(18 15 12 / 0) 60%, rgb(18 15 12 / 0.5));
   }
+}
   .hero__inner {
     display: grid;
     grid-template-columns: 1fr;
