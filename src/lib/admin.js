@@ -67,13 +67,16 @@ export function feeOf(o) {
   return m ? `${m[1]} DH` : 'Gratuite';
 }
 
+/** Said instead of the payment details while advance_payment_info is empty in Settings. */
+export const NO_PAYMENT_INFO = 'Ghadi nsiftolek les infos dyal l virement f message jay.';
+
 /** Fills a template's {placeholders} for an order. Unknown ones stay as typed. */
 export function renderTemplate(tpl, o, { advance = 0, info = '' } = {}) {
   const first = String(o.name ?? '').trim().split(/\s+/)[0] || '';
   const vars = {
     'first name': first, name: first, 'order id': o.id, items: itemsForMessage(o), fee: feeOf(o),
     total: o.total, advance: advanceOf(o, advance), remaining: remainingOf(o, advance),
-    'payment info': info || '(advance_payment_info is empty in Settings)',
+    'payment info': String(info || '').trim() || NO_PAYMENT_INFO,
     address: String(o.address ?? '').trim(), city: String(o.city ?? '').trim(), tracking: o.tracking || '—',
   };
   return String(tpl ?? '').replace(/\{([^{}\n]+)\}/g, (m, k) => {

@@ -1927,7 +1927,7 @@ function setupAdmin() {
   ScriptApp.newTrigger('cleanupZips').timeBased().everyDays(1).create();
 
   console.log('Admin ready. Team: ' + readTeam_().map((m) => m.email + ' (' + m.role + (m.active ? '' : ', inactive') + ')').join(', ') +
-    ' | Possible duplicates flagged: ' + dups + (readSettings_().advance_payment_info ? '' : ' | Still to do: fill advance_payment_info in Settings'));
+    ' | Possible duplicates flagged: ' + dups + (readSettings_().advance_payment_info ? '' : ' | advance_payment_info is empty: messages say the transfer details come in a next message'));
 }
 
 /**

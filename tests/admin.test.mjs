@@ -42,7 +42,7 @@ test('WhatsApp templates: items, fee, advance and balance filled in', () => {
   const paid = { ...base, advancePaid: true, advanceAmount: 100, tracking: 'AMX9' };
   assert.equal(renderTemplate('Salam {name}: {tracking}, {remaining} DH', paid, { advance: 80 }), 'Salam Salma: AMX9, 253 DH');
   assert.equal(remainingOf({ total: 50 }, 80), 0, 'never below zero');
-  assert.match(renderTemplate('{payment info}', base), /advance_payment_info is empty/);
+  assert.equal(renderTemplate('{payment info}', base), 'Ghadi nsiftolek les infos dyal l virement f message jay.', 'no RIB yet: the customer is told it comes next');
 
   assert.equal(templateFor('New'), 'New');
   assert.equal(templateFor('Awaiting advance'), 'New');

@@ -220,7 +220,7 @@ Do these in this order. About 10 minutes.
    - adds `advance_amount` (80) and `advance_payment_info` to **Settings**.
    - creates the **Messages** tab with the three WhatsApp templates.
    - The log ends with how many duplicates it flagged.
-3. **Settings ▸ `advance_payment_info`**: type where customers send the 80 DH, for example `CIH Bank · RIB 230 780 … · Mohamed E.`. This goes into the WhatsApp confirmation message. It is never shown on the site.
+3. **Settings ▸ `advance_payment_info`** (optional): where customers send the 80 DH, for example `CIH Bank · RIB 230 780 … · Mohamed E.`. It goes into the WhatsApp confirmation message and is never shown on the site. Left empty, the message says instead: "Ghadi nsiftolek les infos dyal l virement f message jay." You then send your details yourself in WhatsApp.
 4. **Publish the new version**: **Deploy ▸ Manage deployments ▸ ✏ ▸ Version: New version ▸ Deploy**.
 
 ### What changed

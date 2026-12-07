@@ -1210,6 +1210,7 @@ function renderPanel(o) {
         ${waButton(o, { label: WA_LABEL[kind] })}
         <a class="btn btn--ghost" href="${esc(telLink(o.phone))}">${svg('call', 16)}Call</a>
       </div>
+      ${kind === 'New' && !String(state.advance.info || '').trim() ? '<p class="sub">No payment details in Settings yet: the message tells the customer you will send them in your next message.</p>' : ''}
       ${offerNext ? `<div class="next"><span>Confirmation sent ${esc(when(o.waSent))}. Move to:</span>
         <button class="btn btn--ghost btn--sm" type="button" data-next="Awaiting advance">Awaiting advance</button>
         <button class="btn btn--ghost btn--sm" type="button" data-next="No answer">No answer</button>
