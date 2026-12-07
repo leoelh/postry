@@ -1,0 +1,107 @@
+---
+// /admin/orders/            the list (filters, search, counts)
+// /admin/orders/?id=PST-…   one order
+// /admin/orders/?view=team  the team (owner)
+// Logic: src/scripts/admin.js. Styles: src/styles/admin.css.
+import Admin from '../../layouts/Admin.astro';
+---
+<Admin title="Orders">
+  <!-- Sign-in. Also shown over the page when the hour-long Google session runs out. -->
+  <div class="gate" data-gate>
+    <div class="gate__card">
+      <span class="wordmark-sm">Postry</span>
+      <p class="eyebrow eyebrow--plain">Team area</p>
+      <h1 class="gate__title" data-gate-title>Sign in</h1>
+      <p class="gate__text" data-gate-text>Use the Google account the owner added to the team.</p>
+      <div class="gate__gsi" data-gsi></div>
+      <p class="gate__msg" data-gate-msg role="alert"></p>
+      <button class="gate__other" type="button" data-switch hidden>Use another account</button>
+    </div>
+  </div>
+
+  <div class="app" data-app hidden>
+    <header class="bar">
+      <a class="bar__brand" href="/admin/orders/" data-nav>
+        <span class="wordmark-sm">Postry</span><span class="bar__tag">Admin</span>
+      </a>
+      <nav class="bar__nav" aria-label="Admin">
+        <a class="bar__link" href="/admin/orders/" data-nav data-tab="list">Orders</a>
+        <a class="bar__link" href="/admin/orders/?view=team" data-nav data-tab="team" data-owner hidden>Team</a>
+        <button class="bar__me" type="button" data-signout aria-label="Sign out">
+          <span class="bar__avatar" data-avatar aria-hidden="true"></span>
+          <span class="bar__out">Sign out</span>
+        </button>
+      </nav>
+    </header>
+
+    <main id="main" class="wrap">
+      <!-- List -->
+      <section data-view="list" hidden>
+        <div class="head">
+          <div>
+            <h1 class="head__title">Orders</h1>
+            <p class="head__sub" data-updated></p>
+          </div>
+          <button class="iconbtn" type="button" data-refresh aria-label="Refresh">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+
+        <div class="tiles" data-tiles hidden></div>
+
+        <label class="search">
+          <span class="visually-hidden">Search</span>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <input type="search" data-q placeholder="Name, phone or order ID" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" />
+        </label>
+
+        <div class="chips" data-chips role="group" aria-label="Status"></div>
+
+        <div class="filters">
+          <label class="sel"><span class="visually-hidden">City</span><select data-city></select></label>
+          <label class="sel"><span class="visually-hidden">Date</span>
+            <select data-date>
+              <option value="">All dates</option>
+              <option value="today">Today</option>
+              <option value="yesterday">Yesterday</option>
+              <option value="7d">Last 7 days</option>
+              <option value="30d">Last 30 days</option>
+              <option value="month">This month</option>
+              <option value="custom">Choose dates…</option>
+            </select>
+          </label>
+          <div class="range" data-range hidden>
+            <label>From <input type="date" data-from /></label>
+            <label>To <input type="date" data-to /></label>
+          </div>
+        </div>
+
+        <p class="count" data-count aria-live="polite"></p>
+        <ul class="cards" role="list" data-cards></ul>
+        <button class="btn btn--outline btn--block more" type="button" data-more hidden>Show more</button>
+        <p class="empty" data-empty hidden>No orders match these filters.</p>
+      </section>
+
+      <!-- One order -->
+      <section data-view="detail" hidden></section>
+
+      <!-- Team (owner) -->
+      <section data-view="team" hidden></section>
+
+      <div class="loading" data-loading hidden>
+        <span class="loading__bar"></span><span class="loading__bar"></span><span class="loading__bar"></span>
+      </div>
+      <div class="problem" data-problem hidden role="alert">
+        <p data-problem-text></p>
+        <button class="btn btn--outline" type="button" data-retry>Try again</button>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast" data-toast role="status" aria-live="polite" hidden>
+    <span data-toast-text></span>
+    <button type="button" data-toast-undo hidden>Undo</button>
+  </div>
+
+  <script src="../../scripts/admin.js"></script>
+</Admin>

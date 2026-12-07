@@ -23,7 +23,7 @@ Only `Code.gs` needs pasting. Leave "Show appsscript.json" unticked: `apps-scrip
 What setup changes:
 - It creates a **Postry orders** folder in your Drive. Each order with photos gets its own sub-folder there, named `PST-261206-A7K2 - Customer name`.
 - It sets the **Phone** column to plain text, so numbers keep their leading 0.
-- It turns **Status** into a dropdown: New, Confirmed, Shipped, Delivered, Cancelled, Returned.
+- It turns **Status** into a dropdown: New, Confirmed, Printing, Shipped, Delivered, Returned, Cancelled, No answer.
 
 ## 3. Publish it as a web app
 
@@ -110,6 +110,105 @@ Then tick the posters you want in **Les favoris de l'atelier** on the home page:
 - With nothing ticked, the home page shows the first 8 active posters.
 - Changes appear on the site within about 2 minutes.
 
+## 8. The admin area (postry.store/admin)
+
+A private page for you and your team: orders, one-tap status, tracking, notes, WhatsApp and Call buttons. You sign in with Google. Apps Script checks every request: Google confirms the sign-in is real, then the **Team** tab decides who gets in and what they see.
+
+About 20 minutes, once. You need: the latest `Code.gs`, and your Google account **mohamedelhayyany@gmail.com**.
+
+### a. Create the Google sign-in (Google Cloud, about 10 minutes)
+
+1. Open **console.cloud.google.com** and sign in with mohamedelhayyany@gmail.com. Accept the terms if asked.
+2. At the top, click the project picker (next to the Google Cloud logo) ▸ **New project**. Name: `Postry Admin`. Click **Create**, then pick that project in the project picker.
+3. Menu ☰ ▸ **APIs & Services** ▸ **OAuth consent screen**. Google may call it **Google Auth Platform**. Click **Get started** and fill in:
+   - App name: `Postry Admin`. User support email: your email. **Next**.
+   - Audience: **External**. **Next**.
+   - Contact information: your email. **Next**. Tick the policy box, then **Create**.
+4. Left menu ▸ **Branding**. Under **Authorised domains**, click **Add domain** and type `postry.store`. Click **Save**.
+5. Left menu ▸ **Audience**. Under Publishing status, click **Publish app**, then **Confirm**.
+   - Why: while the app is in "Testing", only people you list as test users can sign in. The admin asks Google only for the name and email, so publishing needs no review from Google.
+   - Another way: stay in Testing and add each team member's email under **Test users**.
+6. Left menu ▸ **Clients** ▸ **Create client**:
+   - Application type: **Web application**. Name: `Postry admin site`.
+   - **Authorised JavaScript origins**: click **Add URI** for each of `https://postry.store` and `https://www.postry.store`. To test on your computer, also add `http://localhost:4321`.
+   - **Authorised redirect URIs**: leave empty.
+   - Click **Create**.
+7. Copy the **Client ID**. It looks like `1234567890-abc…xyz.apps.googleusercontent.com`.
+   - The client ID is not a secret: every "Sign in with Google" button shows it.
+   - Google may also show a **client secret**. You don't need it. Don't paste it anywhere.
+
+### b. Give the client ID to the site
+
+In `src/config.js`, set `ADMIN_GOOGLE_CLIENT_ID: '…apps.googleusercontent.com'`, then commit and push. Or send me the client ID and I'll add it.
+
+### c. Give the same client ID to Apps Script
+
+1. In the Apps Script editor, open ⚙ **Project Settings** ▸ **Script Properties** ▸ **Add script property**.
+2. Property: `GOOGLE_CLIENT_ID`. Value: the same client ID.
+3. Click **Save script properties**.
+
+Apps Script only accepts sign-ins made for this client ID. If the two don't match, the page says "Sign-in refused".
+
+### d. Paste the code and run setupAdmin
+
+1. Paste the latest `Code.gs` (section 1, steps 3–5).
+2. Make sure the editor is signed in as **mohamedelhayyany@gmail.com**: the Team tab is seeded with the account that runs setupAdmin.
+3. Choose **setupAdmin** in the function picker and click **▷ Run**. If Google asks for permission, allow it as before.
+4. The log should end with `Admin ready. Team: mohamedelhayyany@gmail.com (owner)`.
+
+What setupAdmin does (safe to run again):
+- **Orders**: adds columns after **Source**: Language, Status updated at, Updated by, Courier, Tracking, Admin notes, Test, Status log.
+  - The existing **Status**, **Notes** and **Source** columns don't change.
+  - Status gets the new dropdown: New, Confirmed, Printing, Shipped, Delivered, Returned, Cancelled, No answer.
+  - Past orders get Courier `Ameex`, and their Language taken from Notes.
+- **Team**: a new tab, `Email | Name | Role | Active`, with you as owner.
+- **Settings**: four new rows, `cost_a4`, `cost_a3`, `cost_iris` and `cost_shipping`. Fill in your costs in MAD:
+  - what one A4, one A3 and one Iris print cost you to make;
+  - what Ameex charges you per parcel.
+  - These rows are never sent to the site or to staff.
+
+### e. Publish the new version (don't skip this)
+
+**Deploy ▸ Manage deployments ▸ ✏ ▸ Version: New version ▸ Deploy**. The URL stays the same.
+
+Until you do this, the live web app still runs the old code. The admin then shows "Something went wrong (unknown-action)".
+
+### f. Sign in
+
+Open **postry.store/admin** on your phone and tap **Sign in with Google**.
+
+Tip: add it to your home screen. In Safari, tap Share ▸ Add to Home Screen. In Chrome, tap ⋮ ▸ Add to Home screen.
+
+### Adding staff (no code change)
+
+In the **Team** tab, add a row: their Google email, their name, `staff`, and tick **Active**. They can sign in at once.
+- To remove someone, untick **Active**. It takes effect on their next tap.
+- To make someone a second owner, use the role `owner`.
+- Staff need a Google account (any Gmail works). Type the email exactly as they sign in.
+
+| | Owner | Staff |
+| --- | --- | --- |
+| See orders, filter, search | ✓ | ✓ |
+| Change status, tracking, courier, admin notes | ✓ | ✓ |
+| WhatsApp and Call buttons, design files | ✓ | ✓ |
+| Each order's own total (to confirm cash on delivery) | ✓ | ✓ |
+| Delivered/underway totals, costs, estimated profit | ✓ | never sent to them |
+| Mark an order as Test | ✓ | refused by the server |
+| Team page | ✓ | refused by the server |
+
+Staff restrictions are enforced in `Code.gs`: their requests simply never contain costs, profit, totals or the Team tab.
+
+### Good to know
+
+- **Sign-in lasts an hour.** That is how long Google's sign-in token lasts. Then the page asks again, often with one tap, and keeps whatever you were typing.
+- **Every status change is logged** in the order row: **Status updated at**, **Updated by** (the email), and a line in **Status log** (date · old → new · who).
+  - A status changed by hand in the sheet is logged too, as "… (in the sheet)".
+  - Google often doesn't reveal who edited by hand, so it may say "someone (in the sheet)".
+- **Flags.** The list flags likely duplicates (the same phone within 24 h) and likely tests ("test" in the name or address). Open one and tap **Mark as test**: it leaves the counts and totals, and moves under the **Test** filter.
+- **WhatsApp messages** are written in the customer's language: the Language column, French if it is empty. The one for the current status is highlighted.
+- **Courier** is `Ameex` by default. The Ameex API (automatic tracking) comes in a later phase.
+- **Privacy.** The site's code holds no password, key or customer data. The public order form can only add orders: it can never read the Orders or Team tabs. The admin pages aren't indexed by search engines and load no ad pixels.
+
 ## Day-to-day, in the sheet
 
 | You want to… | Do this |
@@ -119,7 +218,8 @@ Then tick the posters you want in **Les favoris de l'atelier** on the home page:
 | Add a poster | Drop the image in Drive ▸ **Postry products** ▸ category folder, named with the French title (see section 6). Or add a row by hand: `TRUE`, a short id without spaces, the three names, the category, the Drive link of the image and the position. A row without an image link stays hidden. |
 | Hide a poster | Set **Active** to `FALSE`. |
 | Choose the home page favourites | Tick **Featured** (up to 8, in Position order). |
-| Follow an order | Change **Status**. Open the **Design files** link to see the customer's photos. |
+| Follow an order | Use **postry.store/admin** (section 8), or change **Status** in the sheet. Open the **Design files** link to see the customer's photos. |
+| Give someone access to the admin | Add a row to the **Team** tab (section 8). Untick **Active** to remove it. |
 
 Product images: upload them to Google Drive and paste the share link. The script makes the file viewable by link on its own. Use portrait images in A4/A3 proportions, at least 1600 px wide.
 
@@ -129,5 +229,5 @@ Product images: upload them to Google Drive and paste the share link. The script
 - **Double clicks:** pressing the button twice, or a retry after a bad connection, still creates only one order.
 - **Missing photos:** if a photo fails to upload, the order is still saved. The customer is asked to send the photo on WhatsApp with their order number.
 - **Details for the print workshop:** each folder also holds `00-order-details.json` with all the details: Iris crops for each eye, the names and date, and image sizes.
-- **Language:** the customer's language is noted in **Notes** ("Language: Arabic"), so you can confirm in the right language.
+- **Language:** the customer's language goes in the **Language** column (fr/en/ar) and is also noted in **Notes** ("Language: Arabic"), so you can confirm in the right language.
 - **Errors:** to see what went wrong, open **Executions** in the left bar of the Apps Script editor.

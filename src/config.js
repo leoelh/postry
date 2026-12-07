@@ -10,6 +10,12 @@ export const CONFIG = {
   TIKTOK_PIXEL_ID: '',
   TIKTOK_ENABLED: false,
 
+  // Google Sign-In for /admin: the OAuth client ID ("….apps.googleusercontent.com").
+  // It is public by design (every Google sign-in button shows it). Access is
+  // decided in Apps Script: Google checks the token, the Team tab decides who
+  // gets in. See apps-script/DEPLOY.md, section 8.
+  ADMIN_GOOGLE_CLIENT_ID: '177631437212-7lqqorgr78iphrdbgr3b5j3slkls42o5.apps.googleusercontent.com',
+
   // Language served at "/" (the others live under /en and /ar).
   DEFAULT_LANG: 'en',
 };

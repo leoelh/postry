@@ -5,6 +5,8 @@
  *   POST {action:'order', token, lang, customer, items, files, clientTotal, source}
  *                         -> { ok, id, total, uploadKey? }
  *   POST {action:'upload', id, key, name, data(base64)}  -> { ok }
+ *   POST {action:'admin', op, idToken, ...}  -> the /admin area (see ADMIN below).
+ *        Every op needs a valid Google ID token from an Active member of the Team tab.
  *
  * Requests arrive as text/plain JSON (no CORS preflight). Errors come back as
  * { ok:false, error:'<code>' }.
@@ -20,7 +22,8 @@ const PRODUCTS = 'Products';
 const SETTINGS = 'Settings';
 const ROOT_FOLDER = 'Postry orders';
 const TZ = 'Africa/Casablanca';
-const STATUSES = ['New', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled', 'Returned'];
+const STATUSES = ['New', 'Confirmed', 'Printing', 'Shipped', 'Delivered', 'Returned', 'Cancelled', 'No answer'];
+const DEFAULT_COURIER = 'Ameex';
 
 const MAX_QTY = 20;        // per cart line (same as the site)
 const MAX_LINES = 40;
@@ -51,6 +54,7 @@ function doPost(e) {
   try {
     if (body.action === 'order') return json_(order_(body));
     if (body.action === 'upload') return json_(upload_(body));
+    if (body.action === 'admin') return json_(admin_(body));
     return json_({ ok: false, error: 'unknown-action' });
   } catch (err) {
     console.error(err && err.stack ? err.stack : err);
@@ -218,6 +222,13 @@ function order_(body) {
       folderUrl,
       safe_(sourceText_(body.source)),
     ];
+    // Admin columns (after Source), once setupAdmin() has added them.
+    const cols = orderCols_(sheet);
+    [['lang', lang], ['courier', DEFAULT_COURIER]].forEach(([k, v]) => {
+      if (cols[k] < row.length) return;
+      while (row.length < cols[k]) row.push('');
+      row[cols[k]] = v;
+    });
     const r = sheet.getLastRow() + 1;
     sheet.getRange(r, 4).setNumberFormat('@'); // phone stays text: 06… keeps its 0
     sheet.getRange(r, 1, 1, row.length).setValues([row]);
@@ -654,6 +665,332 @@ function normalizePhone_(raw) {
   return '0' + s.replace(/^(\+?212|0)/, '');
 }
 
+// ---------------------------------------------------------------- ADMIN (/admin)
+// Request: { action:'admin', op, idToken, ... }. Before any op runs:
+//   1. the Google ID token is checked with Google (signature and expiry), and
+//      must be issued for our OAuth client (script property GOOGLE_CLIENT_ID)
+//      to a verified email;
+//   2. that email must be an Active row of the Team tab (read on every call,
+//      so unticking Active cuts access at once), with role owner or staff.
+// Staff get each order's own total (they confirm cash on delivery) but never
+// costs, profit, sums or the Team tab: those are left out here, not hidden
+// by the page. The public actions above never read Orders or Team.
+//
+//   op 'orders'                                  -> { user, orders[, costsSet, sheetUrl] }
+//   op 'update' { id, status?, tracking?, courier?, adminNotes?, test? } -> { order }
+//   op 'team'   (owner)                          -> { team, sheetUrl }
+
+const TEAM = 'Team';
+const ROLES = ['owner', 'staff'];
+const ADMIN_HEADERS = ['Language', 'Status updated at', 'Updated by', 'Courier', 'Tracking', 'Admin notes', 'Test', 'Status log'];
+const COSTS = [
+  ['cost_a4', 'Owner only: your cost to make one A4 poster (MAD)'],
+  ['cost_a3', 'Owner only: your cost to make one A3 poster (MAD)'],
+  ['cost_iris', 'Owner only: your cost to make one Iris print (MAD)'],
+  ['cost_shipping', 'Owner only: what the courier charges you per parcel (MAD)'],
+];
+
+// Orders columns, found by header ("Total (MAD)" matches "total"). The first
+// 13 fall back to their original place (A..M) if a header was renamed.
+const ORDER_COLS = {
+  id: ['order id', 0], date: ['date', 1], name: ['customer', 2], phone: ['phone', 3], city: ['city', 4],
+  address: ['address', 5], items: ['items', 6], qty: ['qty', 7], total: ['total', 8], status: ['status', 9],
+  notes: ['notes', 10], files: ['design files', 11], source: ['source', 12],
+  lang: ['language', -1], statusAt: ['status updated at', -1], statusBy: ['updated by', -1],
+  courier: ['courier', -1], tracking: ['tracking', -1], adminNotes: ['admin notes', -1],
+  test: ['test', -1], log: ['status log', -1],
+};
+
+const headerKey_ = (h) => String(h).trim().toLowerCase().replace(/\s*\(.*\)\s*$/, '').replace(/\s+/g, ' ');
+
+function orderCols_(sheet) {
+  const last = sheet.getLastColumn();
+  const head = last ? sheet.getRange(1, 1, 1, last).getValues()[0].map(headerKey_) : [];
+  const out = {};
+  Object.keys(ORDER_COLS).forEach((k) => {
+    const i = head.indexOf(ORDER_COLS[k][0]);
+    out[k] = i >= 0 ? i : ORDER_COLS[k][1];
+  });
+  return out;
+}
+
+function admin_(body) {
+  const user = authUser_(body.idToken);
+  const op = String(body.op || '');
+  if (op === 'orders') return adminOrders_(user);
+  if (op === 'update') return adminUpdate_(user, body);
+  if (op === 'team') {
+    ownerOnly_(user);
+    return { ok: true, team: readTeam_(), sheetUrl: SpreadsheetApp.getActive().getUrl() };
+  }
+  return fail_('unknown-op');
+}
+
+function ownerOnly_(user) {
+  if (user.role !== 'owner') fail_('owner-only');
+}
+
+/** The signed-in team member, or an error: 'auth' (bad/expired token), 'forbidden' (not on the team). */
+function authUser_(idToken) {
+  const email = verifyIdToken_(idToken);
+  const member = readTeam_().filter((m) => m.email === email)[0];
+  if (!member || !member.active || ROLES.indexOf(member.role) < 0) fail_('forbidden');
+  return { email, name: member.name || email.split('@')[0], role: member.role };
+}
+
+/**
+ * Checks a Google ID token with Google's tokeninfo endpoint (it verifies the
+ * signature and expiry) and returns the email. The answer is cached under the
+ * token's SHA-256 until the token expires (an hour at most), so each new
+ * token costs one call to Google.
+ */
+function verifyIdToken_(token) {
+  const clientId = String(PropertiesService.getScriptProperties().getProperty('GOOGLE_CLIENT_ID') || '').trim();
+  if (!clientId) fail_('not-configured');
+  const t = String(token || '');
+  if (t.length > 4096 || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(t)) fail_('auth');
+
+  const now = Date.now() / 1000;
+  const cache = CacheService.getScriptCache();
+  const key = 'idt:' + hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, t));
+  const hit = cache.get(key);
+  if (hit) {
+    const c = JSON.parse(hit);
+    if (c.aud === clientId && c.exp > now) return c.email;
+  }
+
+  const res = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(t), { muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) fail_('auth');
+  const c = JSON.parse(res.getContentText() || '{}');
+  const exp = Number(c.exp) || 0;
+  const valid =
+    c.aud === clientId &&
+    (c.iss === 'accounts.google.com' || c.iss === 'https://accounts.google.com') &&
+    (c.email_verified === true || c.email_verified === 'true') &&
+    exp > now && !!c.email;
+  if (!valid) fail_('auth');
+
+  const email = String(c.email).trim().toLowerCase();
+  const ttl = Math.floor(Math.min(exp - now, 3600));
+  if (ttl > 30) cache.put(key, JSON.stringify({ email, exp, aud: clientId }), ttl);
+  return email;
+}
+
+const hex_ = (bytes) => bytes.map((b) => ((b + 256) % 256).toString(16).padStart(2, '0')).join('');
+
+/** Team tab: Email | Name | Role | Active (found by header). */
+function readTeam_() {
+  const sheet = SpreadsheetApp.getActive().getSheetByName(TEAM);
+  if (!sheet) fail_('not-configured');
+  const rows = sheet.getDataRange().getValues();
+  const head = rows[0].map(headerKey_);
+  const c = { email: head.indexOf('email'), name: head.indexOf('name'), role: head.indexOf('role'), active: head.indexOf('active') };
+  if (c.email < 0 || c.role < 0 || c.active < 0) fail_('not-configured');
+  return rows.slice(1)
+    .map((r) => ({
+      email: String(r[c.email]).trim().toLowerCase(),
+      name: c.name >= 0 ? String(r[c.name]).trim() : '',
+      role: String(r[c.role]).trim().toLowerCase(),
+      active: yes(r[c.active]),
+    }))
+    .filter((m) => m.email);
+}
+
+function ordersSheet_() {
+  return SpreadsheetApp.getActive().getSheetByName(ORDERS);
+}
+
+function adminOrders_(user) {
+  const sheet = ordersSheet_();
+  const cols = orderCols_(sheet);
+  const owner = user.role === 'owner';
+  const costs = owner ? unitCosts_() : null;
+  const orders = sheet.getDataRange().getValues().slice(1)
+    .map((r, i) => Object.assign(orderFromRow_(r, cols, costs), { row: i }))
+    .filter((o) => o.id);
+  flagOrders_(orders);
+  orders.sort((a, b) => (b.time - a.time) || (b.row - a.row)); // newest first
+  orders.forEach((o) => { delete o.time; delete o.row; });
+  const out = { ok: true, user, orders, statuses: STATUSES };
+  if (owner) {
+    out.costsSet = costs.set;
+    out.sheetUrl = SpreadsheetApp.getActive().getUrl();
+  }
+  return out;
+}
+
+/** One sheet row -> the order the page sees. costs is null for staff: no cost/profit fields at all. */
+function orderFromRow_(r, cols, costs) {
+  const get = (k) => (cols[k] >= 0 && cols[k] < r.length ? r[cols[k]] : '');
+  const str = (k) => String(get(k) === null ? '' : get(k)).trim();
+  const date = asDate_(get('date'));
+  const statusAt = asDate_(get('statusAt'));
+  const total = Number(get('total')) || 0;
+  const items = str('items');
+  const o = {
+    id: str('id'),
+    date: date ? date.toISOString() : '',
+    time: date ? date.getTime() : 0,
+    name: str('name'),
+    phone: phoneOf_(get('phone')),
+    city: str('city'),
+    address: str('address'),
+    items,
+    qty: Number(get('qty')) || 0,
+    total,
+    status: str('status') || 'New',
+    notes: str('notes'),
+    files: /^https:\/\//.test(str('files')) ? str('files') : '',
+    source: str('source'),
+    lang: langOf_(str('lang'), str('notes')),
+    statusAt: statusAt ? statusAt.toISOString() : '',
+    statusBy: str('statusBy'),
+    courier: cols.courier >= 0 ? str('courier') || DEFAULT_COURIER : DEFAULT_COURIER,
+    tracking: str('tracking'),
+    adminNotes: str('adminNotes'),
+    test: yes(get('test')),
+    log: str('log'),
+  };
+  if (costs && costs.set) {
+    o.cost = itemsCost_(items, costs) + costs.shipping;
+    o.profit = total - o.cost;
+  }
+  return o;
+}
+
+function asDate_(v) {
+  if (v instanceof Date && !isNaN(v)) return v;
+  if (v && typeof v === 'object' && typeof v.getTime === 'function' && !isNaN(v.getTime())) return v; // other realms
+  if (!v) return null;
+  const d = new Date(v);
+  return isNaN(d) ? null : d;
+}
+
+function phoneOf_(v) {
+  const s = String(v === null || v === undefined ? '' : v).trim();
+  if (/^[5-7]\d{8}$/.test(s)) return '0' + s; // a number cell lost its 0
+  return normalizePhone_(s) || s;
+}
+
+/** Language column; older orders have "Language: Arabic" in Notes; French otherwise. */
+function langOf_(v, notes) {
+  const l = String(v).trim().toLowerCase();
+  if (['fr', 'en', 'ar'].indexOf(l) >= 0) return l;
+  const m = String(notes).match(/Language: (French|English|Arabic)/);
+  return m ? { French: 'fr', English: 'en', Arabic: 'ar' }[m[1]] : 'fr';
+}
+
+/** Owner-only unit costs from Settings (never in publicSettings_). */
+function unitCosts_() {
+  const s = readSettings_();
+  const c = { a4: num(s.cost_a4), a3: num(s.cost_a3), iris: num(s.cost_iris), shipping: num(s.cost_shipping) };
+  c.set = c.a4 > 0 || c.a3 > 0 || c.iris > 0 || c.shipping > 0;
+  return c;
+}
+
+/** Estimated making cost from the Items text ("2 × Custom design · A3 · … = 318 MAD"). */
+function itemsCost_(text, c) {
+  let cost = 0;
+  String(text).split('\n').forEach((line) => {
+    const m = line.match(/^(\d+)\s*×\s*(.+?)\s*=\s*\d+(\.\d+)?\s*MAD\s*$/);
+    if (!m) return;
+    const q = Number(m[1]);
+    if (/^Iris (Solo|Duo|Family)\b/.test(m[2])) cost += q * c.iris;
+    else if (/ · A3\b/.test(m[2])) cost += q * c.a3;
+    else cost += q * c.a4;
+  });
+  return cost;
+}
+
+/**
+ * Likely test or duplicate orders: the same phone as another order placed
+ * within 24 h, or "test" in the address or name. Only a hint for the team:
+ * the owner decides by marking the order as Test.
+ */
+function flagOrders_(orders) {
+  const byPhone = {};
+  orders.forEach((o) => {
+    o.flags = [];
+    if (/\btest/i.test(o.address) || /\btest/i.test(o.name)) o.flags.push({ type: 'test-like' });
+    if (o.phone && o.time) (byPhone[o.phone] = byPhone[o.phone] || []).push(o);
+  });
+  const DAY = 24 * 3600 * 1000;
+  Object.keys(byPhone).forEach((p) => {
+    const list = byPhone[p];
+    if (list.length < 2) return;
+    list.forEach((o) => {
+      const near = list.filter((x) => x !== o && Math.abs(x.time - o.time) < DAY).map((x) => x.id);
+      if (near.length) o.flags.push({ type: 'duplicate', refs: near });
+    });
+  });
+}
+
+function adminUpdate_(user, body) {
+  const id = String(body.id || '').trim();
+  if (!/^[\w-]{3,40}$/.test(id)) fail_('invalid');
+  const ch = {};
+  if (body.status !== undefined) {
+    if (STATUSES.indexOf(body.status) < 0) fail_('invalid');
+    ch.status = body.status;
+  }
+  if (body.tracking !== undefined) ch.tracking = safe_(text_(body.tracking, 80));
+  if (body.courier !== undefined) ch.courier = safe_(text_(body.courier, 40)) || DEFAULT_COURIER;
+  if (body.adminNotes !== undefined) ch.adminNotes = safe_(multiline_(body.adminNotes, 2000));
+  if (body.test !== undefined) {
+    ownerOnly_(user);
+    ch.test = body.test === true ? true : '';
+  }
+  if (!Object.keys(ch).length) fail_('invalid');
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sheet = ordersSheet_();
+    const cols = orderCols_(sheet);
+    const needed = Object.keys(ch).concat(ch.status !== undefined ? ['statusAt', 'statusBy', 'log'] : []);
+    if (needed.some((k) => cols[k] < 0)) fail_('not-set-up'); // run setupAdmin()
+
+    // Found by id every time: rows may have been sorted or moved in the sheet.
+    const last = sheet.getLastRow();
+    if (last < 2) fail_('not-found');
+    const ids = sheet.getRange(2, cols.id + 1, last - 1, 1).getValues().map((r) => String(r[0]).trim());
+    const at = ids.indexOf(id);
+    if (at < 0) fail_('not-found');
+    const row = at + 2;
+    const width = sheet.getLastColumn();
+    const before = sheet.getRange(row, 1, 1, width).getValues()[0];
+    const set = (k, v) => sheet.getRange(row, cols[k] + 1).setValue(v);
+
+    const was = String(before[cols.status] || '').trim();
+    if (ch.status !== undefined && ch.status !== was) {
+      const now = new Date();
+      set('status', ch.status);
+      set('statusAt', now);
+      set('statusBy', user.email);
+      const line = Utilities.formatDate(now, TZ, 'yyyy-MM-dd HH:mm') + ' · ' + (was || '-') + ' → ' + ch.status + ' · ' + user.email;
+      const log = String(before[cols.log] || '').trim();
+      set('log', log ? log + '\n' + line : line);
+    }
+    ['tracking', 'courier', 'adminNotes', 'test'].forEach((k) => {
+      if (k in ch) set(k, ch[k]);
+    });
+    SpreadsheetApp.flush();
+
+    const after = sheet.getRange(row, 1, 1, width).getValues()[0];
+    const order = orderFromRow_(after, cols, user.role === 'owner' ? unitCosts_() : null);
+    delete order.time;
+    return { ok: true, order };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Trim and cap, keeping line breaks (at most one blank line). */
+function multiline_(v, max) {
+  return String(v === undefined || v === null ? '' : v)
+    .replace(/\r\n?/g, '\n').replace(/[^\S\n]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
+}
+
 // ---------------------------------------------------------------- PRICING
 // Exact copy of src/lib/pricing.js (priceCart and helpers). Keep both in step:
 // tests/apps-script.test.mjs fails if they ever disagree.
@@ -780,6 +1117,113 @@ function setupProducts() {
   ScriptApp.newTrigger('importProducts').timeBased().everyMinutes(10).create();
   const added = importProducts();
   console.log('Ready. Drop photos in: ' + root.getUrl() + (added.length ? ' | Added now: ' + added.join(', ') : ''));
+}
+
+/**
+ * Run once (Run ▸ setupAdmin), signed in as the owner. Safe to run again.
+ * - Orders: adds the admin columns after Source (Language, Status updated at,
+ *   Updated by, Courier, Tracking, Admin notes, Test, Status log), the new
+ *   Status dropdown, Courier "Ameex" and Language (from Notes) on past orders.
+ * - Team: creates the tab with you as owner (Email | Name | Role | Active).
+ * - Settings: adds the owner-only cost rows (cost_a4, cost_a3, cost_iris, cost_shipping).
+ */
+function setupAdmin() {
+  const ss = SpreadsheetApp.getActive();
+  const orders = ss.getSheetByName(ORDERS);
+
+  const head = orders.getRange(1, 1, 1, orders.getLastColumn()).getValues()[0].map(headerKey_);
+  ADMIN_HEADERS.forEach((h) => {
+    if (head.indexOf(headerKey_(h)) >= 0) return;
+    const col = head.length + 1;
+    if (col > orders.getMaxColumns()) orders.insertColumnsAfter(orders.getMaxColumns(), 1);
+    orders.getRange(1, col).setValue(h).setFontWeight('bold');
+    head.push(headerKey_(h));
+  });
+
+  const cols = orderCols_(orders);
+  const rows = Math.max(orders.getMaxRows() - 1, 1);
+  orders.getRange(2, cols.status + 1, rows, 1).setDataValidation(
+    SpreadsheetApp.newDataValidation().requireValueInList(STATUSES, true).setAllowInvalid(false).build(),
+  );
+  orders.getRange(2, cols.statusAt + 1, rows, 1).setNumberFormat('dd/MM/yyyy HH:mm');
+  orders.getRange(2, cols.tracking + 1, rows, 1).setNumberFormat('@'); // tracking numbers keep their zeros
+  orders.getRange(2, cols.adminNotes + 1, rows, 1).setWrap(true);
+  orders.getRange(2, cols.log + 1, rows, 1).setWrap(true);
+
+  // Past orders: Courier = Ameex and Language from Notes, where still empty.
+  const n = orders.getLastRow() - 1;
+  if (n > 0) {
+    const values = orders.getRange(2, 1, n, orders.getLastColumn()).getValues();
+    const fill = (k, fn) => {
+      const range = orders.getRange(2, cols[k] + 1, n, 1);
+      range.setValues(values.map((r) => [String(r[0]).trim() && !String(r[cols[k]]).trim() ? fn(r) : r[cols[k]]]));
+    };
+    fill('courier', () => DEFAULT_COURIER);
+    fill('lang', (r) => langOf_('', r[cols.notes]));
+  }
+
+  let team = ss.getSheetByName(TEAM);
+  if (!team) {
+    team = ss.insertSheet(TEAM);
+    team.getRange(1, 1, 1, 4).setValues([['Email', 'Name', 'Role', 'Active']]).setFontWeight('bold');
+    team.getRange(2, 1, 1, 4).setValues([[Session.getEffectiveUser().getEmail(), 'Mohamed', 'owner', true]]);
+    team.setFrozenRows(1);
+    team.getRange('C2:C100').setDataValidation(
+      SpreadsheetApp.newDataValidation().requireValueInList(ROLES, true).setAllowInvalid(false).build(),
+    );
+    team.getRange('D2:D100').setDataValidation(SpreadsheetApp.newDataValidation().requireCheckbox().build());
+  }
+
+  const settings = ss.getSheetByName(SETTINGS);
+  const known = settings.getDataRange().getValues().map((r) => String(r[0]).trim());
+  COSTS.forEach(([key, what]) => {
+    if (known.indexOf(key) < 0) settings.appendRow([key, '', what]);
+  });
+
+  const clientId = PropertiesService.getScriptProperties().getProperty('GOOGLE_CLIENT_ID');
+  console.log('Admin ready. Team: ' + readTeam_().map((m) => m.email + ' (' + m.role + (m.active ? '' : ', inactive') + ')').join(', ') +
+    (clientId ? '' : ' | Still to do: add the GOOGLE_CLIENT_ID script property (see DEPLOY.md section 8).'));
+}
+
+/**
+ * Runs by itself when someone edits the sheet by hand: a Status changed in the
+ * Orders tab is stamped (Status updated at, Updated by, Status log) like one
+ * changed from /admin. Changes made by the script itself don't trigger it.
+ */
+function onEdit(e) {
+  try {
+    const range = e && e.range;
+    if (!range || range.getSheet().getName() !== ORDERS) return;
+    const sheet = range.getSheet();
+    const cols = orderCols_(sheet);
+    if (cols.statusAt < 0 || cols.statusBy < 0 || cols.log < 0) return;
+    const sc = cols.status + 1;
+    if (sc < range.getColumn() || sc > range.getLastColumn()) return;
+    const first = Math.max(range.getRow(), 2);
+    const last = Math.min(range.getLastRow(), first + 199);
+    if (last < first) return;
+
+    let who = '';
+    try { who = Session.getActiveUser().getEmail(); } catch (err) { /* not shared with simple triggers */ }
+    who = (who || 'someone') + ' (in the sheet)';
+    const now = new Date();
+    const stamp = Utilities.formatDate(now, TZ, 'yyyy-MM-dd HH:mm');
+    const single = first === last && range.getNumRows() === 1;
+    for (let row = first; row <= last; row++) {
+      const status = String(sheet.getRange(row, sc).getValue()).trim();
+      if (!String(sheet.getRange(row, cols.id + 1).getValue()).trim()) continue;
+      const was = single && e.oldValue !== undefined ? String(e.oldValue) : '';
+      if (single && was === status) continue;
+      sheet.getRange(row, cols.statusAt + 1).setValue(now);
+      sheet.getRange(row, cols.statusBy + 1).setValue(who);
+      const logCell = sheet.getRange(row, cols.log + 1);
+      const log = String(logCell.getValue()).trim();
+      const line = stamp + ' · ' + (was ? was + ' → ' : '') + (status || '(empty)') + ' · ' + who;
+      logCell.setValue(log ? log + '\n' + line : line);
+    }
+  } catch (err) {
+    console.warn('onEdit: ' + err);
+  }
 }
 
 /** Optional check after setup: logs the catalog the site will receive. */

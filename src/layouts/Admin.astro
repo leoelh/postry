@@ -1,0 +1,30 @@
+---
+// The private /admin area. No shop header, cart, ad pixels or analytics; not
+// indexed. The page holds no data: everything comes from Apps Script after a
+// Google sign-in checked there against the Team tab.
+import '@fontsource/anton/latin-400.css';
+import '@fontsource-variable/manrope';
+import '@fontsource/ibm-plex-sans-arabic/400.css';
+import '../styles/global.css';
+import '../styles/admin.css';
+
+interface Props { title: string }
+const { title } = Astro.props;
+---
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{title} · Postry admin</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#f4ede4" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script is:inline>document.documentElement.classList.add('js');try{if(localStorage.getItem('postry-theme')==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script>
+    <script src="https://accounts.google.com/gsi/client" async></script>
+  </head>
+  <body class="adm">
+    <slot />
+  </body>
+</html>

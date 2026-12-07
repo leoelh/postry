@@ -3,46 +3,75 @@
 // tests/apps-script.test.mjs and for end-to-end runs of the checkout.
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { createHmac, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { DEFAULT_SETTINGS } from '../../src/data/defaults.js';
 
 const CODE = readFileSync(new URL('../../apps-script/Code.gs', import.meta.url), 'utf8');
 
-function fakeSheet(rows) {
+function fakeSheet(rows, name = '') {
   const formats = {};
-  return {
+  const validations = {};
+  const width = () => rows.reduce((m, r) => Math.max(m, r.length), 0);
+  const cell = (r, c) => { const v = rows[r - 1]?.[c - 1]; return v === undefined ? '' : v; };
+  const put = (r, c, v) => {
+    while (rows.length < r) rows.push([]);
+    const row = rows[r - 1];
+    while (row.length < c - 1) row.push('');
+    row[c - 1] = v;
+  };
+  const sheet = {
     rows,
     formats,
-    getDataRange: () => ({ getValues: () => rows.map((r) => r.slice()) }),
+    validations,
+    getName: () => name,
+    getDataRange: () => ({ getValues: () => { const w = width(); return rows.map((r) => Array.from({ length: w }, (_, i) => (r[i] === undefined ? '' : r[i]))); } }),
     getLastRow: () => rows.length,
+    getLastColumn: () => width(),
+    getMaxRows: () => Math.max(rows.length, 1000),
+    getMaxColumns: () => Math.max(width(), 26),
+    insertColumnsAfter() {},
+    setFrozenRows() {},
     appendRow: (r) => { rows.push(r.slice()); },
-    getRange(a, c, nr, nc) {
+    getRange(a, c, nr = 1, nc = 1) {
       if (typeof a === 'string') {
         return {
           createTextFinder: (t) => ({ matchEntireCell: () => ({ findNext: () => (rows.some((r) => r[0] === t) ? {} : null) }) }),
           setNumberFormat() {}, setDataValidation() {}, setWrap() {},
         };
       }
-      return {
-        setNumberFormat: (f) => { formats[`${a},${c}`] = f; },
-        setValues: (vals) => { rows[a - 1] = vals[0].slice(); },
+      const range = {
+        getValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => cell(a + i, c + j))),
+        getValue: () => cell(a, c),
+        setValues: (vals) => { vals.forEach((row, i) => row.forEach((v, j) => put(a + i, c + j, v))); return range; },
+        setValue: (v) => { put(a, c, v); return range; },
+        setNumberFormat: (f) => { formats[`${a},${c}`] = f; return range; },
+        setDataValidation: (v) => { validations[`${a},${c}`] = v; return range; },
+        setWrap: () => range,
+        setFontWeight: () => range,
+        getRow: () => a, getColumn: () => c, getNumRows: () => nr,
+        getLastRow: () => a + nr - 1, getLastColumn: () => c + nc - 1,
+        getSheet: () => sheet,
       };
+      return range;
     },
   };
+  return sheet;
 }
 
 export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
-  const sent = { mail: [], telegram: [] };
+  const sent = { mail: [], telegram: [], tokeninfo: [] };
   const sheets = {
-    Orders: fakeSheet([['Order ID', 'Date', 'Customer', 'Phone', 'City', 'Address', 'Items', 'Qty', 'Total (MAD)', 'Status', 'Notes', 'Design files', 'Source']]),
-    Settings: fakeSheet([['Setting', 'Value', 'What it does'], ...Object.entries(settings).map(([k, v]) => [k, String(v), ''])]),
+    Orders: fakeSheet([['Order ID', 'Date', 'Customer', 'Phone', 'City', 'Address', 'Items', 'Qty', 'Total (MAD)', 'Status', 'Notes', 'Design files', 'Source']], 'Orders'),
+    Settings: fakeSheet([['Setting', 'Value', 'What it does'], ...Object.entries(settings).map(([k, v]) => [k, String(v), ''])], 'Settings'),
     Products: fakeSheet([
       ['Active', 'ID', 'Name EN', 'Name FR', 'Name AR', 'Category', 'Image (Google Drive link)', 'Position', 'Featured'],
       ['TRUE', 'majorelle', 'Majorelle', 'Majorelle', 'ماجوريل', 'Morocco', 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/view?usp=sharing', 2, true],
       [true, 'atlas', 'Atlas Dusk', "Crépuscule de l'Atlas", 'غروب الأطلس', 'Nature', '', 1, ''],
       ['FALSE', 'old', 'Old', 'Old', 'Old', 'Nature', '', 3, true],
-    ]),
+    ], 'Products'),
   };
+  // Google ID tokens the fake tokeninfo endpoint accepts: { token: claims }.
+  const idTokens = opts.idTokens || {};
   const cacheMap = new Map();
   const props = new Map(Object.entries(opts.props || {}));
   const folders = [];
@@ -75,7 +104,18 @@ export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
   };
   const ctx = {
     console: { log() {}, warn() {}, error() {} },
-    SpreadsheetApp: { getActive: () => ({ getSheetByName: (n) => sheets[n], getUrl: () => 'https://docs.google.com/spreadsheets/d/x' }), flush() {}, newDataValidation() { return { requireValueInList() { return this; }, setAllowInvalid() { return this; }, build() {} }; } },
+    SpreadsheetApp: {
+      getActive: () => ({
+        getSheetByName: (n) => sheets[n] || null,
+        insertSheet: (n) => (sheets[n] = fakeSheet([], n)),
+        getUrl: () => 'https://docs.google.com/spreadsheets/d/x',
+      }),
+      flush() {},
+      newDataValidation() {
+        const v = { kind: '', requireValueInList(list) { v.kind = 'list'; v.list = list; return v; }, requireCheckbox() { v.kind = 'checkbox'; return v; }, setAllowInvalid() { return v; }, build: () => ({ kind: v.kind, list: v.list }) };
+        return v;
+      },
+    },
     CacheService: { getScriptCache: () => ({ get: (k) => cacheMap.get(k) ?? null, put: (k, v) => cacheMap.set(k, v), remove: (k) => cacheMap.delete(k) }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props.get(k) ?? null, setProperty: (k, v) => props.set(k, v) }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, tryLock: () => true, releaseLock() {} }) },
@@ -94,11 +134,22 @@ export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
       base64Decode: (s) => [...Buffer.from(s, 'base64')],
       base64EncodeWebSafe: (bytes) => Buffer.from(bytes).toString('base64url'),
       computeHmacSha256Signature: (v, k) => [...createHmac('sha256', k).update(v).digest()],
+      DigestAlgorithm: { SHA_256: 'sha256' },
+      computeDigest: (alg, v) => [...createHash(alg).update(v).digest()].map((b) => (b > 127 ? b - 256 : b)), // signed, like Apps Script
     },
     MailApp: { sendEmail: (m) => { if (opts.mailFails) throw new Error('quota'); sent.mail.push(m); } },
-    Session: { getEffectiveUser: () => ({ getEmail: () => 'owner@example.com' }) },
+    Session: { getEffectiveUser: () => ({ getEmail: () => 'owner@example.com' }), getActiveUser: () => ({ getEmail: () => opts.activeUser || '' }) },
     UrlFetchApp: {
       fetch: (url, o) => {
+        if (url.startsWith('https://oauth2.googleapis.com/tokeninfo?id_token=')) {
+          const token = decodeURIComponent(url.split('=')[1]);
+          sent.tokeninfo.push(token);
+          const claims = idTokens[token];
+          return {
+            getResponseCode: () => (claims ? 200 : 400),
+            getContentText: () => JSON.stringify(claims || { error: 'invalid_token' }),
+          };
+        }
         const method = url.split('/').pop();
         const body = JSON.parse(o.payload);
         sent.telegram.push({ url, method, body });
@@ -112,6 +163,6 @@ export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
   vm.runInContext(CODE, ctx);
   const post = (body) => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(body) } }).body);
   const get = (action) => JSON.parse(ctx.doGet({ parameter: { action } }).body);
-  return { ctx, sheets, folders, shared, cacheMap, props, sent, post, get, makeFolder };
+  return { ctx, sheets, folders, shared, cacheMap, props, sent, post, get, makeFolder, idTokens };
 }
 

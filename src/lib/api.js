@@ -6,6 +6,7 @@
 //   GET  ?action=catalog                      -> { ok, settings, products }
 //   POST { action:'order', token, ... }       -> { ok, id, total, uploadKey }
 //   POST { action:'upload', id, key, name, data(base64) } -> { ok }
+//   POST { action:'admin', op, idToken, ... }  -> /admin only (src/scripts/admin.js)
 import { CONFIG } from '../config.js';
 
 /** The web app URL. In `astro dev` only, a test URL can be set in localStorage("postry-api-dev"). */
