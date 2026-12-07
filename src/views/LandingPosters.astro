@@ -18,13 +18,14 @@ import { HIGHLIGHTS } from '../data/reviews.js';
 import { t, fill, priceTag } from '../i18n/index.js';
 import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
 
-interface Props { lang: string }
-const { lang } = Astro.props;
-const T = t(lang);
+// slug: where this copy lives (lp = Arabic, darija = Darija), for the canonical link.
+interface Props { lang: string; slug?: string }
+const { lang, slug = 'lp' } = Astro.props;
+const T = t(lang, Astro.locals.dialect);
 const L = T.lp;
 const heroIcons = ['cash', 'truck', 'pin'] as const;
 ---
-<Base lang={lang} slug="lp" title={L.title} description={L.description} landing noindex>
+<Base lang={lang} slug={slug} title={L.title} description={L.description} landing noindex>
   <!-- ============ HERO: the ad's promise, one button ============ -->
   <section class="lph">
     <div class="lph__media" aria-hidden="true">

@@ -13,7 +13,7 @@ import { CITIES } from '../data/cities.js';
  */
 interface Props { lang: string; landing?: boolean }
 const { lang, landing = false } = Astro.props;
-const T = t(lang);
+const T = t(lang, Astro.locals.dialect);
 const C = T.checkout;
 const cities = [...CITIES].sort((a, b) => (lang === 'ar' ? a.ar.localeCompare(b.ar, 'ar') : a.fr.localeCompare(b.fr, 'fr')));
 const agree = fill(C.agree, { terms: `<a href="${href(lang, 'conditions')}" target="_blank" rel="noopener">${C.terms}</a>` });

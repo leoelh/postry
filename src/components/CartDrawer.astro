@@ -10,7 +10,7 @@ import { t, href } from '../i18n/index.js';
 import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
 interface Props { lang: string }
 const { lang } = Astro.props;
-const T = t(lang);
+const T = t(lang, Astro.locals.dialect);
 const discountFrom = Number(S.discount_from);
 ---
 <dialog class="drawer" data-cart aria-labelledby="cart-title">

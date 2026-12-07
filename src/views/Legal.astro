@@ -7,7 +7,7 @@ import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
 type Page = 'conditions' | 'livraison-retours' | 'confidentialite';
 interface Props { lang: string; page: Page }
 const { lang, page } = Astro.props;
-const T = t(lang);
+const T = t(lang, Astro.locals.dialect);
 const L = T.legal;
 const P = L[page];
 const pages: Page[] = ['conditions', 'livraison-retours', 'confidentialite'];

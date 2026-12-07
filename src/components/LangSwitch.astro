@@ -3,7 +3,7 @@ import { LANGS, LANG_META, href, t } from '../i18n/index.js';
 interface Props { lang: string; slug?: string; class?: string }
 const { lang, slug = '', class: cls } = Astro.props;
 ---
-<nav class:list={['lang-switch', cls]} aria-label={t(lang).nav.language}>
+<nav class:list={['lang-switch', cls]} aria-label={t(lang, Astro.locals.dialect).nav.language}>
   {LANGS.map((l) => (
     <a
       href={href(l, slug)}

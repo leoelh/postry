@@ -11,7 +11,7 @@ import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
 
 interface Props { lang: string }
 const { lang } = Astro.props;
-const T = t(lang);
+const T = t(lang, Astro.locals.dialect);
 const C = T.catalog;
 const p = (key: keyof typeof S) => priceTag(key, S[key] as number, lang);
 // Products come only from the Products sheet (active rows, by position), built

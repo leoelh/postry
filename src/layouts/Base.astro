@@ -17,7 +17,7 @@ import { LANGS, LANG_META, href, t } from '../i18n/index.js';
 // and cart only, footer only the legal links) and the order form on the page.
 interface Props { lang: string; slug?: string; title?: string; description?: string; headerBg?: string; noindex?: boolean; landing?: boolean }
 const { lang, slug = '', title, description, headerBg, noindex = false, landing = false } = Astro.props;
-const T = t(lang);
+const T = t(lang, Astro.locals.dialect);
 const meta = LANG_META[lang];
 const pageTitle = title ? `${title} · Postry` : T.meta.title;
 const pageDesc = description ?? T.meta.description;

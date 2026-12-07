@@ -12,7 +12,7 @@ import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
 
 interface Props { lang: string; idleLabel: string; idleHref: string }
 const { lang, idleLabel, idleHref } = Astro.props;
-const T = t(lang);
+const T = t(lang, Astro.locals.dialect);
 ---
 <div class="lpbar" data-lpbar aria-hidden="true" data-go={T.lp.stickyGo}>
   <p class="lpbar__nudge" data-lpbar-nudge hidden></p>

@@ -4,7 +4,7 @@ import Icon from './Icon.astro';
 import LangSwitch from './LangSwitch.astro';
 interface Props { lang: string; slug?: string; landing?: boolean }
 const { lang, slug = '', landing = false } = Astro.props;
-const T = t(lang);
+const T = t(lang, Astro.locals.dialect);
 const links = [
   { slug: 'catalogue', label: T.nav.catalog },
   { slug: 'votre-design', label: T.nav.design },

@@ -4,18 +4,16 @@ import Frame from '../components/Frame.astro';
 import Icon from '../components/Icon.astro';
 import SplitText from '../components/SplitText.astro';
 import PriceStrip from '../components/PriceStrip.astro';
-import Stories from '../components/Stories.astro';
 import OrderForm from '../components/OrderForm.astro';
 import LandingBar from '../components/LandingBar.astro';
-import { HIGHLIGHTS } from '../data/reviews.js';
 import { t, fill, priceTag, money } from '../i18n/index.js';
 import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
 
-// landing: the ad landing page (/ar/lp-iris): no menu, reviews near the top,
-// and the order form on the page right after the builder.
-interface Props { lang: string; landing?: boolean }
-const { lang, landing = false } = Astro.props;
-const T = t(lang);
+// landing: the ad landing page (/ar/lp-iris, /ar/darija-iris): no menu, and
+// the order form on the page right after the builder.
+interface Props { lang: string; landing?: boolean; slug?: string }
+const { lang, landing = false, slug = landing ? 'lp-iris' : 'iris' } = Astro.props;
+const T = t(lang, Astro.locals.dialect);
 const I = T.irisPage;
 const L = T.lp ?? {}; // landing copy (Arabic only for now)
 const p = (key: keyof typeof S) => priceTag(key, S[key] as number, lang);
@@ -32,7 +30,7 @@ const formats = [
 ] as const;
 const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
 ---
-<Base lang={lang} slug={landing ? 'lp-iris' : 'iris'} title={landing ? L.iris.title : I.title} description={I.lead} landing={landing} noindex={landing}>
+<Base lang={lang} slug={slug} title={landing ? L.iris.title : I.title} description={I.lead} landing={landing} noindex={landing}>
   <section class="ih tone-violet">
     <div class="container ih__inner">
       <div class="ih__intro">
@@ -57,15 +55,6 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
       </ul>
     </div>
   </section>
-
-  {landing && HIGHLIGHTS.length > 0 && (
-    <section class="lp-proof tone-violet" aria-labelledby="proof-title">
-      <div class="container">
-        <h2 class="eyebrow lp-proof__title" id="proof-title">{L.proof}</h2>
-        <Stories lang={lang} />
-      </div>
-    </section>
-  )}
 
   <section id="creer" class="builder tone-violet tone-alt" aria-label={I.start}>
     <div class="container b__grid">
@@ -662,8 +651,6 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
   .ih__trust { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); font-size: var(--fs-xs); font-weight: 700; color: var(--ink); }
   .ih__trust li { display: flex; align-items: center; gap: var(--s-2); }
   .ih__trust :global(.icon) { font-size: 1.15rem; color: var(--green); }
-  .lp-proof { padding-block: var(--s-6) var(--s-4); }
-  .lp-proof__title { justify-content: center; margin-block-end: var(--s-4); }
   .lp-order__head { display: grid; gap: var(--s-2); margin-block-end: var(--s-6); }
   .lp-order__title { font-size: var(--fs-lg); }
   :global(body[data-landing]) { padding-block-end: 0; }

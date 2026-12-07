@@ -8,7 +8,7 @@ import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
 interface Item { k: string; v: string; x?: string }
 interface Props { lang: string; items?: Item[] }
 const { lang, items } = Astro.props;
-const C = t(lang).catalog;
+const C = t(lang, Astro.locals.dialect).catalog;
 const p = (key: keyof typeof S) => priceTag(key, S[key] as number, lang);
 ---
 {items ? (

@@ -18,7 +18,7 @@ interface Props {
   eager?: boolean;
 }
 const { lang, product, link = '#', level = 3, ph = false, eager = false } = Astro.props;
-const T = t(lang);
+const T = t(lang, Astro.locals.dialect);
 const H = level === 2 ? 'h2' : 'h3';
 // The blank card (cloned in the browser) gets its picture from the sheet.
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
