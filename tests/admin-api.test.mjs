@@ -33,9 +33,33 @@ function shop({ costs = true, setup = true } = {}) {
   return { env, admin, order };
 }
 
-test('no client id configured: every admin call is refused', () => {
-  const env = makeEnv(DEFAULT_SETTINGS, { idTokens: TOKENS });
-  assert.equal(env.post({ action: 'admin', op: 'orders', idToken: 'own.er.tok' }).error, 'not-configured');
+test('without the script property, the client ID built into Code.gs is the only one accepted', () => {
+  const BUILT_IN = '177631437212-7lqqorgr78iphrdbgr3b5j3slkls42o5.apps.googleusercontent.com';
+  const env = makeEnv(DEFAULT_SETTINGS, { idTokens: { ...TOKENS, 'liv.e.tok': claims('owner@example.com', { aud: BUILT_IN }) } });
+  env.ctx.setupAdmin();
+  const admin = (idToken) => env.post({ action: 'admin', op: 'orders', idToken });
+  assert.equal(admin('own.er.tok').error, 'auth', 'token for another client ID');
+  assert.equal(admin('liv.e.tok').ok, true);
+});
+
+test('setupAdmin packs the old one-per-image properties; sharing still happens once', () => {
+  const old = Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`shared:1Img${String(i).padStart(30, '0')}`, '1']));
+  const env = makeEnv(DEFAULT_SETTINGS, { props: { TELEGRAM_TOKEN: 'keep', ...old } });
+  env.ctx.setupAdmin();
+  const keys = [...env.props.keys()];
+  assert.ok(!keys.some((k) => k.startsWith('shared:')), 'old keys removed');
+  assert.ok(keys.length < 10, `few properties left (${keys.join(', ')})`);
+  assert.equal(env.props.get('TELEGRAM_TOKEN'), 'keep');
+  const packed = keys.filter((k) => k.startsWith('sharedImages:')).map((k) => env.props.get(k)).join(' ').split(' ');
+  assert.equal(packed.length, 300);
+  assert.ok(keys.filter((k) => k.startsWith('sharedImages:')).every((k) => env.props.get(k).length <= 8000));
+
+  // a new image is shared once and remembered in the packed list
+  env.get('catalog');
+  env.cacheMap.clear();
+  env.get('catalog');
+  assert.deepEqual(env.shared, ['1AbCdEfGhIjKlMnOpQrStUvWxYz012345']);
+  assert.ok([...env.props.values()].some((v) => v.includes('1AbCdEfGhIjKlMnOpQrStUvWxYz012345')));
 });
 
 test('sign-in: only verified tokens for our client, from Active team members', () => {

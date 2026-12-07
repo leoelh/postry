@@ -141,13 +141,11 @@ About 20 minutes, once. You need: the latest `Code.gs`, and your Google account 
 
 In `src/config.js`, set `ADMIN_GOOGLE_CLIENT_ID: '…apps.googleusercontent.com'`, then commit and push. Or send me the client ID and I'll add it.
 
-### c. Give the same client ID to Apps Script
+### c. Apps Script already knows the client ID
 
-1. In the Apps Script editor, open ⚙ **Project Settings** ▸ **Script Properties** ▸ **Add script property**.
-2. Property: `GOOGLE_CLIENT_ID`. Value: the same client ID.
-3. Click **Save script properties**.
-
-Apps Script only accepts sign-ins made for this client ID. If the two don't match, the page says "Sign-in refused".
+`Code.gs` holds the same client ID (`GOOGLE_CLIENT_ID` near the top of the ADMIN section), so there is nothing to add here.
+- Apps Script only accepts sign-ins made for this client ID. If the site and `Code.gs` don't match, the page says "Sign-in refused".
+- A `GOOGLE_CLIENT_ID` script property, if you ever add one, overrides it.
 
 ### d. Paste the code and run setupAdmin
 
@@ -162,6 +160,7 @@ What setupAdmin does (safe to run again):
   - Status gets the new dropdown: New, Confirmed, Printing, Shipped, Delivered, Returned, Cancelled, No answer.
   - Past orders get Courier `Ameex`, and their Language taken from Notes.
 - **Team**: a new tab, `Email | Name | Role | Active`, with you as owner.
+- **Script properties**: packs the old one-per-image `shared:…` entries into a few `sharedImages:…` ones. Past 50 entries, the Script Properties page turns read-only.
 - **Settings**: four new rows, `cost_a4`, `cost_a3`, `cost_iris` and `cost_shipping`. Fill in your costs in MAD:
   - what one A4, one A3 and one Iris print cost you to make;
   - what Ameex charges you per parcel.

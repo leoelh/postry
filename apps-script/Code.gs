@@ -149,16 +149,74 @@ function imageUrl_(link) {
   const m = String(link).match(/\/d\/([\w-]{20,})/) || String(link).match(/[?&]id=([\w-]{20,})/);
   if (!m) return /^https:\/\//.test(link) ? link : '';
   const id = m[1];
-  const props = PropertiesService.getScriptProperties();
-  if (!props.getProperty('shared:' + id)) {
+  if (!sharedIds_().has(id)) {
     try {
       DriveApp.getFileById(id).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-      props.setProperty('shared:' + id, '1');
+      markShared_(id);
     } catch (err) {
       console.warn('Could not share image ' + id + ': ' + err);
     }
   }
   return 'https://lh3.googleusercontent.com/d/' + id + '=w1600';
+}
+
+// Images already shared by link: a few "sharedImages:N" script properties of
+// space-separated ids (a property holds 9 KB), not one property per image.
+// Past 50 properties the editor's Script Properties page turns read-only.
+const SHARED_PREFIX = 'sharedImages:';
+const SHARED_CHUNK = 8000;
+let SHARED_IDS = null; // per execution
+
+function sharedIds_() {
+  if (SHARED_IDS) return SHARED_IDS;
+  const all = PropertiesService.getScriptProperties().getProperties();
+  const set = new Set();
+  Object.keys(all).forEach((k) => {
+    if (k.indexOf(SHARED_PREFIX) === 0) String(all[k]).split(' ').forEach((id) => id && set.add(id));
+    else if (k.indexOf('shared:') === 0) set.add(k.slice(7)); // older one-per-image keys (tidyProperties_ packs them)
+  });
+  SHARED_IDS = set;
+  return set;
+}
+
+function sharedKeys_(all) {
+  return Object.keys(all).filter((k) => k.indexOf(SHARED_PREFIX) === 0)
+    .sort((a, b) => Number(a.slice(SHARED_PREFIX.length)) - Number(b.slice(SHARED_PREFIX.length)));
+}
+
+function markShared_(id) {
+  const set = sharedIds_();
+  if (set.has(id)) return;
+  set.add(id);
+  const props = PropertiesService.getScriptProperties();
+  const keys = sharedKeys_(props.getProperties());
+  const last = keys.length ? keys[keys.length - 1] : '';
+  const value = last ? String(props.getProperty(last) || '') : '';
+  if (last && value.length + id.length + 1 <= SHARED_CHUNK) props.setProperty(last, value ? value + ' ' + id : id);
+  else props.setProperty(SHARED_PREFIX + keys.length, id);
+}
+
+/** Packs the older "shared:<id>" properties into a few sharedImages:N ones. Returns how many it removed. */
+function tidyProperties_() {
+  const props = PropertiesService.getScriptProperties();
+  const all = props.getProperties();
+  const old = Object.keys(all).filter((k) => k.indexOf('shared:') === 0);
+  if (!old.length) return 0;
+  SHARED_IDS = null;
+  const ids = Array.from(sharedIds_());
+  const chunks = [];
+  let cur = '';
+  ids.forEach((id) => {
+    if (cur && cur.length + id.length + 1 > SHARED_CHUNK) { chunks.push(cur); cur = ''; }
+    cur = cur ? cur + ' ' + id : id;
+  });
+  if (cur) chunks.push(cur);
+  const write = {};
+  chunks.forEach((c, i) => (write[SHARED_PREFIX + i] = c));
+  props.setProperties(write); // new ones first, then the old keys go
+  sharedKeys_(all).forEach((k) => { if (!(k in write)) props.deleteProperty(k); });
+  old.forEach((k) => props.deleteProperty(k));
+  return old.length;
 }
 
 // ---------------------------------------------------------------- order
@@ -490,7 +548,7 @@ function importProducts() {
         const ar = translate_(fr, 'ar');
         try {
           file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-          PropertiesService.getScriptProperties().setProperty('shared:' + file.getId(), '1');
+          markShared_(file.getId());
         } catch (err) {
           console.warn('Could not share ' + file.getName() + ': ' + err);
         }
@@ -668,8 +726,8 @@ function normalizePhone_(raw) {
 // ---------------------------------------------------------------- ADMIN (/admin)
 // Request: { action:'admin', op, idToken, ... }. Before any op runs:
 //   1. the Google ID token is checked with Google (signature and expiry), and
-//      must be issued for our OAuth client (script property GOOGLE_CLIENT_ID)
-//      to a verified email;
+//      must be issued for our OAuth client (GOOGLE_CLIENT_ID below, or the
+//      script property of that name if set) to a verified email;
 //   2. that email must be an Active row of the Team tab (read on every call,
 //      so unticking Active cuts access at once), with role owner or staff.
 // Staff get each order's own total (they confirm cash on delivery) but never
@@ -679,6 +737,10 @@ function normalizePhone_(raw) {
 //   op 'orders'                                  -> { user, orders[, costsSet, sheetUrl] }
 //   op 'update' { id, status?, tracking?, courier?, adminNotes?, test? } -> { order }
 //   op 'team'   (owner)                          -> { team, sheetUrl }
+
+// The OAuth client ID of the admin's Google sign-in (Google Cloud project
+// "Postry Admin"). Public by design, same as ADMIN_GOOGLE_CLIENT_ID in src/config.js.
+const GOOGLE_CLIENT_ID = '177631437212-7lqqorgr78iphrdbgr3b5j3slkls42o5.apps.googleusercontent.com';
 
 const TEAM = 'Team';
 const ROLES = ['owner', 'staff'];
@@ -745,7 +807,7 @@ function authUser_(idToken) {
  * token costs one call to Google.
  */
 function verifyIdToken_(token) {
-  const clientId = String(PropertiesService.getScriptProperties().getProperty('GOOGLE_CLIENT_ID') || '').trim();
+  const clientId = String(PropertiesService.getScriptProperties().getProperty('GOOGLE_CLIENT_ID') || GOOGLE_CLIENT_ID).trim();
   if (!clientId) fail_('not-configured');
   const t = String(token || '');
   if (t.length > 4096 || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(t)) fail_('auth');
@@ -1126,8 +1188,11 @@ function setupProducts() {
  *   Status dropdown, Courier "Ameex" and Language (from Notes) on past orders.
  * - Team: creates the tab with you as owner (Email | Name | Role | Active).
  * - Settings: adds the owner-only cost rows (cost_a4, cost_a3, cost_iris, cost_shipping).
+ * - Script properties: packs the old one-per-image "shared:…" entries.
  */
 function setupAdmin() {
+  const packed = tidyProperties_();
+  if (packed) console.log('Packed ' + packed + ' image properties into a few: Script Properties is editable again.');
   const ss = SpreadsheetApp.getActive();
   const orders = ss.getSheetByName(ORDERS);
 
@@ -1180,9 +1245,7 @@ function setupAdmin() {
     if (known.indexOf(key) < 0) settings.appendRow([key, '', what]);
   });
 
-  const clientId = PropertiesService.getScriptProperties().getProperty('GOOGLE_CLIENT_ID');
-  console.log('Admin ready. Team: ' + readTeam_().map((m) => m.email + ' (' + m.role + (m.active ? '' : ', inactive') + ')').join(', ') +
-    (clientId ? '' : ' | Still to do: add the GOOGLE_CLIENT_ID script property (see DEPLOY.md section 8).'));
+  console.log('Admin ready. Team: ' + readTeam_().map((m) => m.email + ' (' + m.role + (m.active ? '' : ', inactive') + ')').join(', '));
 }
 
 /**

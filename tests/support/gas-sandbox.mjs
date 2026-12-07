@@ -117,7 +117,15 @@ export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
       },
     },
     CacheService: { getScriptCache: () => ({ get: (k) => cacheMap.get(k) ?? null, put: (k, v) => cacheMap.set(k, v), remove: (k) => cacheMap.delete(k) }) },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props.get(k) ?? null, setProperty: (k, v) => props.set(k, v) }) },
+    PropertiesService: {
+      getScriptProperties: () => ({
+        getProperty: (k) => props.get(k) ?? null,
+        setProperty: (k, v) => props.set(k, String(v)),
+        setProperties: (o) => Object.entries(o).forEach(([k, v]) => props.set(k, String(v))),
+        getProperties: () => Object.fromEntries(props),
+        deleteProperty: (k) => props.delete(k),
+      }),
+    },
     LockService: { getScriptLock: () => ({ waitLock() {}, tryLock: () => true, releaseLock() {} }) },
     LanguageApp: { translate: (t, from, to) => `[${to}] ${t}` },
     DriveApp: {
