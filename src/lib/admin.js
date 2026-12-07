@@ -10,6 +10,10 @@ export const TONE = {
   Returned: 'back', Cancelled: 'off', 'No answer': 'wait',
 };
 
+/** Statuses that need someone to act (call or WhatsApp the customer). */
+export const TO_CONFIRM = ['New', 'No answer'];
+export const needsAction = (o) => !o.test && TO_CONFIRM.includes(o.status);
+
 const digits = (s) => String(s ?? '').replace(/\D/g, '');
 
 /** "0612345678" -> "212612345678" (wa.me and tel: want the country code). */
@@ -109,16 +113,20 @@ export function matches(order, q) {
 }
 
 /**
- * Orders for the current filters. status: 'all' (everything but Test), a
- * status name, 'flagged' (hinted test/duplicate, not marked yet) or 'test'.
+ * Orders for the current filters. status: 'all', a status name, 'toconfirm'
+ * (New + No answer), 'flagged' (hinted test/duplicate, not marked yet) or
+ * 'test' (marked Test). hideTests leaves marked Test orders out (default).
  */
-export function filterOrders(orders, { status = 'all', city = '', range = [null, null], q = '' } = {}) {
+export function filterOrders(orders, { status = 'all', city = '', range = [null, null], q = '', hideTests = true } = {}) {
   const [from, to] = range;
   return orders.filter((o) => {
     if (status === 'test') { if (!o.test) return false; }
-    else if (o.test) return false;
-    else if (status === 'flagged') { if (!o.flags?.length) return false; }
-    else if (status !== 'all' && o.status !== status) return false;
+    else {
+      if (o.test && hideTests) return false;
+      if (status === 'flagged') { if (o.test || !o.flags?.length) return false; }
+      else if (status === 'toconfirm') { if (!TO_CONFIRM.includes(o.status)) return false; }
+      else if (status !== 'all' && o.status !== status) return false;
+    }
     if (city && o.city !== city) return false;
     if (from || to) {
       const t = new Date(o.date);
@@ -129,17 +137,83 @@ export function filterOrders(orders, { status = 'all', city = '', range = [null,
   });
 }
 
-/** Counts for the status chips: Test orders only count under Test. */
-export function countByStatus(orders) {
-  const out = { all: 0, flagged: 0, test: 0 };
+/** Counts for the status pills. Marked Test orders count under Test, and elsewhere only when shown. */
+export function countByStatus(orders, { hideTests = true } = {}) {
+  const out = { all: 0, toconfirm: 0, flagged: 0, test: 0 };
   STATUSES.forEach((s) => (out[s] = 0));
   orders.forEach((o) => {
-    if (o.test) return void out.test++;
+    if (o.test) out.test++;
+    if (o.test && hideTests) return;
     out.all++;
     out[o.status] = (out[o.status] ?? 0) + 1;
-    if (o.flags?.length) out.flagged++;
+    if (TO_CONFIRM.includes(o.status)) out.toconfirm++;
+    if (!o.test && o.flags?.length) out.flagged++;
   });
   return out;
+}
+
+const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+/** Monday 00:00 of the week holding d. */
+const startOfWeek = (d) => { const s = startOfDay(d); s.setDate(s.getDate() - ((s.getDay() + 6) % 7)); return s; };
+
+/**
+ * The four tiles over the orders page (Test orders left out). Money fields
+ * are null unless money is true (the page passes it for owners; by default,
+ * when the orders carry costs, which the server sends only to owners).
+ */
+export function headStats(orders, now = new Date(), { money = orders.some((o) => typeof o.cost === 'number') } = {}) {
+  const owner = money;
+  const today = startOfDay(now);
+  const week = startOfWeek(now);
+  const out = {
+    toConfirm: 0,
+    today: 0, todayValue: 0,
+    inDelivery: 0, inDeliveryValue: 0,
+    deliveredWeek: 0, deliveredWeekValue: 0, deliveredWeekProfit: 0,
+  };
+  orders.forEach((o) => {
+    if (o.test) return;
+    if (TO_CONFIRM.includes(o.status)) out.toConfirm++;
+    if (new Date(o.date) >= today) { out.today++; out.todayValue += o.total; }
+    if (o.status === 'Shipped') { out.inDelivery++; out.inDeliveryValue += o.total; }
+    if (o.status === 'Delivered' && new Date(o.statusAt || o.date) >= week) {
+      out.deliveredWeek++;
+      out.deliveredWeekValue += o.total;
+      out.deliveredWeekProfit += o.profit ?? 0;
+    }
+  });
+  if (!owner) ['todayValue', 'inDeliveryValue', 'deliveredWeekValue', 'deliveredWeekProfit'].forEach((k) => (out[k] = null));
+  return out;
+}
+
+// ---------------------------------------------------------------- items
+
+/**
+ * The Items column ("1 × Majorelle · A3 = 149 MAD", one line each, then
+ * Discount/Delivery) -> { lines: [{qty, kind, name, size, detail, total}], extras: [text] }.
+ */
+export function parseItems(text) {
+  const lines = [];
+  const extras = [];
+  String(text ?? '').split('\n').map((l) => l.trim()).filter(Boolean).forEach((l) => {
+    const m = l.match(/^(\d+)\s*×\s*(.+?)\s*=\s*(\d+(?:\.\d+)?)\s*MAD$/);
+    if (!m) return void extras.push(l);
+    const parts = m[2].split(' · ');
+    const kind = /^Iris (Solo|Duo|Family)$/.test(parts[0]) ? 'iris' : parts[0] === 'Custom design' ? 'design' : 'catalog';
+    const size = parts.find((p) => /^A[34]$/.test(p)) || '';
+    lines.push({ qty: Number(m[1]), kind, name: parts[0], size, detail: parts.slice(1).join(' · '), total: Number(m[3]) });
+  });
+  return { lines, extras };
+}
+
+/** "2 × A4, 1 × Iris Duo" for the table. */
+export function itemsShort(text) {
+  const counts = new Map();
+  parseItems(text).lines.forEach((l) => {
+    const key = l.kind === 'iris' ? l.name : l.size || l.name;
+    counts.set(key, (counts.get(key) ?? 0) + l.qty);
+  });
+  return [...counts].map(([k, n]) => `${n} × ${k}`).join(', ');
 }
 
 const IN_PROGRESS = ['Confirmed', 'Printing', 'Shipped'];

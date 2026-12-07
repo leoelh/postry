@@ -2,26 +2,36 @@
 // The private /admin area. No shop header, cart, ad pixels or analytics; not
 // indexed. The page holds no data: everything comes from Apps Script after a
 // Google sign-in checked there against the Team tab.
+// Theme: dark by default; the first visit follows the system, then the
+// choice made with the sidebar switch is remembered.
+import '@fontsource-variable/inter';
 import '@fontsource/anton/latin-400.css';
-import '@fontsource-variable/manrope';
 import '@fontsource/ibm-plex-sans-arabic/400.css';
-import '../styles/global.css';
 import '../styles/admin.css';
 
 interface Props { title: string }
 const { title } = Astro.props;
 ---
 <!doctype html>
-<html lang="en" dir="ltr">
+<html lang="en" dir="ltr" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{title} · Postry admin</title>
     <meta name="robots" content="noindex, nofollow" />
     <meta name="referrer" content="no-referrer" />
-    <meta name="theme-color" content="#f4ede4" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#0E0F12" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <script is:inline>document.documentElement.classList.add('js');try{if(localStorage.getItem('postry-theme')==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script>
+    <script is:inline>
+      (function () {
+        var t;
+        try { t = localStorage.getItem('postry-admin-theme'); } catch (e) {}
+        if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        document.documentElement.dataset.theme = t;
+        document.querySelector('meta[name="theme-color"]').content = t === 'light' ? '#F4F4F1' : '#0E0F12';
+      })();
+    </script>
     <script src="https://accounts.google.com/gsi/client" async></script>
   </head>
   <body class="adm">
