@@ -42,7 +42,7 @@ const pageData = JSON.stringify({
     {noindex && <meta name="robots" content="noindex" />}
     <link rel="canonical" href={canonical} />
     {LANGS.map((l) => <link rel="alternate" hreflang={l} href={new URL(href(l, slug), site).href} />)}
-    <link rel="alternate" hreflang="x-default" href={new URL(href('fr', slug), site).href} />
+    <link rel="alternate" hreflang="x-default" href={new URL(href('en', slug), site).href} />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Postry" />
     <meta property="og:title" content={pageTitle} />

@@ -11,5 +11,5 @@ export const CONFIG = {
   TIKTOK_ENABLED: false,
 
   // Language served at "/" (the others live under /en and /ar).
-  DEFAULT_LANG: 'fr',
+  DEFAULT_LANG: 'en',
 };

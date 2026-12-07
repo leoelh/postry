@@ -9,7 +9,7 @@ import { keepCatalog } from './cart.js';
 import { DEFAULT_PRODUCTS } from '../data/defaults.js';
 
 const el = document.getElementById('postry-data');
-const DATA = el ? JSON.parse(el.textContent) : { lang: 'fr', settings: {}, products: [], t: {}, links: {} };
+const DATA = el ? JSON.parse(el.textContent) : { lang: 'en', settings: {}, products: [], t: {}, links: {} };
 
 export const lang = DATA.lang;
 export const T = DATA.t;

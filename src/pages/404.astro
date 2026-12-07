@@ -1,19 +1,19 @@
 ---
-// Served by Netlify for any unknown address. In French (the default language),
-// with a short line in English and Arabic.
+// Served by GitHub Pages for any unknown address. In English (the main
+// language), with a short line in French and Arabic.
 import Base from '../layouts/Base.astro';
 import { href } from '../i18n/index.js';
 ---
-<Base lang="fr" slug="404" title="Page introuvable" noindex>
+<Base lang="en" slug="404" title="Page not found" noindex>
   <section class="nf tone-plum">
     <div class="container nf__inner">
       <p class="eyebrow">404</p>
-      <h1 class="nf__title">Page introuvable</h1>
-      <p class="nf__lead">Cette page n'existe pas ou a été déplacée.</p>
-      <p class="nf__alt">Page not found · <span lang="ar" dir="rtl">الصفحة غير موجودة</span></p>
+      <h1 class="nf__title">Page not found</h1>
+      <p class="nf__lead">This page doesn't exist or has moved.</p>
+      <p class="nf__alt"><span lang="fr">Page introuvable</span> · <span lang="ar" dir="rtl">الصفحة غير موجودة</span></p>
       <div class="nf__actions">
-        <a class="btn btn--solid" href={href('fr', 'catalogue')}>Voir le catalogue</a>
-        <a class="btn btn--outline" href={href('fr')}>Accueil</a>
+        <a class="btn btn--solid" href={href('en', 'catalogue')}>Shop the posters</a>
+        <a class="btn btn--outline" href={href('en')}>Home</a>
       </div>
     </div>
   </section>

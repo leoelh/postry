@@ -1,0 +1,24 @@
+---
+/**
+ * English used to live under /en/. It is now the main language at the root,
+ * so old /en/... links (ads, shares, bookmarks) forward to the same page,
+ * keeping ?p= / ?cat= and #anchors.
+ */
+export function getStaticPaths() {
+  const slugs = ['', 'catalogue', 'commande', 'commande/merci', 'conditions', 'confidentialite', 'iris', 'livraison-retours', 'votre-design'];
+  return slugs.map((s) => ({ params: { slug: s || undefined }, props: { to: `/${s}` } }));
+}
+const { to } = Astro.props;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Postry</title>
+    <meta name="robots" content="noindex" />
+    <link rel="canonical" href={new URL(to, Astro.site ?? 'https://postry.store').href} />
+    <meta http-equiv="refresh" content={`0; url=${to}`} />
+    <script is:inline define:vars={{ to }}>location.replace(to + location.search + location.hash);</script>
+  </head>
+  <body><a href={to}>Continue to Postry</a></body>
+</html>
