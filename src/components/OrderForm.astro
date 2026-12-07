@@ -133,7 +133,7 @@ const pageT = {
 <script>
   import * as cart from '../lib/cart.js';
   import { priceCart } from '../lib/pricing.js';
-  import { state, lang, links, findProduct, catLabel, storeOpen } from '../lib/store.js';
+  import { state, lang, links, findProduct, catLabel, storeOpen, nameIn } from '../lib/store.js';
   import { money, fill, plural } from '../lib/format.js';
   import { getFile, cleanup } from '../lib/uploads.js';
   import { post, toBase64, apiUrl } from '../lib/api.js';
@@ -178,7 +178,7 @@ const pageT = {
         const name =
           l.type === 'iris' ? C.irisNames?.[l.format] ?? 'Iris'
           : l.type === 'design' ? C.design
-          : p?.name?.[lang] ?? l.name?.[lang] ?? l.name?.fr ?? l.id;
+          : nameIn(p?.name) || nameIn(l.name) || l.id;
         const meta =
           l.type === 'iris' ? plural(C.eyes, l.eyes, lang)
           : `${String(l.size).toUpperCase()} · ${l.type === 'design' ? l.fileName ?? '' : catLabel(p?.category ?? l.category ?? '')}`;

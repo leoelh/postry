@@ -87,7 +87,7 @@ const discountFrom = Number(S.discount_from);
 <script>
   import * as cart from '../lib/cart.js';
   import { priceCart, unitPrice } from '../lib/pricing.js';
-  import { state, T, lang, findProduct, catLabel, storeOpen } from '../lib/store.js';
+  import { state, T, lang, findProduct, catLabel, storeOpen, nameIn } from '../lib/store.js';
   import { money, amount, currency, fill, plural } from '../lib/format.js';
   import { track } from '../lib/track.js';
   import { deleteFile } from '../lib/uploads.js';
@@ -138,7 +138,7 @@ const discountFrom = Number(S.discount_from);
     const N = T.cart.irisNames ?? {};
     const name =
       line.type === 'iris' ? (N[line.format] ?? T.cart.iris)
-      : p?.name?.[lang] ?? line.name?.[lang] ?? line.name?.fr ?? (line.type === 'design' ? T.cart.design : line.id);
+      : nameIn(p?.name) || nameIn(line.name) || (line.type === 'design' ? T.cart.design : line.id);
     $('[data-name]', li).textContent = name;
     $('[data-meta]', li).textContent =
       line.type === 'catalog' ? catLabel(p?.category ?? line.category ?? '')

@@ -25,7 +25,15 @@ export const state = {
 const yes = (v) => v === true || String(v).trim().toUpperCase() === 'TRUE';
 export const storeOpen = () => state.settings.store_open === undefined || yes(state.settings.store_open);
 export const findProduct = (id) => state.products.find((p) => p.id === id);
-export const catLabel = (c) => (T.cat && T.cat[c]) || c;
+
+// On the ad landing pages, poster names and categories are always in English,
+// whatever the page language (the owner's choice for every landing page).
+const ENGLISH_NAMES = Boolean(DATA.catEn);
+const CAT = ENGLISH_NAMES ? DATA.catEn : T.cat;
+export const catLabel = (c) => (CAT && CAT[c]) || c;
+/** A poster's display name from its { fr, en, ar } names ('' if none). */
+export const nameIn = (name) => (ENGLISH_NAMES ? name?.en || name?.fr : name?.[lang] || name?.fr) || '';
+export const productName = (p) => nameIn(p?.name) || p?.id || '';
 
 // The starter posters have image files in /public/art, used when their sheet row
 // has no image link; any other product is left out until it has one.

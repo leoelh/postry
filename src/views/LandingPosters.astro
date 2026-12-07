@@ -153,7 +153,7 @@ const heroIcons = ['cash', 'truck', 'pin'] as const;
 <script>
   import * as cart from '../lib/cart.js';
   import { unitPrice } from '../lib/pricing.js';
-  import { state, lang, catLabel, findProduct, retryLive } from '../lib/store.js';
+  import { state, catLabel, findProduct, retryLive, productName } from '../lib/store.js';
   import { fill } from '../lib/format.js';
   import { track } from '../lib/track.js';
   import { initTilt } from '../lib/tilt.js';
@@ -183,7 +183,7 @@ const heroIcons = ['cash', 'truck', 'pin'] as const;
   const moreBtn = document.querySelector<HTMLButtonElement>('[data-lp-more]')!;
   const failEl = document.querySelector<HTMLElement>('[data-lp-fail]')!;
   const STEP = Number(grid.dataset.moreStep) || 12;
-  const nameOf = (p: any) => p.name?.[lang] ?? p.name?.fr ?? p.id;
+  const nameOf = productName; // English on landing pages
   let size: 'a4' | 'a3' = 'a4';
   let current = new URLSearchParams(location.search).get('cat') ?? '';
   let shown = STEP;

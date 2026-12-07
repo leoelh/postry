@@ -31,6 +31,8 @@ const pageData = JSON.stringify({
   settings: DEFAULT_SETTINGS,
   products: [],
   t: { cart: T.cart, catalog: T.catalog, cat: T.cat },
+  // Ad landing pages show poster names and categories in English.
+  catEn: landing ? t('en').cat : undefined,
   links: { catalog: href(lang, 'catalogue'), checkout: href(lang, 'commande'), thanks: href(lang, 'commande/merci'), terms: href(lang, 'conditions'), home: href(lang) },
 }).replace(/</g, '\\u003c');
 ---

@@ -211,3 +211,8 @@ html:has(dialog[open]) { overflow: hidden; }
   .js [data-reveal] { transform: none; transition: opacity 400ms ease; transition-delay: 0ms; }
   .js [data-split] .split__i { transform: none; transition: none; }
 }
+
+/* Ad landing pages in Arabic: poster names and categories are English, so they
+   read left to right (keeping "27 - EGT" in order) while staying right-aligned. */
+[dir='rtl'] body[data-landing] :is(.product__name, .oline__name, .line__name) { direction: ltr; text-align: right; }
+[dir='rtl'] body[data-landing] [data-cat-label] { direction: ltr; unicode-bidi: isolate; }
