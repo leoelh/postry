@@ -230,7 +230,11 @@ const discountFrom = Number(S.discount_from);
   document.addEventListener('click', (e) => {
     if ((e.target as Element).closest?.('[data-cart-open]')) { e.preventDefault(); openCart(); }
   });
-  document.addEventListener('cart:open', openCart);
+  // On an ad landing page the order form is on the page itself: "open the
+  // cart" and "checkout" take the visitor to it instead of another page.
+  const orderHere = () => document.body.hasAttribute('data-landing') ? document.getElementById('order') : null;
+  const toOrder = (el: HTMLElement) => el.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+  document.addEventListener('cart:open', () => { const o = orderHere(); if (o) toOrder(o); else openCart(); });
   document.addEventListener('store:update', () => render());
   document.addEventListener('cart:change', (e: any) => {
     render();
@@ -285,6 +289,8 @@ const discountFrom = Number(S.discount_from);
 
   $('[data-checkout]').addEventListener('click', (e) => {
     if (!storeOpen()) { e.preventDefault(); return; }
+    const o = orderHere();
+    if (o) { e.preventDefault(); dlg.close(); toOrder(o); return; }
     const r = priceCart(cart.read(), state.settings);
     track('InitiateCheckout', { value: r.total, num_items: r.posterCount + r.irisCount });
   });

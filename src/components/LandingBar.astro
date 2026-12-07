@@ -1,0 +1,106 @@
+---
+/**
+ * Sticky bottom bar on the ad landing pages. Empty cart: one button to the
+ * picker (idleHref). With items: the next-tier nudge and "complete the order"
+ * with the live total, which scrolls to the on-page order form (#order).
+ * Hidden over the hero, over the order form itself, and while the uploader's
+ * own phone bar is showing.
+ */
+import Icon from './Icon.astro';
+import { t } from '../i18n/index.js';
+import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
+
+interface Props { lang: string; idleLabel: string; idleHref: string }
+const { lang, idleLabel, idleHref } = Astro.props;
+const T = t(lang);
+---
+<div class="lpbar" data-lpbar aria-hidden="true" data-go={T.lp.stickyGo}>
+  <p class="lpbar__nudge" data-lpbar-nudge hidden></p>
+  <div class="lpbar__row">
+    <a class="lpbar__cta" href={idleHref} data-lpbar-cta data-idle-href={idleHref} data-idle-label={idleLabel} tabindex="-1"><span data-lpbar-label>{idleLabel}</span> <Icon name="arrow" /></a>
+    <a class="lpbar__wa" href={`https://wa.me/${S.whatsapp}`} target="_blank" rel="noopener" data-wa-link aria-label={T.sticky.wa} tabindex="-1"><Icon name="whatsapp" /></a>
+  </div>
+</div>
+
+<script>
+  import * as cart from '../lib/cart.js';
+  import { priceCart } from '../lib/pricing.js';
+  import { state, T, lang } from '../lib/store.js';
+  import { money, fill, plural } from '../lib/format.js';
+
+  const bar = document.querySelector<HTMLElement>('[data-lpbar]');
+  if (bar) {
+    const cta = bar.querySelector<HTMLAnchorElement>('[data-lpbar-cta]')!;
+    const label = bar.querySelector<HTMLElement>('[data-lpbar-label]')!;
+    const nudgeEl = bar.querySelector<HTMLElement>('[data-lpbar-nudge]')!;
+    const hero = document.querySelector('main > section');
+    const order = document.getElementById('order');
+    const strong = (s: string) => `<strong>${s}</strong>`;
+    const esc = (s: string) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+    function nudgeText(r: any) {
+      const n = r.nudge, N = T.cart.nudge;
+      if (!n) return r.irisCount ? esc(T.cart.freeIris) : '';
+      if (n.kind === 'tier') return fill(esc(n.unlocksFree ? N.tierFree : N.tier), { a4: strong(money(n.a4, lang)), a3: strong(money(n.a3, lang)) });
+      if (n.kind === 'discount') return plural(N.discount, n.add, lang, { pct: strong(String(n.pct)) });
+      return n.pct ? fill(esc(N.best), { pct: String(n.pct) }) : esc(N.bestNoPct);
+    }
+    function paint() {
+      const items = cart.read();
+      if (!items.length) {
+        cta.href = cta.dataset.idleHref!;
+        label.textContent = cta.dataset.idleLabel!;
+        nudgeEl.hidden = true;
+        return;
+      }
+      const r = priceCart(items, state.settings);
+      cta.href = '#order';
+      label.textContent = fill(bar!.dataset.go!, { total: money(r.total, lang) });
+      const html = nudgeText(r);
+      nudgeEl.innerHTML = html;
+      nudgeEl.hidden = !html;
+    }
+    let pastHero = false, atOrder = false;
+    const sync = () => {
+      const on = pastHero && !atOrder;
+      bar.classList.toggle('is-on', on);
+      bar.setAttribute('aria-hidden', String(!on));
+      bar.querySelectorAll('a').forEach((a) => (a.tabIndex = on ? 0 : -1));
+    };
+    if (hero) new IntersectionObserver(([e]) => { pastHero = !e.isIntersecting; sync(); }, { threshold: 0.05 }).observe(hero);
+    if (order) new IntersectionObserver(([e]) => { atOrder = e.isIntersecting; sync(); }, { threshold: 0.15 }).observe(order);
+    document.addEventListener('cart:change', paint);
+    document.addEventListener('store:update', paint);
+    paint();
+  }
+</script>
+
+<style>
+  .lpbar {
+    position: fixed; inset-inline: 0; bottom: 0; z-index: 40;
+    display: grid; gap: var(--s-2);
+    padding: var(--s-3) var(--gutter) calc(var(--s-3) + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--cream) 94%, transparent);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-block-start: 1px solid var(--line);
+    transform: translateY(110%);
+    transition: transform var(--dur-drawer) var(--ease-drawer);
+  }
+  .lpbar.is-on { transform: none; }
+  /* The uploader shows its own bottom bar while photos are selected. */
+  :global(html.has-selection) .lpbar { transform: translateY(110%); }
+  .lpbar__nudge { font-size: var(--fs-xs); line-height: 1.45; color: var(--ink); text-align: center; }
+  .lpbar__nudge[hidden] { display: none; }
+  .lpbar__nudge :global(strong) { color: var(--green); font-weight: 800; white-space: nowrap; }
+  .lpbar__row { display: flex; gap: var(--s-3); max-width: 40rem; width: 100%; margin-inline: auto; }
+  .lpbar__cta {
+    flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
+    min-height: 3.25rem; padding-inline: var(--s-4); border-radius: var(--pill);
+    background: var(--green); color: var(--cream-3);
+    font-size: var(--fs-sm); font-weight: 800; letter-spacing: 0.04em;
+  }
+  :global([dir='rtl']) .lpbar__cta :global(.icon) { transform: scaleX(-1); }
+  .lpbar__cta:active { transform: scale(0.98); }
+  .lpbar__wa { display: grid; place-items: center; flex: none; width: 3.25rem; height: 3.25rem; font-size: 1.4rem; color: var(--green); border: 1.5px solid var(--green); border-radius: 50%; }
+  @media (prefers-reduced-motion: reduce) { .lpbar { transition: none; } }
+</style>

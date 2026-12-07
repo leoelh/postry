@@ -4,13 +4,20 @@ import Frame from '../components/Frame.astro';
 import Icon from '../components/Icon.astro';
 import SplitText from '../components/SplitText.astro';
 import PriceStrip from '../components/PriceStrip.astro';
+import Stories from '../components/Stories.astro';
+import OrderForm from '../components/OrderForm.astro';
+import LandingBar from '../components/LandingBar.astro';
+import { HIGHLIGHTS } from '../data/reviews.js';
 import { t, fill, priceTag, money } from '../i18n/index.js';
 import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
 
-interface Props { lang: string }
-const { lang } = Astro.props;
+// landing: the ad landing page (/ar/lp-iris): no menu, reviews near the top,
+// and the order form on the page right after the builder.
+interface Props { lang: string; landing?: boolean }
+const { lang, landing = false } = Astro.props;
 const T = t(lang);
 const I = T.irisPage;
+const L = T.lp ?? {}; // landing copy (Arabic only for now)
 const p = (key: keyof typeof S) => priceTag(key, S[key] as number, lang);
 const strip = [
   { k: I.format.solo.t, v: p('iris_price_1') },
@@ -25,13 +32,21 @@ const formats = [
 ] as const;
 const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
 ---
-<Base lang={lang} slug="iris" title={I.title} description={I.lead}>
+<Base lang={lang} slug={landing ? 'lp-iris' : 'iris'} title={landing ? L.iris.title : I.title} description={I.lead} landing={landing} noindex={landing}>
   <section class="ih tone-violet">
     <div class="container ih__inner">
       <div class="ih__intro">
-        <p class="eyebrow" data-reveal>{I.eyebrow}</p>
-        <SplitText as="h1" text={I.title} lang={lang} class="ih__title" />
-        <p class="ih__lead" data-reveal style="--i:1">{I.lead}</p>
+        <p class="eyebrow" data-reveal>{landing ? L.iris.eyebrow : I.eyebrow}</p>
+        <SplitText as="h1" text={landing ? L.iris.title : I.title} lang={lang} class="ih__title" />
+        <p class="ih__lead" data-reveal style="--i:1">{landing ? L.iris.lead : I.lead}</p>
+        {landing && (
+          <Fragment>
+            <a class="btn btn--solid ih__cta" href="#creer">{L.iris.cta} <Icon name="arrow" /></a>
+            <ul class="ih__trust" role="list">
+              {T.hero.features.map((f, i) => <li><Icon name={(['cash', 'truck', 'pin'] as const)[i]} /><span>{i === 1 ? I.summary.free : f}</span></li>)}
+            </ul>
+          </Fragment>
+        )}
       </div>
       <PriceStrip lang={lang} items={strip} />
     </div>
@@ -42,6 +57,15 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
       </ul>
     </div>
   </section>
+
+  {landing && HIGHLIGHTS.length > 0 && (
+    <section class="lp-proof tone-violet" aria-labelledby="proof-title">
+      <div class="container">
+        <h2 class="eyebrow lp-proof__title" id="proof-title">{L.proof}</h2>
+        <Stories lang={lang} />
+      </div>
+    </section>
+  )}
 
   <section id="creer" class="builder tone-violet tone-alt" aria-label={I.start}>
     <div class="container b__grid">
@@ -195,6 +219,19 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
       </ol>
     </div>
   </section>
+
+  {landing && (
+    <section id="order" class="section lp-order tone-violet tone-alt" aria-labelledby="order-title">
+      <div class="container">
+        <div class="lp-order__head">
+          <h2 id="order-title" class="lp-order__title">{L.orderTitle}</h2>
+          <p>{L.orderLead}</p>
+        </div>
+        <OrderForm lang={lang} landing />
+      </div>
+    </section>
+  )}
+  {landing && <LandingBar lang={lang} idleLabel={L.iris.sticky} idleHref="#creer" />}
 
   <template id="slot-tpl">
     <li class="slot">
@@ -621,6 +658,15 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
   .shots img { width: 100%; height: 100%; object-fit: cover; }
   .shots li:nth-child(2) img { object-fit: contain; }
   @media (max-width: 39.99rem) { .shots { margin-block-start: var(--s-5); } .shots li { aspect-ratio: 1; } }
+  .ih__cta { justify-self: start; margin-block-start: var(--s-2); }
+  .ih__trust { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); font-size: var(--fs-xs); font-weight: 700; color: var(--ink); }
+  .ih__trust li { display: flex; align-items: center; gap: var(--s-2); }
+  .ih__trust :global(.icon) { font-size: 1.15rem; color: var(--green); }
+  .lp-proof { padding-block: var(--s-6) var(--s-4); }
+  .lp-proof__title { justify-content: center; margin-block-end: var(--s-4); }
+  .lp-order__head { display: grid; gap: var(--s-2); margin-block-end: var(--s-6); }
+  .lp-order__title { font-size: var(--fs-lg); }
+  :global(body[data-landing]) { padding-block-end: 0; }
   @media (min-width: 64rem) { .ih__inner { grid-template-columns: 1fr minmax(0, 34rem); align-items: end; gap: var(--s-8); } }
 
   /* ---------- Builder layout ---------- */

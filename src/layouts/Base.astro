@@ -13,8 +13,10 @@ import Pixels from '../components/Pixels.astro';
 import { DEFAULT_SETTINGS } from '../data/defaults.js';
 import { LANGS, LANG_META, href, t } from '../i18n/index.js';
 
-interface Props { lang: string; slug?: string; title?: string; description?: string; headerBg?: string; noindex?: boolean }
-const { lang, slug = '', title, description, headerBg, noindex = false } = Astro.props;
+// landing: ad landing page, with no menu or links away (header shows the logo
+// and cart only, footer only the legal links) and the order form on the page.
+interface Props { lang: string; slug?: string; title?: string; description?: string; headerBg?: string; noindex?: boolean; landing?: boolean }
+const { lang, slug = '', title, description, headerBg, noindex = false, landing = false } = Astro.props;
 const T = t(lang);
 const meta = LANG_META[lang];
 const pageTitle = title ? `${title} · Postry` : T.meta.title;
@@ -41,8 +43,8 @@ const pageData = JSON.stringify({
     <meta name="description" content={pageDesc} />
     {noindex && <meta name="robots" content="noindex" />}
     <link rel="canonical" href={canonical} />
-    {LANGS.map((l) => <link rel="alternate" hreflang={l} href={new URL(href(l, slug), site).href} />)}
-    <link rel="alternate" hreflang="x-default" href={new URL(href('en', slug), site).href} />
+    {!landing && LANGS.map((l) => <link rel="alternate" hreflang={l} href={new URL(href(l, slug), site).href} />)}
+    {!landing && <link rel="alternate" hreflang="x-default" href={new URL(href('en', slug), site).href} />}
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Postry" />
     <meta property="og:title" content={pageTitle} />
@@ -54,12 +56,12 @@ const pageData = JSON.stringify({
     <script is:inline>document.documentElement.classList.add('js');try{if(localStorage.getItem('postry-theme')==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script>
     <Pixels />
   </head>
-  <body style={headerBg ? `--header-bg:${headerBg}` : undefined}>
+  <body style={headerBg ? `--header-bg:${headerBg}` : undefined} data-landing={landing || undefined}>
     <a class="skip-link" href="#main">{T.nav.skip}</a>
     <span class="scroll-sentinel" data-scroll-sentinel aria-hidden="true"></span>
-    <Header lang={lang} slug={slug} />
+    <Header lang={lang} slug={slug} landing={landing} />
     <main id="main"><slot /></main>
-    <Footer lang={lang} slug={slug} />
+    <Footer lang={lang} slug={slug} landing={landing} />
     <CartDrawer lang={lang} />
     <script type="application/json" id="postry-data" set:html={pageData}></script>
     <script src="../scripts/site.js"></script>

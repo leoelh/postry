@@ -3,11 +3,22 @@ import { t, href } from '../i18n/index.js';
 import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
 import Icon from './Icon.astro';
 import LangSwitch from './LangSwitch.astro';
-interface Props { lang: string; slug?: string }
-const { lang, slug = '' } = Astro.props;
+interface Props { lang: string; slug?: string; landing?: boolean }
+const { lang, slug = '', landing = false } = Astro.props;
 const T = t(lang);
 const legalSlugs = ['conditions', 'livraison-retours', 'confidentialite'];
 ---
+{landing ? (
+<footer class="site-footer site-footer--lp solid-teal">
+  <div class="container lp-foot">
+    <a class="btn btn--solid" href={`https://wa.me/${S.whatsapp}`} target="_blank" rel="noopener" data-wa-link><Icon name="whatsapp" /> WhatsApp</a>
+    <ul role="list" class="lp-foot__legal">
+      {T.footer.legal.map((label, i) => <li><a href={href(lang, legalSlugs[i])} target="_blank" rel="noopener">{label}</a></li>)}
+    </ul>
+    <p class="lp-foot__rights">{T.footer.rights}</p>
+  </div>
+</footer>
+) : (
 <footer class="site-footer solid-teal">
   <div class="container footer__grid">
     <div class="footer__brand">
@@ -45,6 +56,7 @@ const legalSlugs = ['conditions', 'livraison-retours', 'confidentialite'];
     <p>{T.footer.rights}</p>
   </div>
 </footer>
+)}
 
 <style>
   .site-footer { padding-block: var(--s-8) var(--s-5); font-size: var(--fs-sm); overflow: hidden; }
@@ -76,6 +88,10 @@ const legalSlugs = ['conditions', 'livraison-retours', 'confidentialite'];
     padding-block-start: var(--s-5); border-block-start: 1px solid var(--line-dark);
     color: var(--on-dark-2); font-size: var(--fs-xs);
   }
+  .site-footer--lp { padding-block: var(--s-7) calc(var(--s-7) + 5rem); }
+  .lp-foot { display: grid; gap: var(--s-4); justify-items: center; text-align: center; }
+  .lp-foot__legal { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2) var(--s-5); }
+  .lp-foot__rights { color: var(--on-dark-2); font-size: var(--fs-xs); }
   @media (min-width: 60rem) {
     .footer__grid { grid-template-columns: 2fr 1fr 1fr 1fr; }
     .footer__brand { grid-column: auto; }

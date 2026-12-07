@@ -2,8 +2,8 @@
 import { t, href } from '../i18n/index.js';
 import Icon from './Icon.astro';
 import LangSwitch from './LangSwitch.astro';
-interface Props { lang: string; slug?: string }
-const { lang, slug = '' } = Astro.props;
+interface Props { lang: string; slug?: string; landing?: boolean }
+const { lang, slug = '', landing = false } = Astro.props;
 const T = t(lang);
 const links = [
   { slug: 'catalogue', label: T.nav.catalog },
@@ -12,6 +12,17 @@ const links = [
 ];
 ---
 <header class="site-header" data-header>
+  {landing ? (
+  <div class="container header__inner">
+    <span class="wordmark">Postry</span>
+    <div class="header__end">
+      <button class="icon-btn cart-btn" type="button" data-cart-open aria-label={T.nav.cart}>
+        <Icon name="bag" />
+        <span class="cart-count num" data-cart-count hidden>0</span>
+      </button>
+    </div>
+  </div>
+  ) : (<Fragment>
   <div class="container header__inner">
     <button class="icon-btn header__menu" type="button" aria-expanded="false" aria-controls="mobile-nav" data-menu-btn>
       <Icon name="menu" class="i-open" /><Icon name="close" class="i-close" />
@@ -46,6 +57,7 @@ const links = [
       <LangSwitch lang={lang} slug={slug} class="mnav__lang" />
     </nav>
   </div>
+  </Fragment>)}
 </header>
 
 <style>

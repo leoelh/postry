@@ -1,0 +1,479 @@
+---
+import Frame from './Frame.astro';
+import Icon from './Icon.astro';
+import { t, href, fill } from '../i18n/index.js';
+import { CITIES } from '../data/cities.js';
+
+/**
+ * The order form (contact, delivery, summary, cash-on-delivery submit) used by
+ * the checkout page and the ad landing pages. It reads the cart, sends the
+ * order, uploads the customer's photos, then opens the thank-you page.
+ * landing: the form stays visible with an empty cart and points back to the
+ * poster picker; there is no separate checkout step.
+ */
+interface Props { lang: string; landing?: boolean }
+const { lang, landing = false } = Astro.props;
+const T = t(lang);
+const C = T.checkout;
+const cities = [...CITIES].sort((a, b) => (lang === 'ar' ? a.ar.localeCompare(b.ar, 'ar') : a.fr.localeCompare(b.fr, 'fr')));
+const agree = fill(C.agree, { terms: `<a href="${href(lang, 'conditions')}" target="_blank" rel="noopener">${C.terms}</a>` });
+const pageT = {
+  ...C,
+  design: T.cart.design,
+  irisNames: T.cart.irisNames,
+  eyes: T.cart.eyes,
+  discount: T.cart.discount,
+  delivery: T.cart.delivery,
+  free: T.cart.free,
+  total: T.cart.total,
+  each: T.cart.each,
+  catalogClosed: T.catalog.closed,
+  lpEmpty: T.lp?.orderEmpty ?? '',
+};
+---
+<form class="co__grid" data-form novalidate data-landing={landing || undefined}>
+  <div class="co__main">
+    <p class="co__errsum" data-errsum role="alert" hidden><Icon name="alert" /> {C.errors.summary}</p>
+
+    <fieldset class="box">
+      <legend class="box__title"><span class="box__n num">1</span>{C.contact}</legend>
+      <div class="f">
+        <label for="f-name">{C.name}</label>
+        <input id="f-name" name="name" type="text" autocomplete="name" maxlength="80" required aria-describedby="e-name" />
+        <p class="f__err" id="e-name" data-err="name">{C.errors.name}</p>
+      </div>
+      <div class="f">
+        <label for="f-phone">{C.phone}</label>
+        <input id="f-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" maxlength="20" placeholder="06 12 34 56 78" required aria-describedby="h-phone e-phone" />
+        <p class="f__hint" id="h-phone">{C.phoneHint}</p>
+        <p class="f__err" id="e-phone" data-err="phone">{C.errors.phone}</p>
+      </div>
+    </fieldset>
+
+    <fieldset class="box">
+      <legend class="box__title"><span class="box__n num">2</span>{C.delivery}</legend>
+      <div class="f">
+        <label for="f-city">{C.city}</label>
+        <div class="select">
+          <select id="f-city" name="city" autocomplete="address-level2" required aria-describedby="e-city">
+            <option value="">{C.cityPick}</option>
+            {cities.map((c) => <option value={c.fr}>{lang === 'ar' ? c.ar : c.fr}</option>)}
+            <option value="__other">{C.cityOther}</option>
+          </select>
+        </div>
+        <p class="f__err" id="e-city" data-err="city">{C.errors.city}</p>
+      </div>
+      <div class="f" data-other hidden>
+        <label for="f-city-other">{C.cityOtherLabel}</label>
+        <input id="f-city-other" name="cityOther" type="text" autocomplete="address-level2" maxlength="60" aria-describedby="e-cityOther" />
+        <p class="f__err" id="e-cityOther" data-err="cityOther">{C.errors.cityOther}</p>
+      </div>
+      <div class="f">
+        <label for="f-address">{C.address}</label>
+        <textarea id="f-address" name="address" rows="2" autocomplete="street-address" maxlength="300" placeholder={C.addressHint} required aria-describedby="e-address"></textarea>
+        <p class="f__err" id="e-address" data-err="address">{C.errors.address}</p>
+      </div>
+      <div class="f">
+        <label for="f-note">{C.note}</label>
+        <textarea id="f-note" name="note" rows="2" maxlength="500" placeholder={C.notePh}></textarea>
+      </div>
+    </fieldset>
+
+    <div class="pay">
+      <span class="pay__icon" aria-hidden="true"><Icon name="cash" /></span>
+      <div><p class="pay__t">{C.pay}</p><p class="pay__d">{C.payText}</p></div>
+    </div>
+  </div>
+
+  <aside class="co__aside">
+    <div class="sumcard">
+      <div class="sumcard__head">
+        <h2 class="sumcard__title">{C.summary}</h2>
+        <button type="button" class="sumcard__edit" data-cart-open>{C.edit}</button>
+      </div>
+      {landing && <p class="olines__empty" data-lp-empty>{T.lp?.orderEmpty}</p>}
+      <ul class="olines" role="list" data-lines></ul>
+      <dl class="sum">
+        <div><dt>{T.cart.subtotal}</dt><dd class="num" data-sum="subtotal"></dd></div>
+        <div data-row="discount" hidden><dt data-discount-label></dt><dd class="num sum__off" data-sum="discount"></dd></div>
+        <div><dt>{T.cart.delivery}</dt><dd class="num" data-sum="delivery"></dd></div>
+        <div class="sum__total"><dt>{T.cart.total}</dt><dd class="num" data-sum="total"></dd></div>
+      </dl>
+      <button type="submit" class="btn btn--solid btn--block co__submit" data-submit>
+        <span data-submit-label>{C.submit}</span><span class="co__price num" data-submit-price></span>
+      </button>
+      <div class="progress" data-progress hidden aria-live="polite">
+        <span class="progress__bar"><span data-bar></span></span>
+        <p class="progress__t" data-progress-text></p>
+        <p class="progress__keep">{C.keepOpen}</p>
+      </div>
+      <div class="fail" data-fail hidden role="alert" tabindex="-1">
+        <p class="fail__t"><Icon name="alert" /> {C.failTitle}</p>
+        <p>{C.failText}</p>
+        <div class="fail__actions">
+          <button type="button" class="btn btn--outline" data-retry>{C.retry}</button>
+          <a class="btn btn--solid" data-wa-fallback href="#" target="_blank" rel="noopener"><Icon name="whatsapp" /> {C.whatsapp}</a>
+        </div>
+      </div>
+      <p class="co__closed" data-closed hidden>{T.catalog.closed}</p>
+      <p class="agree" set:html={agree} />
+    </div>
+  </aside>
+</form>
+
+<template id="oline-tpl">
+  <li class="oline">
+    <div class="oline__thumb"><Frame size="a4"><img data-img src="" alt="" width="300" height="424" loading="lazy" /></Frame><span class="oline__qty num" data-qty></span></div>
+    <div class="oline__info"><p class="oline__name" data-name></p><p class="oline__meta" data-meta></p></div>
+    <p class="oline__total num" data-total></p>
+  </li>
+</template>
+<script type="application/json" id="co-t" set:html={JSON.stringify(pageT).replace(/</g, '\\u003c')}></script>
+
+<script>
+  import * as cart from '../lib/cart.js';
+  import { priceCart } from '../lib/pricing.js';
+  import { state, lang, links, findProduct, catLabel, storeOpen } from '../lib/store.js';
+  import { money, fill, plural } from '../lib/format.js';
+  import { getFile, cleanup } from '../lib/uploads.js';
+  import { post, toBase64, apiUrl } from '../lib/api.js';
+  import { normalizePhone, buildOrder, uploadsFor, whatsappText } from '../lib/order.js';
+  import { getSource, sourceLabel } from '../lib/source.js';
+  import { track } from '../lib/track.js';
+
+  const C = JSON.parse(document.getElementById('co-t')!.textContent!);
+  const $ = (sel: string, root: ParentNode = document): any => root.querySelector(sel);
+  const form = $('[data-form]') as HTMLFormElement;
+  const list = $('[data-lines]');
+  const tpl = $('#oline-tpl') as HTMLTemplateElement;
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let busy = false;
+
+  // ---------- Summary ----------
+  const landing = form.hasAttribute('data-landing');
+  function render() {
+    const items = cart.read();
+    const empty = items.length === 0;
+    const emptyBox = $('[data-empty]');
+    if (emptyBox) emptyBox.hidden = !empty || busy;
+    form.hidden = empty && !busy && !landing;
+    if (landing) {
+      // Ad landing page: the form stays; an empty cart points back to the picker.
+      $('[data-lp-empty]').hidden = !empty;
+      list.hidden = empty;
+      $('.sum').hidden = empty;
+      if (empty) {
+        list.replaceChildren();
+        $('[data-submit-price]').textContent = '';
+        $('[data-submit]').disabled = !storeOpen() || busy;
+        return;
+      }
+    }
+    if (empty) return;
+    const r = priceCart(items, state.settings);
+    list.replaceChildren(
+      ...r.lines.map((l: any) => {
+        const li = tpl.content.firstElementChild!.cloneNode(true) as HTMLElement;
+        const p = l.type === 'catalog' ? findProduct(l.id) : null;
+        const name =
+          l.type === 'iris' ? C.irisNames?.[l.format] ?? 'Iris'
+          : l.type === 'design' ? C.design
+          : p?.name?.[lang] ?? l.name?.[lang] ?? l.name?.fr ?? l.id;
+        const meta =
+          l.type === 'iris' ? plural(C.eyes, l.eyes, lang)
+          : `${String(l.size).toUpperCase()} · ${l.type === 'design' ? l.fileName ?? '' : catLabel(p?.category ?? l.category ?? '')}`;
+        $('[data-name]', li).textContent = name;
+        $('[data-meta]', li).textContent = meta;
+        $('[data-total]', li).textContent = money(l.total, lang);
+        $('[data-qty]', li).textContent = l.qty > 1 ? String(l.qty) : '';
+        const img = $('[data-img]', li);
+        img.src = p?.image ?? l.image ?? '';
+        if (l.fit === 'contain') img.style.objectFit = 'contain';
+        $('.frame', li).classList.toggle('frame--land', l.orient === 'landscape');
+        $('.frame', li).classList.toggle('frame--dark', l.type === 'iris' && l.bg !== 'white');
+        return li;
+      }),
+    );
+    $('[data-sum="subtotal"]').textContent = money(r.subtotal, lang);
+    $('[data-row="discount"]').hidden = r.discount === 0;
+    $('[data-discount-label]').textContent = fill(C.discount, { pct: String(state.settings.discount_percent) });
+    $('[data-sum="discount"]').textContent = `−${money(r.discount, lang)}`;
+    $('[data-sum="delivery"]').textContent = r.delivery === 0 ? C.free : money(r.delivery, lang);
+    $('[data-sum="delivery"]').classList.toggle('is-free', r.delivery === 0);
+    $('[data-sum="total"]').textContent = money(r.total, lang);
+    if (!busy) {
+      $('[data-submit-label]').textContent = C.submit;
+      $('[data-submit-price]').textContent = `· ${money(r.total, lang)}`;
+    }
+    const open = storeOpen();
+    $('[data-closed]').hidden = open;
+    $('[data-submit]').disabled = !open || busy;
+  }
+
+  // ---------- Fields ----------
+  const F = (name: string): any => form.elements.namedItem(name);
+  const SAVED = 'postry-customer';
+  try {
+    const s = JSON.parse(localStorage.getItem(SAVED) || 'null');
+    if (s) for (const k of ['name', 'phone', 'address']) if (s[k]) F(k).value = s[k];
+    if (s?.city) {
+      const known = [...F('city').options].some((o: HTMLOptionElement) => o.value === s.city);
+      F('city').value = known ? s.city : '__other';
+      if (!known) F('cityOther').value = s.city;
+    }
+  } catch {}
+  const syncOther = () => {
+    const other = F('city').value === '__other';
+    $('[data-other]').hidden = !other;
+    F('cityOther').required = other;
+  };
+  F('city').addEventListener('change', () => { syncOther(); if (F('city').value === '__other') F('cityOther').focus(); });
+  syncOther();
+
+  const customer = () => ({
+    name: F('name').value,
+    phone: F('phone').value,
+    city: F('city').value === '__other' ? F('cityOther').value : F('city').value,
+    address: F('address').value,
+    note: F('note').value,
+  });
+
+  let tried = false;
+  function validate() {
+    const c = customer();
+    const errs: Record<string, boolean> = {
+      name: c.name.trim().length < 3,
+      phone: !normalizePhone(c.phone),
+      city: !F('city').value,
+      cityOther: F('city').value === '__other' && c.city.trim().length < 2,
+      address: c.address.trim().length < 6,
+    };
+    for (const [k, bad] of Object.entries(errs)) {
+      const el = F(k);
+      el.toggleAttribute('aria-invalid', bad);
+      el.closest('.f').classList.toggle('is-bad', bad);
+    }
+    $('[data-errsum]').hidden = !Object.values(errs).some(Boolean);
+    return Object.entries(errs).find(([, bad]) => bad)?.[0] ?? null;
+  }
+  // After the first attempt, errors clear as the customer fixes them.
+  form.addEventListener('input', () => { if (tried) validate(); });
+  form.addEventListener('change', () => { if (tried) validate(); });
+  F('phone').addEventListener('blur', () => {
+    const n = normalizePhone(F('phone').value);
+    if (n) F('phone').value = n.replace(/(\d{2})(?=\d)/g, '$1 ').trim();
+  });
+
+  // ---------- Submit ----------
+  const progress = (text: string, frac: number) => {
+    $('[data-progress]').hidden = false;
+    $('[data-progress-text]').textContent = text;
+    $('[data-bar]').style.transform = `scaleX(${Math.max(0.04, frac)})`;
+  };
+  const leaveGuard = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
+
+  /** One token per cart + customer: a retry of the same order is not saved twice. */
+  function tokenFor(sig: string) {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem('postry-token') || 'null');
+      if (saved?.sig === sig) return saved.token;
+      const token = (crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`).replace(/-/g, '').slice(0, 20);
+      sessionStorage.setItem('postry-token', JSON.stringify({ sig, token }));
+      return token;
+    } catch { return `${Date.now()}`; }
+  }
+
+  function showFail() {
+    const items = cart.read();
+    const text = whatsappText({ items, customer: customer(), settings: state.settings, lang, strings: C });
+    $('[data-wa-fallback]').href = `https://wa.me/${state.settings.whatsapp}?text=${encodeURIComponent(text)}`;
+    $('[data-fail]').hidden = false;
+    $('[data-fail]').focus();
+    $('[data-fail]').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' });
+  }
+
+  async function submit() {
+    tried = true;
+    const bad = validate();
+    if (bad) {
+      F(bad).focus();
+      return;
+    }
+    if (!storeOpen() || busy) return;
+    const items = cart.read();
+    if (!items.length) {
+      // Nothing chosen yet (landing page): take them to the posters.
+      document.querySelector('[data-lp-pick]')?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+      return render();
+    }
+    const c = customer();
+    try { localStorage.setItem(SAVED, JSON.stringify({ name: c.name, phone: c.phone, city: c.city, address: c.address })); } catch {}
+
+    busy = true;
+    $('[data-fail]').hidden = true;
+    $('[data-submit]').disabled = true;
+    $('[data-submit-label]').textContent = C.sending;
+    $('[data-submit-price]').textContent = '';
+    addEventListener('beforeunload', leaveGuard);
+    const uploads = uploadsFor(items);
+    const steps = 1 + uploads.length;
+    progress(C.sending, 0.5 / steps);
+    track('InitiateCheckout', { value: priceCart(items, state.settings).total, num_items: items.length });
+
+    const src = getSource();
+    const body = buildOrder({
+      items, customer: c, settings: state.settings, lang,
+      token: tokenFor(JSON.stringify([items.map((i: any) => [i.key, i.qty, i.size]), c])),
+      source: { ...src, label: sourceLabel(src) },
+    });
+
+    let res: any;
+    try {
+      if (!apiUrl()) throw new Error('no-endpoint');
+      res = await post(body, { timeout: 45000, retries: 2 });
+    } catch {
+      busy = false;
+      removeEventListener('beforeunload', leaveGuard);
+      $('[data-progress]').hidden = true;
+      render();
+      showFail();
+      return;
+    }
+
+    // The order is saved: now the images, one at a time.
+    let failed = 0;
+    for (let i = 0; i < uploads.length; i++) {
+      const u = uploads[i];
+      progress(fill(C.uploading, { n: i + 1, total: uploads.length }), (1 + i + 0.5) / steps);
+      try {
+        const blob = await getFile(u.fileId);
+        if (!blob) throw new Error('missing');
+        await post(
+          { action: 'upload', id: res.id, key: res.uploadKey, name: u.name, item: u.item, index: i + 1, of: uploads.length, mime: 'image/jpeg', data: await toBase64(blob) },
+          { timeout: 120000, retries: 2 },
+        );
+      } catch {
+        failed++;
+      }
+    }
+    progress(C.sending, 1);
+
+    const hasIris = items.some((i: any) => i.type === 'iris');
+    try {
+      sessionStorage.setItem('postry-last-order', JSON.stringify({
+        id: res.id, total: res.total ?? body.clientTotal, name: c.name.trim().split(' ')[0], hasIris, failed,
+        num: items.reduce((n: number, i: any) => n + (i.qty || 1), 0),
+      }));
+      sessionStorage.removeItem('postry-token');
+    } catch {}
+    cart.clear();
+    if (!failed) cleanup([]);
+    removeEventListener('beforeunload', leaveGuard);
+    location.href = `${links.thanks}?id=${encodeURIComponent(res.id)}`;
+  }
+
+  form.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
+  $('[data-retry]').addEventListener('click', () => submit());
+
+  document.addEventListener('cart:change', render);
+  document.addEventListener('store:update', render);
+  render();
+</script>
+
+<style>
+  .co__grid[hidden] { display: none; }
+
+  .co__grid { display: grid; gap: var(--s-6); align-items: start; }
+  @media (min-width: 64rem) { .co__grid { grid-template-columns: minmax(0, 1fr) 25rem; gap: var(--s-8); } }
+  .co__main { display: grid; gap: var(--s-5); min-width: 0; }
+
+  .co__errsum { display: flex; gap: var(--s-2); align-items: center; padding: var(--s-3) var(--s-4); font-size: var(--fs-sm); font-weight: 600; color: #8a2f23; background: #fbeeea; border-radius: var(--radius); }
+  .co__errsum[hidden] { display: none; }
+
+  .box { display: grid; gap: var(--s-4); margin: 0; padding: var(--s-5); background: var(--cream-3); border: 1px solid var(--line); border-radius: 6px; min-width: 0; }
+  .box__title { display: flex; align-items: center; gap: var(--s-3); float: left; width: 100%; margin-block-end: var(--s-2); padding: 0;
+    font-family: var(--display); text-transform: var(--display-case); font-size: 1.35rem; line-height: 1.1; color: var(--ink-deep); }
+  :lang(ar) .box__title { font-size: 1.15rem; font-weight: 700; line-height: 1.5; }
+  .box__title + * { clear: both; }
+  .box__n { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; font-family: var(--sans); font-size: 0.8rem; font-weight: 800; color: var(--cream-3); background: var(--green); }
+
+  .f { display: grid; gap: 0.35rem; }
+  .f[hidden] { display: none; }
+  .f label { font-size: var(--fs-xs); font-weight: 800; letter-spacing: 0.08em; color: var(--ink-deep); }
+  :lang(ar) .f label { letter-spacing: 0; font-size: var(--fs-sm); }
+  .f input, .f textarea, .f select {
+    width: 100%; min-height: 3.1rem; padding: 0.75rem var(--s-4);
+    font: inherit; font-size: 1rem; color: var(--ink-deep);
+    background: var(--field); border: 1px solid var(--line-strong); border-radius: var(--radius);
+    transition: border-color var(--dur-hover) ease, box-shadow var(--dur-hover) ease;
+  }
+  .f textarea { resize: vertical; min-height: 4.5rem; line-height: 1.5; }
+  .f input:focus, .f textarea:focus, .f select:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 1px var(--green); }
+  .f ::placeholder { color: rgb(106 100 91 / 0.6); }
+  [dir='rtl'] .f input[dir='ltr'] { text-align: right; }
+  .select { position: relative; }
+  .select select { appearance: none; padding-inline-end: 2.5rem; cursor: pointer; }
+  .select::after { content: ''; position: absolute; inset-inline-end: 1rem; top: 50%; width: 0.5rem; height: 0.5rem; border: solid var(--ink-2); border-width: 0 1.5px 1.5px 0; transform: translateY(-70%) rotate(45deg); pointer-events: none; }
+  .f__hint { font-size: var(--fs-xs); color: var(--ink-2); }
+  .f__err { display: none; font-size: var(--fs-xs); font-weight: 700; color: #8a2f23; }
+  .f.is-bad .f__err { display: block; }
+  .f.is-bad input, .f.is-bad textarea, .f.is-bad select { border-color: #b3412f; box-shadow: 0 0 0 1px #b3412f; }
+
+  .pay { display: flex; gap: var(--s-4); align-items: center; padding: var(--s-4) var(--s-5); background: var(--green-2); color: var(--on-dark-2); border-radius: 6px; }
+  .pay__icon { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; font-size: 1.35rem; color: var(--cream-3); border: 1px solid var(--line-dark); border-radius: 50%; }
+  .pay__t { font-weight: 800; color: var(--cream-3); }
+  .pay__d { font-size: var(--fs-sm); }
+
+  /* ---------- Summary ---------- */
+  @media (min-width: 64rem) { .co__aside { position: sticky; top: calc(var(--header-h) + var(--s-5)); } }
+  .sumcard { display: grid; gap: var(--s-4); padding: var(--s-5); background: var(--cream-3); border: 1px solid var(--line); border-radius: 6px; }
+  .sumcard__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); }
+  .sumcard__title { font-size: 1.35rem; line-height: 1.1; }
+  :lang(ar) .sumcard__title { font-size: 1.15rem; line-height: 1.5; }
+  .sumcard__edit { font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; }
+  .olines { display: grid; gap: var(--s-3); max-height: 22rem; overflow-y: auto; padding-block: var(--s-2); border-block: 1px solid var(--line); }
+  .olines :global(.oline) { display: grid; grid-template-columns: 3rem 1fr auto; gap: var(--s-3); align-items: center; }
+  .olines :global(.oline__thumb) { position: relative; }
+  .olines :global(.oline__thumb .frame__art) { background: #fff; }
+  .olines :global(.oline__qty) { position: absolute; top: -0.4rem; inset-inline-end: -0.4rem; min-width: 1.2rem; height: 1.2rem; padding-inline: 0.25rem; display: grid; place-items: center; font-size: 0.65rem; font-weight: 800; color: var(--cream-3); background: var(--ink-deep); border-radius: 999px; }
+  .olines :global(.oline__qty:empty) { display: none; }
+  .olines :global(.oline__info) { min-width: 0; }
+  .olines :global(.oline__name) { font-size: var(--fs-sm); font-weight: 700; color: var(--ink-deep); }
+  .olines :global(.oline__meta) { font-size: var(--fs-xs); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .olines :global(.oline__total) { font-size: var(--fs-sm); font-weight: 800; color: var(--ink-deep); white-space: nowrap; }
+
+  .sum { display: grid; gap: var(--s-2); font-size: var(--fs-sm); }
+  .sum > div { display: flex; justify-content: space-between; gap: var(--s-4); }
+  .sum > div[hidden], .sum[hidden], .olines[hidden] { display: none; }
+  .olines__empty { padding: var(--s-4); font-size: var(--fs-sm); font-weight: 600; color: var(--ink); background: var(--cream-2); border-radius: var(--radius); }
+  .olines__empty[hidden] { display: none; }
+  .sum dt { color: var(--ink-2); }
+  .sum dd { font-weight: 700; color: var(--ink-deep); }
+  .sum dd.is-free, .sum__off { color: var(--green); }
+  .sum__total { padding-block-start: var(--s-3); margin-block-start: var(--s-1); border-block-start: 1px solid var(--line); }
+  .sum__total dt { color: var(--ink-deep); font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; font-size: var(--fs-xs); align-self: center; }
+  :lang(ar) .sum__total dt { letter-spacing: 0; font-size: var(--fs-sm); }
+  .sum__total dd { font-family: var(--display); font-weight: 400; font-size: 1.8rem; line-height: 1; color: var(--green); }
+  :lang(ar) .sum__total dd { font-family: var(--sans); font-weight: 700; font-size: 1.45rem; }
+  .co__submit { min-height: 3.5rem; flex-wrap: wrap; column-gap: 0.4em; white-space: normal; text-align: center; line-height: 1.3; letter-spacing: 0.12em; }
+  .co__price { white-space: nowrap; }
+
+  .progress { display: grid; gap: var(--s-2); }
+  .progress[hidden] { display: none; }
+  .progress__bar { height: 3px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .progress__bar span { display: block; height: 100%; background: var(--green); transform: scaleX(0); transform-origin: left; transition: transform 500ms var(--ease-out); }
+  [dir='rtl'] .progress__bar span { transform-origin: right; }
+  .progress__t { font-size: var(--fs-sm); font-weight: 700; color: var(--ink-deep); }
+  .progress__keep { font-size: var(--fs-xs); color: var(--ink-2); }
+  .co__closed { font-size: var(--fs-sm); font-weight: 600; color: var(--green); }
+  .agree { font-size: var(--fs-xs); color: var(--ink-2); }
+  .agree :global(a) { color: var(--ink-deep); text-decoration: underline; text-underline-offset: 2px; }
+
+  .fail { display: grid; gap: var(--s-3); padding: var(--s-4); background: var(--cream-3); border: 1px solid var(--brass); border-radius: 6px; outline: none; }
+  .fail[hidden] { display: none; }
+  .fail > p { font-size: var(--fs-sm); }
+  .fail__t { display: flex; align-items: center; gap: var(--s-2); font-weight: 800; color: var(--ink-deep); }
+  .fail__t :global(.icon) { color: var(--brass); font-size: 1.2rem; }
+  .fail__actions { display: grid; gap: var(--s-2); }
+  .fail__actions .btn { width: 100%; justify-content: center; }
+</style>

@@ -1,0 +1,376 @@
+---
+/**
+ * Ad landing page for posters (/ar/lp). One goal: an order, without leaving
+ * the page. Hero with the bundle offer, customer stories, the poster picker
+ * (from the Products sheet; ?cat=<Category> opens on a category), the
+ * "your own image" uploader, how it works, the order form, FAQ, and a sticky
+ * bar with the next-tier nudge. No menu, no links away.
+ */
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import ProductCard from '../components/ProductCard.astro';
+import ProductSkeleton from '../components/ProductSkeleton.astro';
+import Stories from '../components/Stories.astro';
+import DesignUpload from '../components/DesignUpload.astro';
+import OrderForm from '../components/OrderForm.astro';
+import LandingBar from '../components/LandingBar.astro';
+import { HIGHLIGHTS } from '../data/reviews.js';
+import { t, fill, priceTag } from '../i18n/index.js';
+import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
+
+interface Props { lang: string }
+const { lang } = Astro.props;
+const T = t(lang);
+const L = T.lp;
+const heroIcons = ['cash', 'truck', 'pin'] as const;
+---
+<Base lang={lang} slug="lp" title={L.title} description={L.description} landing noindex>
+  <!-- ============ HERO: the ad's promise, one button ============ -->
+  <section class="lph">
+    <div class="lph__media" aria-hidden="true">
+      <img src="/media/hero.webp" alt="" width="720" height="1280" fetchpriority="high" decoding="async" />
+      <video muted loop playsinline preload="none" data-lp-video data-src="/media/hero.mp4"></video>
+    </div>
+    <div class="lph__shade" aria-hidden="true"></div>
+    <div class="container lph__inner">
+      <p class="lph__eyebrow">{L.eyebrow}</p>
+      <h1 class="lph__title">{L.heroTitle}</h1>
+      <p class="lph__offer" set:html={fill(L.offer, { price: priceTag('a4_price_3plus', S.a4_price_3plus, lang) })} />
+      <a class="btn btn--light lph__cta" href="#pick">{L.cta} <Icon name="arrow" /></a>
+      <ul class="lph__trust" role="list">
+        {T.hero.features.map((f, i) => <li><Icon name={heroIcons[i]} /><span>{f}</span></li>)}
+      </ul>
+    </div>
+    <button type="button" class="lph__pause" data-lp-pause aria-pressed="false" aria-label={T.hero.pause} data-label-pause={T.hero.pause} data-label-play={T.hero.play} hidden>
+      <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg>
+      <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
+    </button>
+  </section>
+
+  <!-- ============ PROOF ============ -->
+  {HIGHLIGHTS.length > 0 && (
+    <section class="lp-proof" aria-labelledby="proof-title">
+      <div class="container">
+        <h2 class="eyebrow lp-proof__title" id="proof-title">{L.proof}</h2>
+        <Stories lang={lang} />
+      </div>
+    </section>
+  )}
+
+  <!-- ============ STEP 1: PICK POSTERS ============ -->
+  <section id="pick" class="section lp-pick tone-plum tone-alt" aria-labelledby="pick-title" data-lp-pick>
+    <div class="container">
+      <div class="lp-head">
+        <p class="eyebrow">{fill(L.step, { n: '1' })}</p>
+        <h2 id="pick-title" class="lp-head__title">{L.pickTitle}</h2>
+        <p class="lp-head__lead">{L.pickLead}</p>
+      </div>
+
+      <div class="lp-tools">
+        <div class="lp-size" role="group" aria-label={L.size}>
+          <span class="lp-size__label">{L.size}</span>
+          <button type="button" data-lp-size="a4" aria-pressed="true">A4 <small>{T.catalog.dims.a4}</small></button>
+          <button type="button" data-lp-size="a3" aria-pressed="false">A3 <small>{T.catalog.dims.a3}</small></button>
+        </div>
+        <div class="chips" role="group" aria-label={T.catalog.filter} data-lp-chips>
+          <button type="button" class="chip" data-cat="" aria-pressed="true">{T.catalog.all}</button>
+        </div>
+      </div>
+
+      <ul class="lp-grid" role="list" data-lp-grid aria-busy="true" data-more-step="12">
+        {Array.from({ length: 6 }, () => <ProductSkeleton />)}
+      </ul>
+      <p class="lp-fail" data-lp-fail hidden>{T.catalog.loadFail} <button type="button" class="link-arrow" data-lp-retry>{T.catalog.retry}</button></p>
+      <div class="lp-more"><button type="button" class="btn btn--outline" data-lp-more hidden>{L.more}</button></div>
+
+      <template id="lp-card-tpl">
+        <li class="lp-card">
+          <ProductCard lang={lang} />
+          <button type="button" class="lp-add" data-lp-add="" data-label={L.add} data-in={L.inCart} data-aria={L.addAria}>
+            <Icon name="plus" /> <span data-lp-add-label>{L.add}</span>
+          </button>
+        </li>
+      </template>
+    </div>
+  </section>
+
+  <!-- ============ OR: THEIR OWN IMAGE ============ -->
+  <section class="section lp-own tone-plum" aria-labelledby="own-title">
+    <div class="container">
+      <div class="lp-head">
+        <h2 id="own-title" class="lp-head__title">{L.ownTitle}</h2>
+        <p class="lp-head__lead">{L.ownLead}</p>
+      </div>
+      <DesignUpload lang={lang} />
+    </div>
+  </section>
+
+  <!-- ============ HOW IT WORKS ============ -->
+  <section class="section section--tight lp-how tone-plum tone-alt" aria-labelledby="how-title">
+    <div class="container">
+      <h2 id="how-title" class="lp-head__title">{T.how.title}</h2>
+      <ol class="lp-steps" role="list">
+        {T.how.steps.map((s, i) => (
+          <li>
+            <span class="lp-steps__n num" aria-hidden="true">{i + 1}</span>
+            <h3>{s.t}</h3>
+            <p>{s.d}</p>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </section>
+
+  <!-- ============ STEP 2: ORDER ============ -->
+  <section id="order" class="section lp-order tone-plum" aria-labelledby="order-title">
+    <div class="container">
+      <div class="lp-head">
+        <p class="eyebrow">{fill(L.step, { n: '2' })}</p>
+        <h2 id="order-title" class="lp-head__title">{L.orderTitle}</h2>
+        <p class="lp-head__lead">{L.orderLead}</p>
+      </div>
+      <OrderForm lang={lang} landing />
+    </div>
+  </section>
+
+  <!-- ============ FAQ ============ -->
+  <section class="section section--tight lp-faq tone-plum tone-alt" aria-labelledby="faq-title">
+    <div class="container lp-faq__inner">
+      <h2 id="faq-title" class="lp-head__title">{L.faqTitle}</h2>
+      {T.faq.items.map((it) => (
+        <details class="lp-q">
+          <summary>{it.q}<Icon name="plus" /></summary>
+          <p set:html={fill(it.a, { fee: priceTag('delivery_fee', S.delivery_fee, lang), free: `<span class="num">${S.free_delivery_from}</span>` })} />
+        </details>
+      ))}
+    </div>
+  </section>
+
+  <LandingBar lang={lang} idleLabel={L.sticky} idleHref="#pick" />
+</Base>
+
+<script>
+  import * as cart from '../lib/cart.js';
+  import { unitPrice } from '../lib/pricing.js';
+  import { state, lang, catLabel, findProduct, retryLive } from '../lib/store.js';
+  import { fill } from '../lib/format.js';
+  import { track } from '../lib/track.js';
+  import { initTilt } from '../lib/tilt.js';
+
+  // ---------- Hero video (same rules as the home page: plays for everyone, pause button) ----------
+  const video = document.querySelector<HTMLVideoElement>('[data-lp-video]');
+  const pauseBtn = document.querySelector<HTMLButtonElement>('[data-lp-pause]');
+  if (video && pauseBtn) {
+    let userPaused = false, visible = true;
+    const play = () => { if (!userPaused && visible) video.play().catch(() => {}); };
+    video.addEventListener('playing', () => { video.classList.add('is-playing'); pauseBtn.hidden = false; });
+    pauseBtn.addEventListener('click', () => {
+      userPaused = !userPaused;
+      pauseBtn.setAttribute('aria-pressed', String(userPaused));
+      pauseBtn.setAttribute('aria-label', userPaused ? pauseBtn.dataset.labelPlay! : pauseBtn.dataset.labelPause!);
+      if (userPaused) video.pause(); else play();
+    });
+    new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) play(); else video.pause(); }).observe(video);
+    const start = () => { video.src = video.dataset.src!; play(); };
+    if (document.readyState === 'complete') setTimeout(start, 200); else addEventListener('load', () => setTimeout(start, 200), { once: true });
+  }
+
+  // ---------- Poster picker ----------
+  const grid = document.querySelector<HTMLElement>('[data-lp-grid]')!;
+  const tpl = document.querySelector<HTMLTemplateElement>('#lp-card-tpl')!;
+  const chips = document.querySelector<HTMLElement>('[data-lp-chips]')!;
+  const moreBtn = document.querySelector<HTMLButtonElement>('[data-lp-more]')!;
+  const failEl = document.querySelector<HTMLElement>('[data-lp-fail]')!;
+  const STEP = Number(grid.dataset.moreStep) || 12;
+  const nameOf = (p: any) => p.name?.[lang] ?? p.name?.fr ?? p.id;
+  let size: 'a4' | 'a3' = 'a4';
+  let current = new URLSearchParams(location.search).get('cat') ?? '';
+  let shown = STEP;
+
+  const inCart = (id: string) => cart.read().filter((i: any) => i.type === 'catalog' && i.id === id).reduce((n: number, i: any) => n + (i.qty || 1), 0);
+
+  function paintButtons() {
+    grid.querySelectorAll<HTMLButtonElement>('[data-lp-add]').forEach((b) => {
+      const n = inCart(b.dataset.lpAdd!);
+      b.classList.toggle('is-in', n > 0);
+      b.querySelector('[data-lp-add-label]')!.textContent = n > 0 ? fill(b.dataset.in!, { n: String(n) }) : `${b.dataset.label} · ${size.toUpperCase()}`;
+    });
+  }
+
+  function renderChips() {
+    const cats = [...new Set(state.products.map((p: any) => p.category))].filter(Boolean) as string[];
+    if (current && !cats.includes(current)) current = '';
+    const all = chips.querySelector<HTMLElement>('[data-cat=""]')!;
+    chips.replaceChildren(all, ...cats.map((c) => {
+      const b = all.cloneNode(false) as HTMLButtonElement;
+      b.dataset.cat = c;
+      b.textContent = catLabel(c);
+      return b;
+    }));
+    chips.querySelectorAll<HTMLElement>('.chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cat === current)));
+  }
+
+  let gridSig = '';
+  function renderGrid() {
+    const list = state.products.filter((p: any) => !current || p.category === current);
+    // Only rebuild when what's shown changes (a rebuild mid-tap would lose the tap).
+    const sig = `${current}|${shown}|` + list.slice(0, shown).map((p: any) => `${p.id}|${p.image}|${nameOf(p)}`).join(',');
+    if (sig === gridSig) return paintButtons();
+    gridSig = sig;
+    grid.replaceChildren(...list.slice(0, shown).map((p: any, i: number) => {
+      const li = tpl.content.firstElementChild!.cloneNode(true) as HTMLElement;
+      const a = li.querySelector<HTMLAnchorElement>('.product')!;
+      a.removeAttribute('href'); // stays on the page: the button below adds it
+      const img = li.querySelector('img')!;
+      img.src = p.image;
+      img.alt = nameOf(p);
+      if (i < 4) img.loading = 'eager';
+      li.querySelector('[data-name]')!.textContent = nameOf(p);
+      li.querySelector('[data-cat-label]')!.textContent = catLabel(p.category);
+      const b = li.querySelector<HTMLButtonElement>('[data-lp-add]')!;
+      b.dataset.lpAdd = p.id;
+      b.setAttribute('aria-label', fill(b.dataset.aria!, { name: nameOf(p) }));
+      return li;
+    }));
+    moreBtn.hidden = list.length <= shown;
+    paintButtons();
+    initTilt(grid);
+  }
+
+  function onStore() {
+    if (!state.ready) {
+      failEl.hidden = !state.failed;
+      grid.hidden = state.failed;
+      return;
+    }
+    failEl.hidden = true;
+    grid.hidden = false;
+    grid.removeAttribute('aria-busy');
+    renderChips();
+    renderGrid();
+  }
+
+  chips.addEventListener('click', (e) => {
+    const c = (e.target as Element).closest<HTMLElement>('.chip');
+    if (!c || c.dataset.cat === current) return;
+    current = c.dataset.cat ?? '';
+    shown = STEP;
+    chips.querySelectorAll<HTMLElement>('.chip').forEach((b) => b.setAttribute('aria-pressed', String(b === c)));
+    renderGrid();
+  });
+  moreBtn.addEventListener('click', () => { shown += STEP; renderGrid(); });
+  document.querySelectorAll<HTMLButtonElement>('[data-lp-size]').forEach((b) => b.addEventListener('click', () => {
+    size = b.dataset.lpSize as 'a4' | 'a3';
+    document.querySelectorAll('[data-lp-size]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    paintButtons();
+  }));
+  grid.addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLButtonElement>('[data-lp-add]');
+    if (!b) return;
+    const p = findProduct(b.dataset.lpAdd!);
+    if (!p) return;
+    const posters = cart.read().filter((i: any) => i.type === 'catalog' || i.type === 'design').reduce((n: number, i: any) => n + (i.qty || 1), 0);
+    cart.add({ type: 'catalog', id: p.id, size, qty: 1, name: p.name, image: p.image, category: p.category });
+    track('AddToCart', { content_ids: [p.id], content_type: 'product', value: unitPrice(size, posters + 1, state.settings) });
+  });
+  document.querySelector('[data-lp-retry]')!.addEventListener('click', () => retryLive());
+  document.addEventListener('store:update', onStore);
+  document.addEventListener('cart:change', paintButtons);
+  onStore();
+</script>
+
+<style>
+  /* ---------- Hero ---------- */
+  .lph {
+    position: relative; isolation: isolate; overflow: hidden;
+    display: grid; align-items: end; min-height: min(86svh, 46rem);
+    background: #2b2621; color: var(--on-dark); --fg: var(--on-dark);
+  }
+  .lph__media { position: absolute; inset: 0; z-index: -2; }
+  .lph__media img, .lph__media video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: saturate(0.8); }
+  .lph__media video { opacity: 0; transition: opacity 900ms ease; }
+  .lph__media video.is-playing { opacity: 1; }
+  .lph__shade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(to top, rgb(18 15 12 / 0.88) 10%, rgb(18 15 12 / 0.45) 55%, rgb(18 15 12 / 0.3)); }
+  .lph__inner { display: grid; gap: var(--s-4); justify-items: center; text-align: center; padding-block: var(--s-8) var(--s-7); }
+  .lph__eyebrow { font-size: var(--fs-xs); font-weight: 800; letter-spacing: var(--tracking-caps); text-transform: uppercase; color: #e9dfcf; }
+  .lph__title { font-size: clamp(2.6rem, 1.8rem + 5vw, 4.5rem); line-height: 1.15; color: #fbf8f3; }
+  .lph__offer { max-width: 26ch; font-size: clamp(1.15rem, 1rem + 0.8vw, 1.45rem); font-weight: 700; line-height: 1.45; color: #fbf8f3; }
+  .lph__offer :global(.price) { color: #fbf8f3; white-space: nowrap; }
+  .lph__cta { width: min(100%, 22rem); justify-content: center; min-height: 3.5rem; background: #f4efe7; color: #163d33; border-color: #f4efe7; }
+  :global([dir='rtl']) .lph__cta :global(.icon) { transform: scaleX(-1); }
+  .lph__trust { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2) var(--s-5); font-size: var(--fs-xs); font-weight: 700; color: #e9dfcf; }
+  .lph__trust li { display: flex; align-items: center; gap: var(--s-2); }
+  .lph__trust :global(.icon) { font-size: 1.15rem; }
+  .lph__pause { position: absolute; bottom: var(--s-4); inset-inline-end: var(--s-4); display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; color: #fbf8f3; border: 1px solid rgb(255 255 255 / 0.4); background: rgb(0 0 0 / 0.25); }
+  .lph__pause svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .lph__pause .i-play { fill: currentColor; display: none; }
+  .lph__pause[aria-pressed='true'] .i-pause { display: none; }
+  .lph__pause[aria-pressed='true'] .i-play { display: block; }
+  .lph__pause[hidden] { display: none; }
+
+  /* ---------- Shared heads ---------- */
+  .lp-proof { padding-block: var(--s-6) var(--s-5); }
+  .lp-proof__title { justify-content: center; margin-block-end: var(--s-4); }
+  .lp-head { display: grid; gap: var(--s-2); justify-items: start; margin-block-end: var(--s-6); }
+  .lp-head__title { font-size: var(--fs-lg); line-height: 1.3; }
+  .lp-head__lead { max-width: 52ch; color: var(--ink); }
+
+  /* ---------- Picker ---------- */
+  .lp-tools { display: grid; gap: var(--s-4); margin-block-end: var(--s-6); }
+  .lp-size { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+  .lp-size__label { font-size: var(--fs-sm); font-weight: 800; margin-inline-end: var(--s-2); }
+  .lp-size button {
+    display: grid; justify-items: center; min-width: 6.5rem; padding: 0.55rem var(--s-4);
+    border: 1.5px solid var(--line-strong); border-radius: var(--radius); font-weight: 800; color: var(--ink-deep);
+    transition: border-color var(--dur-hover) ease, background-color var(--dur-hover) ease;
+  }
+  .lp-size button small { font-size: 0.7rem; font-weight: 600; color: var(--ink-2); }
+  .lp-size button[aria-pressed='true'] { border-color: var(--green); background: color-mix(in srgb, var(--green) 8%, transparent); }
+  .chips { display: flex; gap: var(--s-2); overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); }
+  .chip {
+    flex: none; padding: 0.5rem 1rem; border-radius: var(--pill); border: 1px solid var(--line-strong);
+    font-size: var(--fs-sm); font-weight: 700; color: var(--ink-deep); white-space: nowrap;
+  }
+  .chip[aria-pressed='true'] { background: var(--green); border-color: var(--green); color: var(--cream-3); }
+  .lp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-6) var(--s-4); }
+  .lp-grid[hidden] { display: none; }
+  @media (min-width: 48rem) { .lp-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (min-width: 72rem) { .lp-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-7) var(--s-6); } }
+  .lp-card { display: grid; gap: var(--s-3); align-content: start; min-width: 0; }
+  .lp-card :global(.product) { cursor: default; }
+  .lp-add {
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); width: 100%; min-height: 2.9rem;
+    border-radius: var(--pill); border: 1.5px solid var(--green); color: var(--green);
+    font-size: var(--fs-sm); font-weight: 800;
+    transition: background-color var(--dur-hover) ease, color var(--dur-hover) ease, transform var(--dur-press) var(--ease-out);
+  }
+  .lp-add:active { transform: scale(0.97); }
+  .lp-add.is-in { background: var(--green); color: var(--cream-3); }
+  @media (hover: hover) and (pointer: fine) { .lp-add:hover { background: var(--green); color: var(--cream-3); } }
+  .lp-more { display: grid; justify-items: center; margin-block-start: var(--s-6); }
+  .lp-more .btn[hidden] { display: none; }
+  .lp-fail { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; padding: var(--s-5); border: 1px dashed var(--line-strong); border-radius: var(--radius); font-size: var(--fs-sm); }
+  .lp-fail[hidden] { display: none; }
+
+  /* ---------- How it works ---------- */
+  .lp-steps { display: grid; gap: var(--s-5); margin-block-start: var(--s-5); }
+  .lp-steps li { display: grid; grid-template-columns: 2.25rem 1fr; gap: var(--s-1) var(--s-3); align-items: start; }
+  .lp-steps__n { grid-row: span 2; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--green); color: var(--cream-3); font-weight: 800; }
+  .lp-steps h3 { font-size: 1.1rem; line-height: 1.4; }
+  .lp-steps p { font-size: var(--fs-sm); color: var(--ink); }
+  @media (min-width: 48rem) { .lp-steps { grid-template-columns: repeat(3, 1fr); } }
+
+  /* ---------- FAQ ---------- */
+  .lp-faq__inner { display: grid; gap: var(--s-2); max-width: 48rem; }
+  .lp-faq__inner .lp-head__title { margin-block-end: var(--s-3); }
+  .lp-q { border-block-end: 1px solid var(--line); }
+  .lp-q summary { display: flex; justify-content: space-between; align-items: center; gap: var(--s-3); padding-block: var(--s-4); font-weight: 700; cursor: pointer; list-style: none; }
+  .lp-q summary::-webkit-details-marker { display: none; }
+  .lp-q summary :global(.icon) { flex: none; transition: transform var(--dur-ui) var(--ease-out); }
+  .lp-q[open] summary :global(.icon) { transform: rotate(45deg); }
+  .lp-q p { padding-block-end: var(--s-4); font-size: var(--fs-sm); color: var(--ink); }
+
+  /* Room for the sticky bar at the end of the page. */
+  .lp-faq { padding-block-end: calc(var(--s-8) + 4rem); }
+  @media (prefers-reduced-motion: reduce) { .lp-add, .lp-q summary :global(.icon) { transition: none; } }
+</style>
