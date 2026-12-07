@@ -3,6 +3,8 @@ import Frame from './Frame.astro';
 import Icon from './Icon.astro';
 import { t, href, fill } from '../i18n/index.js';
 import { CITIES } from '../data/cities.js';
+import { DEFAULT_SETTINGS } from '../data/defaults.js';
+import { money } from '../lib/format.js';
 
 /**
  * The order form (contact, delivery, summary, cash-on-delivery submit) used by
@@ -81,7 +83,8 @@ const pageT = {
 
     <div class="pay">
       <span class="pay__icon" aria-hidden="true"><Icon name="cash" /></span>
-      <div><p class="pay__t">{C.pay}</p><p class="pay__d">{C.payText}</p></div>
+      <div><p class="pay__t">{C.pay}</p><p class="pay__d">{C.payText}</p>
+        <p class="pay__d pay__adv" data-advance-note hidden={!(Number(DEFAULT_SETTINGS.advance_amount) > 0)}><span data-advance-text>{fill(T.cart.advance, { amount: money(Number(DEFAULT_SETTINGS.advance_amount) || 0, lang) })}</span></p></div>
     </div>
   </div>
 
@@ -423,6 +426,8 @@ const pageT = {
   .pay__icon { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; font-size: 1.35rem; color: var(--cream-3); border: 1px solid var(--line-dark); border-radius: 50%; }
   .pay__t { font-weight: 800; color: var(--cream-3); }
   .pay__d { font-size: var(--fs-sm); }
+  .pay__adv { margin-block-start: var(--s-2); font-weight: 700; color: var(--cream-3); }
+  .pay__adv[hidden] { display: none; }
 
   /* ---------- Summary ---------- */
   @media (min-width: 64rem) { .co__aside { position: sticky; top: calc(var(--header-h) + var(--s-5)); } }

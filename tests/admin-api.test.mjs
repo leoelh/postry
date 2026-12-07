@@ -95,7 +95,8 @@ test('setupAdmin: columns, Team tab, cost rows, past orders filled in', () => {
   env.ctx.setupAdmin(); // safe to run twice
   const head = env.sheets.Orders.rows[0];
   assert.deepEqual(head.slice(9, 13), ['Status', 'Notes', 'Design files', 'Source'], 'existing columns untouched');
-  assert.deepEqual(head.slice(13), ['Language', 'Status updated at', 'Updated by', 'Courier', 'Tracking', 'Admin notes', 'Test', 'Status log']);
+  assert.deepEqual(head.slice(13), ['Language', 'Status updated at', 'Updated by', 'Courier', 'Tracking', 'Admin notes', 'Test', 'Status log',
+    'Flags', 'Items data', 'Advance paid', 'Advance amount', 'Advance date', 'WhatsApp sent']);
   assert.equal(head.filter((h) => h === 'Status').length, 1, 'no second Status column');
   const old = env.sheets.Orders.rows[1];
   assert.equal(old[13], 'ar', 'language recovered from Notes');
@@ -104,7 +105,7 @@ test('setupAdmin: columns, Team tab, cost rows, past orders filled in', () => {
   const keys = env.sheets.Settings.rows.map((r) => r[0]);
   for (const k of ['cost_a4', 'cost_a3', 'cost_iris', 'cost_shipping']) assert.equal(keys.filter((x) => x === k).length, 1);
   const statusRule = env.sheets.Orders.validations['2,10'];
-  assert.deepEqual([...statusRule.list], ['New', 'Confirmed', 'Printing', 'Shipped', 'Delivered', 'Returned', 'Cancelled', 'No answer']);
+  assert.deepEqual([...statusRule.list], ['New', 'No answer', 'Awaiting advance', 'Confirmed', 'Printing', 'Shipped', 'Delivered', 'Returned', 'Cancelled']);
 
   // new orders fill Language and Courier themselves
   env.post({ action: 'order', token: 'after', lang: 'en', customer, items: poster });
@@ -192,23 +193,24 @@ test('only the owner marks an order as Test', () => {
   assert.equal(admin('own.er.tok', 'update', { id, test: false }).order.test, false);
 });
 
-test('flags: same phone within 24 h, "test" in the address; newest first', () => {
+test('flags: duplicates from the Flags column (setupAdmin re-checks with real dates), "test" in the address; newest first', () => {
   const { env, admin, order } = shop();
   const a = order().id;
-  const b = order().id; // same phone, same minute
+  const b = order().id; // same phone
   const c = order({ ...customer, phone: '0700000000', address: 'TEST address, ignore' }).id;
-  const d = order({ ...customer, phone: '0611111111' }).id;
-  const e = order({ ...customer, phone: '0611111111' }).id;
+  const d = order({ ...customer, name: 'Other', phone: '0611111111' }).id;
+  const e = order({ ...customer, name: 'Another', phone: '0611111111' }).id;
   const rows = env.sheets.Orders.rows;
-  const hour = 3600 * 1000;
+  const day = 24 * 3600 * 1000;
   const base = Date.parse('2026-12-01T10:00:00Z');
   const at = (id, ms) => { rows.find((r) => r[0] === id)[1] = new Date(ms); };
-  at(a, base); at(b, base + 2 * hour); at(c, base + 3 * hour);
-  at(d, base); at(e, base + 30 * hour); // same phone but 30 h apart: not flagged
+  at(a, base); at(b, base + 2 * day); at(c, base + 3.5 * day); // c: same name and city as b, but 36 h later
+  at(d, base); at(e, base + 8 * day); // same phone but 8 days apart: not a duplicate
+  env.ctx.setupAdmin(); // checks every order again
 
   const list = admin('own.er.tok', 'orders').orders;
   const by = Object.fromEntries(list.map((o) => [o.id, o]));
-  assert.deepEqual(by[a].flags, [{ type: 'duplicate', refs: [b] }]);
+  assert.deepEqual(by[a].flags, []);
   assert.deepEqual(by[b].flags, [{ type: 'duplicate', refs: [a] }]);
   assert.deepEqual(by[c].flags, [{ type: 'test-like' }]);
   assert.deepEqual(by[d].flags, []);

@@ -301,6 +301,7 @@
     "free": "Offerte",
     "total": "Total",
     "cod": "Paiement en espèces à la livraison. Nous vous appelons pour confirmer avant l'envoi.",
+    "advance": "Avance de {amount} à envoyer après confirmation, le reste à la livraison.",
     "checkout": "Commander",
     "continue": "Continuer mes achats",
     "nudge": {
@@ -581,6 +582,8 @@
     "text": "Nous vous appelons ou vous écrivons sur WhatsApp pour confirmer votre commande avant l'envoi.",
     "number": "Numéro de commande",
     "total": "À payer à la livraison",
+    "orderTotal": "Total de la commande",
+    "advance": "Avance, après confirmation",
     "iris": "Pour votre Iris, nous vous enverrons l'œuvre retouchée sur WhatsApp pour validation avant l'impression.",
     "filesFailed": "Certaines images n'ont pas pu être envoyées. Envoyez-les-nous sur WhatsApp en indiquant votre numéro de commande.",
     "wa": "Nous écrire sur WhatsApp",

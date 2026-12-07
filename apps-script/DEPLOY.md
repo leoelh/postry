@@ -208,6 +208,59 @@ Staff restrictions are enforced in `Code.gs`: their requests simply never contai
 - **Courier** is `Ameex` by default. The Ameex API (automatic tracking) comes in a later phase.
 - **Privacy.** The site's code holds no password, key or customer data. The public order form can only add orders: it can never read the Orders or Team tabs. The admin pages aren't indexed by search engines and load no ad pixels.
 
+## 9. Admin, round 2: pipeline, print queue, duplicates, advance
+
+Do these in this order. About 10 minutes.
+
+1. **Paste the latest `Code.gs`** (section 1, steps 3–5) and press **Ctrl + S**.
+2. **Run setupAdmin again** (function picker ▸ **setupAdmin** ▸ **▷ Run**). Allow any new permission it asks for: it adds a daily clean-up of print zips. It is safe to run again, and it:
+   - adds 6 columns at the end of **Orders**: Flags, Items data, Advance paid (tick boxes), Advance amount, Advance date, WhatsApp sent. Existing columns don't move.
+   - updates the **Status** dropdown with **Awaiting advance**. Without this step the sheet refuses that status.
+   - checks every existing order for duplicates and writes "Possible duplicate of PST-…" in **Flags**.
+   - adds `advance_amount` (80) and `advance_payment_info` to **Settings**.
+   - creates the **Messages** tab with the three WhatsApp templates.
+   - The log ends with how many duplicates it flagged.
+3. **Settings ▸ `advance_payment_info`**: type where customers send the 80 DH, for example `CIH Bank · RIB 230 780 … · Mohamed E.`. This goes into the WhatsApp confirmation message. It is never shown on the site.
+4. **Publish the new version**: **Deploy ▸ Manage deployments ▸ ✏ ▸ Version: New version ▸ Deploy**.
+
+### What changed
+
+- **Status changes save in the background.** The order moves at once, and the header shows "Saving 3…", then "All saved". If a save fails, the order goes back to its previous status and shows a red **Not saved · Retry**.
+- **Selection and bulk changes.**
+  - Tick boxes on every row; Shift + click selects a range; Ctrl / ⌘ + click adds one order.
+  - **Select all** takes every order the filters show.
+  - With orders selected, a bar appears: **Change status to…** (on a phone, **Move to…**).
+- **Keyboard (computer).** ↑ ↓ move, Space selects, Enter opens, Esc clears the selection. Keys 1–9 set the status: 1 New, 2 No answer, 3 Awaiting advance, 4 Confirmed, 5 Printing, 6 Shipped, 7 Delivered, 8 Returned, 9 Cancelled. The **?** button lists them.
+- **Pipeline.** Switch with **Table | Pipeline**; the page remembers your choice.
+  - Drag a card to another column. Dragging a selected card moves the whole selection.
+  - Returned and Cancelled are narrow columns on the right; click one to open it.
+  - On a phone: tick cards, then **Move to…**.
+- **Auto-refresh.** New orders arrive every 60 seconds, without losing your selection or what you are typing.
+- **Duplicates.** A new order is flagged when it has the same phone as another order in the last 7 days, or the same name and city in the last 24 hours. The phone is compared without spaces, dots or dashes, with +212 / 00212 read as 0.
+  - Flagged orders show a **Duplicate** badge; the **Flagged** filter lists duplicates and tests.
+  - In the order: **Merge into PST-…** (owner only, asks to confirm) joins its items to the first order, recalculates the total with your Settings prices, and cancels this one with "Merged into PST-…".
+  - **Not a duplicate** clears the flag for good. **Cancel this order** cancels it.
+- **Downloads and print queue.**
+  - New orders save each item in **Items data** (product, size, quantity, picture). Older orders are matched to **Products** by poster name.
+  - Each item in an order has a **Download** button for the full-quality file, named like `PST-261207-V8V3_A4_Wanted-Nami.jpg`.
+  - The **Print queue** page lists Confirmed orders with the advance paid, by size: A4, A3, A5 (Iris). **Download all**, or per size, builds a zip in Drive ▸ **Postry print zips** and downloads it. A poster ordered twice is in the zip twice (`_1of2`, `_2of2`). Zips older than 7 days are deleted automatically.
+  - **Mark all as Printing** moves those orders on in one click. Staff can use the print queue.
+  - Catalog downloads use the picture linked in **Products**. For a sharp print, link the full-size file there.
+- **WhatsApp + advance.**
+  - The WhatsApp button sends the template that fits the status: the confirmation (Darija + French, with items, delivery, total, the 80 DH advance, the rest, the address and your payment info), Shipped, or Delivered.
+  - Once the confirmation goes out, the order gets a ✓, and you get one-tap **Awaiting advance / No answer / Confirmed**.
+  - **Advance received** ticks Advance paid with the amount and date, and moves the order to Confirmed.
+  - The site's cart, checkout and thank-you page say "Advance of 80 DH to send after confirmation, the rest on delivery" (FR / EN / AR). The amount comes from `advance_amount`; at 0 the notice disappears.
+- **Your figures.** "Revenue this week" counts advances received this week plus the balance collected on orders delivered this week. "In delivery" shows the balance still to collect.
+
+### Editing the WhatsApp messages
+
+In the **Messages** tab, change the **Template** text: the next message sent uses it. Rows: `New` (the confirmation), `Shipped`, `Delivered`. Placeholders:
+
+- `{first name}` (or `{name}`), `{order ID}`, `{items}` (one line per poster), `{fee}` ("35 DH" or "Gratuite")
+- `{total}`, `{advance}`, `{remaining}` (total − advance), `{payment info}`
+- `{address}`, `{city}`, `{tracking}`
+
 ## Day-to-day, in the sheet
 
 | You want to… | Do this |
@@ -217,7 +270,8 @@ Staff restrictions are enforced in `Code.gs`: their requests simply never contai
 | Add a poster | Drop the image in Drive ▸ **Postry products** ▸ category folder, named with the French title (see section 6). Or add a row by hand: `TRUE`, a short id without spaces, the three names, the category, the Drive link of the image and the position. A row without an image link stays hidden. |
 | Hide a poster | Set **Active** to `FALSE`. |
 | Choose the home page favourites | Tick **Featured** (up to 8, in Position order). |
-| Follow an order | Use **postry.store/admin** (section 8), or change **Status** in the sheet. Open the **Design files** link to see the customer's photos. |
+| Follow an order | Use **postry.store/admin** (sections 8 and 9), or change **Status** in the sheet. Open the **Design files** link to see the customer's photos. |
+| Change the WhatsApp texts or the advance | **Messages** tab; `advance_amount` and `advance_payment_info` in **Settings**. |
 | Give someone access to the admin | Add a row to the **Team** tab (section 8). Untick **Active** to remove it. |
 
 Product images: upload them to Google Drive and paste the share link. The script makes the file viewable by link on its own. Use portrait images in A4/A3 proportions, at least 1600 px wide.

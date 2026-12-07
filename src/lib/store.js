@@ -4,7 +4,7 @@
 // Until it arrives state.ready is false and pages show a loading state; if it
 // cannot be loaded state.failed is true. Every change fires "store:update".
 import { apiUrl } from './api.js';
-import { amount } from './format.js';
+import { amount, money, fill } from './format.js';
 import { keepCatalog } from './cart.js';
 import { DEFAULT_PRODUCTS } from '../data/defaults.js';
 
@@ -67,6 +67,13 @@ export function hydrate(root = document) {
   root.querySelectorAll('[data-setting-href]').forEach((a) => {
     const v = s[a.dataset.settingHref];
     if (v) a.href = v;
+  });
+  // "Advance of 80 MAD to send after confirmation, the rest on delivery" (amount from Settings; hidden at 0).
+  const adv = Number(s.advance_amount) || 0;
+  root.querySelectorAll('[data-advance-note]').forEach((n) => {
+    n.hidden = adv <= 0;
+    const t = n.querySelector('[data-advance-text]') || n;
+    if (adv > 0 && T?.cart?.advance) t.textContent = fill(T.cart.advance, { amount: money(adv, lang) });
   });
 }
 

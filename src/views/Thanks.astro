@@ -21,8 +21,11 @@ const K = T.thanks;
 
       <dl class="ty__facts" data-facts hidden>
         <div><dt>{K.number}</dt><dd class="num" dir="ltr" data-id></dd></div>
+        <div><dt>{K.orderTotal}</dt><dd class="num" data-order-total></dd></div>
+        <div data-adv-cell><dt>{K.advance}</dt><dd class="num" data-advance></dd></div>
         <div><dt>{K.total}</dt><dd class="num" data-total></dd></div>
       </dl>
+      <p class="ty__note" data-advance-note hidden><Icon name="cash" /> <span data-advance-text></span></p>
       <p class="ty__lead" data-missing hidden>{K.missing}</p>
 
       <p class="ty__note" data-iris hidden><Icon name="eye" /> {K.iris}</p>
@@ -38,7 +41,7 @@ const K = T.thanks;
 </Base>
 
 <script>
-  import { state, lang } from '../lib/store.js';
+  import { state, lang, hydrate } from '../lib/store.js';
   import { money, fill } from '../lib/format.js';
   import { track } from '../lib/track.js';
 
@@ -54,7 +57,17 @@ const K = T.thanks;
   if (o) {
     if (o.name) $('[data-hi]').textContent = fill(K.hi, { name: o.name });
     $('[data-id]').textContent = o.id;
-    $('[data-total]').textContent = money(o.total, lang);
+    // Total, the advance sent after the WhatsApp confirmation, and the rest paid on delivery.
+    const showMoney = () => {
+      const adv = Math.min(Number(state.settings.advance_amount) || 0, o.total);
+      $('[data-order-total]').textContent = money(o.total, lang);
+      $('[data-advance]').textContent = money(adv, lang);
+      $('[data-adv-cell]').hidden = adv <= 0;
+      $('[data-total]').textContent = money(o.total - adv, lang);
+      hydrate();
+    };
+    showMoney();
+    document.addEventListener('store:update', showMoney);
     $('[data-facts]').hidden = false;
     $('[data-iris]').hidden = !o.hasIris;
     $('[data-failed]').hidden = !o.failed;
@@ -95,6 +108,9 @@ const K = T.thanks;
   .ty__facts { display: grid; grid-template-columns: 1fr 1fr; width: 100%; margin-block: var(--s-3); background: var(--cream-3); border: 1px solid var(--line); border-radius: 6px; }
   .ty__facts > div { display: grid; gap: var(--s-1); padding: var(--s-4) var(--s-3); }
   .ty__facts > div + div { border-inline-start: 1px solid var(--line); }
+  .ty__facts > div:nth-child(odd) { border-inline-start: 0; }
+  .ty__facts > div:nth-child(n + 3) { border-block-start: 1px solid var(--line); }
+  .ty__facts > div[hidden] { display: none; }
   .ty__facts dt { font-size: var(--fs-xs); font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-2); }
   :lang(ar) .ty__facts dt { letter-spacing: 0; font-size: var(--fs-sm); }
   .ty__facts dd { font-family: var(--display); font-size: 1.5rem; line-height: 1.1; color: var(--green); overflow-wrap: anywhere; }

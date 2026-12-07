@@ -2,12 +2,17 @@
 // WhatsApp messages. Unit-tested in tests/admin.test.mjs. Nothing here talks
 // to the server; money fields only exist on orders the server sent to an owner.
 
-export const STATUSES = ['New', 'Confirmed', 'Printing', 'Shipped', 'Delivered', 'Returned', 'Cancelled', 'No answer'];
+/** In pipeline order; keys 1-9 follow it. */
+export const STATUSES = ['New', 'No answer', 'Awaiting advance', 'Confirmed', 'Printing', 'Shipped', 'Delivered', 'Returned', 'Cancelled'];
+
+/** Pipeline: the main columns, then the two narrow ones on the right. */
+export const PIPELINE = ['New', 'No answer', 'Awaiting advance', 'Confirmed', 'Printing', 'Shipped', 'Delivered'];
+export const PIPELINE_SIDE = ['Returned', 'Cancelled'];
 
 /** Status -> tone name used by the CSS (data-tone). */
 export const TONE = {
-  New: 'new', Confirmed: 'ok', Printing: 'work', Shipped: 'road', Delivered: 'done',
-  Returned: 'back', Cancelled: 'off', 'No answer': 'wait',
+  New: 'new', 'No answer': 'wait', 'Awaiting advance': 'adv', Confirmed: 'ok', Printing: 'work',
+  Shipped: 'road', Delivered: 'done', Returned: 'back', Cancelled: 'off',
 };
 
 /** Statuses that need someone to act (call or WhatsApp the customer). */
@@ -27,53 +32,53 @@ export function intlPhone(phone) {
 export const telLink = (phone) => `tel:+${intlPhone(phone)}`;
 export const waLink = (phone, text) => `https://wa.me/${intlPhone(phone)}?text=${encodeURIComponent(text)}`;
 
-// ---------------------------------------------------------------- messages
+// ---------------------------------------------------------------- WhatsApp templates
+// The texts live in the sheet's Messages tab (Status | Template): New = the
+// confirmation, Shipped, Delivered. The server sends them with the orders.
 
-const MESSAGES = {
-  fr: {
-    confirm: 'Bonjour {first}, ici Postry.\nNous avons bien reçu votre commande {id} ({total} MAD, paiement à la livraison).\nPouvez-vous nous confirmer la commande et l\'adresse de livraison : {address}, {city} ?\nMerci !',
-    shipped: 'Bonne nouvelle {first} ! Votre commande {id} est en route avec {courier}.{tracking}\nLe livreur vous appellera avant de passer. Montant à régler à la livraison : {total} MAD.',
-    tracking: '\nNuméro de suivi : {tracking}',
-    thanks: 'Merci {first} pour votre commande Postry !\nNous espérons qu\'elle vous plaît. Si vous avez un moment, envoyez-nous une photo au mur : ça nous fait toujours très plaisir.',
-  },
-  en: {
-    confirm: 'Hello {first}, this is Postry.\nWe have received your order {id} ({total} MAD, cash on delivery).\nCould you confirm the order and the delivery address: {address}, {city}?\nThank you!',
-    shipped: 'Good news {first}! Your order {id} is on its way with {courier}.{tracking}\nThe courier will call you before delivering. Amount to pay on delivery: {total} MAD.',
-    tracking: '\nTracking number: {tracking}',
-    thanks: 'Thank you {first} for your Postry order!\nWe hope you love it. If you have a moment, send us a photo of it on your wall: it always makes our day.',
-  },
-  ar: {
-    confirm: 'السلام عليكم {first}، معك Postry.\nتوصلنا بطلبك رقم {id} ({total} درهم، الدفع عند الاستلام).\nهل يمكنك تأكيد الطلب وعنوان التوصيل: {address}، {city}؟\nشكرا لك!',
-    shipped: 'خبر سار {first}! طلبك رقم {id} في الطريق إليك مع {courier}.{tracking}\nسيتصل بك الموزع قبل التوصيل. المبلغ المطلوب عند الاستلام: {total} درهم.',
-    tracking: '\nرقم التتبع: {tracking}',
-    thanks: 'شكرا {first} على طلبك من Postry!\nنتمنى أن ينال إعجابك. إذا سمح وقتك، أرسل لنا صورة له على الحائط، فهذا يسعدنا دائما.',
-  },
-};
+/** Which template fits a status. */
+export const templateFor = (status) => (status === 'Shipped' ? 'Shipped' : status === 'Delivered' ? 'Delivered' : 'New');
 
-export const MESSAGE_KINDS = ['confirm', 'shipped', 'thanks'];
+/** The advance of an order: what was received, else the Settings amount. */
+export const advanceOf = (o, advance = 0) => (o.advancePaid && o.advanceAmount ? o.advanceAmount : Number(advance) || 0);
+export const remainingOf = (o, advance = 0) => Math.max(0, (Number(o.total) || 0) - advanceOf(o, advance));
 
-/** The message that fits the order's status best. */
-export function suggestedMessage(status) {
-  if (status === 'Shipped') return 'shipped';
-  if (status === 'Delivered') return 'thanks';
-  return 'confirm';
+/** "- Majorelle, A3, x2: 318 DH" / "- Iris Duo (A5): 269 DH", then the discount. */
+export function itemsForMessage(o) {
+  const parsed = parseItems(o.items);
+  const lines = o.lines?.length ? o.lines : parsed.lines;
+  const out = lines.map((l) => {
+    const type = l.type || l.kind; // server lines say type, parsed text says kind
+    const name = type === 'design' ? 'Design perso' : l.name;
+    return type === 'iris'
+      ? `- ${name} (A5)${l.qty > 1 ? `, x${l.qty}` : ''}: ${l.total} DH`
+      : `- ${name}, ${l.size}, x${l.qty}: ${l.total} DH`;
+  });
+  const disc = parsed.extras.map((x) => x.match(/^Discount: -(\d+(?:\.\d+)?) MAD/)).find(Boolean);
+  if (disc) out.push(`- Remise: -${disc[1]} DH`);
+  return out.join('\n');
 }
 
-const fillIn = (s, vars) => s.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
+/** Delivery for the message: "35 DH" or "Gratuite". */
+export function feeOf(o) {
+  const d = parseItems(o.items).extras.map((x) => x.match(/^Delivery: (.+)$/)).find(Boolean);
+  if (!d) return 'Gratuite';
+  const m = d[1].match(/(\d+(?:\.\d+)?) MAD/);
+  return m ? `${m[1]} DH` : 'Gratuite';
+}
 
-/** WhatsApp text in the customer's language (French when unknown). */
-export function message(kind, order) {
-  const M = MESSAGES[order.lang] ?? MESSAGES.fr;
-  const first = String(order.name ?? '').trim().split(/\s+/)[0] || '';
-  const tracking = String(order.tracking ?? '').trim();
-  return fillIn(M[kind], {
-    first,
-    id: order.id,
-    total: order.total,
-    address: String(order.address ?? '').trim(),
-    city: String(order.city ?? '').trim(),
-    courier: order.courier || 'Ameex',
-    tracking: tracking ? fillIn(M.tracking, { tracking }) : '',
+/** Fills a template's {placeholders} for an order. Unknown ones stay as typed. */
+export function renderTemplate(tpl, o, { advance = 0, info = '' } = {}) {
+  const first = String(o.name ?? '').trim().split(/\s+/)[0] || '';
+  const vars = {
+    'first name': first, name: first, 'order id': o.id, items: itemsForMessage(o), fee: feeOf(o),
+    total: o.total, advance: advanceOf(o, advance), remaining: remainingOf(o, advance),
+    'payment info': info || '(advance_payment_info is empty in Settings)',
+    address: String(o.address ?? '').trim(), city: String(o.city ?? '').trim(), tracking: o.tracking || '—',
+  };
+  return String(tpl ?? '').replace(/\{([^{}\n]+)\}/g, (m, k) => {
+    const key = k.trim().toLowerCase();
+    return key in vars ? String(vars[key]) : m;
   });
 }
 
@@ -114,17 +119,18 @@ export function matches(order, q) {
 
 /**
  * Orders for the current filters. status: 'all', a status name, 'toconfirm'
- * (New + No answer), 'flagged' (hinted test/duplicate, not marked yet) or
- * 'test' (marked Test). hideTests leaves marked Test orders out (default).
+ * (New + No answer), 'flagged' (possible duplicates, likely and marked
+ * tests) or 'test' (marked Test). hideTests leaves marked Test orders out
+ * (default), except under Flagged.
  */
 export function filterOrders(orders, { status = 'all', city = '', range = [null, null], q = '', hideTests = true } = {}) {
   const [from, to] = range;
   return orders.filter((o) => {
     if (status === 'test') { if (!o.test) return false; }
+    else if (status === 'flagged') { if (!o.test && !o.flags?.length) return false; } // tests and duplicates
     else {
       if (o.test && hideTests) return false;
-      if (status === 'flagged') { if (o.test || !o.flags?.length) return false; }
-      else if (status === 'toconfirm') { if (!TO_CONFIRM.includes(o.status)) return false; }
+      if (status === 'toconfirm') { if (!TO_CONFIRM.includes(o.status)) return false; }
       else if (status !== 'all' && o.status !== status) return false;
     }
     if (city && o.city !== city) return false;
@@ -143,11 +149,11 @@ export function countByStatus(orders, { hideTests = true } = {}) {
   STATUSES.forEach((s) => (out[s] = 0));
   orders.forEach((o) => {
     if (o.test) out.test++;
+    if (o.test || o.flags?.length) out.flagged++;
     if (o.test && hideTests) return;
     out.all++;
     out[o.status] = (out[o.status] ?? 0) + 1;
     if (TO_CONFIRM.includes(o.status)) out.toconfirm++;
-    if (!o.test && o.flags?.length) out.flagged++;
   });
   return out;
 }
@@ -160,30 +166,57 @@ const startOfWeek = (d) => { const s = startOfDay(d); s.setDate(s.getDate() - ((
  * The four tiles over the orders page (Test orders left out). Money fields
  * are null unless money is true (the page passes it for owners; by default,
  * when the orders carry costs, which the server sends only to owners).
+ * Revenue this week = advances received this week + what the courier
+ * collected on orders delivered this week (their total minus the advance).
+ * "To collect" on shipped orders is the balance, not the total.
  */
 export function headStats(orders, now = new Date(), { money = orders.some((o) => typeof o.cost === 'number') } = {}) {
   const owner = money;
   const today = startOfDay(now);
   const week = startOfWeek(now);
   const out = {
-    toConfirm: 0,
+    toConfirm: 0, awaiting: 0,
     today: 0, todayValue: 0,
-    inDelivery: 0, inDeliveryValue: 0,
-    deliveredWeek: 0, deliveredWeekValue: 0, deliveredWeekProfit: 0,
+    inDelivery: 0, toCollect: 0,
+    deliveredWeek: 0, revenueWeek: 0, advancesWeek: 0, deliveredWeekProfit: 0,
   };
   orders.forEach((o) => {
     if (o.test) return;
+    const paid = o.advancePaid ? Number(o.advanceAmount) || 0 : 0;
     if (TO_CONFIRM.includes(o.status)) out.toConfirm++;
+    if (o.status === 'Awaiting advance') out.awaiting++;
     if (new Date(o.date) >= today) { out.today++; out.todayValue += o.total; }
-    if (o.status === 'Shipped') { out.inDelivery++; out.inDeliveryValue += o.total; }
+    if (o.status === 'Shipped') { out.inDelivery++; out.toCollect += Math.max(0, o.total - paid); }
+    if (paid && o.advanceDate && new Date(o.advanceDate) >= week) { out.advancesWeek++; out.revenueWeek += paid; }
     if (o.status === 'Delivered' && new Date(o.statusAt || o.date) >= week) {
       out.deliveredWeek++;
-      out.deliveredWeekValue += o.total;
+      out.revenueWeek += Math.max(0, o.total - paid);
       out.deliveredWeekProfit += o.profit ?? 0;
     }
   });
-  if (!owner) ['todayValue', 'inDeliveryValue', 'deliveredWeekValue', 'deliveredWeekProfit'].forEach((k) => (out[k] = null));
+  if (!owner) ['todayValue', 'toCollect', 'revenueWeek', 'deliveredWeekProfit'].forEach((k) => (out[k] = null));
   return out;
+}
+
+/** Shift-click: the ids from the anchor to the target, in list order. */
+export function rangeIds(ids, anchor, target) {
+  const a = ids.indexOf(anchor);
+  const b = ids.indexOf(target);
+  if (a < 0 || b < 0) return b < 0 ? [] : [target];
+  return ids.slice(Math.min(a, b), Math.max(a, b) + 1);
+}
+
+/** Print queue: Confirmed orders whose advance is paid, one line per item, grouped A4 / A3 / A5 (Iris). */
+export function printQueue(orders) {
+  const groups = { A4: [], A3: [], A5: [] };
+  orders.forEach((o) => {
+    if (o.test || o.status !== 'Confirmed' || !o.advancePaid) return;
+    (o.lines || []).forEach((l, index) => {
+      const size = l.type === 'iris' ? 'A5' : l.size === 'A3' ? 'A3' : 'A4';
+      groups[size].push({ order: o, line: l, index });
+    });
+  });
+  return groups;
 }
 
 // ---------------------------------------------------------------- items

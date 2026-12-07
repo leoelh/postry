@@ -22,7 +22,8 @@ const PRODUCTS = 'Products';
 const SETTINGS = 'Settings';
 const ROOT_FOLDER = 'Postry orders';
 const TZ = 'Africa/Casablanca';
-const STATUSES = ['New', 'Confirmed', 'Printing', 'Shipped', 'Delivered', 'Returned', 'Cancelled', 'No answer'];
+// In pipeline order. Changing this list: run setupAdmin() again (it updates the Status dropdown).
+const STATUSES = ['New', 'No answer', 'Awaiting advance', 'Confirmed', 'Printing', 'Shipped', 'Delivered', 'Returned', 'Cancelled'];
 const DEFAULT_COURIER = 'Ameex';
 
 const MAX_QTY = 20;        // per cart line (same as the site)
@@ -133,7 +134,7 @@ function publicSettings_(s) {
     'a4_price_1', 'a4_price_2', 'a4_price_3plus', 'a3_price_1', 'a3_price_2', 'a3_price_3plus',
     'delivery_fee', 'free_delivery_from', 'discount_from', 'discount_percent', 'whatsapp', 'instagram',
     'max_uploads', 'store_open', 'iris_price_1', 'iris_price_2', 'iris_price_3', 'iris_price_4plus',
-    'iris_extra_eye', 'iris_free_delivery',
+    'iris_extra_eye', 'iris_free_delivery', 'advance_amount',
   ];
   const out = {};
   keys.forEach((k) => {
@@ -282,14 +283,23 @@ function order_(body) {
     ];
     // Admin columns (after Source), once setupAdmin() has added them.
     const cols = orderCols_(sheet);
-    [['lang', lang], ['courier', DEFAULT_COURIER]].forEach(([k, v]) => {
-      if (cols[k] < row.length) return;
+    const extra = [['lang', lang], ['courier', DEFAULT_COURIER], ['itemsData', JSON.stringify(itemsData_(priced))], ['advPaid', false]];
+    if (cols.flags >= 0) {
+      const dups = findDuplicates_(
+        { id, time: Date.now(), row: Infinity, phone: dupPhone_(customer.phone), name: normName_(customer.name), city: normName_(customer.city), ignore: [], merged: false },
+        dupEntries_(sheet.getDataRange().getValues().slice(1), cols));
+      if (dups.length) extra.push(['flags', flagsText_({ possible: dups, notDup: [], merged: '' })]);
+    }
+    const base = row.length; // the 13 original columns; admin ones come after
+    extra.forEach(([k, v]) => {
+      if (cols[k] < base) return;
       while (row.length < cols[k]) row.push('');
       row[cols[k]] = v;
     });
     const r = sheet.getLastRow() + 1;
     sheet.getRange(r, 4).setNumberFormat('@'); // phone stays text: 06… keeps its 0
     sheet.getRange(r, 1, 1, row.length).setValues([row]);
+    if (cols.advPaid >= 0) sheet.getRange(r, cols.advPaid + 1).setDataValidation(SpreadsheetApp.newDataValidation().requireCheckbox().build());
     SpreadsheetApp.flush();
 
     res = { ok: true, id, total: priced.total };
@@ -330,7 +340,7 @@ function cleanItems_(raw, settings) {
     if (it.type === 'catalog') {
       const p = products[String(it.id)];
       if (!p || !p.active) fail_('unavailable'); // deleted or switched off in the sheet
-      return { type: 'catalog', id: p.id, name: p.name.fr || p.name.en, size: size(it.size), qty: qty(it.qty) };
+      return { type: 'catalog', id: p.id, name: p.name.fr || p.name.en, size: size(it.size), qty: qty(it.qty), image: p.imageLink };
     }
     if (it.type === 'design') {
       return {
@@ -369,23 +379,44 @@ function cleanItems_(raw, settings) {
 
 const IRIS_NAMES = { solo: 'Iris Solo', duo: 'Iris Duo', family: 'Iris Family' };
 
+/** "Majorelle · A3", "Custom design · A4 · portrait", "Iris Duo · 2 eyes · …". */
+function lineLabel_(l) {
+  if (l.type === 'catalog') return l.name + ' · ' + l.size.toUpperCase();
+  if (l.type === 'design') return 'Custom design · ' + l.size.toUpperCase() + ' · ' + l.orient + (l.fit === 'contain' ? ' · whole image' : '');
+  const text = [l.names, l.date].filter(Boolean).join(' · ');
+  return IRIS_NAMES[l.format] + ' · ' + l.eyes + (l.eyes > 1 ? ' eyes' : ' eye') + ' · ' + l.bg + ' background' +
+    (l.eyes > 1 ? ' · ' + (l.layout === 'merge' ? 'merged' : 'side by side') : '') + (text ? ' · "' + text + '"' : '');
+}
+
 /** One readable line per cart line, then discount and delivery. */
 function itemsText_(p) {
-  const lines = p.lines.map((l) => {
-    let what;
-    if (l.type === 'catalog') what = l.name + ' · ' + l.size.toUpperCase();
-    else if (l.type === 'design') {
-      what = 'Custom design · ' + l.size.toUpperCase() + ' · ' + l.orient + (l.fit === 'contain' ? ' · whole image' : '');
-    } else {
-      const text = [l.names, l.date].filter(Boolean).join(' · ');
-      what = IRIS_NAMES[l.format] + ' · ' + l.eyes + (l.eyes > 1 ? ' eyes' : ' eye') + ' · ' + l.bg + ' background' +
-        (l.eyes > 1 ? ' · ' + (l.layout === 'merge' ? 'merged' : 'side by side') : '') + (text ? ' · "' + text + '"' : '');
-    }
-    return l.qty + ' × ' + what + ' = ' + l.total + ' MAD';
+  return linesText_(p.lines.map((l) => ({ qty: l.qty, label: lineLabel_(l), total: l.total })), p);
+}
+
+function linesText_(lines, p) {
+  const out = lines.map((l) => l.qty + ' × ' + l.label + ' = ' + l.total + ' MAD');
+  if (p.discount) out.push('Discount: -' + p.discount + ' MAD');
+  out.push('Delivery: ' + (p.delivery ? p.delivery + ' MAD' : 'free'));
+  return out.join('\n');
+}
+
+/**
+ * "Items data" column: one entry per cart line, for the print queue and
+ * downloads. pos = the line's number in its order (uploads are saved in the
+ * order's Drive folder as "NN-…"); image = the product's Drive link.
+ */
+function itemsData_(priced) {
+  return priced.lines.map((l, i) => {
+    const d = {
+      pos: i + 1, type: l.type,
+      name: l.type === 'catalog' ? l.name : l.type === 'design' ? 'Custom design' : IRIS_NAMES[l.format],
+      size: l.type === 'iris' ? 'A5' : l.size.toUpperCase(),
+      qty: l.qty, unit: l.unit, total: l.total, label: lineLabel_(l),
+    };
+    if (l.type === 'catalog') { d.id = l.id; if (l.image) d.image = l.image; }
+    if (l.type === 'iris') { d.eyes = l.eyes; d.format = l.format; }
+    return d;
   });
-  if (p.discount) lines.push('Discount: -' + p.discount + ' MAD');
-  lines.push('Delivery: ' + (p.delivery ? p.delivery + ' MAD' : 'free'));
-  return lines.join('\n');
 }
 
 function sourceText_(s) {
@@ -734,9 +765,21 @@ function normalizePhone_(raw) {
 // costs, profit, sums or the Team tab: those are left out here, not hidden
 // by the page. The public actions above never read Orders or Team.
 //
-//   op 'orders'                                  -> { user, orders[, costsSet, sheetUrl] }
-//   op 'update' { id, status?, tracking?, courier?, adminNotes?, test? } -> { order }
+//   op 'orders'                                  -> { user, orders, messages, advance[, costsSet, sheetUrl] }
+//   op 'update' { id, status?, tracking?, courier?, adminNotes?, test?, advancePaid:false? } -> { order }
+//   op 'updateStatuses' { changes:[{orderId, status}] } -> { results:[{orderId, ok, order|error}] }
+//   op 'whatsappSent' { id }                     -> { order }
+//   op 'advanceReceived' { id, amount? }         -> { order }   (and moves it to Confirmed)
+//   op 'notDuplicate' { id, of }                 -> { orders }
+//   op 'merge' { id, into }  (owner)             -> { orders }
+//   op 'itemFiles' { id, index }                 -> { files:[{name, size}] }
+//   op 'fileChunk' { id, index, file, offset }   -> { name, size, data(base64), next }
+//   op 'buildZip' { ids, size? }                 -> { parts:[{zipId, name, size}], missing }
+//   op 'zipChunk' { zipId, offset }              -> { name, size, data(base64), next }
 //   op 'team'   (owner)                          -> { team, sheetUrl }
+// Files only ever come from an order's own items (its Drive folder, or the
+// product image) or from the "Postry print zips" folder: no Drive id sent by
+// the page is trusted.
 
 // The OAuth client ID of the admin's Google sign-in (Google Cloud project
 // "Postry Admin"). Public by design, same as ADMIN_GOOGLE_CLIENT_ID in src/config.js.
@@ -744,12 +787,48 @@ const GOOGLE_CLIENT_ID = '177631437212-7lqqorgr78iphrdbgr3b5j3slkls42o5.apps.goo
 
 const TEAM = 'Team';
 const ROLES = ['owner', 'staff'];
-const ADMIN_HEADERS = ['Language', 'Status updated at', 'Updated by', 'Courier', 'Tracking', 'Admin notes', 'Test', 'Status log'];
-const COSTS = [
-  ['cost_a4', 'Owner only: your cost to make one A4 poster (MAD)'],
-  ['cost_a3', 'Owner only: your cost to make one A3 poster (MAD)'],
-  ['cost_iris', 'Owner only: your cost to make one Iris print (MAD)'],
-  ['cost_shipping', 'Owner only: what the courier charges you per parcel (MAD)'],
+// Added after Source, in this order, by setupAdmin(). Never move or rename them.
+const ADMIN_HEADERS = [
+  'Language', 'Status updated at', 'Updated by', 'Courier', 'Tracking', 'Admin notes', 'Test', 'Status log',
+  'Flags', 'Items data', 'Advance paid', 'Advance amount', 'Advance date', 'WhatsApp sent',
+];
+// Settings rows setupAdmin() adds when missing: [key, value, what it does].
+const SETTINGS_ADD = [
+  ['cost_a4', '', 'Owner only: your cost to make one A4 poster (MAD)'],
+  ['cost_a3', '', 'Owner only: your cost to make one A3 poster (MAD)'],
+  ['cost_iris', '', 'Owner only: your cost to make one Iris print (MAD)'],
+  ['cost_shipping', '', 'Owner only: what the courier charges you per parcel (MAD)'],
+  ['advance_amount', 80, 'Advance the customer sends after the WhatsApp confirmation (MAD). 0 = no advance'],
+  ['advance_payment_info', '', 'Where to send the advance (bank, RIB, CashPlus…): goes into the WhatsApp confirmation message'],
+];
+const DEFAULT_ADVANCE = 80;
+
+// WhatsApp templates (Messages tab: Status | Template). New = the confirmation.
+// Placeholders: {first name} {name} {order ID} {items} {fee} {total} {advance}
+// {remaining} {payment info} {address} {city} {tracking}.
+const MESSAGES = 'Messages';
+const DEFAULT_MESSAGES = [
+  ['New', [
+    'Salam {first name} 👋',
+    'Merci bzaf 3la la commande dyalk m3a Postry ✨',
+    '',
+    '🧾 Commande: {order ID}',
+    '🖼️ Les posters:',
+    '{items}',
+    '🚚 Livraison: {fee}',
+    '💰 Total: {total} DH',
+    "💳 Avance: {advance} DH bach nbdaw f l'impression",
+    '💵 Le reste: {remaining} DH, à payer à la livraison',
+    '📍 Adresse: {address}, {city}',
+    '',
+    "Bach nconfirmiw la commande, 3afak sifet l'avance dyal {advance} DH 3la:",
+    '{payment info}',
+    "W sifet lina capture d'écran dyal l virement hna 🙏",
+    '',
+    'Wach les infos kamlin s7a7? Merci! 🖨️',
+  ].join('\n')],
+  ['Shipped', 'Salam {first name}, la commande dyalk {order ID} khrjat m3a Ameex 🚚 Ghadi twslek f 24-72h. Tracking: {tracking}. Le reste à payer: {remaining} DH.'],
+  ['Delivered', 'Merci {first name} 3la la confiance dyalk f Postry 🙏 Ila 3jbatek, sift lina tswira dyal l poster 3la l7it, w tabe3na f Instagram: @postry_art ✨'],
 ];
 
 // Orders columns, found by header ("Total (MAD)" matches "total"). The first
@@ -761,6 +840,8 @@ const ORDER_COLS = {
   lang: ['language', -1], statusAt: ['status updated at', -1], statusBy: ['updated by', -1],
   courier: ['courier', -1], tracking: ['tracking', -1], adminNotes: ['admin notes', -1],
   test: ['test', -1], log: ['status log', -1],
+  flags: ['flags', -1], itemsData: ['items data', -1], advPaid: ['advance paid', -1],
+  advAmount: ['advance amount', -1], advDate: ['advance date', -1], waSent: ['whatsapp sent', -1],
 };
 
 const headerKey_ = (h) => String(h).trim().toLowerCase().replace(/\s*\(.*\)\s*$/, '').replace(/\s+/g, ' ');
@@ -781,6 +862,15 @@ function admin_(body) {
   const op = String(body.op || '');
   if (op === 'orders') return adminOrders_(user);
   if (op === 'update') return adminUpdate_(user, body);
+  if (op === 'updateStatuses') return adminUpdateStatuses_(user, body);
+  if (op === 'whatsappSent') return adminWhatsappSent_(user, body);
+  if (op === 'advanceReceived') return adminAdvanceReceived_(user, body);
+  if (op === 'notDuplicate') return adminNotDuplicate_(user, body);
+  if (op === 'merge') return adminMerge_(user, body);
+  if (op === 'itemFiles') return adminItemFiles_(user, body);
+  if (op === 'fileChunk') return adminFileChunk_(user, body);
+  if (op === 'buildZip') return adminBuildZip_(user, body);
+  if (op === 'zipChunk') return adminZipChunk_(user, body);
   if (op === 'team') {
     ownerOnly_(user);
     return { ok: true, team: readTeam_(), sheetUrl: SpreadsheetApp.getActive().getUrl() };
@@ -867,13 +957,19 @@ function adminOrders_(user) {
   const cols = orderCols_(sheet);
   const owner = user.role === 'owner';
   const costs = owner ? unitCosts_() : null;
+  const ctx = { products: productsIndex_() };
   const orders = sheet.getDataRange().getValues().slice(1)
-    .map((r, i) => Object.assign(orderFromRow_(r, cols, costs), { row: i }))
+    .map((r, i) => Object.assign(orderFromRow_(r, cols, costs, ctx), { row: i }))
     .filter((o) => o.id);
-  flagOrders_(orders);
   orders.sort((a, b) => (b.time - a.time) || (b.row - a.row)); // newest first
   orders.forEach((o) => { delete o.time; delete o.row; });
-  const out = { ok: true, user, orders, statuses: STATUSES };
+  const s = readSettings_();
+  const out = {
+    ok: true, user, orders, statuses: STATUSES,
+    messages: readMessages_(),
+    // The advance and where to send it: staff need both to write the confirmation.
+    advance: { amount: advanceAmount_(s), info: String(s.advance_payment_info || '') },
+  };
   if (owner) {
     out.costsSet = costs.set;
     out.sheetUrl = SpreadsheetApp.getActive().getUrl();
@@ -881,8 +977,12 @@ function adminOrders_(user) {
   return out;
 }
 
-/** One sheet row -> the order the page sees. costs is null for staff: no cost/profit fields at all. */
-function orderFromRow_(r, cols, costs) {
+/**
+ * One sheet row -> the order the page sees. costs is null for staff: no
+ * cost/profit fields at all. ctx.products (productsIndex_) adds pictures to
+ * the lines of older orders that have no "Items data".
+ */
+function orderFromRow_(r, cols, costs, ctx) {
   const get = (k) => (cols[k] >= 0 && cols[k] < r.length ? r[cols[k]] : '');
   const str = (k) => String(get(k) === null ? '' : get(k)).trim();
   const date = asDate_(get('date'));
@@ -912,7 +1012,29 @@ function orderFromRow_(r, cols, costs) {
     adminNotes: str('adminNotes'),
     test: yes(get('test')),
     log: str('log'),
+    advancePaid: yes(get('advPaid')),
+    advanceAmount: Number(get('advAmount')) || 0,
+    advanceDate: isoOf_(get('advDate')),
+    waSent: isoOf_(get('waSent')),
   };
+  const products = ctx && ctx.products;
+  o.lines = itemsOf_(r, cols, products).map((d) => {
+    const p = d.type === 'catalog' && products ? products[String(d.id || d.name || '').toLowerCase()] || products[String(d.name || '').toLowerCase()] : null;
+    const image = d.image || (p && p.imageLink) || '';
+    return {
+      pos: d.pos, type: d.type, name: d.name, size: d.size, qty: d.qty, total: d.total, label: d.label,
+      thumb: d.type === 'catalog' && image ? imageUrl_(image).replace(/=w\d+$/, '=w400') : '',
+      from: d.from || '',
+    };
+  });
+  // Flags: duplicates found when the order arrived (Flags column), minus the
+  // pairs marked "Not a duplicate", plus "test" in the name or address.
+  const fl = parseFlags_(get('flags'));
+  o.flags = [];
+  if (/\btest/i.test(o.address) || /\btest/i.test(o.name)) o.flags.push({ type: 'test-like' });
+  const dups = fl.possible.filter((x) => fl.notDup.indexOf(x) < 0);
+  if (dups.length && !fl.merged) o.flags.push({ type: 'duplicate', refs: dups });
+  o.mergedInto = fl.merged;
   if (costs && costs.set) {
     o.cost = itemsCost_(items, costs) + costs.shipping;
     o.profit = total - o.cost;
@@ -964,28 +1086,7 @@ function itemsCost_(text, c) {
   return cost;
 }
 
-/**
- * Likely test or duplicate orders: the same phone as another order placed
- * within 24 h, or "test" in the address or name. Only a hint for the team:
- * the owner decides by marking the order as Test.
- */
-function flagOrders_(orders) {
-  const byPhone = {};
-  orders.forEach((o) => {
-    o.flags = [];
-    if (/\btest/i.test(o.address) || /\btest/i.test(o.name)) o.flags.push({ type: 'test-like' });
-    if (o.phone && o.time) (byPhone[o.phone] = byPhone[o.phone] || []).push(o);
-  });
-  const DAY = 24 * 3600 * 1000;
-  Object.keys(byPhone).forEach((p) => {
-    const list = byPhone[p];
-    if (list.length < 2) return;
-    list.forEach((o) => {
-      const near = list.filter((x) => x !== o && Math.abs(x.time - o.time) < DAY).map((x) => x.id);
-      if (near.length) o.flags.push({ type: 'duplicate', refs: near });
-    });
-  });
-}
+const isoOf_ = (v) => { const d = asDate_(v); return d ? d.toISOString() : ''; };
 
 function adminUpdate_(user, body) {
   const id = String(body.id || '').trim();
@@ -1002,6 +1103,7 @@ function adminUpdate_(user, body) {
     ownerOnly_(user);
     ch.test = body.test === true ? true : '';
   }
+  if (body.advancePaid === false) { ch.advPaid = false; ch.advAmount = ''; ch.advDate = ''; } // undo a wrong "Advance received"
   if (!Object.keys(ch).length) fail_('invalid');
 
   const lock = LockService.getScriptLock();
@@ -1033,15 +1135,13 @@ function adminUpdate_(user, body) {
       const log = String(before[cols.log] || '').trim();
       set('log', log ? log + '\n' + line : line);
     }
-    ['tracking', 'courier', 'adminNotes', 'test'].forEach((k) => {
+    ['tracking', 'courier', 'adminNotes', 'test', 'advPaid', 'advAmount', 'advDate'].forEach((k) => {
       if (k in ch) set(k, ch[k]);
     });
     SpreadsheetApp.flush();
 
     const after = sheet.getRange(row, 1, 1, width).getValues()[0];
-    const order = orderFromRow_(after, cols, user.role === 'owner' ? unitCosts_() : null);
-    delete order.time;
-    return { ok: true, order };
+    return { ok: true, order: shape_(after, cols, user) };
   } finally {
     lock.releaseLock();
   }
@@ -1051,6 +1151,565 @@ function adminUpdate_(user, body) {
 function multiline_(v, max) {
   return String(v === undefined || v === null ? '' : v)
     .replace(/\r\n?/g, '\n').replace(/[^\S\n]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
+}
+
+// ---------------------------------------------------------------- admin helpers
+
+function cleanId_(v) {
+  const id = String(v === undefined || v === null ? '' : v).trim();
+  if (!/^[\w-]{3,40}$/.test(id)) fail_('invalid');
+  return id;
+}
+
+function needCols_(cols, keys) {
+  if (keys.some((k) => cols[k] < 0)) fail_('not-set-up'); // run setupAdmin()
+}
+
+/** Order ID -> sheet row number (found by id every time, never remembered). */
+function rowsById_(sheet, cols) {
+  const last = sheet.getLastRow();
+  const out = {};
+  if (last < 2) return out;
+  sheet.getRange(2, cols.id + 1, last - 1, 1).getValues().forEach((r, i) => {
+    const v = String(r[0]).trim();
+    if (v && !(v in out)) out[v] = i + 2;
+  });
+  return out;
+}
+
+/** The order as the page sees it, for this person. */
+function shape_(r, cols, user, ctx) {
+  const o = orderFromRow_(r, cols, user.role === 'owner' ? unitCosts_() : null, ctx || { products: productsIndex_() });
+  delete o.time;
+  return o;
+}
+
+/** Sets the status in a row's values, with who, when and a Status log line. Returns true if it changed. */
+function stampStatus_(r, cols, next, email, now) {
+  const was = String(r[cols.status] || '').trim();
+  if (was === next) return false;
+  r[cols.status] = next;
+  r[cols.statusAt] = now;
+  r[cols.statusBy] = email;
+  const line = Utilities.formatDate(now, TZ, 'yyyy-MM-dd HH:mm') + ' · ' + (was || '-') + ' → ' + next + ' · ' + email;
+  const log = String(r[cols.log] || '').trim();
+  r[cols.log] = log ? log + '\n' + line : line;
+  return true;
+}
+
+/** Runs fn({sheet, cols, rows}) under the script lock. */
+function withOrders_(fn) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sheet = ordersSheet_();
+    const cols = orderCols_(sheet);
+    return fn({ sheet, cols, rows: rowsById_(sheet, cols) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** One order's row values, and a way to write some of its cells back. */
+function orderRow_(t, id) {
+  const row = t.rows[id];
+  if (!row) fail_('not-found');
+  const width = t.sheet.getLastColumn();
+  const r = t.sheet.getRange(row, 1, 1, width).getValues()[0];
+  return {
+    r,
+    save: (keys) => keys.forEach((k) => t.sheet.getRange(row, t.cols[k] + 1).setValue(r[t.cols[k]])),
+  };
+}
+
+const STATUS_KEYS = ['status', 'statusAt', 'statusBy', 'log'];
+
+/**
+ * Many status changes in one call (the page queues them). Rows are found by
+ * Order ID; the four status columns of the rows between the first and the
+ * last one changed are written back in one go each.
+ */
+function adminUpdateStatuses_(user, body) {
+  const list = Array.isArray(body.changes) ? body.changes : [];
+  if (!list.length || list.length > 500) fail_('invalid');
+  const next = {};
+  list.forEach((c) => {
+    const id = cleanId_(c && c.orderId);
+    if (STATUSES.indexOf(c.status) < 0) fail_('invalid');
+    next[id] = c.status; // the last change of an order wins
+  });
+  return withOrders_((t) => {
+    needCols_(t.cols, STATUS_KEYS);
+    const ids = Object.keys(next);
+    const found = ids.filter((id) => t.rows[id]);
+    const results = ids.filter((id) => !t.rows[id]).map((id) => ({ orderId: id, ok: false, error: 'not-found' }));
+    if (!found.length) return { ok: true, results };
+    const rowNums = found.map((id) => t.rows[id]);
+    const top = Math.min.apply(null, rowNums);
+    const height = Math.max.apply(null, rowNums) - top + 1;
+    const block = t.sheet.getRange(top, 1, height, t.sheet.getLastColumn()).getValues();
+    const now = new Date();
+    const changed = found.filter((id) => stampStatus_(block[t.rows[id] - top], t.cols, next[id], user.email, now));
+    try {
+      STATUS_KEYS.forEach((k) => t.sheet.getRange(top, t.cols[k] + 1, height, 1).setValues(block.map((r) => [r[t.cols[k]]])));
+    } catch (err) {
+      // A row in between holds a value the Status dropdown refuses (typed by hand):
+      // write only the rows that changed, one by one.
+      console.warn('updateStatuses: block write refused, writing row by row: ' + err);
+      changed.forEach((id) => STATUS_KEYS.forEach((k) => t.sheet.getRange(t.rows[id], t.cols[k] + 1).setValue(block[t.rows[id] - top][t.cols[k]])));
+    }
+    SpreadsheetApp.flush();
+    const ctx = { products: productsIndex_() };
+    found.forEach((id) => results.push({ orderId: id, ok: true, order: shape_(block[t.rows[id] - top], t.cols, user, ctx) }));
+    return { ok: true, results };
+  });
+}
+
+/** The confirmation went out on WhatsApp: remember when. */
+function adminWhatsappSent_(user, body) {
+  const id = cleanId_(body.id);
+  return withOrders_((t) => {
+    needCols_(t.cols, ['waSent']);
+    const o = orderRow_(t, id);
+    o.r[t.cols.waSent] = new Date();
+    o.save(['waSent']);
+    return { ok: true, order: shape_(o.r, t.cols, user) };
+  });
+}
+
+function advanceAmount_(s) {
+  return s.advance_amount === undefined || s.advance_amount === '' ? DEFAULT_ADVANCE : Math.max(0, num(s.advance_amount));
+}
+
+/** The advance arrived: tick it, with amount and date, and move the order on to Confirmed. */
+function adminAdvanceReceived_(user, body) {
+  const id = cleanId_(body.id);
+  const given = Number(body.amount);
+  const amount = given > 0 && given < 100000 ? Math.round(given) : advanceAmount_(readSettings_());
+  return withOrders_((t) => {
+    needCols_(t.cols, ['advPaid', 'advAmount', 'advDate'].concat(STATUS_KEYS));
+    const o = orderRow_(t, id);
+    const now = new Date();
+    o.r[t.cols.advPaid] = true;
+    o.r[t.cols.advAmount] = amount;
+    o.r[t.cols.advDate] = now;
+    const keys = ['advPaid', 'advAmount', 'advDate'];
+    if (['New', 'No answer', 'Awaiting advance', ''].indexOf(String(o.r[t.cols.status]).trim()) >= 0) {
+      stampStatus_(o.r, t.cols, 'Confirmed', user.email, now);
+      keys.push.apply(keys, STATUS_KEYS);
+    }
+    o.save(keys);
+    return { ok: true, order: shape_(o.r, t.cols, user) };
+  });
+}
+
+// ---------------------------------------------------------------- duplicates
+// A new order is a possible duplicate of an earlier one with the same phone
+// within 7 days, or the same name (case and accents ignored) and city within
+// 24 hours. Written in the Flags column; "Not a duplicate of …" there stops a
+// pair from being flagged again; "Merged into …" marks a merged order.
+
+const DAY_MS = 24 * 3600 * 1000;
+
+function dupPhone_(v) {
+  let s = String(v === undefined || v === null ? '' : v).replace(/[\s.\-()/]/g, '');
+  s = s.replace(/^(\+|00)212/, '0').replace(/^212(?=[5-7]\d{8}$)/, '0');
+  if (/^[5-7]\d{8}$/.test(s)) s = '0' + s;
+  return s;
+}
+
+function normName_(v) {
+  return String(v === undefined || v === null ? '' : v).normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+function parseFlags_(text) {
+  const out = { possible: [], notDup: [], merged: '' };
+  const ids = (s) => s.split(',').map((x) => x.trim()).filter(Boolean);
+  String(text === undefined || text === null ? '' : text).split(';').forEach((seg) => {
+    const s = seg.trim();
+    let m;
+    if ((m = s.match(/^Possible duplicate of (.+)$/i))) out.possible = out.possible.concat(ids(m[1]));
+    else if ((m = s.match(/^Not a duplicate of (.+)$/i))) out.notDup = out.notDup.concat(ids(m[1]));
+    else if ((m = s.match(/^Merged into (.+)$/i))) out.merged = m[1].trim();
+  });
+  return out;
+}
+
+function flagsText_(f) {
+  const uniq = (a) => a.filter((x, i) => a.indexOf(x) === i);
+  const parts = [];
+  if (f.possible.length) parts.push('Possible duplicate of ' + uniq(f.possible).join(', '));
+  if (f.notDup.length) parts.push('Not a duplicate of ' + uniq(f.notDup).join(', '));
+  if (f.merged) parts.push('Merged into ' + f.merged);
+  return parts.join('; ');
+}
+
+/** Rows -> what the duplicate check compares (null for rows without an id). */
+function dupEntries_(rows, cols) {
+  return rows.map((r, i) => {
+    const id = String(r[cols.id] || '').trim();
+    if (!id) return null;
+    const d = asDate_(r[cols.date]);
+    const fl = cols.flags >= 0 ? parseFlags_(r[cols.flags]) : { notDup: [], merged: '' };
+    return {
+      id, row: i, time: d ? d.getTime() : 0,
+      phone: dupPhone_(r[cols.phone]), name: normName_(r[cols.name]), city: normName_(r[cols.city]),
+      ignore: fl.notDup, merged: !!fl.merged,
+    };
+  });
+}
+
+/** The earlier orders this one may duplicate. */
+function findDuplicates_(o, others) {
+  return others.filter((x) => x && x.id !== o.id && !x.merged &&
+    o.ignore.indexOf(x.id) < 0 && x.ignore.indexOf(o.id) < 0 &&
+    (x.time < o.time || (x.time === o.time && x.row < o.row)) && (
+      (o.phone && x.phone === o.phone && o.time - x.time <= 7 * DAY_MS) ||
+      (o.name && x.name === o.name && x.city === o.city && o.time - x.time <= DAY_MS)
+    )).map((x) => x.id);
+}
+
+/** Checks every order (run by setupAdmin). Keeps "Not a duplicate" and "Merged into" notes. */
+function scanDuplicates_() {
+  const sheet = ordersSheet_();
+  const cols = orderCols_(sheet);
+  if (cols.flags < 0) return 0;
+  const n = sheet.getLastRow() - 1;
+  if (n < 1) return 0;
+  const rows = sheet.getRange(2, 1, n, sheet.getLastColumn()).getValues();
+  const entries = dupEntries_(rows, cols);
+  let found = 0;
+  const out = rows.map((r, i) => {
+    const e = entries[i];
+    if (!e || e.merged) return [r[cols.flags]];
+    const fl = parseFlags_(r[cols.flags]);
+    fl.possible = findDuplicates_(e, entries);
+    if (fl.possible.length) found++;
+    return [flagsText_(fl)];
+  });
+  sheet.getRange(2, cols.flags + 1, n, 1).setValues(out);
+  return found;
+}
+
+/** "Not a duplicate": clears the flag on both orders and never flags the pair again. */
+function adminNotDuplicate_(user, body) {
+  const id = cleanId_(body.id);
+  const of = cleanId_(body.of);
+  return withOrders_((t) => {
+    needCols_(t.cols, ['flags']);
+    const a = orderRow_(t, id);
+    const b = orderRow_(t, of);
+    [[a, of], [b, id]].forEach(([o, other]) => {
+      const fl = parseFlags_(o.r[t.cols.flags]);
+      fl.possible = fl.possible.filter((x) => x !== other);
+      fl.notDup.push(other);
+      o.r[t.cols.flags] = flagsText_(fl);
+      o.save(['flags']);
+    });
+    const ctx = { products: productsIndex_() };
+    return { ok: true, orders: [shape_(a.r, t.cols, user, ctx), shape_(b.r, t.cols, user, ctx)] };
+  });
+}
+
+/**
+ * Owner: merge a duplicate into the first order. Its lines join the first
+ * order's, prices are recomputed with the Settings rules (tiers, discount,
+ * delivery), and the duplicate is Cancelled with "Merged into …".
+ */
+function adminMerge_(user, body) {
+  ownerOnly_(user);
+  const id = cleanId_(body.id);
+  const into = cleanId_(body.into);
+  if (id === into) fail_('invalid');
+  const settings = readSettings_();
+  const products = productsIndex_();
+  return withOrders_((t) => {
+    needCols_(t.cols, ['flags', 'itemsData', 'adminNotes'].concat(STATUS_KEYS));
+    const a = orderRow_(t, into);
+    const b = orderRow_(t, id);
+    if (parseFlags_(b.r[t.cols.flags]).merged) fail_('invalid'); // already merged
+    const lines = itemsOf_(a.r, t.cols, products)
+      .concat(itemsOf_(b.r, t.cols, products).map((d) => Object.assign({}, d, { from: d.from || id })));
+    if (!lines.length) fail_('invalid');
+    const priced = priceCart(lines.map((d) => ({ type: d.type, size: String(d.size || 'A4').toLowerCase(), qty: d.qty, eyes: d.eyes || 1 })), settings);
+    lines.forEach((d, i) => { d.unit = priced.lines[i].unit; d.total = priced.lines[i].total; });
+    const now = new Date();
+    const stamp = Utilities.formatDate(now, TZ, 'yyyy-MM-dd HH:mm') + ' · ' + user.email;
+    const note = (r, text) => { const n = String(r[t.cols.adminNotes] || '').trim(); return safe_(n ? n + '\n' + text : text); };
+
+    a.r[t.cols.items] = linesText_(lines, priced);
+    a.r[t.cols.qty] = priced.posterCount + priced.irisCount;
+    a.r[t.cols.total] = priced.total;
+    a.r[t.cols.itemsData] = JSON.stringify(lines);
+    a.r[t.cols.adminNotes] = note(a.r, 'Merged ' + id + ' into this order (' + stamp + ')');
+    a.save(['items', 'qty', 'total', 'itemsData', 'adminNotes']);
+
+    stampStatus_(b.r, t.cols, 'Cancelled', user.email, now);
+    const fl = parseFlags_(b.r[t.cols.flags]);
+    fl.possible = [];
+    fl.merged = into;
+    b.r[t.cols.flags] = flagsText_(fl);
+    b.r[t.cols.adminNotes] = note(b.r, 'Merged into ' + into + ' (' + stamp + ')');
+    b.save(STATUS_KEYS.concat(['flags', 'adminNotes']));
+    SpreadsheetApp.flush();
+    const ctx = { products };
+    return { ok: true, orders: [shape_(a.r, t.cols, user, ctx), shape_(b.r, t.cols, user, ctx)] };
+  });
+}
+
+// ---------------------------------------------------------------- items and files
+
+/** Products by lower-case id and names (FR, EN, AR). */
+function productsIndex_() {
+  const out = {};
+  readProducts_().forEach((p) => {
+    [p.id, p.name.fr, p.name.en, p.name.ar].forEach((k) => {
+      const key = String(k || '').trim().toLowerCase();
+      if (key && !out[key]) out[key] = p;
+    });
+  });
+  return out;
+}
+
+/** An order's lines: from "Items data", or (older orders) read from the Items text and matched to Products by name. */
+function itemsOf_(r, cols, products) {
+  const raw = cols.itemsData >= 0 && cols.itemsData < r.length ? String(r[cols.itemsData] || '').trim() : '';
+  if (raw) {
+    try {
+      const list = JSON.parse(raw);
+      if (Array.isArray(list)) return list;
+    } catch (err) { /* fall back to the text */ }
+  }
+  return parseItemsText_(r[cols.items], products);
+}
+
+function parseItemsText_(text, products) {
+  const out = [];
+  String(text === undefined || text === null ? '' : text).split('\n').forEach((line) => {
+    const m = line.trim().match(/^(\d+)\s*×\s*(.+?)\s*=\s*(\d+(?:\.\d+)?)\s*MAD$/);
+    if (!m) return;
+    const qty = Number(m[1]);
+    const label = m[2];
+    const total = Number(m[3]);
+    const parts = label.split(' · ');
+    const d = { pos: out.length + 1, qty, total, unit: qty ? total / qty : total, label };
+    const iris = parts[0].match(/^Iris (Solo|Duo|Family)$/);
+    if (iris) {
+      const e = label.match(/(\d+) eyes?\b/);
+      Object.assign(d, { type: 'iris', name: parts[0], size: 'A5', eyes: e ? Number(e[1]) : 1, format: iris[1].toLowerCase() });
+    } else {
+      const size = parts.indexOf('A3') >= 0 ? 'A3' : 'A4';
+      if (parts[0] === 'Custom design') Object.assign(d, { type: 'design', name: 'Custom design', size });
+      else {
+        Object.assign(d, { type: 'catalog', name: parts[0], size });
+        const p = products && products[parts[0].trim().toLowerCase()];
+        if (p) { d.id = p.id; if (p.imageLink) d.image = p.imageLink; }
+      }
+    }
+    out.push(d);
+  });
+  return out;
+}
+
+function driveId_(link) {
+  const m = String(link || '').match(/\/d\/([\w-]{20,})/) || String(link || '').match(/[?&]id=([\w-]{20,})/);
+  return m ? m[1] : '';
+}
+
+/** "Wanted Nami" -> "Wanted-Nami" (file-name safe). */
+function fileSlug_(s) {
+  return String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '').slice(0, 50) || 'poster';
+}
+
+const extOf_ = (name) => { const m = String(name).match(/\.(jpe?g|png|webp|pdf|tiff?)$/i); return m ? '.' + m[1].toLowerCase() : '.jpg'; };
+
+/**
+ * The files of one order line, named PST-261207-V8V3_A4_Wanted-Nami.jpg:
+ * the product's picture for a catalog poster; the customer's uploads (saved
+ * as "NN-…" in the order's Drive folder) for a custom design or an Iris.
+ */
+function lineFiles_(orderId, d) {
+  const base = orderId + '_' + (d.size || 'A4') + '_' + fileSlug_(d.name);
+  if (d.type === 'catalog') {
+    const id = driveId_(d.image);
+    if (!id) return [];
+    try {
+      const f = DriveApp.getFileById(id);
+      return [{ file: f, name: base + extOf_(f.getName()) }];
+    } catch (err) {
+      return [];
+    }
+  }
+  let folder;
+  try { folder = folderFor_(d.from || orderId); } catch (err) { return []; }
+  const prefix = String(d.pos).padStart(2, '0') + '-';
+  const found = [];
+  const it = folder.getFiles();
+  while (it.hasNext()) {
+    const f = it.next();
+    if (f.getName().indexOf(prefix) === 0) found.push(f);
+  }
+  found.sort((x, y) => (x.getName() < y.getName() ? -1 : 1));
+  return found.map((f, k) => ({
+    file: f,
+    name: base + (d.type === 'iris' ? '_eye' + (k + 1) : found.length > 1 ? '_' + (k + 1) : '') + extOf_(f.getName()),
+  }));
+}
+
+/** The files of line `index` of an order, checked against the sheet. */
+function orderLineFiles_(id, index) {
+  const sheet = ordersSheet_();
+  const cols = orderCols_(sheet);
+  const row = rowsById_(sheet, cols)[id];
+  if (!row) fail_('not-found');
+  const r = sheet.getRange(row, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const d = itemsOf_(r, cols, productsIndex_())[Math.floor(Number(index))];
+  if (!d) fail_('not-found');
+  return lineFiles_(id, d);
+}
+
+function adminItemFiles_(user, body) {
+  const files = orderLineFiles_(cleanId_(body.id), body.index);
+  return { ok: true, files: files.map((f) => ({ name: f.name, size: f.file.getSize() })) };
+}
+
+const CHUNK = 5 * 1024 * 1024; // bytes per answer (about 7 MB once in base64)
+
+function chunkOf_(file, name, offset) {
+  const bytes = file.getBlob().getBytes();
+  const from = Math.max(0, Math.floor(Number(offset) || 0));
+  const part = bytes.slice(from, from + CHUNK);
+  const end = from + part.length;
+  return { ok: true, name, size: bytes.length, offset: from, next: end < bytes.length ? end : null, data: Utilities.base64Encode(part) };
+}
+
+function adminFileChunk_(user, body) {
+  const files = orderLineFiles_(cleanId_(body.id), body.index);
+  const f = files[Math.floor(Number(body.file) || 0)];
+  if (!f) fail_('not-found');
+  return chunkOf_(f.file, f.name, body.offset);
+}
+
+// ---------------------------------------------------------------- print zips
+
+const ZIP_FOLDER = 'Postry print zips';
+const ZIP_PART = 40 * 1024 * 1024; // Apps Script handles files up to 50 MB
+const ZIP_DAYS = 7;
+
+function zipFolder_() {
+  const props = PropertiesService.getScriptProperties();
+  const saved = props.getProperty('zipFolderId');
+  if (saved) {
+    try { return DriveApp.getFolderById(saved); } catch (err) { /* deleted: make a new one */ }
+  }
+  const found = DriveApp.getFoldersByName(ZIP_FOLDER);
+  const folder = found.hasNext() ? found.next() : DriveApp.createFolder(ZIP_FOLDER);
+  props.setProperty('zipFolderId', folder.getId());
+  return folder;
+}
+
+/** Zips older than 7 days go to the bin (also run daily by a trigger). */
+function cleanupZips() {
+  const limit = Date.now() - ZIP_DAYS * DAY_MS;
+  const it = zipFolder_().getFiles();
+  let n = 0;
+  while (it.hasNext()) {
+    const f = it.next();
+    if (f.getDateCreated().getTime() < limit) { f.setTrashed(true); n++; }
+  }
+  return n;
+}
+
+/**
+ * Print queue download: every file of the given orders (Confirmed, advance
+ * paid), optionally one size (A4, A3, A5 = Iris), in zips of up to 40 MB in
+ * Drive "Postry print zips". A poster ordered twice is in the zip twice
+ * (_1of2, _2of2); Iris photos once.
+ */
+function adminBuildZip_(user, body) {
+  const ids = (Array.isArray(body.ids) ? body.ids : []).slice(0, 400).map(cleanId_);
+  if (!ids.length) fail_('invalid');
+  const size = ['A4', 'A3', 'A5'].indexOf(body.size) >= 0 ? body.size : '';
+  cleanupZips();
+  const sheet = ordersSheet_();
+  const cols = orderCols_(sheet);
+  const byId = {};
+  sheet.getDataRange().getValues().slice(1).forEach((r) => {
+    const v = String(r[cols.id]).trim();
+    if (v && !byId[v]) byId[v] = r;
+  });
+  const products = productsIndex_();
+  const entries = [];
+  const missing = [];
+  ids.forEach((id) => {
+    const r = byId[id];
+    if (!r) return missing.push({ orderId: id, name: 'order not found' });
+    if (String(r[cols.status]).trim() !== 'Confirmed' || (cols.advPaid >= 0 && !yes(r[cols.advPaid]))) {
+      return missing.push({ orderId: id, name: 'not in the print queue' });
+    }
+    itemsOf_(r, cols, products).forEach((d) => {
+      if (size && d.size !== size) return;
+      const files = lineFiles_(id, d);
+      if (!files.length) return missing.push({ orderId: id, name: d.name + ' ' + d.size });
+      const copies = d.type === 'iris' ? 1 : Math.max(1, Number(d.qty) || 1);
+      files.forEach((f) => {
+        for (let k = 1; k <= copies; k++) {
+          entries.push({ file: f.file, size: f.file.getSize(), name: copies > 1 ? f.name.replace(/(\.\w+)$/, '_' + k + 'of' + copies + '$1') : f.name });
+        }
+      });
+    });
+  });
+  if (!entries.length) return { ok: true, parts: [], missing, files: 0 };
+
+  const groups = [];
+  let cur = [];
+  let curSize = 0;
+  entries.forEach((e) => {
+    if (cur.length && curSize + e.size > ZIP_PART) { groups.push(cur); cur = []; curSize = 0; }
+    cur.push(e);
+    curSize += e.size;
+  });
+  groups.push(cur);
+  const stamp = Utilities.formatDate(new Date(), TZ, 'yyMMdd-HHmm');
+  const folder = zipFolder_();
+  const parts = groups.map((list, i) => {
+    const name = 'Postry-print-' + (size || 'all') + '-' + stamp + (groups.length > 1 ? '-part' + (i + 1) : '') + '.zip';
+    const zip = Utilities.zip(list.map((e) => e.file.getBlob().setName(e.name)), name);
+    const f = folder.createFile(zip);
+    return { zipId: f.getId(), name, size: f.getSize() };
+  });
+  return { ok: true, parts, missing, files: entries.length };
+}
+
+function adminZipChunk_(user, body) {
+  const zid = String(body.zipId || '');
+  if (!/^[\w-]{10,}$/.test(zid)) fail_('invalid');
+  let file;
+  try { file = DriveApp.getFileById(zid); } catch (err) { fail_('not-found'); }
+  const home = zipFolder_().getId();
+  let inside = false;
+  const parents = file.getParents();
+  while (parents.hasNext()) if (parents.next().getId() === home) inside = true;
+  if (!inside || file.isTrashed()) fail_('not-found'); // only zips this script made
+  return chunkOf_(file, file.getName(), body.offset);
+}
+
+// ---------------------------------------------------------------- WhatsApp templates
+
+/** Messages tab -> { New, Shipped, Delivered } (defaults for rows that are missing). */
+function readMessages_() {
+  const out = {};
+  DEFAULT_MESSAGES.forEach(([k, v]) => (out[k] = v));
+  const sheet = SpreadsheetApp.getActive().getSheetByName(MESSAGES);
+  if (!sheet) return out;
+  sheet.getDataRange().getValues().slice(1).forEach((r) => {
+    const k = String(r[0] || '').trim();
+    const v = String(r[1] || '');
+    if (k && v.trim()) out[k] = v;
+  });
+  return out;
 }
 
 // ---------------------------------------------------------------- PRICING
@@ -1187,7 +1846,10 @@ function setupProducts() {
  *   Updated by, Courier, Tracking, Admin notes, Test, Status log), the new
  *   Status dropdown, Courier "Ameex" and Language (from Notes) on past orders.
  * - Team: creates the tab with you as owner (Email | Name | Role | Active).
- * - Settings: adds the owner-only cost rows (cost_a4, cost_a3, cost_iris, cost_shipping).
+ * - Settings: adds the owner-only cost rows and advance_amount (80) / advance_payment_info.
+ * - Messages: creates the tab with the three WhatsApp templates.
+ * - Flags: checks every existing order for duplicates.
+ * - A daily trigger empties print zips older than 7 days.
  * - Script properties: packs the old one-per-image "shared:…" entries.
  */
 function setupAdmin() {
@@ -1214,6 +1876,8 @@ function setupAdmin() {
   orders.getRange(2, cols.tracking + 1, rows, 1).setNumberFormat('@'); // tracking numbers keep their zeros
   orders.getRange(2, cols.adminNotes + 1, rows, 1).setWrap(true);
   orders.getRange(2, cols.log + 1, rows, 1).setWrap(true);
+  orders.getRange(2, cols.advDate + 1, rows, 1).setNumberFormat('dd/MM/yyyy HH:mm');
+  orders.getRange(2, cols.waSent + 1, rows, 1).setNumberFormat('dd/MM/yyyy HH:mm');
 
   // Past orders: Courier = Ameex and Language from Notes, where still empty.
   const n = orders.getLastRow() - 1;
@@ -1225,7 +1889,11 @@ function setupAdmin() {
     };
     fill('courier', () => DEFAULT_COURIER);
     fill('lang', (r) => langOf_('', r[cols.notes]));
+    // Tick boxes for "Advance paid" on the existing rows only (each new order
+    // gets its own), so the sheet's last row stays the last order.
+    orders.getRange(2, cols.advPaid + 1, n, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireCheckbox().build());
   }
+  const dups = scanDuplicates_();
 
   let team = ss.getSheetByName(TEAM);
   if (!team) {
@@ -1241,11 +1909,25 @@ function setupAdmin() {
 
   const settings = ss.getSheetByName(SETTINGS);
   const known = settings.getDataRange().getValues().map((r) => String(r[0]).trim());
-  COSTS.forEach(([key, what]) => {
-    if (known.indexOf(key) < 0) settings.appendRow([key, '', what]);
+  SETTINGS_ADD.forEach(([key, value, what]) => {
+    if (known.indexOf(key) < 0) settings.appendRow([key, value, what]);
   });
 
-  console.log('Admin ready. Team: ' + readTeam_().map((m) => m.email + ' (' + m.role + (m.active ? '' : ', inactive') + ')').join(', '));
+  if (!ss.getSheetByName(MESSAGES)) {
+    const m = ss.insertSheet(MESSAGES);
+    m.getRange(1, 1, 1, 2).setValues([['Status', 'Template']]).setFontWeight('bold');
+    m.getRange(2, 1, DEFAULT_MESSAGES.length, 2).setValues(DEFAULT_MESSAGES);
+    m.getRange(2, 2, DEFAULT_MESSAGES.length, 1).setWrap(true);
+    m.setFrozenRows(1);
+  }
+
+  ScriptApp.getProjectTriggers()
+    .filter((t) => t.getHandlerFunction() === 'cleanupZips')
+    .forEach((t) => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('cleanupZips').timeBased().everyDays(1).create();
+
+  console.log('Admin ready. Team: ' + readTeam_().map((m) => m.email + ' (' + m.role + (m.active ? '' : ', inactive') + ')').join(', ') +
+    ' | Possible duplicates flagged: ' + dups + (readSettings_().advance_payment_info ? '' : ' | Still to do: fill advance_payment_info in Settings'));
 }
 
 /**

@@ -76,6 +76,30 @@ export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
   const props = new Map(Object.entries(opts.props || {}));
   const folders = [];
   const shared = [];
+  const files = new Map(); // id -> fake Drive file
+  const triggers = [];
+  const bytesOf = (data) => (Array.isArray(data) ? data : [...Buffer.from(String(data ?? ''))]);
+  const makeBlob = (data, mime, name) => {
+    const b = { data, mime, name, getBytes: () => bytesOf(b.data), getName: () => b.name, setName: (n) => { b.name = n; return b; }, getContentType: () => b.mime };
+    return b;
+  };
+  const makeFile = (name, data, mime = 'image/jpeg', parent = null, created = new Date()) => {
+    const id = 'F' + randomUUID().replace(/-/g, '').slice(0, 24);
+    const f = {
+      id, name, data, mime, parent, created, trashed: false,
+      getId: () => id, getName: () => f.name, getMimeType: () => f.mime,
+      getUrl: () => `https://drive.google.com/file/d/${id}/view?usp=drivesdk`,
+      getSize: () => bytesOf(f.data).length,
+      getBlob: () => makeBlob(f.data, f.mime, f.name),
+      getDateCreated: () => f.created,
+      setTrashed: (v) => { f.trashed = v; },
+      isTrashed: () => f.trashed,
+      setSharing: () => shared.push(id),
+      getParents: () => { const list = f.parent ? [f.parent] : []; return { hasNext: () => list.length > 0, next: () => list.shift() }; },
+    };
+    files.set(id, f);
+    return f;
+  };
   const makeFolder = (name) => {
     const f = {
       id: randomUUID(), name, files: [], children: [],
@@ -84,14 +108,13 @@ export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
       createFolder: (n) => { const c = makeFolder(n); f.children.push(c); return c; },
       getFolders: () => { const list = f.children.slice(); return { hasNext: () => list.length > 0, next: () => list.shift() }; },
       getFoldersByName: (n) => { const hit = f.children.filter((c) => c.name === n); return { hasNext: () => hit.length > 0, next: () => hit[0] }; },
-      getFiles: () => { const list = f.files.filter((x) => x.getId); return { hasNext: () => list.length > 0, next: () => list.shift() }; },
-      addPhoto: (name, mime = 'image/jpeg') => {
-        const id = 'F' + randomUUID().replace(/-/g, '').slice(0, 24);
-        const file = { name, getId: () => id, getName: () => name, getMimeType: () => mime, getUrl: () => `https://drive.google.com/file/d/${id}/view?usp=drivesdk`, setSharing: () => shared.push(id) };
+      getFiles: () => { const list = f.files.filter((x) => !x.trashed); return { hasNext: () => list.length > 0, next: () => list.shift() }; },
+      addPhoto: (name, mime = 'image/jpeg', data = 'pixels of ' + name) => {
+        const file = makeFile(name, data, mime, f);
         f.files.push(file);
         return file;
       },
-      createFile: (blob) => { f.files.push(blob); return blob; },
+      createFile: (blob) => { const file = makeFile(blob.name, blob.data, blob.mime, f); file.entries = blob.entries; f.files.push(file); return file; },
       getFilesByName: (n) => { const hit = f.files.filter((b) => b.name === n); return { hasNext: () => hit.length > 0, next: () => hit[0] }; },
       searchFolders: (q) => {
         const id = q.match(/"(.+)"/)[1];
@@ -130,7 +153,7 @@ export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
     LanguageApp: { translate: (t, from, to) => `[${to}] ${t}` },
     DriveApp: {
       Access: { ANYONE_WITH_LINK: 'link' }, Permission: { VIEW: 'view' },
-      getFileById: (id) => ({ setSharing: () => shared.push(id) }),
+      getFileById: (id) => files.get(id) || { setSharing: () => shared.push(id) },
       getFolderById: (id) => { const f = folders.find((x) => x.id === id); if (!f) throw new Error('no folder'); return f; },
       getFoldersByName: (n) => { const hit = folders.filter((f) => f.name === n); return { hasNext: () => hit.length > 0, next: () => hit[0] }; },
       createFolder: (n) => makeFolder(n),
@@ -138,7 +161,9 @@ export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
     Utilities: {
       getUuid: () => randomUUID(),
       formatDate: () => '261206',
-      newBlob: (data, mime, name) => ({ data, mime, name }),
+      newBlob: (data, mime, name) => makeBlob(data, mime, name),
+      base64Encode: (bytes) => Buffer.from(bytes.map((b) => b & 255)).toString('base64'),
+      zip: (blobs, name) => { const z = makeBlob(blobs.flatMap((b) => b.getBytes()), 'application/zip', name); z.entries = blobs.map((b) => b.getName()); return z; },
       base64Decode: (s) => [...Buffer.from(s, 'base64')],
       base64EncodeWebSafe: (bytes) => Buffer.from(bytes).toString('base64url'),
       computeHmacSha256Signature: (v, k) => [...createHmac('sha256', k).update(v).digest()],
@@ -165,12 +190,21 @@ export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
         return { getContentText: () => JSON.stringify({ ok: true, result }), getResponseCode: () => 200 };
       },
     },
+    ScriptApp: {
+      getProjectTriggers: () => triggers.slice(),
+      deleteTrigger: (t) => triggers.splice(triggers.indexOf(t), 1),
+      newTrigger: (fn) => {
+        const t = { fn, getHandlerFunction: () => fn };
+        const chain = { timeBased: () => chain, everyDays: () => chain, everyMinutes: () => chain, create: () => { triggers.push(t); return t; } };
+        return chain;
+      },
+    },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (s) => ({ body: s, setMimeType() { return this; } }) },
   };
   vm.createContext(ctx);
   vm.runInContext(CODE, ctx);
   const post = (body) => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(body) } }).body);
   const get = (action) => JSON.parse(ctx.doGet({ parameter: { action } }).body);
-  return { ctx, sheets, folders, shared, cacheMap, props, sent, post, get, makeFolder, idTokens };
+  return { ctx, sheets, folders, shared, cacheMap, props, sent, post, get, makeFolder, makeFile, files, triggers, idTokens };
 }
 

@@ -1,12 +1,14 @@
 ---
-// /admin/orders/            the orders (table on wide screens, cards on phones)
-// /admin/orders/?id=PST-…   the same, with that order open in the side panel
-// /admin/orders/?view=team  the team (owner)
+// /admin/orders/             the orders (table or pipeline; cards on phones)
+// /admin/orders/?id=PST-…    the same, with that order open in the side panel
+// /admin/orders/?view=print  the print queue
+// /admin/orders/?view=team   the team (owner)
 // Logic: src/scripts/admin.js. Styles: src/styles/admin.css.
 import Admin from '../../layouts/Admin.astro';
 
 const icon = {
   orders: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+  print: '<path d="M7 9V4h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="7" rx="1"/>',
   dashboard: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   customers: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
   team: '<circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20c.8-3.5 3.5-5 7-5s6.2 1.5 7 5M16 14c3 0 5 1.5 6 4"/>',
@@ -14,9 +16,11 @@ const icon = {
   out: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 8l-4 4 4 4M6 12h10"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
 };
 const svg = (name: keyof typeof icon, size = 18) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon[name]}</svg>`;
+const KEYS = ['New', 'No answer', 'Awaiting advance', 'Confirmed', 'Printing', 'Shipped', 'Delivered', 'Returned', 'Cancelled'];
 ---
 <Admin title="Orders">
   <!-- Sign-in. Also shown over the page when the hour-long Google session runs out. -->
@@ -39,10 +43,13 @@ const svg = (name: keyof typeof icon, size = 18) =>
         <a class="side__link" href="/admin/orders/" data-nav data-tab="list">
           <Fragment set:html={svg('orders', 20)} /><span class="side__label">Orders</span><span class="side__count num" data-nav-count hidden></span>
         </a>
-        <span class="side__link" aria-disabled="true" title="Coming in a later phase">
+        <a class="side__link" href="/admin/orders/?view=print" data-nav data-tab="print">
+          <Fragment set:html={svg('print', 20)} /><span class="side__label">Print queue</span><span class="side__count side__count--soft num" data-print-count hidden></span>
+        </a>
+        <span class="side__link side__link--soon" aria-disabled="true" title="Coming in a later phase">
           <Fragment set:html={svg('dashboard', 20)} /><span class="side__label">Dashboard</span><span class="soon">Soon</span>
         </span>
-        <span class="side__link" aria-disabled="true" title="Coming in a later phase">
+        <span class="side__link side__link--soon" aria-disabled="true" title="Coming in a later phase">
           <Fragment set:html={svg('customers', 20)} /><span class="side__label">Customers</span><span class="soon">Soon</span>
         </span>
         <a class="side__link" href="/admin/orders/?view=team" data-nav data-tab="team" data-owner hidden>
@@ -78,7 +85,11 @@ const svg = (name: keyof typeof icon, size = 18) =>
             <h1 class="head__title">Orders</h1>
             <p class="head__sub" data-updated></p>
           </div>
-          <button class="iconbtn" type="button" data-refresh aria-label="Refresh orders" title="Refresh"><Fragment set:html={svg('refresh')} /></button>
+          <div class="head__acts">
+            <span class="savestate" data-savestate role="status" aria-live="polite"></span>
+            <button class="iconbtn iconbtn--key" type="button" data-help-open aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button>
+            <button class="iconbtn" type="button" data-refresh aria-label="Refresh orders" title="Refresh"><Fragment set:html={svg('refresh')} /></button>
+          </div>
         </div>
 
         <div class="tiles" data-tiles></div>
@@ -111,13 +122,21 @@ const svg = (name: keyof typeof icon, size = 18) =>
 
         <div class="pills" data-pills role="group" aria-label="Filter by status"></div>
 
-        <p class="count" data-count aria-live="polite"></p>
+        <div class="toolbar">
+          <label class="check check--sm"><input type="checkbox" data-sel-all /><span>Select all</span></label>
+          <p class="count" data-count aria-live="polite"></p>
+          <div class="seg" role="group" aria-label="Layout">
+            <button type="button" data-layout="table" aria-pressed="true">Table</button>
+            <button type="button" data-layout="pipeline" aria-pressed="false">Pipeline</button>
+          </div>
+        </div>
 
         <div class="tablewrap" data-table>
           <table class="tbl">
-            <caption class="visually-hidden">Orders. Arrow keys move between rows, Enter opens one.</caption>
+            <caption class="visually-hidden">Orders. Arrow keys move between rows, Space selects, Enter opens one, 1 to 9 set the status.</caption>
             <thead>
               <tr>
+                <th scope="col" class="c-sel"><input type="checkbox" class="cb" data-sel-all aria-label="Select all filtered orders" /></th>
                 <th scope="col">Order</th>
                 <th scope="col">Customer</th>
                 <th scope="col">City</th>
@@ -131,6 +150,7 @@ const svg = (name: keyof typeof icon, size = 18) =>
           </table>
         </div>
         <ul class="cards" role="list" data-cards aria-label="Orders"></ul>
+        <div class="board" data-board hidden></div>
 
         <button class="btn btn--ghost btn--block" type="button" data-more hidden>Show more</button>
         <div class="state" data-empty hidden>
@@ -144,20 +164,51 @@ const svg = (name: keyof typeof icon, size = 18) =>
         </div>
       </section>
 
+      <!-- Print queue -->
+      <section data-view="print" hidden></section>
+
       <!-- Team (owner) -->
       <section data-view="team" hidden></section>
     </main>
 
+    <!-- Selected orders -->
+    <div class="bulk" data-bulk hidden role="region" aria-label="Selected orders">
+      <span class="bulk__n num" data-bulk-n></span>
+      <button class="btn btn--gold btn--sm" type="button" data-bulk-status aria-haspopup="listbox">
+        <span class="bulk__wide">Change status to…</span><span class="bulk__narrow">Move to…</span>
+      </button>
+      <button class="btn btn--ghost btn--sm" type="button" data-bulk-clear>Clear selection</button>
+    </div>
+
     <!-- One order: side panel (full screen on phones) -->
     <dialog class="panel" data-panel aria-labelledby="panel-title"></dialog>
 
-    <!-- Status picker for the table and cards -->
+    <!-- Keyboard shortcuts -->
+    <dialog class="help" data-help aria-labelledby="help-title">
+      <div class="help__head">
+        <h2 id="help-title" class="help__title">Keyboard shortcuts</h2>
+        <button class="iconbtn iconbtn--ghost" type="button" data-help-close aria-label="Close"><Fragment set:html={svg('close')} /></button>
+      </div>
+      <dl class="help__list">
+        <div><dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Move between orders (<kbd>←</kbd> <kbd>→</kbd> between pipeline columns)</dd></div>
+        <div><dt><kbd>Space</kbd></dt><dd>Select or unselect the order</dd></div>
+        <div><dt><kbd>Shift</kbd> + click</dt><dd>Select a range</dd></div>
+        <div><dt><kbd>Ctrl</kbd> / <kbd>⌘</kbd> + click</dt><dd>Add one order to the selection</dd></div>
+        <div><dt><kbd>Enter</kbd></dt><dd>Open the order</dd></div>
+        <div><dt><kbd>1</kbd> … <kbd>9</kbd></dt><dd>Set the status of the selected orders (or the one in focus):
+          <ol class="help__keys" role="list">{KEYS.map((s, i) => <li><kbd>{i + 1}</kbd> {s}</li>)}</ol></dd></div>
+        <div><dt><kbd>Esc</kbd></dt><dd>Clear the selection</dd></div>
+        <div><dt><kbd>?</kbd></dt><dd>Show this list</dd></div>
+      </dl>
+    </dialog>
+
+    <!-- Status picker for rows, cards and the bulk bar -->
     <div class="menu" data-menu role="listbox" aria-label="Change status" hidden></div>
   </div>
 
   <div class="toast" data-toast role="status" aria-live="polite" hidden>
     <span data-toast-text></span>
-    <button type="button" data-toast-undo hidden>Undo</button>
+    <span class="toast__acts" data-toast-acts></span>
   </div>
 
   <script src="../../scripts/admin.js"></script>

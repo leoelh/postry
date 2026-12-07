@@ -301,6 +301,7 @@
     "free": "Free",
     "total": "Total",
     "cod": "Pay cash on delivery. We call you to confirm before shipping.",
+    "advance": "Advance of {amount} to send after confirmation, the rest on delivery.",
     "checkout": "Checkout",
     "continue": "Keep shopping",
     "nudge": {
@@ -581,6 +582,8 @@
     "text": "We will call or message you on WhatsApp to confirm your order before shipping.",
     "number": "Order number",
     "total": "To pay on delivery",
+    "orderTotal": "Order total",
+    "advance": "Advance, after confirmation",
     "iris": "For your Iris, we will send you the retouched artwork on WhatsApp for approval before printing.",
     "filesFailed": "Some images couldn't be sent. Send them to us on WhatsApp with your order number.",
     "wa": "Message us on WhatsApp",

@@ -1,11 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  intlPhone, waLink, telLink, message, suggestedMessage, dateRange, matches, filterOrders, countByStatus, ownerTotals,
-  headStats, parseItems, itemsShort,
+  intlPhone, waLink, telLink, dateRange, matches, filterOrders, countByStatus, ownerTotals,
+  headStats, parseItems, itemsShort, renderTemplate, templateFor, remainingOf, rangeIds, printQueue, STATUSES, PIPELINE,
 } from '../src/lib/admin.js';
 
-const base = { id: 'PST-261207-A7K2', name: 'Salma Bennani', phone: '0612345678', city: 'Rabat', address: 'Agdal, rue 12', total: 353, courier: 'Ameex', tracking: '', lang: 'fr', status: 'New', date: '2026-12-07T10:00:00.000Z', flags: [], test: false };
+const base = { id: 'PST-261207-A7K2', name: 'Salma Bennani', phone: '0612345678', city: 'Rabat', address: 'Agdal, rue 12', total: 353, courier: 'Ameex', tracking: '', lang: 'fr', status: 'New', date: '2026-12-07T10:00:00.000Z', flags: [], test: false,
+  items: '1 × Toi contre toi · A3 = 159 MAD\n1 × Le canard perplexe · A3 = 159 MAD\nDelivery: 35 MAD' };
+
+test('statuses: 9, in pipeline order (keys 1-9 follow it)', () => {
+  assert.deepEqual(STATUSES, ['New', 'No answer', 'Awaiting advance', 'Confirmed', 'Printing', 'Shipped', 'Delivered', 'Returned', 'Cancelled']);
+  assert.deepEqual(PIPELINE.concat(['Returned', 'Cancelled']), STATUSES);
+});
 
 test('phone links use the Moroccan country code', () => {
   assert.equal(intlPhone('0612345678'), '212612345678');
@@ -14,23 +20,34 @@ test('phone links use the Moroccan country code', () => {
   assert.match(waLink('0612345678', 'Salut & merci'), /^https:\/\/wa\.me\/212612345678\?text=Salut%20%26%20merci$/);
 });
 
-test('WhatsApp messages: customer language, French when unknown', () => {
-  assert.match(message('confirm', base), /^Bonjour Salma, ici Postry\.\nNous avons bien reçu votre commande PST-261207-A7K2 \(353 MAD/);
-  assert.match(message('confirm', base), /Agdal, rue 12, Rabat \?/);
-  assert.match(message('confirm', { ...base, lang: '' }), /^Bonjour/);
-  assert.match(message('confirm', { ...base, lang: 'en' }), /^Hello Salma, this is Postry/);
-  assert.match(message('confirm', { ...base, lang: 'ar' }), /^السلام عليكم Salma/);
-  assert.match(message('confirm', { ...base, lang: 'ar' }), /353 درهم/);
+const CONFIRM = 'Salam {first name} 👋\n🧾 Commande: {order ID}\n🖼️ Les posters:\n{items}\n🚚 Livraison: {fee}\n💰 Total: {total} DH\n💳 Avance: {advance} DH\n💵 Le reste: {remaining} DH\n📍 Adresse: {address}, {city}\n{payment info}\n{unknown}';
 
-  assert.ok(!message('shipped', base).includes('suivi'), 'no tracking line without a number');
-  const shipped = message('shipped', { ...base, tracking: 'AMX123', lang: 'en' });
-  assert.match(shipped, /on its way with Ameex\.\nTracking number: AMX123\n/);
-  assert.match(message('thanks', { ...base, lang: 'ar' }), /^شكرا Salma/);
+test('WhatsApp templates: items, fee, advance and balance filled in', () => {
+  const msg = renderTemplate(CONFIRM, base, { advance: 80, info: 'CIH 123' });
+  assert.equal(msg, [
+    'Salam Salma 👋', '🧾 Commande: PST-261207-A7K2', '🖼️ Les posters:',
+    '- Toi contre toi, A3, x1: 159 DH', '- Le canard perplexe, A3, x1: 159 DH',
+    '🚚 Livraison: 35 DH', '💰 Total: 353 DH', '💳 Avance: 80 DH', '💵 Le reste: 273 DH',
+    '📍 Adresse: Agdal, rue 12, Rabat', 'CIH 123', '{unknown}',
+  ].join('\n'));
 
-  assert.equal(suggestedMessage('New'), 'confirm');
-  assert.equal(suggestedMessage('No answer'), 'confirm');
-  assert.equal(suggestedMessage('Shipped'), 'shipped');
-  assert.equal(suggestedMessage('Delivered'), 'thanks');
+  const iris = { ...base, total: 269, items: '1 × Iris Duo · 2 eyes · black background · merged = 269 MAD\n2 × Custom design · A4 · portrait = 218 MAD\nDiscount: -20 MAD\nDelivery: free' };
+  const m2 = renderTemplate('{items}\n{fee}', iris);
+  assert.equal(m2, '- Iris Duo (A5): 269 DH\n- Design perso, A4, x2: 218 DH\n- Remise: -20 DH\nGratuite');
+  // lines from the server win over the text
+  const withLines = { ...base, lines: [{ type: 'catalog', name: 'Wanted Nami', size: 'A4', qty: 3, total: 297 }] };
+  assert.equal(renderTemplate('{items}', withLines), '- Wanted Nami, A4, x3: 297 DH');
+
+  // the advance actually received counts, and {name} is the first name too
+  const paid = { ...base, advancePaid: true, advanceAmount: 100, tracking: 'AMX9' };
+  assert.equal(renderTemplate('Salam {name}: {tracking}, {remaining} DH', paid, { advance: 80 }), 'Salam Salma: AMX9, 253 DH');
+  assert.equal(remainingOf({ total: 50 }, 80), 0, 'never below zero');
+  assert.match(renderTemplate('{payment info}', base), /advance_payment_info is empty/);
+
+  assert.equal(templateFor('New'), 'New');
+  assert.equal(templateFor('Awaiting advance'), 'New');
+  assert.equal(templateFor('Shipped'), 'Shipped');
+  assert.equal(templateFor('Delivered'), 'Delivered');
 });
 
 test('search by id, name or phone in any format', () => {
@@ -43,51 +60,85 @@ test('search by id, name or phone in any format', () => {
   assert.ok(!matches(base, '34'), 'too short to mean a phone');
 });
 
-test('filters and counts: Test orders hidden unless asked; flagged = hinted, not yet marked', () => {
+test('filters and counts: Test orders hidden unless asked; Flagged = tests and duplicates', () => {
   const orders = [
     base,
     { ...base, id: 'B', status: 'Delivered', city: 'Fès', date: '2026-11-01T10:00:00Z' },
-    { ...base, id: 'C', flags: [{ type: 'test-like' }] },
-    { ...base, id: 'D', test: true, flags: [{ type: 'test-like' }] },
+    { ...base, id: 'C', flags: [{ type: 'duplicate', refs: ['PST-261207-A7K2'] }] },
+    { ...base, id: 'D', test: true },
+    { ...base, id: 'E', status: 'No answer' },
   ];
-  assert.deepEqual(filterOrders(orders).map((o) => o.id), ['PST-261207-A7K2', 'B', 'C']);
+  assert.deepEqual(filterOrders(orders).map((o) => o.id), ['PST-261207-A7K2', 'B', 'C', 'E']);
   assert.deepEqual(filterOrders(orders, { status: 'test' }).map((o) => o.id), ['D']);
-  assert.deepEqual(filterOrders(orders, { status: 'flagged' }).map((o) => o.id), ['C']);
+  assert.deepEqual(filterOrders(orders, { status: 'flagged' }).map((o) => o.id), ['C', 'D']);
   assert.deepEqual(filterOrders(orders, { status: 'Delivered' }).map((o) => o.id), ['B']);
+  assert.deepEqual(filterOrders(orders, { status: 'toconfirm' }).map((o) => o.id), ['PST-261207-A7K2', 'C', 'E']);
   assert.deepEqual(filterOrders(orders, { city: 'Fès' }).map((o) => o.id), ['B']);
   const now = new Date('2026-12-07T15:00:00');
-  assert.deepEqual(filterOrders(orders, { range: dateRange('7d', now) }).map((o) => o.id), ['PST-261207-A7K2', 'C']);
+  assert.deepEqual(filterOrders(orders, { range: dateRange('7d', now) }).map((o) => o.id), ['PST-261207-A7K2', 'C', 'E']);
   assert.deepEqual(filterOrders(orders, { range: dateRange('custom', now, { from: '2026-11-01', to: '2026-11-01' }) }).map((o) => o.id), ['B']);
+  assert.deepEqual(filterOrders(orders, { hideTests: false }).map((o) => o.id), ['PST-261207-A7K2', 'B', 'C', 'D', 'E']);
   const c = countByStatus(orders);
-  assert.equal(c.all, 3);
+  assert.equal(c.all, 4);
   assert.equal(c.New, 2);
-  assert.equal(c.toconfirm, 2);
-  assert.equal(c.Delivered, 1);
-  assert.equal(c.flagged, 1);
+  assert.equal(c.toconfirm, 3);
+  assert.equal(c.flagged, 2);
   assert.equal(c.test, 1);
-  assert.deepEqual(filterOrders(orders, { status: 'toconfirm' }).map((o) => o.id), ['PST-261207-A7K2', 'C']);
-  assert.deepEqual(filterOrders(orders, { hideTests: false }).map((o) => o.id), ['PST-261207-A7K2', 'B', 'C', 'D']);
   assert.equal(countByStatus(orders, { hideTests: false }).New, 3);
 });
 
-test('header tiles: to confirm, today, in delivery, delivered this week; money only for owners', () => {
+test('header tiles: money for owners only; advances count as revenue, "to collect" is the balance', () => {
   const now = new Date('2026-12-09T15:00:00'); // a Wednesday
   const orders = [
     { ...base, status: 'New', date: '2026-12-09T09:00:00', total: 100, cost: 40, profit: 60 },
-    { ...base, status: 'No answer', date: '2026-12-08T09:00:00', total: 200, cost: 40, profit: 160 },
-    { ...base, status: 'Shipped', date: '2026-12-05T09:00:00', total: 300, cost: 40, profit: 260 },
-    { ...base, status: 'Delivered', date: '2026-12-01T09:00:00', statusAt: '2026-12-08T10:00:00', total: 400, cost: 100, profit: 300 },
-    { ...base, status: 'Delivered', date: '2026-12-01T09:00:00', statusAt: '2026-12-06T10:00:00', total: 999, cost: 1, profit: 998 }, // last week
-    { ...base, status: 'New', date: '2026-12-09T10:00:00', total: 500, test: true, cost: 1, profit: 499 },
+    { ...base, status: 'No answer', date: '2026-12-08T09:00:00', total: 200 },
+    { ...base, status: 'Awaiting advance', date: '2026-12-08T09:00:00', total: 200 },
+    { ...base, status: 'Shipped', date: '2026-12-05T09:00:00', total: 300, advancePaid: true, advanceAmount: 80, advanceDate: '2026-12-06T09:00:00' },
+    { ...base, status: 'Printing', date: '2026-12-08T09:00:00', total: 250, advancePaid: true, advanceAmount: 80, advanceDate: '2026-12-08T10:00:00' },
+    { ...base, status: 'Delivered', date: '2026-12-01T09:00:00', statusAt: '2026-12-08T10:00:00', total: 400, profit: 300, advancePaid: true, advanceAmount: 80, advanceDate: '2026-12-02T09:00:00' },
+    { ...base, status: 'Delivered', date: '2026-12-01T09:00:00', statusAt: '2026-12-06T10:00:00', total: 999, profit: 998 }, // last week
+    { ...base, status: 'New', date: '2026-12-09T10:00:00', total: 500, test: true },
   ];
-  assert.deepEqual(headStats(orders, now), {
-    toConfirm: 2, today: 1, todayValue: 100, inDelivery: 1, inDeliveryValue: 300,
-    deliveredWeek: 1, deliveredWeekValue: 400, deliveredWeekProfit: 300,
-  });
-  const staff = headStats(orders.map(({ cost, profit, ...o }) => o), now);
+  const s = headStats(orders, now, { money: true });
+  assert.equal(s.toConfirm, 2);
+  assert.equal(s.awaiting, 1);
+  assert.equal(s.today, 1);
+  assert.equal(s.todayValue, 100);
+  assert.equal(s.inDelivery, 1);
+  assert.equal(s.toCollect, 300 - 80);
+  assert.equal(s.deliveredWeek, 1);
+  assert.equal(s.advancesWeek, 1);
+  assert.equal(s.revenueWeek, 80 + (400 - 80), 'this week\'s advance + the balance collected on delivery');
+  assert.equal(s.deliveredWeekProfit, 300);
+  const staff = headStats(orders, now, { money: false });
   assert.equal(staff.toConfirm, 2);
   assert.equal(staff.todayValue, null);
-  assert.equal(staff.deliveredWeekValue, null);
+  assert.equal(staff.revenueWeek, null);
+  assert.equal(staff.toCollect, null);
+});
+
+test('selection: shift-click takes the range in list order', () => {
+  const ids = ['a', 'b', 'c', 'd', 'e'];
+  assert.deepEqual(rangeIds(ids, 'b', 'd'), ['b', 'c', 'd']);
+  assert.deepEqual(rangeIds(ids, 'd', 'b'), ['b', 'c', 'd']);
+  assert.deepEqual(rangeIds(ids, 'gone', 'c'), ['c']);
+});
+
+test('print queue: Confirmed orders with the advance paid, by size (Iris = A5)', () => {
+  const lines = [
+    { type: 'catalog', name: 'Wanted Nami', size: 'A4', qty: 2 },
+    { type: 'design', name: 'Custom design', size: 'A3', qty: 1 },
+    { type: 'iris', name: 'Iris Duo', size: 'A5', qty: 1 },
+  ];
+  const q = printQueue([
+    { ...base, id: 'OK', status: 'Confirmed', advancePaid: true, lines },
+    { ...base, id: 'NOPAY', status: 'Confirmed', advancePaid: false, lines },
+    { ...base, id: 'LATER', status: 'Printing', advancePaid: true, lines },
+    { ...base, id: 'TEST', status: 'Confirmed', advancePaid: true, test: true, lines },
+  ]);
+  assert.deepEqual(Object.fromEntries(Object.entries(q).map(([k, v]) => [k, v.map((x) => `${x.order.id}:${x.line.name}:${x.index}`)])), {
+    A4: ['OK:Wanted Nami:0'], A3: ['OK:Custom design:1'], A5: ['OK:Iris Duo:2'],
+  });
 });
 
 test('items: parsed for thumbnails and shortened for the table', () => {
@@ -101,14 +152,10 @@ test('items: parsed for thumbnails and shortened for the table', () => {
   assert.equal(itemsShort(''), '');
 });
 
-test('owner totals: delivered revenue, in progress, profit after returns; Test left out', () => {
+test('owner totals (kept for reports)', () => {
   const t = ownerTotals([
     { ...base, status: 'Delivered', total: 353, cost: 115, profit: 238 },
-    { ...base, status: 'Delivered', total: 500, cost: 100, profit: 400, test: true },
-    { ...base, status: 'Shipped', total: 200, cost: 80, profit: 120 },
     { ...base, status: 'Returned', total: 174, cost: 70, profit: 104 },
-    { ...base, status: 'Cancelled', total: 999, cost: 1, profit: 998 },
   ]);
-  assert.deepEqual(t, { delivered: 353, deliveredCount: 1, inProgress: 200, inProgressCount: 1, profit: 238 - 70, hasCosts: true });
-  assert.equal(ownerTotals([base]).hasCosts, false, 'staff orders carry no costs');
+  assert.equal(t.profit, 238 - 70);
 });

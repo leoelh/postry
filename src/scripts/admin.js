@@ -1,14 +1,18 @@
-// /admin/orders: Google sign-in, the orders (table or cards), one order in a
-// side panel, the team. The page holds no data of its own. Each request
-// carries the Google ID token; Apps Script verifies it, checks the Team tab,
-// and decides what this person may see (staff never receive costs, profit,
-// sums or the Team tab).
+// /admin: Google sign-in, orders (table or pipeline), one order in a side
+// panel, the print queue, the team. The page holds no data of its own. Each
+// request carries the Google ID token; Apps Script verifies it, checks the
+// Team tab, and decides what this person may see (staff never receive costs,
+// profit, sums or the Team tab; the page never adds up money for them).
+//
+// Status changes show at once and are saved in the background: they wait in
+// a queue and go to Apps Script in batches (op "updateStatuses"). A change
+// that fails goes back to what the sheet holds and is marked "Not saved".
 import { CONFIG } from '../config.js';
 import { post, apiUrl } from '../lib/api.js';
 import { DEFAULT_PRODUCTS } from '../data/defaults.js';
 import {
-  STATUSES, TONE, MESSAGE_KINDS, telLink, waLink, message, suggestedMessage,
-  dateRange, filterOrders, countByStatus, headStats, parseItems, itemsShort, needsAction, when,
+  STATUSES, PIPELINE, PIPELINE_SIDE, TONE, telLink, waLink, renderTemplate, templateFor, advanceOf, remainingOf,
+  dateRange, filterOrders, countByStatus, headStats, itemsShort, needsAction, when, rangeIds, printQueue,
 } from '../lib/admin.js';
 
 const $ = (s, root = document) => root.querySelector(s);
@@ -17,11 +21,16 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const fmt = new Intl.NumberFormat('en-GB');
 const mad = (n) => `${fmt.format(Math.round(Number(n) || 0))} MAD`;
 const PAGE = 50;
+const COLUMN_MAX = 80;
 const TOKEN_KEY = 'postry-admin-idt';
 const FILTER_KEY = 'postry-admin-filters';
 const THEME_KEY = 'postry-admin-theme';
+const LAYOUT_KEY = 'postry-admin-layout';
+const SIDE_KEY = 'postry-admin-side';
 const LANG_NAME = { fr: 'French', en: 'English', ar: 'Arabic' };
-const MESSAGE_LABEL = { confirm: 'Confirm the order', shipped: 'Order shipped', thanks: 'Thank you (delivered)' };
+const WA_LABEL = { New: 'Confirm on WhatsApp', Shipped: 'Shipped message', Delivered: 'Thank-you message' };
+const finePointer = () => matchMedia('(pointer: fine)').matches;
+const phone = () => matchMedia('(max-width: 47.99rem)').matches;
 
 const ICON = {
   wa: '<path d="M4 20l1.3-3.9A8 8 0 1 1 12 20a8 8 0 0 1-4.1-1.1z"/><path d="M9.5 9.5c.3 1.6 1.5 3.4 3.6 4.4l1.2-1.1 1.7.8"/>',
@@ -34,16 +43,33 @@ const ICON = {
   image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>',
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+  download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
+  cash: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
 };
 const svg = (name, size = 18) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name]}</svg>`;
 
+const store = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; } };
 const state = {
   user: null, orders: null, statuses: STATUSES, costsSet: false, sheetUrl: '', loadedAt: 0, team: null,
-  shown: PAGE, busy: false, loading: false, panelPushed: false, lastRowId: '',
+  messages: {}, advance: { amount: 80, info: '' },
+  shown: PAGE, loading: false, panelPushed: false, lastRowId: '', confirmMerge: null, downloading: false,
+  layout: store(LAYOUT_KEY, 'table') === 'pipeline' ? 'pipeline' : 'table',
+  side: store(SIDE_KEY, { Returned: false, Cancelled: false }), // expanded narrow columns
   f: { status: 'all', city: '', date: '', from: '', to: '', q: '', hideTests: true },
 };
 try { Object.assign(state.f, JSON.parse(sessionStorage.getItem(FILTER_KEY) || '{}')); } catch {}
+
+// Selection, and the status save queue.
+const sel = new Set();
+let anchor = '';
+const queue = new Map(); // id -> status, waiting to be sent
+const inflight = new Map(); // id -> status, being saved
+const failed = new Map(); // id -> status that could not be saved
+let flushTimer = 0;
+let everSaved = false;
+let dragIds = null;
 
 // ---------------------------------------------------------------- theme
 
@@ -102,7 +128,7 @@ function token() {
   return new Promise((resolve) => {
     waiters.push(resolve);
     gate(state.orders
-      ? { title: 'Session ended', text: 'For safety, Google sign-ins last an hour. Sign in again to carry on: nothing you typed is lost.' }
+      ? { title: 'Session ended', text: 'For safety, Google sign-ins last an hour. Sign in again to carry on: nothing you typed or changed is lost.' }
       : {});
     try { google.accounts.id.prompt(); } catch {}
   });
@@ -124,18 +150,19 @@ function gate({ title = 'Sign in', text = 'Use the Google account the owner adde
   g.classList.toggle('gate--over', !!state.orders);
 }
 const closeGate = () => { $('[data-gate]').hidden = true; };
+const gateOpen = () => !$('[data-gate]').hidden;
 
 function signOut() {
   forget();
   // Customer data leaves the screen and memory.
-  Object.assign(state, { user: null, orders: null, team: null, costsSet: false, sheetUrl: '' });
+  Object.assign(state, { user: null, orders: null, team: null, costsSet: false, sheetUrl: '', messages: {} });
+  sel.clear(); queue.clear(); failed.clear();
   parkToast();
-  if ($('[data-panel]').open) $('[data-panel]').close();
-  $('[data-panel]').innerHTML = '';
+  if (panel.open) panel.close();
+  panel.innerHTML = '';
   $('[data-app]').hidden = true;
-  $('[data-rows]').innerHTML = '';
-  $('[data-cards]').innerHTML = '';
-  $('[data-view="team"]').innerHTML = '';
+  ['[data-rows]', '[data-cards]', '[data-board]', '[data-view="team"]', '[data-view="print"]'].forEach((s) => ($(s).innerHTML = ''));
+  renderBulk();
   gate({ text: 'You are signed out.' });
 }
 
@@ -168,30 +195,30 @@ function whenGoogleReady(fn, tries = 0) {
 
 const PROBLEMS = {
   'not-configured': 'The admin is not set up on the server yet (Team tab). See apps-script/DEPLOY.md, section 8.',
-  'not-set-up': 'The admin columns are missing in the sheet: run setupAdmin in Apps Script.',
+  'not-set-up': 'Columns are missing in the sheet: run setupAdmin in Apps Script.',
   'owner-only': 'Only the owner can do that.',
-  'not-found': 'This order is no longer in the sheet.',
+  'not-found': 'Not found in the sheet.',
   invalid: 'That value is not allowed.',
   'unknown-action': 'Apps Script still runs the old code: publish a new version (Deploy ▸ Manage deployments).',
+  'unknown-op': 'Apps Script still runs the old code: publish a new version (Deploy ▸ Manage deployments).',
   'no-endpoint': 'The site has no Apps Script address (src/config.js).',
   network: 'No connection to the sheet. Check the internet and try again.',
   timeout: 'The sheet took too long to answer. Try again.',
 };
 const problem = (err) => PROBLEMS[err?.code || err?.message] || `Something went wrong (${err?.code || err?.message || 'error'}).`;
 
-async function call(op, extra = {}, { write = false, again = false } = {}) {
+async function call(op, extra = {}, { write = false, again = false, timeout = 40000 } = {}) {
   const idToken = await token();
   try {
-    return await post({ action: 'admin', op, idToken, ...extra }, { timeout: 40000, retries: write ? 0 : 1 });
+    return await post({ action: 'admin', op, idToken, ...extra }, { timeout, retries: write ? 0 : 1 });
   } catch (err) {
     if (err.code === 'auth' && !again) {
       // Expired or revoked: sign in again, then repeat the request once.
       session = null;
       sessionStorage.removeItem(TOKEN_KEY);
-      return call(op, extra, { write, again: true });
+      return call(op, extra, { write, again: true, timeout });
     }
     if (err.code === 'auth') {
-      // A fresh token refused too: the site and Apps Script disagree on the client ID.
       forget();
       gate({ title: 'Sign-in refused', text: 'The server did not accept this Google sign-in.', msg: 'Check that ADMIN_GOOGLE_CLIENT_ID in src/config.js and GOOGLE_CLIENT_ID in Code.gs are the same client ID.', other: true });
     }
@@ -205,36 +232,45 @@ async function call(op, extra = {}, { write = false, again = false } = {}) {
   }
 }
 
+/** Loads the orders. Quiet: in the background (auto-refresh), keeping selection and unsaved changes. */
 async function load({ quiet = false } = {}) {
   if (state.loading) return;
   state.loading = true;
   $('[data-problem]').hidden = true;
   showApp();
-  if (!quiet || !state.orders) skeleton();
+  if (!state.orders) skeleton();
   $('[data-refresh]').classList.add('is-spinning');
   try {
     const r = await call('orders');
+    const orders = r.orders.map((o) => {
+      o._saved = o.status; // what the sheet holds
+      const mine = queue.get(o.id) ?? inflight.get(o.id);
+      if (mine) o.status = mine; // a change still on its way wins over the sheet
+      return o;
+    });
+    const ids = new Set(orders.map((o) => o.id));
+    [...sel].forEach((id) => { if (!ids.has(id)) sel.delete(id); });
     Object.assign(state, {
-      user: r.user, orders: r.orders, statuses: r.statuses || STATUSES,
+      user: r.user, orders, statuses: r.statuses || STATUSES,
       costsSet: !!r.costsSet, sheetUrl: r.sheetUrl || '', loadedAt: Date.now(),
+      messages: r.messages || {}, advance: r.advance || state.advance,
     });
     showApp();
-    route({ fromLoad: true });
+    if (quiet) renderAll();
+    else route({ fromLoad: true });
   } catch (err) {
     if (err.code === 'forbidden') return;
     if (!state.orders) {
-      // Nothing to show yet: only the message (no loading tiles or empty table behind it).
       $('[data-tiles]').innerHTML = '';
-      $('[data-rows]').innerHTML = '';
-      $('[data-cards]').innerHTML = '';
+      ['[data-rows]', '[data-cards]', '[data-board]'].forEach((s) => ($(s).innerHTML = ''));
       $('[data-table]').hidden = true;
       $('[data-cards]').hidden = true;
-    } else {
+      $('[data-board]').hidden = true;
+      $('[data-problem-text]').textContent = problem(err);
+      $('[data-problem]').hidden = false;
+    } else if (!quiet) {
       toast(`Not refreshed. ${problem(err)}`);
-      return;
     }
-    $('[data-problem-text]').textContent = problem(err);
-    $('[data-problem]').hidden = false;
   } finally {
     state.loading = false;
     $('[data-refresh]').classList.remove('is-spinning');
@@ -252,14 +288,14 @@ function showApp() {
   $$('[data-signout]').forEach((b) => (b.title = `Sign out ${state.user?.email || ''}`.trim()));
 }
 
-/** Loading: skeleton rows and cards. */
+/** Loading: skeleton rows, cards and tiles. */
 function skeleton() {
   $('[data-view="list"]').hidden = false;
-  $('[data-table]').hidden = false;
-  $('[data-cards]').hidden = false;
+  $('[data-table]').hidden = state.layout !== 'table';
+  $('[data-cards]').hidden = state.layout !== 'table';
+  $('[data-board]').hidden = true;
   $('[data-tiles]').innerHTML = Array.from({ length: 4 }, () => '<div class="tile tile--skel"><span class="skel skel--sm"></span><span class="skel skel--lg"></span></div>').join('');
-  $('[data-rows]').innerHTML = Array.from({ length: 6 }, () =>
-    `<tr class="row--skel">${'<td><span class="skel"></span></td>'.repeat(7)}</tr>`).join('');
+  $('[data-rows]').innerHTML = Array.from({ length: 6 }, () => `<tr class="row--skel">${'<td><span class="skel"></span></td>'.repeat(8)}</tr>`).join('');
   $('[data-cards]').innerHTML = Array.from({ length: 4 }, () => '<li class="card card--skel"><span class="skel skel--sm"></span><span class="skel skel--lg"></span><span class="skel"></span></li>').join('');
   $('[data-empty]').hidden = true;
   $('[data-more]').hidden = true;
@@ -270,7 +306,7 @@ function skeleton() {
 const pictures = new Map(); // lower-case poster name or id -> image url
 function addPictures(products) {
   (products || []).forEach((p) => {
-    const img = String(p.image || '').replace(/=w\d+$/, '=w200');
+    const img = String(p.image || '').replace(/=w\d+$/, '=w400');
     if (!img) return;
     [p.id, p.name?.fr, p.name?.en, p.name?.ar].filter(Boolean).forEach((k) => pictures.set(String(k).trim().toLowerCase(), img));
   });
@@ -284,33 +320,42 @@ addPictures(DEFAULT_PRODUCTS);
     const data = await res.json();
     if (data?.ok) {
       addPictures(data.products);
-      const open = currentId();
-      if (open && $('[data-panel]').open) refreshPanel(find(open));
+      if (panel.open) refreshPanel(find(panelFor));
+      if (state.orders && currentView() === 'print') renderPrint();
     }
   } catch {}
 })();
 
+/** What the WhatsApp templates need besides the order: the Settings advance and where to send it. */
+const msgVars = () => ({ advance: state.advance.amount, info: state.advance.info });
+
+const thumbOf = (l) => l.thumb || (l.type === 'catalog' ? pictures.get(String(l.name || '').trim().toLowerCase()) : '') || '';
+
 // ---------------------------------------------------------------- routing
 
 const currentId = () => new URLSearchParams(location.search).get('id');
+function currentView() {
+  const v = new URLSearchParams(location.search).get('view');
+  if (v === 'team' && state.user?.role === 'owner') return 'team';
+  if (v === 'print') return 'print';
+  return 'list';
+}
 
-function route({ fromLoad = false } = {}) {
+function route() {
   if (!state.orders) return;
-  const p = new URLSearchParams(location.search);
-  const id = p.get('id');
-  const view = p.get('view') === 'team' && state.user?.role === 'owner' ? 'team' : 'list';
+  const id = currentId();
+  const view = currentView();
   $$('[data-view]').forEach((v) => (v.hidden = v.dataset.view !== view));
   $$('[data-tab]').forEach((a) => (a.dataset.tab === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
-  document.title = `${id || (view === 'team' ? 'Team' : 'Orders')} · Postry admin`;
-  if (view === 'list') renderList();
-  else renderTeam();
+  document.title = `${id || { team: 'Team', print: 'Print queue', list: 'Orders' }[view]} · Postry admin`;
+  renderAll();
   if (id) openPanel(id, { push: false });
-  else if ($('[data-panel]').open) closePanel({ fromHistory: true });
+  else if (panel.open) closePanel({ fromHistory: true });
 }
 
 function go(url) {
   if (dirty() && !confirm('Leave without saving your changes to this order?')) return;
-  if ($('[data-panel]').open) { $('[data-panel]').close(); state.panelPushed = false; }
+  if (panel.open) { panel.close(); state.panelPushed = false; }
   history.pushState({}, '', url);
   route();
   scrollTo(0, 0);
@@ -325,7 +370,20 @@ document.addEventListener('click', (e) => {
   go(a.getAttribute('href'));
 });
 
-// ---------------------------------------------------------------- orders list
+/** Redraws whatever is on screen (list or pipeline, print queue, panel, bars). */
+function renderAll() {
+  if (!state.orders) return;
+  const view = currentView();
+  if (view === 'list') renderList();
+  else if (view === 'print') renderPrint();
+  else renderTeam();
+  renderNavCounts();
+  if (panel.open) refreshPanel(find(panelFor));
+  renderSaveState();
+  renderBulk();
+}
+
+// ---------------------------------------------------------------- orders: list, cards, pipeline
 
 function saveFilters() {
   try { sessionStorage.setItem(FILTER_KEY, JSON.stringify(state.f)); } catch {}
@@ -333,20 +391,21 @@ function saveFilters() {
 const range = () => dateRange(state.f.date, new Date(), { from: state.f.from, to: state.f.to });
 const pill = (s) => `<span class="pill" data-tone="${TONE[s] || 'off'}"><i aria-hidden="true"></i>${esc(s)}</span>`;
 const find = (id) => state.orders?.find((o) => o.id === id);
+const filtered = (status = state.f.status) => filterOrders(state.orders, { city: state.f.city, range: range(), q: state.f.q, hideTests: state.f.hideTests, status });
 
 function badges(o) {
   const out = [];
   if (o.test) out.push('<span class="badge badge--test">Test</span>');
-  else {
-    if (o.flags?.some((f) => f.type === 'duplicate')) out.push('<span class="badge">Possible duplicate</span>');
-    if (o.flags?.some((f) => f.type === 'test-like')) out.push('<span class="badge">Looks like a test</span>');
-  }
+  const dup = o.flags?.find((f) => f.type === 'duplicate');
+  if (dup) out.push(`<a class="badge badge--dup" href="?id=${encodeURIComponent(dup.refs[0])}" data-ref="${esc(dup.refs[0])}" title="Possible duplicate of ${esc(dup.refs.join(', '))}">Duplicate</a>`);
+  if (!o.test && o.flags?.some((f) => f.type === 'test-like')) out.push('<span class="badge">Looks like a test</span>');
+  if (o.mergedInto) out.push(`<a class="badge badge--test" href="?id=${encodeURIComponent(o.mergedInto)}" data-ref="${esc(o.mergedInto)}">Merged</a>`);
   return out.join('');
 }
 
 const STATUS_OPTIONS = () => [
   ['all', 'All statuses'], ['toconfirm', 'To confirm (New + No answer)'],
-  ...state.statuses.map((s) => [s, s]), ['flagged', 'Flagged'], ['test', 'Marked as test'],
+  ...state.statuses.map((s) => [s, s]), ['flagged', 'Flagged (tests, duplicates)'], ['test', 'Marked as test'],
 ];
 
 function renderList() {
@@ -354,7 +413,7 @@ function renderList() {
   const base = { city: f.city, range: range(), q: f.q, hideTests: f.hideTests };
   const scoped = filterOrders(state.orders, { ...base, status: 'all' }).concat(f.hideTests ? filterOrders(state.orders, { ...base, status: 'test' }) : []);
   const counts = countByStatus(scoped, { hideTests: f.hideTests });
-  const list = filterOrders(state.orders, { ...base, status: f.status });
+  const list = filtered();
 
   renderTiles();
 
@@ -377,17 +436,36 @@ function renderList() {
   $('[data-pills]').innerHTML =
     p('all', 'All', counts.all) +
     state.statuses.map((s) => p(s, s, counts[s] ?? 0, TONE[s] || 'off')).join('') +
-    (counts.flagged ? p('flagged', 'Flagged', counts.flagged) : '') +
-    (counts.test && (!f.hideTests || f.status === 'test') ? p('test', 'Test', counts.test) : '');
+    p('flagged', 'Flagged', counts.flagged);
 
-  const shown = list.slice(0, state.shown);
-  $('[data-count]').textContent = `${list.length} ${list.length === 1 ? 'order' : 'orders'}${list.length > shown.length ? `, showing ${shown.length}` : ''}`;
-  $('[data-rows]').innerHTML = shown.map(rowHtml).join('');
-  $('[data-cards]').innerHTML = shown.map(cardHtml).join('');
-  $('[data-table]').hidden = !list.length;
-  $('[data-cards]').hidden = !list.length;
-  $('[data-more]').hidden = list.length <= state.shown;
-  $('[data-empty]').hidden = list.length > 0;
+  // Toolbar: select all, count, layout
+  const ids = state.layout === 'pipeline' ? boardOrder(list) : list.map((o) => o.id);
+  state.visibleIds = ids;
+  const nSel = ids.filter((id) => sel.has(id)).length;
+  $$('[data-sel-all]').forEach((cb) => {
+    cb.checked = ids.length > 0 && nSel === ids.length;
+    cb.indeterminate = nSel > 0 && nSel < ids.length;
+  });
+  $('[data-count]').textContent = `${list.length} ${list.length === 1 ? 'order' : 'orders'}`;
+  $$('[data-layout]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.layout === state.layout)));
+
+  const table = state.layout === 'table';
+  $('[data-table]').hidden = !table || !list.length;
+  $('[data-cards]').hidden = !table || !list.length;
+  $('[data-board]').hidden = table;
+  if (table) {
+    const shown = list.slice(0, state.shown);
+    $('[data-rows]').innerHTML = shown.map(rowHtml).join('');
+    $('[data-cards]').innerHTML = shown.map(cardHtml).join('');
+    $('[data-more]').hidden = list.length <= state.shown;
+    $('[data-board]').innerHTML = '';
+  } else {
+    $('[data-board]').innerHTML = boardHtml(list);
+    $('[data-rows]').innerHTML = '';
+    $('[data-cards]').innerHTML = '';
+    $('[data-more]').hidden = true;
+  }
+  $('[data-empty]').hidden = list.length > 0 || !table;
   const none = state.orders.length === 0;
   $('[data-empty] .state__title').textContent = none ? 'No orders yet' : 'No orders match these filters';
   $('[data-clear]').hidden = none;
@@ -396,26 +474,46 @@ function renderList() {
   const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   $('[data-updated]').textContent = `${today} · updated ${new Date(state.loadedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
 
-  // Roving focus: one row of the table, and one card, in the Tab order.
-  ['[data-rows]', '[data-cards]'].forEach((sel) => {
-    const rows = $$(`${sel} .row`);
+  // Roving focus: one row of the table, one card, one pipeline card in the Tab order.
+  ['[data-rows]', '[data-cards]', '[data-board]'].forEach((s) => {
+    const rows = $$(`${s} .row`);
     const keep = rows.find((r) => r.dataset.id === state.lastRowId) || rows[0];
     if (keep) keep.tabIndex = 0;
   });
 }
 
+const checkbox = (o) => `<input type="checkbox" class="cb" data-sel ${sel.has(o.id) ? 'checked' : ''} aria-label="Select ${esc(o.id)}" />`;
+
+/** Saving / not saved marks next to the status. */
+function saveMark(o) {
+  if (failed.has(o.id)) return `<button type="button" class="unsaved" data-retry-id="${esc(o.id)}" title="${esc(failed.get(o.id))} could not be saved">Not saved · Retry</button>`;
+  if (queue.has(o.id) || inflight.has(o.id)) return '<span class="saving" role="img" aria-label="Saving"></span>';
+  return '';
+}
+
+/** The WhatsApp button for an order: the template that fits its status, ✓ once the confirmation went out. */
+function waButton(o, { label = '', small = false } = {}) {
+  const kind = templateFor(o.status);
+  const text = renderTemplate(state.messages[kind], o, msgVars());
+  const sent = kind === 'New' && o.waSent;
+  const title = `${WA_LABEL[kind]}${sent ? ` (sent ${when(o.waSent)})` : ''}`;
+  const cls = label ? 'btn btn--wa' : small ? 'act act--wa act--sm' : 'act act--wa';
+  return `<a class="${cls}" href="${esc(waLink(o.phone, text))}" target="_blank" rel="noopener noreferrer" data-wa="${esc(kind)}" aria-label="${esc(title)}" title="${esc(title)}">` +
+    `${svg('wa', label ? 16 : small ? 15 : 17)}${label ? esc(label === true ? (kind === 'New' ? 'Confirm' : 'WhatsApp') : label) : ''}${sent ? `<span class="sent">${svg('check', 12)}</span>` : ''}</a>`;
+}
+const callButton = (o, small = false) => `<a class="act${small ? ' act--sm' : ''}" href="${esc(telLink(o.phone))}" aria-label="Call ${esc(o.name)}" title="Call">${svg('call', small ? 15 : 17)}</a>`;
+
 function rowHtml(o) {
   const tone = TONE[o.status] || 'off';
-  return `<tr class="row${needsAction(o) ? ' row--act' : ''}${o.test ? ' row--test' : ''}" data-id="${esc(o.id)}" tabindex="-1" data-tone="${tone}">
+  return `<tr class="row${needsAction(o) ? ' row--act' : ''}${o.test ? ' row--test' : ''}${sel.has(o.id) ? ' is-sel' : ''}" data-id="${esc(o.id)}" tabindex="-1" data-tone="${tone}" aria-selected="${sel.has(o.id)}">
+    <td class="c-sel">${checkbox(o)}</td>
     <td><span class="oid num">${esc(o.id)}</span><span class="sub">${esc(when(o.date))}</span></td>
     <td class="c-cust"><span class="name" dir="auto">${esc(o.name)}</span>${badges(o) ? `<span class="badges">${badges(o)}</span>` : ''}<span class="sub num">${esc(o.phone)}</span></td>
     <td dir="auto">${esc(o.city)}</td>
     <td class="c-items">${esc(itemsShort(o.items) || `${o.qty} items`)}</td>
     <td class="r num strong">${mad(o.total)}</td>
-    <td>${statusButton(o)}</td>
-    <td class="r"><span class="acts">
-      <a class="act act--wa" href="${esc(waLink(o.phone, message(suggestedMessage(o.status), o)))}" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp ${esc(o.name)}" title="WhatsApp">${svg('wa', 17)}</a>
-      <a class="act" href="${esc(telLink(o.phone))}" aria-label="Call ${esc(o.name)}" title="Call">${svg('call', 17)}</a>
+    <td><span class="c-status">${statusButton(o)}${saveMark(o)}</span></td>
+    <td class="r"><span class="acts">${waButton(o)}${callButton(o)}
       <button class="act" type="button" data-open aria-label="Open order ${esc(o.id)}" title="Open">${svg('open', 17)}</button>
     </span></td>
   </tr>`;
@@ -423,13 +521,13 @@ function rowHtml(o) {
 
 function cardHtml(o) {
   const tone = TONE[o.status] || 'off';
-  return `<li class="row card${needsAction(o) ? ' row--act' : ''}${o.test ? ' row--test' : ''}" data-id="${esc(o.id)}" tabindex="-1" data-tone="${tone}">
-    <div class="card__top"><span class="sub num">${esc(o.id)} · ${esc(when(o.date))}</span>${pill(o.status)}</div>
+  return `<li class="row card${needsAction(o) ? ' row--act' : ''}${o.test ? ' row--test' : ''}${sel.has(o.id) ? ' is-sel' : ''}" data-id="${esc(o.id)}" tabindex="-1" data-tone="${tone}" aria-selected="${sel.has(o.id)}">
+    <div class="card__top">${checkbox(o)}<span class="sub num">${esc(o.id)} · ${esc(when(o.date))}</span>${pill(o.status)}</div>
     <div class="card__mid"><span class="name" dir="auto">${esc(o.name)}</span><span class="num strong">${mad(o.total)}</span></div>
     <div class="card__meta"><span dir="auto">${esc(o.city)}</span> · ${esc(itemsShort(o.items) || `${o.qty} items`)} · <span class="num">${esc(o.phone)}</span></div>
-    ${badges(o) ? `<div class="badges">${badges(o)}</div>` : ''}
+    ${badges(o) || saveMark(o) ? `<div class="badges">${badges(o)}${saveMark(o)}</div>` : ''}
     <div class="card__acts">
-      <a class="btn btn--wa" href="${esc(waLink(o.phone, message(suggestedMessage(o.status), o)))}" target="_blank" rel="noopener noreferrer">${svg('wa', 16)}WhatsApp</a>
+      ${waButton(o, { label: true })}
       <a class="btn btn--ghost" href="${esc(telLink(o.phone))}">${svg('call', 16)}Call</a>
       ${statusButton(o, true)}
     </div>
@@ -440,6 +538,46 @@ const statusButton = (o, wide = false) =>
   `<button type="button" class="stbtn${wide ? ' stbtn--wide' : ''}" data-tone="${TONE[o.status] || 'off'}" data-status-btn aria-haspopup="listbox" aria-expanded="false" aria-label="Status ${esc(o.status)}. Change">` +
   `<i aria-hidden="true"></i><span>${esc(o.status)}</span>${svg('chevron', 14)}</button>`;
 
+// Pipeline (Kanban)
+const boardOrder = (list) => PIPELINE.concat(PIPELINE_SIDE).flatMap((s) => list.filter((o) => o.status === s).map((o) => o.id));
+
+function boardHtml(list) {
+  const owner = state.user?.role === 'owner';
+  const by = Object.fromEntries(PIPELINE.concat(PIPELINE_SIDE).map((s) => [s, []]));
+  list.forEach((o) => by[o.status]?.push(o));
+  const column = (s) => {
+    const items = by[s];
+    const sum = owner ? `<span class="kcol__sum num">${mad(items.reduce((n, o) => n + o.total, 0))}</span>` : '';
+    const side = PIPELINE_SIDE.includes(s);
+    if (side && !state.side[s]) {
+      return `<button type="button" class="kcol kcol--min" data-tone="${TONE[s]}" data-drop="${esc(s)}" data-expand="${esc(s)}" aria-label="${esc(s)}: ${items.length} orders. Show">
+        <i aria-hidden="true"></i><span class="kcol__vname">${esc(s)}</span><span class="num">${items.length}</span></button>`;
+    }
+    return `<section class="kcol" data-tone="${TONE[s]}" aria-label="${esc(s)}">
+      <header class="kcol__head"><i aria-hidden="true"></i><span class="kcol__name">${esc(s)}</span><span class="kcol__n num">${items.length}</span>${sum}
+        ${side ? `<button type="button" class="iconbtn iconbtn--ghost kcol__hide" data-expand="${esc(s)}" aria-label="Hide ${esc(s)}">${svg('close', 14)}</button>` : ''}</header>
+      <div class="kcol__body" data-drop="${esc(s)}">
+        ${items.slice(0, COLUMN_MAX).map(kcardHtml).join('') || '<p class="kcol__empty">No orders</p>'}
+        ${items.length > COLUMN_MAX ? `<p class="kcol__more">+ ${items.length - COLUMN_MAX} more: use the table or a filter</p>` : ''}
+      </div>
+    </section>`;
+  };
+  return `<div class="board__inner">${PIPELINE.map(column).join('')}${PIPELINE_SIDE.map(column).join('')}</div>`;
+}
+
+function kcardHtml(o) {
+  const tone = TONE[o.status] || 'off';
+  const drag = finePointer() ? ' draggable="true"' : '';
+  return `<article class="row kcard${needsAction(o) ? ' row--act' : ''}${o.test ? ' row--test' : ''}${sel.has(o.id) ? ' is-sel' : ''}" data-id="${esc(o.id)}" tabindex="-1" data-tone="${tone}" aria-selected="${sel.has(o.id)}"${drag}>
+    <div class="kcard__top">${checkbox(o)}<span class="sub num">${esc(o.id)} · ${esc(when(o.date))}</span>${saveMark(o)}</div>
+    <div class="kcard__name" dir="auto">${esc(o.name)}</div>
+    <div class="kcard__meta"><span dir="auto">${esc(o.city)}</span> · ${esc(itemsShort(o.items) || `${o.qty} items`)}</div>
+    ${badges(o) ? `<div class="badges">${badges(o)}</div>` : ''}
+    <div class="kcard__foot"><span class="num strong">${mad(o.total)}</span>
+      <span class="acts">${o.status === 'Awaiting advance' && !o.advancePaid ? `<button type="button" class="act act--sm act--adv" data-adv title="Advance received" aria-label="Advance received for ${esc(o.id)}">${svg('cash', 15)}</button>` : ''}${waButton(o, { small: true })}${callButton(o, true)}</span></div>
+  </article>`;
+}
+
 /** Owner: money and estimated profit. Staff: counts only (the server sends them no costs). */
 function renderTiles() {
   const owner = state.user?.role === 'owner';
@@ -447,17 +585,26 @@ function renderTiles() {
   const tile = (key, label, value, sub, gold = false) =>
     `<button type="button" class="tile${gold ? ' tile--gold' : ''}" data-tile="${key}">` +
     `<span class="tile__label">${label}</span><span class="tile__value num">${value}</span><span class="tile__sub">${sub}</span></button>`;
-  const profit = owner
-    ? (state.costsSet ? `${s.deliveredWeek} ${s.deliveredWeek === 1 ? 'order' : 'orders'} · est. profit ${mad(s.deliveredWeekProfit)}` : `${s.deliveredWeek} orders · add costs in Settings for profit`)
+  const week = owner
+    ? `${s.deliveredWeek} delivered · ${s.advancesWeek} advances${state.costsSet ? ` · est. profit ${mad(s.deliveredWeekProfit)}` : ''}`
     : 'orders since Monday';
   $('[data-tiles]').innerHTML =
-    tile('toconfirm', 'To confirm', s.toConfirm, 'New + No answer', s.toConfirm > 0) +
+    tile('toconfirm', 'To confirm', s.toConfirm, `New + No answer${s.awaiting ? ` · ${s.awaiting} awaiting advance` : ''}`, s.toConfirm > 0) +
     tile('today', 'Orders today', s.today, owner ? `${mad(s.todayValue)} ordered` : 'since midnight') +
-    tile('shipped', 'In delivery', s.inDelivery, owner ? `${mad(s.inDeliveryValue)} to collect` : 'shipped, on the road') +
-    tile('delivered', 'Delivered this week', owner ? mad(s.deliveredWeekValue) : s.deliveredWeek, profit);
+    tile('shipped', 'In delivery', s.inDelivery, owner ? `${mad(s.toCollect)} to collect` : 'shipped, on the road') +
+    tile('delivered', owner ? 'Revenue this week' : 'Delivered this week', owner ? mad(s.revenueWeek) : s.deliveredWeek, week);
+}
+
+function renderNavCounts() {
+  const s = headStats(state.orders, new Date(), { money: false });
   const n = $('[data-nav-count]');
   n.textContent = s.toConfirm;
   n.hidden = !s.toConfirm;
+  const q = printQueue(state.orders);
+  const files = q.A4.length + q.A3.length + q.A5.length;
+  const pn = $('[data-print-count]');
+  pn.textContent = files;
+  pn.hidden = !files;
 }
 
 $('[data-tiles]').addEventListener('click', (e) => {
@@ -477,7 +624,7 @@ $('[data-pills]').addEventListener('click', (e) => {
   saveFilters();
   renderList();
 });
-const onFilter = (key, read) => (e) => { state.f[key] = read(e.target); state.shown = PAGE; saveFilters(); renderList(); };
+const onFilter = (key, read) => (e) => { state.f[key] = read(e.target); state.shown = PAGE; saveFilters(); renderList(); renderBulk(); };
 $('[data-status]').addEventListener('change', onFilter('status', (t) => t.value));
 $('[data-city]').addEventListener('change', onFilter('city', (t) => t.value));
 $('[data-date]').addEventListener('change', onFilter('date', (t) => t.value));
@@ -498,68 +645,348 @@ $('[data-more]').addEventListener('click', () => { state.shown += PAGE; renderLi
 $('[data-refresh]').addEventListener('click', () => load({ quiet: true }));
 $('[data-retry]').addEventListener('click', () => load());
 $$('[data-signout]').forEach((b) => b.addEventListener('click', () => {
+  if (unsaved() && !confirm('Some status changes are not saved yet. Sign out anyway?')) return;
   if (dirty() ? confirm('Sign out without saving your changes?') : confirm(`Sign out ${state.user?.email || ''}?`)) signOut();
 }));
 $('[data-switch]').addEventListener('click', () => { forget(); gate(); try { google.accounts.id.prompt(); } catch {} });
+$$('[data-layout]').forEach((b) => b.addEventListener('click', () => {
+  state.layout = b.dataset.layout;
+  try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(state.layout)); } catch {}
+  renderList();
+}));
+$$('[data-sel-all]').forEach((cb) => cb.addEventListener('change', () => {
+  const ids = state.visibleIds || [];
+  const all = ids.length && ids.every((id) => sel.has(id));
+  ids.forEach((id) => (all ? sel.delete(id) : sel.add(id)));
+  syncSel();
+}));
 
-// Rows and cards: click opens; arrow keys move; Enter opens.
-const visibleRows = () => $$('[data-rows] .row, [data-cards] .row').filter((r) => r.offsetParent !== null);
+// ---------------------------------------------------------------- selection
 
+function toggleSel(id) {
+  if (sel.has(id)) sel.delete(id);
+  else sel.add(id);
+  anchor = id;
+  syncSel();
+}
+function selectRange(from, to) {
+  rangeIds(state.visibleIds || [], from, to).forEach((id) => sel.add(id));
+  anchor = to;
+  syncSel();
+}
+function clearSel() {
+  sel.clear();
+  syncSel();
+}
+/** Updates the checkboxes and highlights in place (no redraw, focus stays). */
+function syncSel() {
+  $$('.row[data-id]').forEach((r) => {
+    const on = sel.has(r.dataset.id);
+    r.classList.toggle('is-sel', on);
+    r.setAttribute('aria-selected', String(on));
+    const cb = $('[data-sel]', r);
+    if (cb) cb.checked = on;
+  });
+  const ids = state.visibleIds || [];
+  const nSel = ids.filter((id) => sel.has(id)).length;
+  $$('[data-sel-all]').forEach((cb) => {
+    cb.checked = ids.length > 0 && nSel === ids.length;
+    cb.indeterminate = nSel > 0 && nSel < ids.length;
+  });
+  renderBulk();
+}
+
+function renderBulk() {
+  const bar = $('[data-bulk]');
+  const n = sel.size;
+  bar.hidden = !n || !state.orders || currentView() !== 'list';
+  $('[data-bulk-n]').textContent = `${n} selected`;
+  document.body.classList.toggle('has-bulk', !bar.hidden);
+}
+$('[data-bulk-status]').addEventListener('click', (e) => openMenu(e.currentTarget, [...sel]));
+$('[data-bulk-clear]').addEventListener('click', clearSel);
+
+// Clicks on rows, cards and pipeline cards.
 function onListClick(e) {
-  const btn = e.target.closest('[data-status-btn]');
   const row = e.target.closest('.row');
   if (!row) return;
-  if (btn) return openMenu(btn, find(row.dataset.id));
+  const id = row.dataset.id;
+  const o = find(id);
+  if (e.target.closest('[data-sel]')) {
+    // No preventDefault: a cancelled click puts the box back after this runs. syncSel sets it right.
+    if (e.shiftKey && anchor) selectRange(anchor, id);
+    else toggleSel(id);
+    return;
+  }
+  const btn = e.target.closest('[data-status-btn]');
+  if (btn) return openMenu(btn, [id]);
+  if (e.target.closest('[data-retry-id]')) return retry(id);
+  const ref = e.target.closest('[data-ref]');
+  if (ref) { e.preventDefault(); return openPanel(ref.dataset.ref); }
+  const wa = e.target.closest('[data-wa]');
+  if (wa) return onWhatsApp(o, wa.dataset.wa);
+  if (e.target.closest('[data-adv]')) return advanceReceived(o);
   if (e.target.closest('a, button:not([data-open])')) return;
-  openPanel(row.dataset.id);
+  if (e.metaKey || e.ctrlKey) { toggleSel(id); return; }
+  if (e.shiftKey && anchor) { selectRange(anchor, id); return; }
+  openPanel(id);
 }
-
-function onListKey(e) {
-  const row = e.target.closest('.row');
-  if (!row || e.target !== row) return;
-  const rows = visibleRows();
-  const i = rows.indexOf(row);
-  const to = (j) => {
-    const r = rows[Math.max(0, Math.min(rows.length - 1, j))];
-    if (!r) return;
-    rows.forEach((x) => (x.tabIndex = -1));
-    r.tabIndex = 0;
-    r.focus();
-    state.lastRowId = r.dataset.id;
-  };
-  if (e.key === 'ArrowDown') { e.preventDefault(); to(i + 1); }
-  else if (e.key === 'ArrowUp') { e.preventDefault(); to(i - 1); }
-  else if (e.key === 'Home') { e.preventDefault(); to(0); }
-  else if (e.key === 'End') { e.preventDefault(); to(rows.length - 1); }
-  else if (e.key === 'Enter') { e.preventDefault(); openPanel(row.dataset.id); }
-}
-[$('[data-rows]'), $('[data-cards]')].forEach((el) => {
+['[data-rows]', '[data-cards]', '[data-board]'].forEach((s) => {
+  const el = $(s);
   el.addEventListener('click', onListClick);
-  el.addEventListener('keydown', onListKey);
   el.addEventListener('focusin', (e) => { const r = e.target.closest('.row'); if (r) state.lastRowId = r.dataset.id; });
 });
-
-// Coming back to the tab after a while: fetch new orders (not while an order is open).
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible' || !state.orders || !valid()) return;
-  if (Date.now() - state.loadedAt > 120_000 && !$('[data-panel]').open) load({ quiet: true });
+$('[data-board]').addEventListener('click', (e) => {
+  const x = e.target.closest('[data-expand]');
+  if (!x || dragIds) return;
+  state.side[x.dataset.expand] = !state.side[x.dataset.expand];
+  try { localStorage.setItem(SIDE_KEY, JSON.stringify(state.side)); } catch {}
+  renderList();
 });
 
-// ---------------------------------------------------------------- status menu (table and cards)
+// Pipeline drag and drop (mouse only). Dragging a selected card moves the whole selection.
+const board = $('[data-board]');
+board.addEventListener('dragstart', (e) => {
+  const card = e.target.closest('.kcard');
+  if (!card) return;
+  const id = card.dataset.id;
+  dragIds = sel.has(id) ? [...sel] : [id];
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', dragIds.join(','));
+  requestAnimationFrame(() => dragIds?.forEach((x) => $(`.kcard[data-id="${CSS.escape(x)}"]`)?.classList.add('is-dragging')));
+  if (dragIds.length > 1) {
+    const ghost = document.createElement('div');
+    ghost.className = 'dragghost';
+    ghost.textContent = `${dragIds.length} orders`;
+    document.body.appendChild(ghost);
+    e.dataTransfer.setDragImage(ghost, 20, 20);
+    setTimeout(() => ghost.remove(), 0);
+  }
+});
+board.addEventListener('dragover', (e) => {
+  const zone = e.target.closest('[data-drop]');
+  if (!zone || !dragIds) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  $$('.is-over', board).forEach((z) => z !== zone && z.classList.remove('is-over'));
+  zone.classList.add('is-over');
+});
+board.addEventListener('dragleave', (e) => {
+  const zone = e.target.closest('[data-drop]');
+  if (zone && !zone.contains(e.relatedTarget)) zone.classList.remove('is-over');
+});
+board.addEventListener('drop', (e) => {
+  const zone = e.target.closest('[data-drop]');
+  if (!zone || !dragIds) return;
+  e.preventDefault();
+  const ids = dragIds;
+  dragIds = null;
+  setStatuses(ids, zone.dataset.drop);
+});
+board.addEventListener('dragend', () => {
+  dragIds = null;
+  $$('.is-dragging, .is-over', board).forEach((x) => x.classList.remove('is-dragging', 'is-over'));
+});
+
+// ---------------------------------------------------------------- keyboard (desktop)
+
+const help = $('[data-help]');
+$('[data-help-open]').addEventListener('click', () => help.showModal());
+help.addEventListener('click', (e) => { if (e.target === help || e.target.closest('[data-help-close]')) help.close(); });
+
+const visibleRows = () => $$('[data-rows] .row, [data-cards] .row, [data-board] .row').filter((r) => r.offsetParent !== null);
+
+function focusRow(r) {
+  if (!r) return;
+  $$('.row[tabindex="0"]').forEach((x) => (x.tabIndex = -1));
+  r.tabIndex = 0;
+  r.focus();
+  r.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  state.lastRowId = r.dataset.id;
+}
+
+function moveFocus(row, key) {
+  if (row?.classList.contains('kcard') && (key === 'ArrowLeft' || key === 'ArrowRight')) {
+    const cols = $$('[data-board] .kcol__body').filter((c) => $('.kcard', c));
+    const col = row.closest('.kcol__body');
+    const ci = cols.indexOf(col);
+    const i = $$('.kcard', col).indexOf(row);
+    const next = cols[ci + (key === 'ArrowRight' ? 1 : -1)];
+    if (next) { const cards = $$('.kcard', next); focusRow(cards[Math.min(i, cards.length - 1)]); }
+    return;
+  }
+  if (key === 'ArrowLeft' || key === 'ArrowRight') return;
+  if (row?.classList.contains('kcard')) {
+    const cards = $$('.kcard', row.closest('.kcol__body'));
+    const i = cards.indexOf(row);
+    return focusRow(cards[Math.max(0, Math.min(cards.length - 1, i + (key === 'ArrowDown' ? 1 : -1)))]);
+  }
+  const rows = visibleRows();
+  if (!row) return focusRow(rows[0]);
+  const i = rows.indexOf(row);
+  focusRow(rows[Math.max(0, Math.min(rows.length - 1, i + (key === 'ArrowDown' ? 1 : -1)))]);
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.defaultPrevented || e.altKey || gateOpen() || !state.orders) return;
+  if (panel.open || help.open || !menu.hidden) return;
+  const t = e.target;
+  if (t.closest?.('input:not([data-sel]), textarea, select, [contenteditable="true"]')) return;
+  if (currentView() !== 'list') return;
+  const row = t.closest?.('.row') || null;
+  const k = e.key;
+  if (k === '?') { e.preventDefault(); help.showModal(); return; }
+  if (e.ctrlKey || e.metaKey) return;
+  if (['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(k)) { e.preventDefault(); moveFocus(row, k); return; }
+  if (k === ' ' && row) { e.preventDefault(); toggleSel(row.dataset.id); return; }
+  if (k === 'Enter' && row && t === row) { e.preventDefault(); openPanel(row.dataset.id); return; }
+  if (/^[1-9]$/.test(k)) {
+    const status = state.statuses[Number(k) - 1];
+    const ids = sel.size ? [...sel] : row ? [row.dataset.id] : [];
+    if (status && ids.length) { e.preventDefault(); setStatuses(ids, status); }
+    return;
+  }
+  if (k === 'Escape' && sel.size) { e.preventDefault(); clearSel(); }
+});
+
+// ---------------------------------------------------------------- status changes: instant, queued, batched
+
+/** Changes the status of these orders at once on screen; the save goes in the queue. */
+function setStatuses(ids, status, { undoable = true } = {}) {
+  const changes = {};
+  ids.forEach((id) => { const o = find(id); if (o && o.status !== status) changes[id] = status; });
+  applyChanges(changes, undoable);
+}
+
+function applyChanges(changes, undoable) {
+  const ids = Object.keys(changes);
+  if (!ids.length) return;
+  const before = {};
+  const now = new Date().toISOString();
+  ids.forEach((id) => {
+    const o = find(id);
+    before[id] = o.status;
+    Object.assign(o, { status: changes[id], statusBy: state.user.email, statusAt: now });
+    failed.delete(id);
+    queue.set(id, changes[id]);
+  });
+  renderAll();
+  refocusAfterRender();
+  clearTimeout(flushTimer);
+  flushTimer = setTimeout(flush, 350); // keys pressed in a row go in one call
+  if (!undoable) return;
+  const label = ids.length === 1 ? `${ids[0]} → ${changes[ids[0]]}` : `${ids.length} orders → ${changes[ids[0]]}`;
+  const one = ids.length === 1 && find(ids[0]);
+  if (one && changes[one.id] === 'Shipped' && !one.tracking && panel.open && panelFor === one.id) {
+    toast(`${label}. Add the tracking number.`, { undo: () => applyChanges(before, false) });
+    $('[data-tracking]', panel)?.focus();
+  } else {
+    toast(label, { undo: () => applyChanges(before, false) });
+  }
+}
+
+/** Sends everything in the queue as one call; changes made meanwhile wait for the next one. */
+async function flush() {
+  if (inflight.size || !queue.size) return;
+  const batch = [...queue];
+  queue.clear();
+  batch.forEach(([id, s]) => inflight.set(id, s));
+  renderSaveState();
+  let results = null;
+  let error = null;
+  try {
+    const r = await call('updateStatuses', { changes: batch.map(([orderId, status]) => ({ orderId, status })) }, { write: true });
+    results = r.results || [];
+  } catch (err) {
+    error = err;
+  }
+  const byId = new Map((results || []).map((x) => [x.orderId, x]));
+  batch.forEach(([id, s]) => {
+    inflight.delete(id);
+    const o = find(id);
+    if (!o) return;
+    const res = byId.get(id);
+    if (res?.ok) {
+      const later = queue.get(id);
+      Object.assign(o, res.order);
+      o._saved = res.order.status;
+      if (later) o.status = later; // a newer change is already waiting
+    } else if (!queue.has(id)) {
+      o.status = o._saved; // back to what the sheet holds
+      failed.set(id, s);
+    }
+  });
+  everSaved = true;
+  if (error && error.code !== 'forbidden') toast(`Not saved. ${problem(error)}`, { danger: true });
+  else if (results?.some((x) => !x.ok)) toast(`${results.filter((x) => !x.ok).length} not saved: not found in the sheet.`, { danger: true });
+  renderAll();
+  refocusAfterRender();
+  if (queue.size) flush();
+}
+
+function retry(id) {
+  const s = failed.get(id);
+  if (!s) return;
+  failed.delete(id);
+  setStatuses([id], s, { undoable: false });
+}
+
+const unsaved = () => queue.size + inflight.size > 0;
+
+function renderSaveState() {
+  const el = $('[data-savestate]');
+  const saving = queue.size + inflight.size;
+  if (saving) { el.textContent = `Saving ${saving}…`; el.dataset.state = 'saving'; }
+  else if (failed.size) { el.textContent = `${failed.size} not saved`; el.dataset.state = 'error'; }
+  else if (everSaved) { el.textContent = 'All saved'; el.dataset.state = 'ok'; }
+  else { el.textContent = ''; el.dataset.state = ''; }
+}
+
+addEventListener('beforeunload', (e) => {
+  if (unsaved()) { e.preventDefault(); e.returnValue = ''; }
+});
+
+/** After a redraw, focus goes back to the row (or its status button) that had it. */
+let focusMemo = null;
+document.addEventListener('focusin', (e) => {
+  const row = e.target.closest?.('.row');
+  if (row) focusMemo = { id: row.dataset.id, status: e.target.matches('[data-status-btn]') };
+});
+function refocusAfterRender() {
+  if (!focusMemo || panel.open || !menu.hidden) return;
+  const active = document.activeElement;
+  if (active && active !== document.body && active.isConnected) return;
+  const row = visibleRows().find((r) => r.dataset.id === focusMemo.id);
+  if (!row) return;
+  (focusMemo.status ? $('[data-status-btn]', row) : row)?.focus({ preventScroll: true });
+}
+
+// Every 60 s: new orders arrive; selection, queue and typing stay.
+setInterval(() => {
+  if (document.visibilityState !== 'visible' || !state.orders || !valid() || dragIds || !menu.hidden || state.loading) return;
+  load({ quiet: true });
+}, 60_000);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !state.orders || !valid()) return;
+  if (Date.now() - state.loadedAt > 60_000) load({ quiet: true });
+});
+
+// ---------------------------------------------------------------- status menu (rows, cards, bulk bar)
 
 const menu = $('[data-menu]');
-let menuFor = null; // { order, button }
+let menuFor = null; // { ids, button }
 
-function openMenu(button, o) {
-  if (!o || state.busy) return;
+function openMenu(button, ids) {
+  if (!ids.length) return;
   closeMenu();
-  menuFor = { order: o, button };
-  menu.innerHTML = state.statuses.map((s) =>
-    `<button type="button" role="option" class="menu__opt" data-tone="${TONE[s] || 'off'}" data-value="${esc(s)}" aria-selected="${s === o.status}" tabindex="-1"><i aria-hidden="true"></i>${esc(s)}</button>`).join('');
+  menuFor = { ids, button };
+  const current = ids.length === 1 ? find(ids[0])?.status : '';
+  menu.innerHTML = state.statuses.map((s, i) =>
+    `<button type="button" role="option" class="menu__opt" data-tone="${TONE[s] || 'off'}" data-value="${esc(s)}" aria-selected="${s === current}" tabindex="-1"><i aria-hidden="true"></i><span>${esc(s)}</span><kbd>${i + 1}</kbd></button>`).join('');
+  menu.setAttribute('aria-label', ids.length > 1 ? `Move ${ids.length} orders to` : 'Change status');
   menu.hidden = false;
   button.setAttribute('aria-expanded', 'true');
-  const phone = matchMedia('(max-width: 47.99rem)').matches;
-  if (phone) {
+  if (phone()) {
     menu.removeAttribute('style');
     menu.classList.add('menu--sheet');
   } else {
@@ -567,7 +994,7 @@ function openMenu(button, o) {
     const r = button.getBoundingClientRect();
     const h = menu.offsetHeight;
     const below = r.bottom + 6 + h < innerHeight;
-    menu.style.left = `${Math.min(r.left, innerWidth - menu.offsetWidth - 12)}px`;
+    menu.style.left = `${Math.max(12, Math.min(r.left, innerWidth - menu.offsetWidth - 12))}px`;
     menu.style.top = `${below ? r.bottom + 6 : Math.max(12, r.top - 6 - h)}px`;
   }
   ($('[aria-selected="true"]', menu) || menu.firstElementChild).focus();
@@ -584,9 +1011,9 @@ function closeMenu({ refocus = false } = {}) {
 menu.addEventListener('click', (e) => {
   const opt = e.target.closest('[data-value]');
   if (!opt || !menuFor) return;
-  const { order } = menuFor;
+  const { ids } = menuFor;
   closeMenu({ refocus: true });
-  setStatus(order, opt.dataset.value);
+  setStatuses(ids, opt.dataset.value);
 });
 menu.addEventListener('keydown', (e) => {
   const opts = $$('[data-value]', menu);
@@ -595,6 +1022,7 @@ menu.addEventListener('keydown', (e) => {
   else if (e.key === 'ArrowUp') { e.preventDefault(); opts[(i - 1 + opts.length) % opts.length].focus(); }
   else if (e.key === 'Home') { e.preventDefault(); opts[0].focus(); }
   else if (e.key === 'End') { e.preventDefault(); opts[opts.length - 1].focus(); }
+  else if (/^[1-9]$/.test(e.key) && opts[Number(e.key) - 1]) { e.preventDefault(); opts[Number(e.key) - 1].click(); }
   else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); closeMenu({ refocus: true }); }
 });
 document.addEventListener('pointerdown', (e) => {
@@ -602,6 +1030,49 @@ document.addEventListener('pointerdown', (e) => {
 });
 addEventListener('resize', () => closeMenu());
 addEventListener('scroll', () => { if (menuFor && !menu.classList.contains('menu--sheet')) closeMenu(); }, { passive: true });
+
+// ---------------------------------------------------------------- WhatsApp and the advance
+
+/** A WhatsApp button was used (the link opens WhatsApp by itself). */
+function onWhatsApp(o, kind) {
+  if (!o || kind !== 'New') return;
+  o.waSent = new Date().toISOString(); // ✓ at once
+  renderAll();
+  call('whatsappSent', { id: o.id }, { write: true })
+    .then((r) => { const s = o.status; Object.assign(o, r.order); o.status = s; renderAll(); })
+    .catch((err) => { if (err.code !== 'forbidden') toast(`"WhatsApp sent" not saved. ${problem(err)}`, { danger: true }); });
+  if (['New', 'No answer'].includes(o.status)) {
+    toast(`Sent to ${o.name.split(/\s+/)[0] || o.id}? Move ${o.id} to:`, {
+      actions: [
+        { label: 'Awaiting advance', fn: () => setStatuses([o.id], 'Awaiting advance') },
+        { label: 'No answer', fn: () => setStatuses([o.id], 'No answer') },
+        { label: 'Confirmed', fn: () => setStatuses([o.id], 'Confirmed') },
+      ],
+      ms: 12000,
+    });
+  }
+}
+
+/** One tap: the advance arrived. Ticks it and moves the order on to Confirmed. */
+async function advanceReceived(o) {
+  if (!o || o.advancePaid) return;
+  const before = { advancePaid: o.advancePaid, advanceAmount: o.advanceAmount, advanceDate: o.advanceDate, status: o.status };
+  const moves = ['New', 'No answer', 'Awaiting advance'].includes(o.status) && !queue.has(o.id) && !inflight.has(o.id);
+  Object.assign(o, { advancePaid: true, advanceAmount: advanceOf(o, state.advance.amount), advanceDate: new Date().toISOString() }, moves ? { status: 'Confirmed' } : {});
+  renderAll();
+  try {
+    const r = await call('advanceReceived', { id: o.id }, { write: true });
+    const keep = queue.get(o.id) ?? inflight.get(o.id);
+    Object.assign(o, r.order);
+    o._saved = r.order.status;
+    if (keep) o.status = keep;
+    toast(`${o.id}: advance of ${mad(o.advanceAmount)} received${moves ? ' · Confirmed' : ''}`);
+  } catch (err) {
+    Object.assign(o, before);
+    if (err.code !== 'forbidden') toast(`Advance not saved. ${problem(err)}`, { danger: true });
+  }
+  renderAll();
+}
 
 // ---------------------------------------------------------------- one order: side panel
 
@@ -612,17 +1083,20 @@ function openPanel(id, { push = true } = {}) {
   const o = find(id);
   if (!o) {
     toast(`Order ${id} is not in the list. It may be newer: refresh.`);
-    if (!push) history.replaceState({}, '', '/admin/orders/');
+    if (!push) { const url = new URL(location.href); url.searchParams.delete('id'); history.replaceState({}, '', url); }
     return;
   }
   closeMenu();
   if (push && currentId() !== id) {
+    const url = new URL(location.href);
+    url.searchParams.set('id', id);
     // From the list: a new history entry (Back closes the panel). From a link inside the panel: replace it.
-    if (panel.open) history.replaceState({ panel: true }, '', `?id=${encodeURIComponent(id)}`);
-    else { history.pushState({ panel: true }, '', `?id=${encodeURIComponent(id)}`); state.panelPushed = true; }
+    if (panel.open) history.replaceState({ panel: true }, '', url);
+    else { history.pushState({ panel: true }, '', url); state.panelPushed = true; }
   }
   document.title = `${id} · Postry admin`;
   state.lastRowId = id;
+  if (panelFor !== id) state.confirmMerge = null;
   renderPanel(o);
   if (!panel.open) panel.showModal();
   $('[data-close]', panel).focus();
@@ -632,37 +1106,51 @@ function openPanel(id, { push = true } = {}) {
 function closePanel({ fromHistory = false } = {}) {
   if (!fromHistory && dirty() && !confirm('Close without saving your changes to this order?')) return;
   panelFor = '';
+  state.confirmMerge = null;
   parkToast();
   if (panel.open) panel.close();
-  document.title = 'Orders · Postry admin';
   if (!fromHistory) {
     if (state.panelPushed) { state.panelPushed = false; history.back(); }
-    else history.replaceState({}, '', '/admin/orders/');
+    else { const url = new URL(location.href); url.searchParams.delete('id'); history.replaceState({}, '', url); }
   }
-  renderList();
+  renderAll();
   const row = visibleRows().find((r) => r.dataset.id === state.lastRowId);
-  if (row) { visibleRows().forEach((x) => (x.tabIndex = -1)); row.tabIndex = 0; row.focus({ preventScroll: true }); }
+  if (row) focusRow(row);
 }
 
 panel.addEventListener('cancel', (e) => { e.preventDefault(); closePanel(); }); // Esc
 panel.addEventListener('click', (e) => {
   if (e.target === panel) return closePanel(); // the dimmed backdrop
   if (e.target.closest('[data-close]')) return closePanel();
+  const o = find(panelFor);
+  if (!o) return;
   const ref = e.target.closest('[data-ref]');
   if (ref) { e.preventDefault(); return openPanel(ref.dataset.ref); }
   const s = e.target.closest('[data-set]');
-  if (s) return setStatus(find(panelFor), s.dataset.set);
-  if (e.target.closest('[data-test]')) {
-    const o = find(panelFor);
-    return saveFields(o, { test: !o.test }, o.test ? 'No longer a test order' : 'Marked as test');
-  }
+  if (s) return setStatuses([o.id], s.dataset.set);
+  const wa = e.target.closest('[data-wa]');
+  if (wa) return onWhatsApp(o, wa.dataset.wa);
+  if (e.target.closest('[data-adv]')) return advanceReceived(o);
+  if (e.target.closest('[data-adv-undo]')) return saveFields(o, { advancePaid: false }, 'Advance unticked');
+  const dl = e.target.closest('[data-dl]');
+  if (dl) return downloadLine(o, Number(dl.dataset.dl), dl);
+  if (e.target.closest('[data-test]')) return saveFields(o, { test: !o.test }, o.test ? 'No longer a test order' : 'Marked as test');
+  const nd = e.target.closest('[data-notdup]');
+  if (nd) return notDuplicate(o, nd.dataset.notdup);
+  const mg = e.target.closest('[data-merge]');
+  if (mg) { state.confirmMerge = { id: o.id, into: mg.dataset.merge }; refreshPanel(o); return $('[data-merge-yes]', panel)?.focus(); }
+  if (e.target.closest('[data-merge-no]')) { state.confirmMerge = null; return refreshPanel(o); }
+  if (e.target.closest('[data-merge-yes]')) return merge(o, state.confirmMerge.into);
+  if (e.target.closest('[data-cancel-order]')) return setStatuses([o.id], 'Cancelled');
+  const next = e.target.closest('[data-next]');
+  if (next) return setStatuses([o.id], next.dataset.next);
 });
 
-function thumb(line) {
-  if (line.kind === 'iris') return `<span class="thumb thumb--iris">${svg('eye', 20)}</span>`;
-  if (line.kind === 'design') return `<span class="thumb thumb--design">${svg('image', 20)}</span>`;
-  const src = pictures.get(line.name.trim().toLowerCase());
-  return src ? `<img class="thumb" src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" />` : `<span class="thumb thumb--design">${svg('image', 20)}</span>`;
+function thumb(l) {
+  if (l.type === 'iris') return `<span class="thumb thumb--iris">${svg('eye', 20)}</span>`;
+  const src = thumbOf(l);
+  if (src) return `<img class="thumb" src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" />`;
+  return `<span class="thumb thumb--design">${svg('image', 20)}</span>`;
 }
 
 function renderPanel(o) {
@@ -671,35 +1159,80 @@ function renderPanel(o) {
   const owner = state.user?.role === 'owner';
   const dup = o.flags?.find((f) => f.type === 'duplicate');
   const testLike = o.flags?.some((f) => f.type === 'test-like');
-  const suggested = suggestedMessage(o.status);
+  const kind = templateFor(o.status);
   const lang = LANG_NAME[o.lang] || 'French';
   const log = o.log ? o.log.split('\n').reverse() : [];
-  const items = parseItems(o.items);
+  const lines = o.lines || [];
+  const extras = String(o.items || '').split('\n').filter((l) => /^(Discount|Delivery):/.test(l.trim()));
+  const adv = advanceOf(o, state.advance.amount);
+  const rest = remainingOf(o, state.advance.amount);
+  const cm = state.confirmMerge && state.confirmMerge.id === o.id ? state.confirmMerge : null;
+  const offerNext = o.waSent && ['New', 'No answer'].includes(o.status);
 
   panel.innerHTML = `
   <header class="p-head">
     <div class="p-head__main">
       <p class="sub num">${esc(o.id)} · placed ${esc(when(o.date))}</p>
       <h2 class="p-title" id="panel-title" dir="auto">${esc(o.name)}</h2>
-      <div class="p-pills">${pill(o.status)}${o.test ? '<span class="badge badge--test">Test</span>' : ''}<span class="p-total num">${mad(o.total)}</span></div>
+      <div class="p-pills">${pill(o.status)}${saveMark(o)}${o.test ? '<span class="badge badge--test">Test</span>' : ''}${o.waSent ? `<span class="badge badge--ok">${svg('check', 12)} WhatsApp sent ${esc(when(o.waSent))}</span>` : ''}<span class="p-total num">${mad(o.total)}</span></div>
     </div>
     <button class="iconbtn" type="button" data-close aria-label="Close">${svg('close')}</button>
   </header>
 
   <div class="p-body">
+    ${o.mergedInto ? `<div class="notice"><p><b>Merged into <a href="?id=${encodeURIComponent(o.mergedInto)}" data-ref="${esc(o.mergedInto)}" class="num">${esc(o.mergedInto)}</a>.</b> Its items are in that order now.</p></div>` : ''}
     ${(dup || testLike || o.test) ? `<div class="notice">
       ${o.test ? '<p><b>Marked as test.</b> Left out of the counts and totals.</p>' : ''}
-      ${dup ? `<p><b>Possible duplicate:</b> same phone as ${dup.refs.map((r) => `<a href="?id=${encodeURIComponent(r)}" data-ref="${esc(r)}" class="num">${esc(r)}</a>`).join(', ')} within 24 h.</p>` : ''}
       ${testLike ? '<p><b>Looks like a test:</b> the name or address contains “test”.</p>' : ''}
-      ${owner ? `<button class="btn btn--ghost btn--sm" type="button" data-test>${o.test ? 'Not a test' : 'Mark as test'}</button>` : ''}
+      ${dup ? `<p><b>Possible duplicate of</b> ${dup.refs.map((r) => `<a href="?id=${encodeURIComponent(r)}" data-ref="${esc(r)}" class="num">${esc(r)}</a>`).join(', ')}: same phone within 7 days, or same name and city within 24 h.</p>
+        ${cm ? `<div class="confirm" role="group" aria-label="Confirm merge">
+          <p><b>Merge <span class="nowrap">${esc(o.id)}</span> into <span class="nowrap">${esc(cm.into)}</span>?</b> Its items join <span class="nowrap">${esc(cm.into)}</span>, the total is recalculated with your prices, and <span class="nowrap">${esc(o.id)}</span> becomes Cancelled.</p>
+          <div class="confirm__acts"><button class="btn btn--gold btn--sm" type="button" data-merge-yes>Merge</button><button class="btn btn--ghost btn--sm" type="button" data-merge-no>Keep both</button></div>
+        </div>` : `<div class="notice__acts">
+          ${owner ? dup.refs.map((r) => `<button class="btn btn--gold btn--sm" type="button" data-merge="${esc(r)}">Merge into ${esc(r)}</button>`).join('') : ''}
+          ${dup.refs.map((r) => `<button class="btn btn--ghost btn--sm" type="button" data-notdup="${esc(r)}">Not a duplicate${dup.refs.length > 1 ? ` of ${esc(r)}` : ''}</button>`).join('')}
+          ${o.status !== 'Cancelled' ? '<button class="btn btn--ghost btn--sm" type="button" data-cancel-order>Cancel this order</button>' : ''}
+        </div>`}` : ''}
+      ${owner && !dup ? `<button class="btn btn--ghost btn--sm" type="button" data-test>${o.test ? 'Not a test' : 'Mark as test'}</button>` : ''}
     </div>` : ''}
 
     <section class="sec">
       <h3 class="sec__t">Status</h3>
       <div class="sgrid">
-        ${state.statuses.map((s) => `<button type="button" class="sbtn" data-set="${esc(s)}" data-tone="${TONE[s] || 'off'}" aria-pressed="${s === o.status}"><i aria-hidden="true"></i>${esc(s)}</button>`).join('')}
+        ${state.statuses.map((s, i) => `<button type="button" class="sbtn" data-set="${esc(s)}" data-tone="${TONE[s] || 'off'}" aria-pressed="${s === o.status}"><i aria-hidden="true"></i><span>${esc(s)}</span><kbd>${i + 1}</kbd></button>`).join('')}
       </div>
       ${o.statusBy ? `<p class="sub">Set by ${esc(o.statusBy)} · ${esc(when(o.statusAt))}</p>` : ''}
+    </section>
+
+    <section class="sec">
+      <h3 class="sec__t">WhatsApp <span class="sec__hint">Darija + French</span></h3>
+      <div class="duo">
+        ${waButton(o, { label: WA_LABEL[kind] })}
+        <a class="btn btn--ghost" href="${esc(telLink(o.phone))}">${svg('call', 16)}Call</a>
+      </div>
+      ${offerNext ? `<div class="next"><span>Confirmation sent ${esc(when(o.waSent))}. Move to:</span>
+        <button class="btn btn--ghost btn--sm" type="button" data-next="Awaiting advance">Awaiting advance</button>
+        <button class="btn btn--ghost btn--sm" type="button" data-next="No answer">No answer</button>
+        <button class="btn btn--ghost btn--sm" type="button" data-next="Confirmed">Confirmed</button></div>` : ''}
+      <details class="wa-more">
+        <summary>All messages</summary>
+        <div class="wa-list">
+          ${['New', 'Shipped', 'Delivered'].map((k) => `<a class="wa${k === kind ? ' wa--now' : ''}" href="${esc(waLink(o.phone, renderTemplate(state.messages[k], o, msgVars())))}" target="_blank" rel="noopener noreferrer" data-wa="${k}">
+            <span class="wa__label">${WA_LABEL[k]}${k === kind ? ' <span class="wa__now">for this status</span>' : ''}</span>
+            <span class="wa__text" dir="auto">${esc(renderTemplate(state.messages[k], o, msgVars()))}</span></a>`).join('')}
+        </div>
+      </details>
+    </section>
+
+    <section class="sec">
+      <h3 class="sec__t">Advance</h3>
+      ${o.advancePaid
+        ? `<p class="adv">${svg('check', 16)} <span><b>${mad(o.advanceAmount)}</b> received ${esc(when(o.advanceDate))}</span> <button type="button" class="linkbtn" data-adv-undo>Undo</button></p>`
+        : `<button class="btn btn--gold btn--block" type="button" data-adv>${svg('cash', 16)}Advance received (${mad(adv)})</button>`}
+      <dl class="sums">
+        <div><dt>Advance${o.advancePaid ? '' : ' (expected)'}</dt><dd class="num">${mad(adv)}</dd></div>
+        <div><dt>To collect on delivery</dt><dd class="num">${mad(rest)}</dd></div>
+      </dl>
     </section>
 
     <section class="sec">
@@ -710,21 +1243,18 @@ function renderPanel(o) {
         <div><dt>City</dt><dd dir="auto">${esc(o.city)}</dd></div>
         <div><dt>Language</dt><dd>${lang}</dd></div>
       </dl>
-      <div class="duo">
-        <a class="btn btn--gold" href="${esc(telLink(o.phone))}">${svg('call', 16)}Call</a>
-        <a class="btn btn--wa" href="${esc(waLink(o.phone, message(suggested, o)))}" target="_blank" rel="noopener noreferrer">${svg('wa', 16)}WhatsApp</a>
-      </div>
     </section>
 
     <section class="sec">
       <h3 class="sec__t">Items</h3>
       <ul class="items" role="list">
-        ${items.lines.map((l) => `<li class="item">${thumb(l)}<span class="item__main"><span class="item__name" dir="auto">${esc(l.name)}</span><span class="sub">${esc([`× ${l.qty}`, l.detail].filter(Boolean).join(' · '))}</span></span><span class="num strong">${mad(l.total)}</span></li>`).join('')}
-        ${!items.lines.length && o.items ? `<li class="pre">${esc(o.items)}</li>` : ''}
+        ${lines.map((l, i) => `<li class="item">${thumb(l)}<span class="item__main"><span class="item__name" dir="auto">${esc(l.name)}</span><span class="sub">${esc([l.size, `× ${l.qty}`].filter(Boolean).join(' · '))}${l.from ? ` · from ${esc(l.from)}` : ''}</span></span><span class="num strong">${mad(l.total)}</span>
+          <button class="act" type="button" data-dl="${i}" aria-label="Download ${esc(l.name)} ${esc(l.size)}" title="Download the full-quality file">${svg('download', 16)}</button></li>`).join('')}
+        ${!lines.length && o.items ? `<li class="pre">${esc(o.items)}</li>` : ''}
       </ul>
       <dl class="sums">
-        ${items.extras.map((x) => { const [k, ...v] = x.split(':'); return `<div><dt>${esc(k)}</dt><dd class="num">${esc(v.join(':').trim())}</dd></div>`; }).join('')}
-        <div class="sums__total"><dt>Total, cash on delivery</dt><dd class="num">${mad(o.total)}</dd></div>
+        ${extras.map((x) => { const [k, ...v] = x.split(':'); return `<div><dt>${esc(k)}</dt><dd class="num">${esc(v.join(':').trim())}</dd></div>`; }).join('')}
+        <div class="sums__total"><dt>Total</dt><dd class="num">${mad(o.total)}</dd></div>
         ${typeof o.cost === 'number' ? `<div class="sums__owner"><dt>Est. cost <span class="owner-tag">owner</span></dt><dd class="num">${mad(o.cost)}</dd></div><div class="sums__owner"><dt>Est. profit <span class="owner-tag">owner</span></dt><dd class="num">${mad(o.profit)}</dd></div>` : ''}
       </dl>
       ${o.files ? `<a class="btn btn--ghost btn--block" href="${esc(o.files)}" target="_blank" rel="noopener noreferrer">${svg('drive', 16)}Design files (Drive)</a>` : ''}
@@ -740,15 +1270,6 @@ function renderPanel(o) {
         <label class="lbl"><span>Admin notes <small>team only</small></span><textarea class="input" name="adminNotes" rows="3" dir="auto">${esc(o.adminNotes)}</textarea></label>
         <button class="btn btn--gold btn--block" type="submit" data-save-btn disabled>Save</button>
       </form>
-    </section>
-
-    <section class="sec">
-      <h3 class="sec__t">WhatsApp messages <span class="sec__hint">in ${lang}</span></h3>
-      <div class="wa-list">
-        ${MESSAGE_KINDS.map((k) => `<a class="wa${k === suggested ? ' wa--now' : ''}" href="${esc(waLink(o.phone, message(k, o)))}" target="_blank" rel="noopener noreferrer">
-          <span class="wa__label">${MESSAGE_LABEL[k]}${k === suggested ? ' <span class="wa__now">for this status</span>' : ''}</span>
-          <span class="wa__text" dir="auto">${esc(message(k, o))}</span></a>`).join('')}
-      </div>
     </section>
 
     ${o.notes || o.source ? `<section class="sec">
@@ -785,7 +1306,7 @@ function dirty() {
   return v.courier !== (o.courier || '') || v.tracking !== (o.tracking || '') || v.adminNotes !== (o.adminNotes || '');
 }
 
-/** Re-render the open panel for this order, keeping what is being typed and the scroll. */
+/** Re-render the open panel for this order, keeping what is being typed, the scroll and the focus. */
 function refreshPanel(o) {
   if (!o || !panel.open || panelFor !== o.id) return;
   const form = $('[data-save]', panel);
@@ -793,8 +1314,10 @@ function refreshPanel(o) {
   const body = $('.p-body', panel);
   const top = body ? body.scrollTop : 0;
   const focusSet = document.activeElement?.dataset?.set;
+  const moreOpen = $('.wa-more', panel)?.open;
   renderPanel(o);
   $('.p-body', panel).scrollTop = top;
+  if (moreOpen) $('.wa-more', panel).open = true;
   if (typed) {
     const f = $('[data-save]', panel);
     Object.entries(typed).forEach(([k, v]) => (f[k].value = v));
@@ -803,60 +1326,172 @@ function refreshPanel(o) {
   if (focusSet) $(`[data-set="${CSS.escape(focusSet)}"]`, panel)?.focus();
 }
 
-/** Re-render the list behind (rows, counts, tiles) and keep focus on the same control. */
-function refreshList(o) {
-  if ($('[data-view="list"]').hidden) return;
-  const hadFocus = o && document.activeElement?.closest?.('.row')?.dataset.id === o.id;
-  const onStatus = hadFocus && document.activeElement.matches('[data-status-btn]');
-  renderList();
-  if (hadFocus) {
-    const row = visibleRows().find((r) => r.dataset.id === o.id);
-    (onStatus ? $('[data-status-btn]', row || document.body) : row)?.focus({ preventScroll: true });
-  }
-}
-
-async function setStatus(o, status, { undo = false } = {}) {
-  if (!o || status === o.status || state.busy) return;
-  const prev = { status: o.status, statusAt: o.statusAt, statusBy: o.statusBy };
-  state.busy = true;
-  Object.assign(o, { status, statusBy: state.user.email, statusAt: new Date().toISOString() }); // shown at once
-  refreshPanel(o);
-  refreshList(o);
-  $$('[data-set], [data-status-btn]').forEach((b) => (b.disabled = true));
-  try {
-    const r = await call('update', { id: o.id, status }, { write: true });
-    Object.assign(o, r.order);
-    state.busy = false;
-    refreshPanel(o);
-    refreshList(o);
-    const needsTracking = status === 'Shipped' && !o.tracking;
-    toast(needsTracking ? `${o.id}: Shipped. Add the tracking number.` : `${o.id}: ${status}`, undo ? null : () => setStatus(o, prev.status, { undo: true }));
-    if (needsTracking && panel.open && panelFor === o.id) $('[data-tracking]', panel)?.focus();
-  } catch (err) {
-    Object.assign(o, prev);
-    state.busy = false;
-    refreshPanel(o);
-    refreshList(o);
-    if (err.code !== 'forbidden') toast(`Not changed. ${problem(err)}`);
-  }
-}
-
 async function saveFields(o, fields, done) {
-  if (!o || state.busy) return;
-  state.busy = true;
+  if (!o) return;
   const btns = $$('button', panel);
   btns.forEach((b) => (b.disabled = true));
   try {
     const r = await call('update', { id: o.id, ...fields }, { write: true });
+    const keep = queue.get(o.id) ?? inflight.get(o.id);
     Object.assign(o, r.order);
-    state.busy = false;
-    if (panel.open && panelFor === o.id) renderPanel(o);
-    refreshList(o);
+    o._saved = r.order.status;
+    if (keep) o.status = keep;
+    renderAll();
     toast(done);
   } catch (err) {
-    state.busy = false;
     btns.forEach((b) => (b.disabled = false));
-    if (err.code !== 'forbidden') toast(`Not saved. ${problem(err)}`);
+    if (err.code !== 'forbidden') toast(`Not saved. ${problem(err)}`, { danger: true });
+  }
+}
+
+async function notDuplicate(o, of) {
+  try {
+    const r = await call('notDuplicate', { id: o.id, of }, { write: true });
+    r.orders.forEach((x) => { const t = find(x.id); if (t) { const keep = queue.get(t.id) ?? inflight.get(t.id); Object.assign(t, x); t._saved = x.status; if (keep) t.status = keep; } });
+    renderAll();
+    toast(`${o.id} and ${of}: not duplicates`);
+  } catch (err) {
+    if (err.code !== 'forbidden') toast(`Not saved. ${problem(err)}`, { danger: true });
+  }
+}
+
+async function merge(o, into) {
+  const yes = $('[data-merge-yes]', panel);
+  if (yes) { yes.disabled = true; yes.textContent = 'Merging…'; }
+  try {
+    const r = await call('merge', { id: o.id, into }, { write: true });
+    r.orders.forEach((x) => { const t = find(x.id); if (t) { Object.assign(t, x); t._saved = x.status; } });
+    state.confirmMerge = null;
+    openPanel(into);
+    renderAll();
+    toast(`${o.id} merged into ${into}`);
+  } catch (err) {
+    state.confirmMerge = null;
+    refreshPanel(o);
+    if (err.code !== 'forbidden') toast(`Not merged. ${problem(err)}`, { danger: true });
+  }
+}
+
+// ---------------------------------------------------------------- downloads (full quality, through the admin)
+
+const MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', pdf: 'application/pdf', zip: 'application/zip' };
+
+/** Fetches a file in base64 pieces (op fileChunk / zipChunk) and hands it to the browser. */
+async function fetchChunks(op, args, onProgress) {
+  const parts = [];
+  let offset = 0;
+  let name = '';
+  let size = 0;
+  do {
+    const r = await call(op, { ...args, offset }, { timeout: 120000 });
+    name = r.name;
+    size = r.size;
+    const bin = atob(r.data);
+    parts.push(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+    offset = r.next;
+    onProgress?.(Math.min(1, (r.offset + bin.length) / (size || 1)));
+  } while (offset !== null && offset !== undefined);
+  const ext = name.split('.').pop().toLowerCase();
+  return { blob: new Blob(parts, { type: MIME[ext] || 'application/octet-stream' }), name };
+}
+
+function saveBlob(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  (panel.open ? panel : document.body).appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
+
+async function downloadLine(o, index, button) {
+  if (state.downloading) return toast('A download is already running.');
+  state.downloading = true;
+  button?.classList.add('is-busy');
+  try {
+    const { files } = await call('itemFiles', { id: o.id, index });
+    if (!files.length) { toast('No file found for this item (not uploaded yet, or no picture in Products).', { danger: true }); return; }
+    for (let k = 0; k < files.length; k++) {
+      const { blob, name } = await fetchChunks('fileChunk', { id: o.id, index, file: k }, (p) => toast(`Downloading ${files[k].name}… ${Math.round(p * 100)}%`, { ms: 60000 }));
+      saveBlob(blob, name);
+    }
+    toast(files.length > 1 ? `${files.length} files downloaded` : `${files[0].name} downloaded`);
+  } catch (err) {
+    if (err.code !== 'forbidden') toast(`Download failed. ${problem(err)}`, { danger: true });
+  } finally {
+    state.downloading = false;
+    button?.classList.remove('is-busy');
+  }
+}
+
+// ---------------------------------------------------------------- print queue
+
+const SIZE_LABEL = { A4: 'A4', A3: 'A3', A5: 'A5 (Iris)' };
+
+function renderPrint() {
+  const box = $('[data-view="print"]');
+  const q = printQueue(state.orders);
+  const all = [...q.A4, ...q.A3, ...q.A5];
+  const orderIds = [...new Set(all.map((x) => x.order.id))];
+  const copies = (list) => list.reduce((n, x) => n + (x.line.type === 'iris' ? 1 : x.line.qty), 0);
+  const group = (size) => {
+    const list = q[size];
+    if (!list.length) return '';
+    return `<section class="pq" aria-label="${SIZE_LABEL[size]}">
+      <header class="pq__head"><h2 class="pq__title">${SIZE_LABEL[size]} <span class="pq__n num">${copies(list)}</span></h2>
+        <button class="btn btn--ghost btn--sm" type="button" data-zip="${size}">${svg('download', 15)}Download ${size}</button></header>
+      <ul class="pq__list" role="list">
+        ${list.map(({ order: o, line: l }) => `<li class="pq__line">${thumb(l)}
+          <span class="pq__main"><span class="item__name" dir="auto">${esc(l.name)}</span><span class="sub">${esc(SIZE_LABEL[size])} · × ${l.qty}</span></span>
+          <a class="pq__order num" href="?id=${encodeURIComponent(o.id)}" data-ref="${esc(o.id)}">${esc(o.id)}</a>
+          <span class="pq__cust" dir="auto">${esc(o.name)}</span></li>`).join('')}
+      </ul>
+    </section>`;
+  };
+  box.innerHTML = `
+    <div class="head">
+      <div><h1 class="head__title">Print queue</h1><p class="head__sub">Confirmed orders with the advance paid · ${orderIds.length} ${orderIds.length === 1 ? 'order' : 'orders'}, ${copies(all)} prints</p></div>
+      ${all.length ? `<div class="head__acts">
+        <button class="btn btn--ghost" type="button" data-zip="">${svg('download', 16)}Download all</button>
+        <button class="btn btn--gold" type="button" data-print-all>Mark all as Printing</button></div>` : ''}
+    </div>
+    <p class="pq__progress" data-zip-progress role="status" aria-live="polite" hidden></p>
+    ${all.length ? `<div class="pq__groups">${group('A4')}${group('A3')}${group('A5')}</div>`
+      : '<div class="state"><p class="state__title">Nothing to print</p><p class="state__text">Orders appear here once they are Confirmed and their advance is received.</p></div>'}`;
+  box.dataset.ids = orderIds.join(',');
+}
+
+$('[data-view="print"]').addEventListener('click', (e) => {
+  const ref = e.target.closest('[data-ref]');
+  if (ref) { e.preventDefault(); return openPanel(ref.dataset.ref); }
+  const box = $('[data-view="print"]');
+  const ids = (box.dataset.ids || '').split(',').filter(Boolean);
+  const zip = e.target.closest('[data-zip]');
+  if (zip) return downloadZip(ids, zip.dataset.zip);
+  if (e.target.closest('[data-print-all]')) setStatuses(ids, 'Printing');
+});
+
+async function downloadZip(ids, size) {
+  if (!ids.length) return;
+  if (state.downloading) return toast('A download is already running.');
+  state.downloading = true;
+  const say = (t) => { const line = $('[data-zip-progress]'); if (line) { line.hidden = false; line.textContent = t; } };
+  try {
+    say('Preparing the zip in Drive… (about a second per file)');
+    const r = await call('buildZip', { ids, size }, { timeout: 330000 });
+    const missing = r.missing.length ? ` Missing: ${r.missing.map((m) => `${m.orderId} ${m.name}`).join(', ')}.` : '';
+    if (!r.parts.length) say(`No files found to zip.${missing}`);
+    for (let i = 0; i < r.parts.length; i++) {
+      const part = r.parts[i];
+      const label = r.parts.length > 1 ? ` (part ${i + 1} of ${r.parts.length})` : '';
+      const { blob, name } = await fetchChunks('zipChunk', { zipId: part.zipId }, (p) => say(`Downloading ${part.name}${label}… ${Math.round(p * 100)}%`));
+      saveBlob(blob, name);
+    }
+    if (r.parts.length) say(`Downloaded ${r.files} files.${missing}`);
+  } catch (err) {
+    if (err.code !== 'forbidden') say(`Download failed. ${problem(err)}`);
+  } finally {
+    state.downloading = false;
   }
 }
 
@@ -886,7 +1521,7 @@ async function renderTeam() {
     <div class="sec sec--card">
       <h2 class="sec__t">Add or remove someone</h2>
       <p>In the sheet's <b>Team</b> tab, add a row: their Google email, name, role (<b>staff</b> or <b>owner</b>) and tick <b>Active</b>. To remove access, untick Active. It works at once, no code change.</p>
-      <p class="sub">Staff see orders, change status, add tracking and notes, and call or WhatsApp customers. They never see costs, profit, totals or this page.</p>
+      <p class="sub">Staff see orders, change status, add tracking and notes, use the print queue, and call or WhatsApp customers. They never see costs, profit, totals or this page.</p>
       ${state.sheetUrl ? `<a class="btn btn--ghost" href="${esc(state.sheetUrl)}" target="_blank" rel="noopener noreferrer">Open the sheet</a>` : ''}
     </div>`;
 }
@@ -899,17 +1534,20 @@ function parkToast() {
   const t = $('[data-toast]');
   if (t.parentNode !== document.body) document.body.appendChild(t);
 }
-function toast(text, undo) {
+/** toast(text, { undo, actions:[{label, fn}], danger, ms }) */
+function toast(text, { undo, actions = [], danger = false, ms } = {}) {
   const t = $('[data-toast]');
   $('[data-toast-text]').textContent = text;
-  const u = $('[data-toast-undo]');
-  u.hidden = !undo;
-  u.onclick = undo ? () => { t.hidden = true; undo(); } : null;
-  // Above the open panel (a modal dialog is in the top layer).
+  const box = $('[data-toast-acts]');
+  const acts = undo ? [{ label: 'Undo', fn: undo }] : actions;
+  box.innerHTML = acts.map((a, i) => `<button type="button" data-i="${i}">${esc(a.label)}</button>`).join('');
+  box.onclick = (e) => { const b = e.target.closest('[data-i]'); if (!b) return; t.hidden = true; acts[Number(b.dataset.i)].fn(); };
+  t.classList.toggle('toast--danger', danger);
+  t.classList.toggle('toast--wide', acts.length > 1);
   (panel.open ? panel : document.body).appendChild(t);
   t.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (t.hidden = true), undo ? 6000 : 3500);
+  toastTimer = setTimeout(() => (t.hidden = true), ms ?? (acts.length ? 7000 : 3500));
 }
 
 // ---------------------------------------------------------------- start
