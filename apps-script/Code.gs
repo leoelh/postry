@@ -88,7 +88,7 @@ function readProducts_() {
   const col = (start) => head.findIndex((h) => h.indexOf(start) === 0);
   const c = {
     active: col('active'), id: col('id'), en: col('name en'), fr: col('name fr'), ar: col('name ar'),
-    category: col('category'), image: col('image'), position: col('position'),
+    category: col('category'), image: col('image'), position: col('position'), featured: col('featured'),
   };
   const get = (r, k) => (c[k] >= 0 ? r[c[k]] : '');
   return rows.slice(1)
@@ -104,6 +104,7 @@ function readProducts_() {
         category: String(get(r, 'category')).trim(),
         imageLink: String(get(r, 'image')).trim(),
         position: Number(get(r, 'position')) || 999,
+        featured: yes(get(r, 'featured')),
       };
     });
 }
@@ -116,7 +117,7 @@ function catalog_() {
   const products = readProducts_()
     .filter((p) => p.active)
     .sort((a, b) => a.position - b.position)
-    .map((p) => ({ id: p.id, name: p.name, category: p.category, image: imageUrl_(p.imageLink), position: p.position }));
+    .map((p) => ({ id: p.id, name: p.name, category: p.category, image: imageUrl_(p.imageLink), position: p.position, featured: p.featured }));
   const out = { ok: true, settings: publicSettings_(settings), products };
   cache.put('catalog', JSON.stringify(out), 60);
   return out;
@@ -722,6 +723,26 @@ function setup() {
   const folder = rootFolder_();
   uploadKey_('PST-000000-TEST');
   console.log('Ready. Orders folder: ' + folder.getUrl());
+}
+
+/**
+ * Run once (Run ▸ setupFeatured): adds a "Featured" column of tick boxes to the
+ * Products tab. The active posters you tick are the home page favourites
+ * (up to 8, in Position order); with none ticked, the first 8 active ones show.
+ * Safe to run again: existing ticks are kept.
+ */
+function setupFeatured() {
+  const sheet = SpreadsheetApp.getActive().getSheetByName(PRODUCTS);
+  const head = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map((h) => String(h).trim().toLowerCase());
+  let col = head.findIndex((h) => h.indexOf('featured') === 0) + 1;
+  if (!col) {
+    col = sheet.getLastColumn() + 1;
+    sheet.getRange(1, col).setValue('Featured').setFontWeight('bold');
+  }
+  const rows = Math.max(sheet.getMaxRows() - 1, 1);
+  sheet.getRange(2, col, rows, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireCheckbox().build());
+  CacheService.getScriptCache().remove('catalog');
+  console.log('Featured column ready (column ' + col + '). Tick the posters to show on the home page.');
 }
 
 /**

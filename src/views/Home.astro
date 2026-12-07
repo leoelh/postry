@@ -15,8 +15,9 @@ const { lang } = Astro.props;
 const T = t(lang);
 const p = (key: string) => priceTag(key, S[key], lang);
 
-// Favourites and style tiles are built in the browser from the Products sheet
-// (active rows, by position); the HTML only carries loading placeholders.
+// Favourites and style tiles are built in the browser from the Products sheet;
+// the HTML only carries loading placeholders. Favourites are the active posters
+// ticked in the sheet's Featured column (by position), or the first 8 if none are.
 const FAVS = 8;
 
 // Pricing ladder tiers, all values from Settings keys.
@@ -320,7 +321,8 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
   let shownSig: string | null = null;
 
   function renderFavs() {
-    const list = state.products.slice(0, Number(favs.dataset.count) || 8);
+    const picked = state.products.filter((p: any) => p.featured);
+    const list = (picked.length ? picked : state.products).slice(0, Number(favs.dataset.count) || 8);
     favs.replaceChildren(...list.map((p: any, i: number) => {
       const li = favTpl.content.firstElementChild!.cloneNode(true) as HTMLElement;
       const a = li.querySelector<HTMLAnchorElement>('.product')!;
@@ -360,7 +362,7 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
       if (state.failed) stylesSec.hidden = true;
       return;
     }
-    const sig = state.products.map((p: any) => `${p.id}|${p.image}|${p.category}|${nameOf(p)}`).join(',');
+    const sig = state.products.map((p: any) => `${p.id}|${p.image}|${p.category}|${nameOf(p)}|${p.featured}`).join(',');
     if (sig === shownSig) return;
     shownSig = sig;
     failEl.hidden = true;
@@ -555,12 +557,13 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
 
 
   /* Shop by style */
-  .styles { display: grid; grid-auto-flow: column; grid-auto-columns: 40%; gap: var(--s-4); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); }
+  .styles { display: grid; grid-auto-flow: column; grid-auto-columns: 40%; gap: var(--s-4); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); scroll-padding-inline: var(--gutter); }
   .styles > li { scroll-snap-align: start; }
   @media (min-width: 48rem) { .styles { grid-auto-flow: row; grid-template-columns: repeat(4, 1fr); overflow: visible; margin: 0; padding: 0; } }
   .style { display: grid; gap: var(--s-3); justify-items: center; color: inherit; }
-  .style__img { display: block; width: 100%; aspect-ratio: 1; padding: 14%; background: var(--cream-3); border-radius: 6px; }
-  .style__img img { width: 100%; height: 100%; object-fit: contain; border: 6px solid #141312; box-shadow: var(--shadow-frame); transition: transform var(--dur-ui) var(--ease-out); }
+  /* Portrait tile with an A-format frame, like the product cards. */
+  .style__img { display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 5; padding: 12% 20%; background: var(--cream-3); border-radius: 6px; }
+  .style__img img { width: 100%; height: auto; aspect-ratio: 1 / 1.414; object-fit: cover; border: 6px solid #141312; box-shadow: var(--shadow-frame); transition: transform var(--dur-ui) var(--ease-out); }
   @media (hover: hover) and (pointer: fine) { .style:hover .style__img img { transform: translateY(-4px); } }
   .style--skel .style__img, .style__bar { background: var(--cream-3); }
   .style__bar { display: block; width: 50%; height: 0.75rem; border-radius: 3px; }

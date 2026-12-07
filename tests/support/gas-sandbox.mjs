@@ -37,10 +37,10 @@ export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
     Orders: fakeSheet([['Order ID', 'Date', 'Customer', 'Phone', 'City', 'Address', 'Items', 'Qty', 'Total (MAD)', 'Status', 'Notes', 'Design files', 'Source']]),
     Settings: fakeSheet([['Setting', 'Value', 'What it does'], ...Object.entries(settings).map(([k, v]) => [k, String(v), ''])]),
     Products: fakeSheet([
-      ['Active', 'ID', 'Name EN', 'Name FR', 'Name AR', 'Category', 'Image (Google Drive link)', 'Position'],
-      ['TRUE', 'majorelle', 'Majorelle', 'Majorelle', 'ماجوريل', 'Morocco', 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/view?usp=sharing', 2],
-      [true, 'atlas', 'Atlas Dusk', "Crépuscule de l'Atlas", 'غروب الأطلس', 'Nature', '', 1],
-      ['FALSE', 'old', 'Old', 'Old', 'Old', 'Nature', '', 3],
+      ['Active', 'ID', 'Name EN', 'Name FR', 'Name AR', 'Category', 'Image (Google Drive link)', 'Position', 'Featured'],
+      ['TRUE', 'majorelle', 'Majorelle', 'Majorelle', 'ماجوريل', 'Morocco', 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/view?usp=sharing', 2, true],
+      [true, 'atlas', 'Atlas Dusk', "Crépuscule de l'Atlas", 'غروب الأطلس', 'Nature', '', 1, ''],
+      ['FALSE', 'old', 'Old', 'Old', 'Old', 'Nature', '', 3, true],
     ]),
   };
   const cacheMap = new Map();

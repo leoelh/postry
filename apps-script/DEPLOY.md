@@ -98,6 +98,18 @@ Tips:
 - To hide a poster, set **Active** to `FALSE`. Deleting or renaming the file in Drive doesn't change the site once the poster has been added.
 - To reorder posters, change the **Position** numbers (1 shows first).
 
+## 7. Choosing the home page favourites
+
+Run once:
+1. Paste the latest `Code.gs`.
+2. Choose **setupFeatured** in the function picker and click **▷ Run**. A **Featured** column of tick boxes appears at the end of the **Products** tab.
+3. Publish the new version: **Deploy ▸ Manage deployments ▸ ✏ ▸ Version: New version ▸ Deploy**.
+
+Then tick the posters you want in **Les favoris de l'atelier** on the home page:
+- Up to 8 show, in **Position** order. Only active posters count.
+- With nothing ticked, the home page shows the first 8 active posters.
+- Changes appear on the site within about 2 minutes.
+
 ## Day-to-day, in the sheet
 
 | You want to… | Do this |
@@ -106,6 +118,7 @@ Tips:
 | Pause orders (holidays) | Set `store_open` to `FALSE`. The site shows a notice and the order button is disabled. |
 | Add a poster | Drop the image in Drive ▸ **Postry products** ▸ category folder, named with the French title (see section 6). Or add a row by hand: `TRUE`, a short id without spaces, the three names, the category, the Drive link of the image and the position. A row without an image link stays hidden. |
 | Hide a poster | Set **Active** to `FALSE`. |
+| Choose the home page favourites | Tick **Featured** (up to 8, in Position order). |
 | Follow an order | Change **Status**. Open the **Design files** link to see the customer's photos. |
 
 Product images: upload them to Google Drive and paste the share link. The script makes the file viewable by link on its own. Use portrait images in A4/A3 proportions, at least 1600 px wide.

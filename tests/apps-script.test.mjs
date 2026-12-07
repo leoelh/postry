@@ -45,6 +45,7 @@ test('catalog: active products, sorted, Drive links turned into image URLs', () 
   assert.deepEqual(shared, ['1AbCdEfGhIjKlMnOpQrStUvWxYz012345']);
   assert.equal(c.settings.a4_price_1, '139');
   assert.equal(c.products[0].name.ar, 'غروب الأطلس');
+  assert.deepEqual(c.products.map((p) => p.featured), [false, true], 'Featured tick boxes reach the site');
 });
 
 test('order: row written with server total, text phone, safe notes, Drive folder', () => {

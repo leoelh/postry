@@ -42,6 +42,7 @@ function normalizeProducts(list) {
       category: p.category || '',
       image: p.image || `/art/${p.id}.webp`,
       position: Number(p.position) || 999,
+      featured: yes(p.featured), // ticked in the sheet's Featured column
     }))
     .sort((a, b) => a.position - b.position);
 }
