@@ -20,7 +20,7 @@ export const CONFIG = {
   // Both are public by design; the secret stays in Apps Script's Script
   // Properties. Empty: /admin checks for new orders every 15 s instead.
   // See apps-script/DEPLOY.md, section 11.
-  PUSHER_KEY: '',
+  PUSHER_KEY: 'a31dd986502253176f44',
   PUSHER_CLUSTER: 'eu',
 
   // Language served at "/" (the others live under /en and /ar).
