@@ -6,7 +6,7 @@ import Icon from '../components/Icon.astro';
 import SplitText from '../components/SplitText.astro';
 import PriceStrip from '../components/PriceStrip.astro';
 import ProductSkeleton from '../components/ProductSkeleton.astro';
-import { t, href, fill, priceTag } from '../i18n/index.js';
+import { t, href, fill, priceTag, enAttrs } from '../i18n/index.js';
 import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
 
 interface Props { lang: string }
@@ -55,7 +55,7 @@ const p = (key: keyof typeof S) => priceTag(key, S[key] as number, lang);
   <section class="more tone-plum tone-alt">
     <div class="container more__inner" data-reveal>
       <div>
-        <h2 class="more__title">{C.more.title}</h2>
+        <h2 class="more__title" {...enAttrs(C.more.title, lang)}>{C.more.title}</h2>
         <p>{C.more.text}</p>
       </div>
       <div class="more__links">

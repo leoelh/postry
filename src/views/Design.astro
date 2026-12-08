@@ -3,7 +3,7 @@ import Base from '../layouts/Base.astro';
 import DesignUpload from '../components/DesignUpload.astro';
 import SplitText from '../components/SplitText.astro';
 import PriceStrip from '../components/PriceStrip.astro';
-import { t } from '../i18n/index.js';
+import { t, enAttrs } from '../i18n/index.js';
 
 interface Props { lang: string }
 const { lang } = Astro.props;
@@ -28,7 +28,7 @@ const D = T.design;
 
   <section class="section tips tone-plum tone-alt" aria-labelledby="tips-title">
     <div class="container">
-      <h2 id="tips-title" class="tips__title" data-reveal>{D.tips.title}</h2>
+      <h2 id="tips-title" class="tips__title" data-reveal {...enAttrs(D.tips.title, lang)}>{D.tips.title}</h2>
       <ol class="tips__list" role="list">
         {D.tips.items.map((tip, i) => (
           <li data-reveal style={`--i:${i}`}>

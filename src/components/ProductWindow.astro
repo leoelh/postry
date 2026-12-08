@@ -16,7 +16,7 @@
  */
 import Frame from './Frame.astro';
 import Icon from './Icon.astro';
-import { t, href, fill } from '../i18n/index.js';
+import { t, href, fill, enAttrs } from '../i18n/index.js';
 import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
 import { frameCm } from '../lib/frames.js';
 
@@ -110,7 +110,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     <!-- ============ RIGHT: complete your wall ============ -->
     <section class="pw__right" aria-labelledby="pw-wall">
       <div class="pw__rhead">
-        <h3 id="pw-wall" class="pw__wall">{W.wall}</h3>
+        <h3 id="pw-wall" class="pw__wall" {...enAttrs(W.wall, lang)}>{W.wall}</h3>
         <p class="pw__lead">{W.wallLead}</p>
         <div class="pw__chips" role="group" aria-label={T.catalog.filter} data-pw-chips>
           <button type="button" class="pchip" data-cat="" aria-pressed="true">{T.catalog.all}</button>
@@ -267,7 +267,10 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     // Without a poster ("Upload my design"), only the design choice makes sense.
     $('[data-pw-how]').hidden = !p;
     $('[data-pw-cat]').textContent = mine || !p ? W.designCat : catLabel(p.category);
-    $('[data-pw-name]').textContent = mine || !p ? W.designName : productName(p);
+    const nameEl = $('[data-pw-name]');
+    nameEl.textContent = mine || !p ? W.designName : productName(p);
+    // Arabic pages show poster names in English: English look, left-to-right.
+    if (lang === 'ar' && p && !mine) { nameEl.lang = 'en'; nameEl.dir = 'ltr'; } else { nameEl.removeAttribute('lang'); nameEl.removeAttribute('dir'); }
     $$('input[name="pw-mode"]').forEach((r: HTMLInputElement) => (r.checked = r.value === st.mode));
 
     const frame = $('[data-pw-frame]');

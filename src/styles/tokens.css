@@ -102,6 +102,16 @@
   --giant: min(20vw, 12rem);
 }
 :lang(en) { --giant: min(17.5vw, 14.25rem); }
+/* English titles on the Arabic pages (owner's choice): the English look,
+   aligned like the Arabic text around them. */
+html[lang='ar'] [lang='en'] {
+  --display: 'Anton', 'Impact', 'Arial Narrow', sans-serif;
+  --sans: 'Manrope Variable', 'Manrope', system-ui, sans-serif;
+  --tracking-caps: 0.22em;
+  --display-case: uppercase;
+}
+/* …and aligned to the right like the Arabic text around them (centred titles override this). */
+html[lang='ar'] :is(h1, h2, h3)[lang='en'] { text-align: right; }
 
 /* Section tones: headlines in ink, the green as the single accent.
    (Tone names are historical; they all resolve to the same calm palette.) */

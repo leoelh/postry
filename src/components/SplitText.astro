@@ -1,4 +1,5 @@
 ---
+import { enAttrs } from '../i18n/index.js';
 /**
  * Headline whose words (or letters) rise out of a mask when it scrolls into
  * view, or on page load with `onload`. Screen readers get the plain text.
@@ -15,14 +16,17 @@ interface Props {
   offset?: number; // start the stagger later (e.g. a second line)
 }
 const { text, as: Tag = 'h2', by = 'words', lang, onload = false, class: cls, id, offset = 0 } = Astro.props;
-const mode = lang === 'ar' ? 'words' : by;
+// An English title on an Arabic page (the owner keeps section titles in English):
+// marked lang="en" so it gets the English look, and split like English.
+const en = enAttrs(text, lang);
+const mode = lang === 'ar' && !en.lang ? 'words' : by;
 const words = text.split(' ');
 let i = offset;
 const pieces = words.map((w) =>
   mode === 'chars' ? [...w].map((c) => ({ t: c, i: i++ })) : [{ t: w, i: i++ }],
 );
 ---
-<Tag class:list={['split', cls, { 'split--onload': onload }]} id={id} data-split={onload ? undefined : ''}>
+<Tag class:list={['split', cls, { 'split--onload': onload }]} id={id} data-split={onload ? undefined : ''} lang={en.lang} dir={en.dir}>
   <span class="visually-hidden">{text}</span>
   <span aria-hidden="true">
     {pieces.map((word, wi) => (

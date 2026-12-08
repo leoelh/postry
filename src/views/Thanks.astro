@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
-import { t, href } from '../i18n/index.js';
+import { t, href, enAttrs } from '../i18n/index.js';
 import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
 
 interface Props { lang: string }
@@ -16,7 +16,7 @@ const K = T.thanks;
         <svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24" /><path d="M15 27l7.5 7.5L38 19" /></svg>
       </span>
       <p class="eyebrow">{K.eyebrow}</p>
-      <h1 class="ty__title" data-hi>{K.title}</h1>
+      <h1 class="ty__title" data-hi {...enAttrs(K.title, lang)}>{K.title}</h1>
       <p class="ty__lead">{K.text}</p>
 
       <dl class="ty__facts" data-facts hidden>
@@ -117,6 +117,7 @@ const K = T.thanks;
   .ty { padding-block: var(--s-8) var(--s-9); min-height: 70svh; }
   .ty__inner { display: grid; justify-items: center; text-align: center; gap: var(--s-4); max-width: 40rem; }
   .ty__title { font-size: var(--fs-xl); line-height: 1.05; }
+  :global(html[lang='ar']) .ty__title[lang='en'] { text-align: center; }
   .ty__lead { max-width: 46ch; color: var(--ink); }
   .ty__lead[hidden], .ty__facts[hidden], .ty__note[hidden] { display: none; }
 

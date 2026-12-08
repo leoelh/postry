@@ -6,7 +6,7 @@ import SplitText from '../components/SplitText.astro';
 import PriceStrip from '../components/PriceStrip.astro';
 import OrderForm from '../components/OrderForm.astro';
 import LandingBar from '../components/LandingBar.astro';
-import { t, fill, priceTag, money } from '../i18n/index.js';
+import { t, fill, priceTag, money, enAttrs } from '../i18n/index.js';
 import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
 
 // landing: the ad landing page (/ar/lp-iris, /ar/darija-iris): no menu, and
@@ -189,7 +189,7 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
 
   <section class="section how tone-violet" aria-labelledby="how-title">
     <div class="container">
-      <h2 id="how-title" class="how__title" data-reveal>{I.how.title}</h2>
+      <h2 id="how-title" class="how__title" data-reveal {...enAttrs(I.how.title, lang)}>{I.how.title}</h2>
       <ol class="how__list" role="list">
         {I.how.items.map((it, i) => (
           <li data-reveal style={`--i:${i}`}>

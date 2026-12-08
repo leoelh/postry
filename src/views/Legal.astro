@@ -8,7 +8,8 @@ type Page = 'conditions' | 'livraison-retours' | 'confidentialite';
 interface Props { lang: string; page: Page }
 const { lang, page } = Astro.props;
 const T = t(lang, Astro.locals.dialect);
-const L = T.legal;
+// Legal texts stay in standard Arabic on the (Darija) Arabic site.
+const L = t(lang, lang === 'ar' ? 'msa' : Astro.locals.dialect).legal;
 const P = L[page];
 const pages: Page[] = ['conditions', 'livraison-retours', 'confidentialite'];
 const vars = {

@@ -6,7 +6,7 @@ import Icon from '../components/Icon.astro';
 import SplitText from '../components/SplitText.astro';
 import Stories from '../components/Stories.astro';
 import { HIGHLIGHTS } from '../data/reviews.js';
-import { t, href, fill, currency, priceTag } from '../i18n/index.js';
+import { t, href, fill, currency, priceTag, enAttrs } from '../i18n/index.js';
 import ProductSkeleton from '../components/ProductSkeleton.astro';
 import ProductWindow from '../components/ProductWindow.astro';
 import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
@@ -48,7 +48,8 @@ const examples = (fs.existsSync(EX_DIR) ? fs.readdirSync(EX_DIR) : [])
   .filter((f) => /\.(jpe?g|png|webp|avif)$/i.test(f)).sort()
   .map((f) => `/images/examples/${encodeURIComponent(f)}`);
 const example = examples[0];
-const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/ /g, '')].length;
+// Arabic splits by word; an English title (also on the Arabic page) by letter.
+const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' ').length : [...line1.replace(/ /g, '')].length;
 ---
 <Base lang={lang}>
   <!-- ============ HERO: full-screen video loop behind the giant headline ============ -->
@@ -65,7 +66,7 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
         ))}
       </nav>
 
-      <h1 class="hero__title">
+      <h1 class="hero__title" {...enAttrs(line1, lang)}>
         <SplitText as="span" text={line1} by="chars" lang={lang} onload class="hero__line" />
         <SplitText as="span" text={line2} by="chars" lang={lang} onload offset={line1Count} class="hero__line" />
         <span class="visually-hidden">: {T.hero.hidden}</span>
@@ -93,7 +94,7 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
   {HIGHLIGHTS.length > 0 && (
     <section class="proof tone-orange" aria-labelledby="reviews-title">
       <div class="container">
-        <h2 class="eyebrow proof__title" id="reviews-title">{T.reviews.eyebrow}</h2>
+        <h2 class="eyebrow proof__title" id="reviews-title" {...enAttrs(T.reviews.eyebrow, lang)}>{T.reviews.eyebrow}</h2>
         <Stories lang={lang} />
       </div>
     </section>
@@ -555,7 +556,6 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
       radial-gradient(110% 75% at 50% 45%, rgb(18 15 12 / 0.5), rgb(18 15 12 / 0.72)),
       linear-gradient(180deg, rgb(18 15 12 / 0.3), rgb(18 15 12 / 0) 30%, rgb(18 15 12 / 0) 60%, rgb(18 15 12 / 0.5));
   }
-}
   .hero__inner {
     display: grid;
     grid-template-columns: 1fr;
@@ -580,6 +580,7 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
     text-shadow: 0 2px 30px rgb(0 0 0 / 0.25);
   }
   .hero__title :global(.hero__line) { display: block; white-space: nowrap; }
+  :global(html[lang='ar']) .hero__title[lang='en'] { text-align: center; }
   :lang(ar) .hero__title { line-height: 1.3; }
 
   /* Scroll (CSS-only, where supported): the headline sinks and fades as you leave. */

@@ -2,7 +2,7 @@
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
 import OrderForm from '../components/OrderForm.astro';
-import { t, href } from '../i18n/index.js';
+import { t, href, enAttrs } from '../i18n/index.js';
 
 interface Props { lang: string }
 const { lang } = Astro.props;
@@ -15,7 +15,7 @@ const C = T.checkout;
     <div class="container">
       <header class="co__head">
         <p class="eyebrow">{C.eyebrow}</p>
-        <h1 class="co__title">{C.title}</h1>
+        <h1 class="co__title" {...enAttrs(C.title, lang)}>{C.title}</h1>
         <p class="co__lead">{C.lead}</p>
       </header>
 
