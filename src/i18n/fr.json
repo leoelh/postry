@@ -834,7 +834,12 @@
       "duo": "Duo",
       "family": "Famille 3+",
       "from": "dès {price}"
-    }
+    },
+    "enlarge": "Touchez pour agrandir",
+    "viewer": "Affiche en plein écran",
+    "closeView": "Fermer le plein écran",
+    "zoomHint": "Pincez ou touchez deux fois pour zoomer",
+    "zoomHintMouse": "Double-cliquez pour zoomer, glissez pour déplacer"
   },
   "yd": {
     "eyebrow": "Votre design",

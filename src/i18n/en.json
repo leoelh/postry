@@ -834,7 +834,12 @@
       "duo": "Duo",
       "family": "Family 3+",
       "from": "from {price}"
-    }
+    },
+    "enlarge": "Tap to enlarge",
+    "viewer": "Poster, full screen",
+    "closeView": "Close the full-screen view",
+    "zoomHint": "Pinch or double-tap to zoom",
+    "zoomHintMouse": "Double-click to zoom, drag to move"
   },
   "yd": {
     "eyebrow": "Your design",
