@@ -256,10 +256,11 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
 
       <div class="yd__ctas" data-reveal>
         <a class="btn btn--solid yd__cta" href={href(lang, 'votre-design')} data-pw-upload><Icon name="upload" /> {Y.cta}</a>
-        <button type="button" class="btn btn--outline" data-yd-examples aria-expanded="false" aria-controls="yd-examples">{Y.examples}</button>
+        {examples.length !== 1 && <button type="button" class="btn btn--outline" data-yd-examples aria-expanded="false" aria-controls="yd-examples">{Y.examples}</button>}
       </div>
 
-      <div class="yd__examples" id="yd-examples" data-yd-gallery hidden>
+      {/* One picture only: it is already in "You send -> You receive"; no gallery of one. */}
+      {examples.length !== 1 && <div class="yd__examples" id="yd-examples" data-yd-gallery hidden>
         <p class="yd__ex-title">{Y.examplesTitle}</p>
         <ul class="yd__ex-list" role="list">
           {examples.length
@@ -270,7 +271,7 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
               <li><Frame size="a4" ratio="34" mat><span class={`yd__ph yd__ph--${i}`} role="img" aria-label={c}><span>{c}</span></span></Frame></li>
             ))}
         </ul>
-      </div>
+      </div>}
     </div>
   </section>
 
