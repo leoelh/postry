@@ -30,6 +30,9 @@ function fakeSheet(rows, name = '') {
     getMaxRows: () => Math.max(rows.length, 1000),
     getMaxColumns: () => Math.max(width(), 26),
     insertColumnsAfter() {},
+    insertRowsAfter() {},
+    deleteRows: (start, count) => { rows.splice(start - 1, count); },
+    deleteRow: (r) => { rows.splice(r - 1, 1); },
     setFrozenRows() {},
     appendRow: (r) => { rows.push(r.slice()); },
     getRange(a, c, nr = 1, nc = 1) {

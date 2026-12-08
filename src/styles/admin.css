@@ -1463,3 +1463,48 @@ body.has-bulk > .toast { bottom: 6rem; }
   .dash__range button { flex: 1 1 auto; }
 }
 @media (prefers-reduced-motion: reduce) { .bar__fill { animation: none; } }
+
+/* ---------- Bulk actions: more buttons, column checkboxes, Archive page ---------- */
+.btn--danger { color: var(--danger); }
+.bulk__act svg { flex: none; }
+.bulk__x { width: var(--h-sm); height: var(--h-sm); border-color: transparent; box-shadow: none; background: none; }
+@media (max-width: 47.99rem) {
+  .bulk { gap: var(--s1); padding-left: var(--s3); }
+  .bulk__n { margin-right: auto; }
+  .bulk__act { padding-inline: 0; width: 2.5rem; }
+}
+.kcol__cb { margin-right: 2px; }
+.kcol__cb ~ .kcol__sum { padding-left: calc(1rem + 0.4375rem + 2 * var(--s2) + 2px); }
+@media (pointer: coarse) { .kcol__cb ~ .kcol__sum { padding-left: calc(1.3rem + 0.4375rem + 2 * var(--s2) + 2px); } }
+
+.archbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3);
+  margin: var(--s4) 0 var(--s3); min-width: 0;
+}
+.archbar__q { flex: 1 1 14rem; max-width: 26rem; }
+.archbar__acts { display: flex; flex-wrap: wrap; gap: var(--s2); margin-left: auto; }
+.arows { display: grid; background: var(--card); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--hi), var(--sh-1); overflow: hidden; }
+.arow {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto 6.5rem 9.5rem; gap: var(--s2) var(--s4); align-items: center;
+  padding: var(--s3) var(--s4); border-top: 1px solid var(--border); min-width: 0; cursor: pointer;
+}
+.arow:first-child { border-top: 0; }
+.arow.is-sel { background: var(--sel); }
+@media (hover: hover) and (pointer: fine) { .arow:not(.is-sel):hover { background: var(--hover); } }
+.arow__who { display: grid; min-width: 0; }
+.arow__who > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arow__name { font-weight: 600; font-size: 0.875rem; }
+.arow__who .sub { font-size: 0.75rem; }
+.arow__total { font-weight: 600; font-size: 0.875rem; text-align: right; white-space: nowrap; }
+.arow__when { font-size: 0.75rem; white-space: nowrap; text-align: right; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 47.99rem) {
+  .archbar__acts { margin-left: 0; width: 100%; }
+  .archbar__acts .btn { flex: 1; }
+  .arow { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .arow .pill { grid-column: 2; grid-row: 2; justify-self: start; }
+  .arow__total { grid-column: 3; grid-row: 1; }
+  .arow__when { grid-column: 3; grid-row: 2; }
+}
+/* Phones: Archive sits in the top bar (owner), not in the bottom tab bar. */
+@media (max-width: 47.99rem) { .side__link--wide { display: none !important; } }
+@media (min-width: 48rem) { .mtop [data-tab='archive'] { display: none; } }

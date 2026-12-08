@@ -504,3 +504,35 @@ export function searchCustomers(list, q) {
   const d = t.replace(/\D/g, '');
   return list.filter((c) => norm(c.name).includes(t) || norm(c.city).includes(t) || (d.length >= 3 && intlPhone(c.phone).includes(d.replace(/^0/, ''))));
 }
+
+/** A phone as the courier wants it: 06…, digits only (+212 / 00212 become 0). */
+export function localPhone(phone) {
+  let s = String(phone ?? '').replace(/[^\d+]/g, '');
+  s = s.replace(/^(\+|00)212/, '0').replace(/^212(?=[5-7]\d{8}$)/, '0');
+  if (/^[5-7]\d{8}$/.test(s)) s = '0' + s;
+  return s.replace(/\D/g, '');
+}
+
+/**
+ * The selected orders as a CSV for the courier (Excel opens it as is: UTF-8
+ * BOM, ";" between columns). To collect = total − the advance already paid.
+ * Cells starting with = + - @ get a ' first, so Excel never runs them.
+ */
+export function courierCsv(orders) {
+  const cell = (v) => {
+    let s = String(v ?? '');
+    if (/^[=+\-@]/.test(s)) s = `'${s}`;
+    return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const note = (t) => String(t ?? '').split('\n').filter((l) => !/^(Language|Check):/.test(l.trim())).join(' ').trim();
+  const head = ['Order ID', 'Name', 'Phone', 'City', 'Address', 'Items', 'Qty', 'To collect (MAD)', 'Advance paid (MAD)', 'Note'];
+  const rows = (orders || []).map((o) => {
+    const adv = o.advancePaid ? Number(o.advanceAmount) || 0 : 0;
+    // The poster lines only ("2 × Atlas · A3 · 30 × 40 cm"), without prices, discount or delivery.
+    const lines = String(o.items ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
+    const posters = lines.filter((l) => /^\d+\s*×/.test(l)).map((l) => l.replace(/\s*=\s*-?[\d\s.,]+MAD\s*$/i, ''));
+    const items = (posters.length ? posters : lines).join(' + ');
+    return [o.id, o.name, localPhone(o.phone), o.city, o.address, items, o.qty, Math.max(0, (Number(o.total) || 0) - adv), adv, note(o.notes)];
+  });
+  return '\uFEFF' + [head, ...rows].map((r) => r.map(cell).join(';')).join('\r\n');
+}

@@ -970,7 +970,12 @@ function admin_(body) {
   if (op === 'update') return liveUpdated_(user, body, adminUpdate_(user, body));
   if (op === 'updateStatuses') return liveUpdated_(user, body, adminUpdateStatuses_(user, body));
   if (op === 'whatsappSent') return liveUpdated_(user, body, adminWhatsappSent_(user, body));
-  if (op === 'advanceReceived') return liveUpdated_(user, body, adminAdvanceReceived_(user, body));
+  if (op === 'advanceReceived') return liveUpdated_(user, body, Array.isArray(body.ids) ? adminAdvanceMany_(user, body) : adminAdvanceReceived_(user, body));
+  // Archive (owner only): rows move to the Archive tab; restore puts them back; purge deletes them for good.
+  if (op === 'archive') return adminArchive_(user, body);
+  if (op === 'archived') return adminArchived_(user);
+  if (op === 'restore') return adminRestore_(user, body);
+  if (op === 'purge') return adminPurge_(user, body);
   if (op === 'notDuplicate') return liveUpdated_(user, body, adminNotDuplicate_(user, body));
   if (op === 'merge') return liveUpdated_(user, body, adminMerge_(user, body));
   if (op === 'itemFiles') return adminItemFiles_(user, body);
@@ -1410,6 +1415,258 @@ function adminAdvanceReceived_(user, body) {
     }
     o.save(keys);
     return { ok: true, order: shape_(o.r, t.cols, user) };
+  });
+}
+
+/** Ids from body.ids: trimmed, checked, once each, 1 to 500 of them. */
+function idList_(v) {
+  const list = Array.isArray(v) ? v : [];
+  if (!list.length || list.length > 500) fail_('invalid');
+  const out = [];
+  list.forEach((x) => { const id = cleanId_(x); if (out.indexOf(id) < 0) out.push(id); });
+  return out;
+}
+
+const EARLY_STATUSES = ['New', 'No answer', 'Awaiting advance', ''];
+const ADVANCE_KEYS = ['advPaid', 'advAmount', 'advDate'];
+
+/**
+ * Op advanceReceived { ids }: the advance arrived for several orders at once.
+ * Orders already ticked are left as they are (skipped: true). The columns of
+ * the rows between the first and the last order are written in one go each.
+ */
+function adminAdvanceMany_(user, body) {
+  const ids = idList_(body.ids);
+  const amount = advanceAmount_(readSettings_());
+  return withOrders_((t) => {
+    needCols_(t.cols, ADVANCE_KEYS.concat(STATUS_KEYS));
+    const found = ids.filter((id) => t.rows[id]);
+    const results = ids.filter((id) => !t.rows[id]).map((id) => ({ orderId: id, ok: false, error: 'not-found' }));
+    if (!found.length) return { ok: true, results };
+    const rowNums = found.map((id) => t.rows[id]);
+    const top = Math.min.apply(null, rowNums);
+    const height = Math.max.apply(null, rowNums) - top + 1;
+    const block = t.sheet.getRange(top, 1, height, t.sheet.getLastColumn()).getValues();
+    const now = new Date();
+    const changed = [];
+    const skipped = {};
+    found.forEach((id) => {
+      const r = block[t.rows[id] - top];
+      if (yes(r[t.cols.advPaid])) { skipped[id] = true; return; }
+      r[t.cols.advPaid] = true;
+      r[t.cols.advAmount] = amount;
+      r[t.cols.advDate] = now;
+      if (EARLY_STATUSES.indexOf(String(r[t.cols.status]).trim()) >= 0) stampStatus_(r, t.cols, 'Confirmed', user.email, now);
+      changed.push(id);
+    });
+    const keys = ADVANCE_KEYS.concat(STATUS_KEYS);
+    if (changed.length) {
+      try {
+        keys.forEach((k) => t.sheet.getRange(top, t.cols[k] + 1, height, 1).setValues(block.map((r) => [r[t.cols[k]]])));
+      } catch (err) {
+        // A row in between holds a value a dropdown refuses (typed by hand): only the changed rows, one by one.
+        console.warn('advanceReceived: block write refused, writing row by row: ' + err);
+        changed.forEach((id) => keys.forEach((k) => t.sheet.getRange(t.rows[id], t.cols[k] + 1).setValue(block[t.rows[id] - top][t.cols[k]])));
+      }
+      SpreadsheetApp.flush();
+    }
+    const ctx = { products: productsIndex_() };
+    found.forEach((id) => results.push(Object.assign(
+      { orderId: id, ok: true, order: shape_(block[t.rows[id] - top], t.cols, user, ctx) },
+      skipped[id] ? { skipped: true } : {})));
+    return { ok: true, results };
+  });
+}
+
+// ---------------------------------------------------------------- archive
+// The owner can archive orders: their rows move from Orders to the Archive tab
+// (same columns, matched by header, plus "Archived at" and "Archived by").
+// From the admin's Archive page they can be put back, or deleted for good.
+// Design files in Drive are never touched.
+
+const ARCHIVE = 'Archive';
+const ARCHIVE_EXTRA = ['Archived at', 'Archived by'];
+const TEXT_HEADERS = ['phone', 'tracking']; // written as text: 06… and tracking numbers keep their zeros
+
+/** Header texts of a sheet (an empty header becomes "Column N", so every column has a name). */
+function headOf_(sheet) {
+  const w = sheet.getLastColumn();
+  return w ? sheet.getRange(1, 1, 1, w).getValues()[0].map((h, i) => String(h).trim() || 'Column ' + (i + 1)) : [];
+}
+
+/** The Archive tab, made (or given the missing columns) when `head` is passed. */
+function archiveSheet_(head) {
+  const ss = SpreadsheetApp.getActive();
+  let sheet = ss.getSheetByName(ARCHIVE);
+  if (!sheet) {
+    if (!head) return null;
+    sheet = ss.insertSheet(ARCHIVE);
+  }
+  let have = headOf_(sheet);
+  if (head) {
+    const missing = head.concat(ARCHIVE_EXTRA).filter((h, i, all) => have.indexOf(h) < 0 && all.indexOf(h) === i);
+    if (missing.length) {
+      const need = have.length + missing.length;
+      if (need > sheet.getMaxColumns()) sheet.insertColumnsAfter(sheet.getMaxColumns(), need - sheet.getMaxColumns());
+      sheet.getRange(1, have.length + 1, 1, missing.length).setValues([missing]).setFontWeight('bold');
+      sheet.setFrozenRows(1);
+      have = have.concat(missing);
+    }
+  }
+  return { sheet, head: have };
+}
+
+/** One row moved between two layouts: each value goes to the column with the same header. */
+function remapRow_(r, from, to, extra) {
+  const out = to.map(() => '');
+  from.forEach((h, i) => { const j = to.indexOf(h); if (j >= 0) out[j] = r[i] === undefined ? '' : r[i]; });
+  Object.keys(extra || {}).forEach((h) => { const j = to.indexOf(h); if (j >= 0) out[j] = extra[h]; });
+  return out;
+}
+
+/** Writes rows after the last one, phone and tracking as text. */
+function appendRows_(sheet, head, rows) {
+  if (!rows.length) return;
+  const first = sheet.getLastRow() + 1;
+  const need = first + rows.length - 1;
+  if (need > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), need - sheet.getMaxRows());
+  head.forEach((h, i) => {
+    if (TEXT_HEADERS.indexOf(headerKey_(h)) >= 0) sheet.getRange(first, i + 1, rows.length, 1).setNumberFormat('@');
+  });
+  sheet.getRange(first, 1, rows.length, head.length).setValues(rows);
+}
+
+/** Deletes rows (numbers), bottom first, neighbours in one go. */
+function deleteRowNums_(sheet, nums) {
+  const list = nums.slice().sort((a, b) => b - a).filter((n, i, all) => all.indexOf(n) === i);
+  for (let i = 0; i < list.length;) {
+    let start = list[i];
+    let count = 1;
+    while (i + count < list.length && list[i + count] === start - 1) { start -= 1; count += 1; }
+    sheet.deleteRows(start, count);
+    i += count;
+  }
+}
+
+/** Row numbers (from 2) of the rows whose first-found ID column value is in ids. */
+function rowsWithIds_(values, idCol, ids) {
+  const want = {};
+  ids.forEach((id) => { want[id] = true; });
+  const out = [];
+  values.forEach((r, i) => { if (i > 0 && want[String(r[idCol]).trim()]) out.push(i + 1); });
+  return out;
+}
+
+/** Tells the other open admin pages to reload: these orders left (or came back to) the list. */
+function liveMoved_(user, body, ids, status) {
+  try {
+    const by = firstName_(user);
+    for (let i = 0; i < ids.length; i += 200) pusherPublish_('order.updated', { ids: ids.slice(i, i + 200), status, by }, body.socketId);
+  } catch (err) {
+    console.warn('order.updated not sent: ' + err);
+  }
+}
+
+/** Op archive { ids } (owner): the orders' rows move to the Archive tab. */
+function adminArchive_(user, body) {
+  ownerOnly_(user);
+  const ids = idList_(body.ids);
+  const res = withOrders_((t) => {
+    const values = t.sheet.getDataRange().getValues();
+    const head = values[0].map((h, i) => String(h).trim() || 'Column ' + (i + 1));
+    const nums = rowsWithIds_(values, t.cols.id, ids);
+    const archived = [];
+    nums.forEach((n) => { const id = String(values[n - 1][t.cols.id]).trim(); if (archived.indexOf(id) < 0) archived.push(id); });
+    if (!nums.length) return { ok: true, archived, missing: ids };
+    const a = archiveSheet_(head);
+    const extra = { 'Archived at': new Date(), 'Archived by': user.email };
+    // Copy first, then delete: a failure in between leaves the order in both tabs, never in none.
+    appendRows_(a.sheet, a.head, nums.map((n) => remapRow_(values[n - 1], head, a.head, extra)));
+    SpreadsheetApp.flush();
+    deleteRowNums_(t.sheet, nums);
+    SpreadsheetApp.flush();
+    return { ok: true, archived, missing: ids.filter((id) => archived.indexOf(id) < 0) };
+  });
+  if (res.archived.length) liveMoved_(user, body, res.archived, 'Archived');
+  return res;
+}
+
+/** Op archived (owner): the archived orders, newest archive first. */
+function adminArchived_(user) {
+  ownerOnly_(user);
+  const a = archiveSheet_();
+  if (!a || a.sheet.getLastRow() < 2) return { ok: true, orders: [] };
+  const values = a.sheet.getDataRange().getValues();
+  const cols = orderCols_(a.sheet);
+  const at = a.head.indexOf('Archived at');
+  const by = a.head.indexOf('Archived by');
+  const ctx = { products: productsIndex_() };
+  const costs = unitCosts_();
+  const orders = values.slice(1)
+    .map((r) => {
+      const o = orderFromRow_(r, cols, costs, ctx);
+      const when = at >= 0 ? r[at] : '';
+      o.archivedAt = when instanceof Date ? when.toISOString() : String(when || '');
+      o.archivedBy = by >= 0 ? String(r[by] || '') : '';
+      delete o.time;
+      return o;
+    })
+    .filter((o) => o.id);
+  orders.sort((x, y) => String(y.archivedAt).localeCompare(String(x.archivedAt)));
+  return { ok: true, orders: orders.slice(0, 2000), total: orders.length };
+}
+
+/** Op restore { ids } (owner): archived orders go back to Orders, as they were. */
+function adminRestore_(user, body) {
+  ownerOnly_(user);
+  const ids = idList_(body.ids);
+  const res = withOrders_((t) => {
+    const a = archiveSheet_();
+    if (!a) return { ok: true, restored: [], missing: ids, exists: [] };
+    const values = a.sheet.getDataRange().getValues();
+    const cols = orderCols_(a.sheet);
+    // An order with the same ID already in Orders stays archived (never two of one order).
+    const exists = ids.filter((id) => t.rows[id]);
+    const nums = rowsWithIds_(values, cols.id, ids.filter((id) => !t.rows[id]));
+    const restored = [];
+    const statuses = {};
+    nums.forEach((n) => {
+      const id = String(values[n - 1][cols.id]).trim();
+      if (restored.indexOf(id) < 0) restored.push(id);
+      statuses[id] = String(values[n - 1][cols.status] || '').trim();
+    });
+    if (nums.length) {
+      const head = headOf_(t.sheet);
+      appendRows_(t.sheet, head, nums.map((n) => remapRow_(values[n - 1], a.head, head)));
+      SpreadsheetApp.flush();
+      deleteRowNums_(a.sheet, nums);
+      SpreadsheetApp.flush();
+    }
+    return { ok: true, restored, exists, missing: ids.filter((id) => restored.indexOf(id) < 0 && exists.indexOf(id) < 0), statuses };
+  });
+  // Their status: the other pages reload and the orders reappear.
+  const byStatus = {};
+  res.restored.forEach((id) => { const s = STATUSES.indexOf(res.statuses[id]) >= 0 ? res.statuses[id] : 'New'; (byStatus[s] = byStatus[s] || []).push(id); });
+  Object.keys(byStatus).forEach((s) => liveMoved_(user, body, byStatus[s], s));
+  delete res.statuses;
+  return res;
+}
+
+/** Op purge { ids } (owner): archived orders deleted for good (only from the Archive tab). */
+function adminPurge_(user, body) {
+  ownerOnly_(user);
+  const ids = idList_(body.ids);
+  return withOrders_(() => {
+    const a = archiveSheet_();
+    if (!a) return { ok: true, deleted: [], missing: ids };
+    const values = a.sheet.getDataRange().getValues();
+    const cols = orderCols_(a.sheet);
+    const nums = rowsWithIds_(values, cols.id, ids);
+    const deleted = [];
+    nums.forEach((n) => { const id = String(values[n - 1][cols.id]).trim(); if (deleted.indexOf(id) < 0) deleted.push(id); });
+    deleteRowNums_(a.sheet, nums);
+    SpreadsheetApp.flush();
+    return { ok: true, deleted, missing: ids.filter((id) => deleted.indexOf(id) < 0) };
   });
 }
 

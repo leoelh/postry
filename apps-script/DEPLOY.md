@@ -348,6 +348,15 @@ Paste the latest `Code.gs`, then **Deploy ▸ Manage deployments ▸ ✏️ Edit
 - **What goes through Pusher**: only order numbers, statuses and the first name of the person who made a change. Never a customer's name, phone, address or total: the page fetches those from Apps Script, with your Google sign-in.
 - **Sign-out**: signing out, or the Google session running out, closes the connection. Signing in again reopens it.
 
+## 12. Bulk actions and the Archive
+
+Paste the new `Code.gs` and publish a new version (Deploy ▸ Manage deployments ▸ Edit ▸ New version). Nothing to set up: the **Archive** tab is made by itself the first time you archive an order.
+
+- **Select**: tick orders in the table, tick a whole pipeline column with the box next to its name, or use **Select all** (in the pipeline: the cards on screen).
+- **Change status to…**, **Advance received** (ticks the advance for every selected order still waiting for it, and moves New / No answer / Awaiting advance to Confirmed) and **CSV** (a file for the courier: name, phone, city, address, posters, amount to collect after the advance). Staff can use these.
+- **Archive** (owner only): the orders' rows move from Orders to the Archive tab, with *Archived at* and *Archived by*. Undo is offered for 10 seconds. The admin's **Archive** page (owner only) lists them: **Restore** puts them back in Orders as they were; **Delete forever** removes them from the Archive tab. Design files in Drive are never deleted.
+- Don't rename the Archive tab's headers: rows are moved back by matching column names.
+
 ## Day-to-day, in the sheet
 
 | You want to… | Do this |

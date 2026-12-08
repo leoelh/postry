@@ -12,10 +12,11 @@ import { post, apiUrl } from '../lib/api.js';
 import { DEFAULT_PRODUCTS } from '../data/defaults.js';
 import {
   STATUSES, PIPELINE, PIPELINE_SIDE, TONE, telLink, waLink, renderTemplate, templateFor, advanceOf, remainingOf,
-  dateRange, filterOrders, countByStatus, headStats, itemsShort, needsAction, when, rangeIds, printQueue, mergeOrders,
+  dateRange, filterOrders, countByStatus, headStats, itemsShort, needsAction, when, rangeIds, printQueue, mergeOrders, courierCsv,
 } from '../lib/admin.js';
 import { initLive, liveLoaded, stopLive, liveConnected, liveSocketId, liveTyping } from './admin-live.js';
 import { renderDashboard, bindDashboard, renderCustomers, bindCustomers } from './admin-views.js';
+import { renderArchive, bindArchive, forgetArchive } from './admin-archive.js';
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -48,6 +49,9 @@ const ICON = {
   download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+  archive: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>',
+  restore: '<path d="M4 12a8 8 0 1 0 2.3-5.7L4 8.6"/><path d="M4 4v4.6h4.6"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
   cash: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
 };
 const svg = (name, size = 18) =>
@@ -165,7 +169,8 @@ function signOut() {
   if (panel.open) panel.close();
   panel.innerHTML = '';
   $('[data-app]').hidden = true;
-  ['[data-rows]', '[data-cards]', '[data-board]', '[data-view="team"]', '[data-view="print"]', '[data-view="dashboard"]', '[data-view="customers"]'].forEach((s) => ($(s).innerHTML = ''));
+  ['[data-rows]', '[data-cards]', '[data-board]', '[data-view="team"]', '[data-view="print"]', '[data-view="dashboard"]', '[data-view="customers"]', '[data-view="archive"]'].forEach((s) => ($(s).innerHTML = ''));
+  forgetArchive();
   renderBulk();
   gate({ text: 'You are signed out.' });
 }
@@ -340,6 +345,7 @@ const currentId = () => new URLSearchParams(location.search).get('id');
 function currentView() {
   const v = new URLSearchParams(location.search).get('view');
   if (v === 'team' && state.user?.role === 'owner') return 'team';
+  if (v === 'archive' && state.user?.role === 'owner') return 'archive';
   if (v === 'print') return 'print';
   if (v === 'dashboard') return 'dashboard';
   if (v === 'customers') return 'customers';
@@ -352,7 +358,7 @@ function route() {
   const view = currentView();
   $$('[data-view]').forEach((v) => (v.hidden = v.dataset.view !== view));
   $$('[data-tab]').forEach((a) => (a.dataset.tab === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
-  document.title = `${id || { team: 'Team', print: 'Print queue', list: 'Orders', dashboard: 'Dashboard', customers: 'Customers' }[view]} · Postry admin`;
+  document.title = `${id || { team: 'Team', print: 'Print queue', list: 'Orders', dashboard: 'Dashboard', customers: 'Customers', archive: 'Archive' }[view]} · Postry admin`;
   renderAll();
   if (id) openPanel(id, { push: false });
   else if (panel.open) closePanel({ fromHistory: true });
@@ -379,6 +385,9 @@ document.addEventListener('click', (e) => {
 const viewCtx = () => ({ state, esc, mad, svg, when });
 bindDashboard($('[data-view="dashboard"]'), () => renderAll());
 bindCustomers($('[data-view="customers"]'), { rerender: () => renderAll(), openOrder: (id) => openPanel(id) });
+// Archive (owner, src/scripts/admin-archive.js): archived orders, restore or delete for good.
+const archiveCtx = () => ({ state, esc, mad, svg, when, call, toast, problem, rerender: () => { if (currentView() === 'archive') renderAll(); }, reloadOrders: () => load({ quiet: true }) });
+bindArchive($('[data-view="archive"]'), archiveCtx);
 
 /** Redraws whatever is on screen (list or pipeline, print queue, panel, bars). */
 function renderAll() {
@@ -388,6 +397,7 @@ function renderAll() {
   else if (view === 'print') renderPrint();
   else if (view === 'dashboard') renderDashboard($('[data-view="dashboard"]'), viewCtx());
   else if (view === 'customers') renderCustomers($('[data-view="customers"]'), viewCtx());
+  else if (view === 'archive') renderArchive($('[data-view="archive"]'), archiveCtx());
   else renderTeam();
   renderNavCounts();
   if (panel.open) refreshPanel(find(panelFor));
@@ -451,8 +461,9 @@ function renderList() {
     p('flagged', 'Flagged', counts.flagged);
 
   // Toolbar: select all, count, layout
-  const ids = state.layout === 'pipeline' ? boardOrder(list) : list.map((o) => o.id);
+  const ids = state.layout === 'pipeline' ? boardShown(list) : list.map((o) => o.id);
   state.visibleIds = ids;
+  $('[data-sel-all-label]').textContent = ids.length ? `Select all ${ids.length}` : 'Select all';
   const nSel = ids.filter((id) => sel.has(id)).length;
   $$('[data-sel-all]').forEach((cb) => {
     cb.checked = ids.length > 0 && nSel === ids.length;
@@ -473,6 +484,7 @@ function renderList() {
     $('[data-board]').innerHTML = '';
   } else {
     $('[data-board]').innerHTML = boardHtml(list);
+    syncColumns();
     $('[data-rows]').innerHTML = '';
     $('[data-cards]').innerHTML = '';
     $('[data-more]').hidden = true;
@@ -552,6 +564,20 @@ const statusButton = (o, wide = false) =>
 
 // Pipeline (Kanban)
 const boardOrder = (list) => PIPELINE.concat(PIPELINE_SIDE).flatMap((s) => list.filter((o) => o.status === s).map((o) => o.id));
+/** The cards on screen in the pipeline: open columns, at most COLUMN_MAX each ("Select all" takes these). */
+const boardShown = (list) => PIPELINE.concat(PIPELINE_SIDE.filter((s) => state.side[s]))
+  .flatMap((s) => list.filter((o) => o.status === s).slice(0, COLUMN_MAX).map((o) => o.id));
+/** Every order of one pipeline column (with the filters), shown or not. */
+const columnIds = (s) => filtered().filter((o) => o.status === s).map((o) => o.id);
+/** The column checkboxes: ticked when the whole column is selected, a dash when part of it. */
+function syncColumns() {
+  $$('[data-sel-col]').forEach((cb) => {
+    const ids = columnIds(cb.dataset.selCol);
+    const n = ids.filter((id) => sel.has(id)).length;
+    cb.checked = ids.length > 0 && n === ids.length;
+    cb.indeterminate = n > 0 && n < ids.length;
+  });
+}
 
 function boardHtml(list) {
   const owner = state.user?.role === 'owner';
@@ -566,7 +592,7 @@ function boardHtml(list) {
         <i aria-hidden="true"></i><span class="kcol__vname">${esc(s)}</span><span class="num">${items.length}</span></button>`;
     }
     return `<section class="kcol" data-tone="${TONE[s]}" aria-label="${esc(s)}">
-      <header class="kcol__head"><i aria-hidden="true"></i><span class="kcol__name" title="${esc(s)}">${esc(s)}</span><span class="kcol__n num">${items.length}</span>${sum}
+      <header class="kcol__head">${items.length ? `<input type="checkbox" class="cb kcol__cb" data-sel-col="${esc(s)}" aria-label="Select all ${items.length} in ${esc(s)}" title="Select the whole column" />` : ''}<i aria-hidden="true"></i><span class="kcol__name" title="${esc(s)}">${esc(s)}</span><span class="kcol__n num">${items.length}</span>${sum}
         ${side ? `<button type="button" class="iconbtn iconbtn--ghost kcol__hide" data-expand="${esc(s)}" aria-label="Hide ${esc(s)}">${svg('close', 14)}</button>` : ''}</header>
       <div class="kcol__body" data-drop="${esc(s)}">
         ${items.slice(0, COLUMN_MAX).map(kcardHtml).join('') || '<p class="kcol__empty">No orders</p>'}
@@ -711,6 +737,7 @@ function syncSel() {
     cb.checked = ids.length > 0 && nSel === ids.length;
     cb.indeterminate = nSel > 0 && nSel < ids.length;
   });
+  syncColumns();
   renderBulk();
 }
 
@@ -723,6 +750,115 @@ function renderBulk() {
 }
 $('[data-bulk-status]').addEventListener('click', (e) => openMenu(e.currentTarget, [...sel]));
 $('[data-bulk-clear]').addEventListener('click', clearSel);
+$('[data-bulk-adv]').addEventListener('click', bulkAdvance);
+$('[data-bulk-csv]').addEventListener('click', bulkCsv);
+$('[data-bulk-archive]').addEventListener('click', bulkArchive);
+// A pipeline column's checkbox: the whole column in or out of the selection.
+$('[data-board]').addEventListener('change', (e) => {
+  const cb = e.target.closest('[data-sel-col]');
+  if (!cb) return;
+  const ids = columnIds(cb.dataset.selCol);
+  const all = ids.length && ids.every((id) => sel.has(id));
+  ids.forEach((id) => (all ? sel.delete(id) : sel.add(id)));
+  syncSel();
+});
+
+/** The selected orders, in the order they are on screen. */
+function selectedOrders() {
+  const at = new Map((state.visibleIds || []).map((id, i) => [id, i]));
+  return [...sel].map(find).filter(Boolean).sort((a, b) => (at.get(a.id) ?? 1e9) - (at.get(b.id) ?? 1e9));
+}
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** Advance received for every selected order that is still waiting for it (one call). */
+async function bulkAdvance() {
+  const todo = selectedOrders().filter((o) => !o.advancePaid);
+  if (!todo.length) return toast('The selected orders already have their advance.');
+  if (!confirm(`Advance received for ${plural(todo.length, 'order')}?\n\nEach one is ticked with today's date and ${mad(state.advance.amount)}; orders still waiting move to Confirmed.`)) return;
+  const before = new Map(todo.map((o) => [o.id, { advancePaid: o.advancePaid, advanceAmount: o.advanceAmount, advanceDate: o.advanceDate, status: o.status }]));
+  const now = new Date().toISOString();
+  todo.forEach((o) => {
+    const moves = ['New', 'No answer', 'Awaiting advance'].includes(o.status) && !queue.has(o.id) && !inflight.has(o.id);
+    Object.assign(o, { advancePaid: true, advanceAmount: advanceOf(o, state.advance.amount), advanceDate: now }, moves ? { status: 'Confirmed' } : {});
+  });
+  renderAll();
+  try {
+    const r = await call('advanceReceived', { ids: todo.map((o) => o.id) }, { write: true, timeout: 90000 });
+    let done = 0;
+    (r.results || []).forEach((x) => {
+      const o = find(x.orderId);
+      if (!o) return;
+      if (!x.ok) { Object.assign(o, before.get(o.id)); return; }
+      const keep = queue.get(o.id) ?? inflight.get(o.id);
+      Object.assign(o, x.order);
+      o._saved = x.order.status;
+      if (keep) o.status = keep;
+      if (!x.skipped) done++;
+    });
+    toast(`Advance received for ${plural(done, 'order')}`);
+  } catch (err) {
+    todo.forEach((o) => Object.assign(o, before.get(o.id)));
+    if (err.code !== 'forbidden') toast(`Advances not saved. ${problem(err)}`, { danger: true });
+  }
+  renderAll();
+}
+
+/** The selected orders as a CSV file for the courier (amount to collect after the advance). */
+function bulkCsv() {
+  const list = selectedOrders();
+  if (!list.length) return;
+  const d = new Date();
+  const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const url = URL.createObjectURL(new Blob([courierCsv(list)], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `postry-courier-${day}-${list.length}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  toast(`CSV downloaded: ${plural(list.length, 'order')}`);
+}
+
+/** Owner: the selected orders go to the Archive tab (Undo, or restore them later from Archive). */
+async function bulkArchive() {
+  if (state.user?.role !== 'owner') return;
+  const list = selectedOrders();
+  if (!list.length) return;
+  if (list.some((o) => queue.has(o.id) || inflight.has(o.id))) return toast('A status change is still being saved: try again in a moment.');
+  if (list.length > 20 && !confirm(`Archive ${list.length} orders?\n\nThey leave the list for everyone. You can put them back from Archive.`)) return;
+  const ids = list.map((o) => o.id);
+  const gone = new Set(ids);
+  const keep = state.orders;
+  state.orders = state.orders.filter((o) => !gone.has(o.id));
+  ids.forEach((id) => sel.delete(id));
+  renderAll();
+  try {
+    const r = await call('archive', { ids }, { write: true, timeout: 90000 });
+    forgetArchive();
+    const n = r.archived?.length || 0;
+    toast(`${plural(n, 'order')} archived`, { undo: () => restoreFromBulk(r.archived || []), ms: 10000 });
+    if (r.missing?.length) load({ quiet: true });
+  } catch (err) {
+    const back = new Set(state.orders.map((o) => o.id));
+    state.orders = keep.filter((o) => gone.has(o.id) && !back.has(o.id)).concat(state.orders);
+    state.orders.sort((a, b) => new Date(b.date) - new Date(a.date));
+    if (err.code !== 'forbidden') toast(`Not archived. ${problem(err)}`, { danger: true });
+    renderAll();
+  }
+}
+
+async function restoreFromBulk(ids) {
+  if (!ids.length) return;
+  try {
+    const r = await call('restore', { ids }, { write: true, timeout: 90000 });
+    forgetArchive();
+    await load({ quiet: true });
+    toast(`${plural(r.restored?.length || 0, 'order')} back in the list`);
+  } catch (err) {
+    if (err.code !== 'forbidden') toast(`Not restored. ${problem(err)} They are in Archive.`, { danger: true });
+  }
+}
 
 // Clicks on rows, cards and pipeline cards.
 function onListClick(e) {
