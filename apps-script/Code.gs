@@ -7,6 +7,8 @@
  *   POST {action:'upload', id, key, name, data(base64)}  -> { ok }
  *   POST {action:'admin', op, idToken, ...}  -> the /admin area (see ADMIN below).
  *        Every op needs a valid Google ID token from an Active member of the Team tab.
+ *        New orders and admin changes are pushed to open admin pages through
+ *        Pusher Channels when it is set up (see "live updates" below).
  *
  * Requests arrive as text/plain JSON (no CORS preflight). Errors come back as
  * { ok:false, error:'<code>' }.
@@ -329,6 +331,7 @@ function order_(body) {
 
   let res;
   let alert = null;
+  let live = null;
   const lock = LockService.getScriptLock();
   lock.waitLock(25000);
   try {
@@ -354,9 +357,10 @@ function order_(body) {
         ? 'Check: the site showed ' + Number(body.clientTotal) + ' MAD' : '',
     ].filter(Boolean).join('\n');
 
+    const createdAt = new Date();
     const row = [
       id,
-      new Date(),
+      createdAt,
       safe_(customer.name),
       customer.phone,
       safe_(customer.city),
@@ -394,10 +398,13 @@ function order_(body) {
     if (needsFiles) res.uploadKey = uploadKey_(id);
     if (token) cache.put('tok:' + token, JSON.stringify(res), TOKEN_TTL);
     alert = { id, customer, total: priced.total, items: itemsText_(priced, settings), folderUrl, lang, source: sourceText_(body.source), photos: needsFiles };
+    live = { id, createdAt: createdAt.toISOString() }; // nothing else: no name, phone, address or total
   } finally {
     lock.releaseLock();
   }
-  notify_(alert); // after the lock: a slow alert never holds up the next order
+  // After the lock and the row: neither can hold up or break the order.
+  if (live) pusherPublish_('order.created', live);
+  notify_(alert);
   return res;
 }
 
@@ -958,12 +965,14 @@ function admin_(body) {
   const user = authUser_(body.idToken);
   const op = String(body.op || '');
   if (op === 'orders') return adminOrders_(user);
-  if (op === 'update') return adminUpdate_(user, body);
-  if (op === 'updateStatuses') return adminUpdateStatuses_(user, body);
-  if (op === 'whatsappSent') return adminWhatsappSent_(user, body);
-  if (op === 'advanceReceived') return adminAdvanceReceived_(user, body);
-  if (op === 'notDuplicate') return adminNotDuplicate_(user, body);
-  if (op === 'merge') return adminMerge_(user, body);
+  if (op === 'pusherAuth') return adminPusherAuth_(user, body);
+  // Writes: once saved (outside the lock), the other open admin pages are told (live updates).
+  if (op === 'update') return liveUpdated_(user, body, adminUpdate_(user, body));
+  if (op === 'updateStatuses') return liveUpdated_(user, body, adminUpdateStatuses_(user, body));
+  if (op === 'whatsappSent') return liveUpdated_(user, body, adminWhatsappSent_(user, body));
+  if (op === 'advanceReceived') return liveUpdated_(user, body, adminAdvanceReceived_(user, body));
+  if (op === 'notDuplicate') return liveUpdated_(user, body, adminNotDuplicate_(user, body));
+  if (op === 'merge') return liveUpdated_(user, body, adminMerge_(user, body));
   if (op === 'itemFiles') return adminItemFiles_(user, body);
   if (op === 'fileChunk') return adminFileChunk_(user, body);
   if (op === 'buildZip') return adminBuildZip_(user, body);
@@ -984,7 +993,10 @@ function authUser_(idToken) {
   const email = verifyIdToken_(idToken);
   const member = readTeam_().filter((m) => m.email === email)[0];
   if (!member || !member.active || ROLES.indexOf(member.role) < 0) fail_('forbidden');
-  return { email, name: member.name || email.split('@')[0], role: member.role };
+  const user = { email, name: member.name || email.split('@')[0], role: member.role };
+  // Not sent to the page (not enumerable): the Name cell itself, for "Updated by …".
+  Object.defineProperty(user, 'teamName', { value: member.name, enumerable: false });
+  return user;
 }
 
 /**
@@ -1813,6 +1825,130 @@ function readMessages_() {
     if (k && v.trim()) out[k] = v;
   });
   return out;
+}
+
+// ---------------------------------------------------------------- live updates (Pusher Channels)
+// Open /admin pages are told about new orders and changes through Pusher
+// Channels (hosted WebSockets; this web app cannot hold a socket itself).
+// Keys live in Script Properties only: PUSHER_APP_ID, PUSHER_KEY,
+// PUSHER_SECRET, PUSHER_CLUSTER (see DEPLOY.md). Not set: nothing is sent and
+// the pages refresh on their own every 15 s.
+// One private channel; only signed-in Active team members get a pass for it
+// (op pusherAuth). Events carry ids and statuses only, never customer data:
+//   order.created  { id, createdAt }
+//   order.updated  { ids, status, by }   (by: the team member's first name)
+
+const LIVE_CHANNEL = 'private-postry-admin';
+const SOCKET_ID = /^\d{1,20}\.\d{1,20}$/;
+
+/** The four Pusher properties, or null when live updates are not set up. */
+function pusherConfig_() {
+  const p = PropertiesService.getScriptProperties();
+  const c = {
+    appId: String(p.getProperty('PUSHER_APP_ID') || '').trim(),
+    key: String(p.getProperty('PUSHER_KEY') || '').trim(),
+    secret: String(p.getProperty('PUSHER_SECRET') || '').trim(),
+    cluster: String(p.getProperty('PUSHER_CLUSTER') || '').trim().toLowerCase(),
+  };
+  if (!/^\d+$/.test(c.appId) || !c.key || !c.secret || !/^[a-z0-9-]+$/.test(c.cluster)) return null;
+  return c;
+}
+
+const hmacHex_ = (text, secret) =>
+  hex_(Utilities.computeHmacSha256Signature(text, secret, Utilities.Charset.UTF_8));
+
+/** JSON with every non-ASCII character escaped: the bytes signed are the bytes sent. */
+const asciiJson_ = (v) => JSON.stringify(v).replace(/[\u007f-\uffff]/g, (c) => '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4));
+
+/**
+ * Signs a Pusher REST request (auth_version 1.0): params sorted by lower-case
+ * key, body_md5 when there is a body, HMAC-SHA256 of
+ * "METHOD\npath\nquery". Returns the full query string (with auth_signature).
+ */
+function pusherSign_(method, path, params, body, key, secret, timestamp) {
+  const q = {};
+  Object.keys(params || {}).forEach((k) => (q[k.toLowerCase()] = String(params[k])));
+  q.auth_key = key;
+  q.auth_timestamp = String(timestamp);
+  q.auth_version = '1.0';
+  if (body) q.body_md5 = hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, body, Utilities.Charset.UTF_8));
+  const query = Object.keys(q).sort().map((k) => k + '=' + q[k]).join('&');
+  const signature = hmacHex_(String(method).toUpperCase() + '\n' + path + '\n' + query, secret);
+  return { query: query + '&auth_signature=' + signature, signature };
+}
+
+/** Private-channel pass for one socket: "key:HMAC(socket_id:channel)". */
+function pusherAuthSig_(socketId, channel, key, secret) {
+  return key + ':' + hmacHex_(socketId + ':' + channel, secret);
+}
+
+/**
+ * Sends one event to the admin channel. Never throws and never fails the
+ * request that called it: not set up -> nothing; Pusher down -> a warning in
+ * the logs. socketId (the sender's own page) is left out of the delivery.
+ */
+function pusherPublish_(event, data, socketId) {
+  try {
+    const c = pusherConfig_();
+    if (!c) return false;
+    const msg = { name: event, channels: [LIVE_CHANNEL], data: asciiJson_(data) };
+    if (socketId && SOCKET_ID.test(String(socketId))) msg.socket_id = String(socketId);
+    const body = asciiJson_(msg);
+    const path = '/apps/' + c.appId + '/events';
+    const signed = pusherSign_('POST', path, {}, body, c.key, c.secret, Math.floor(Date.now() / 1000));
+    const res = UrlFetchApp.fetch('https://api-' + c.cluster + '.pusher.com' + path + '?' + signed.query, {
+      method: 'post', contentType: 'application/json', payload: body, muteHttpExceptions: true, followRedirects: false,
+    });
+    const code = res.getResponseCode();
+    if (code !== 200) { console.warn('Pusher ' + event + ': HTTP ' + code + ' ' + String(res.getContentText()).slice(0, 200)); return false; }
+    return true;
+  } catch (err) {
+    console.warn('Pusher ' + event + ' not sent: ' + err);
+    return false;
+  }
+}
+
+/** The name other team members see in "Updated by …": first name, never the email. */
+function firstName_(user) {
+  const name = String(user.teamName === undefined ? user.name : user.teamName).trim();
+  if (!name || name.indexOf('@') >= 0) return 'A teammate'; // no Name in the Team tab: never the email
+  return name.split(/\s+/)[0].slice(0, 40);
+}
+
+/**
+ * After an admin write: order.updated for the orders it returned, one event
+ * per status ({ ids, status, by }). The answer goes back unchanged.
+ */
+function liveUpdated_(user, body, res) {
+  try {
+    const orders = (res.order ? [res.order] : [])
+      .concat(res.orders || [])
+      .concat((res.results || []).filter((x) => x.ok && x.order).map((x) => x.order));
+    const byStatus = {};
+    orders.forEach((o) => {
+      if (!o || !o.id) return;
+      (byStatus[o.status] = byStatus[o.status] || []).push(o.id);
+    });
+    const by = firstName_(user);
+    Object.keys(byStatus).forEach((status) => {
+      // 10 KB per event at most: ids go in groups of 200 (about 4 KB).
+      const ids = byStatus[status];
+      for (let i = 0; i < ids.length; i += 200) pusherPublish_('order.updated', { ids: ids.slice(i, i + 200), status, by }, body.socketId);
+    });
+  } catch (err) {
+    console.warn('order.updated not sent: ' + err);
+  }
+  return res;
+}
+
+/** Op pusherAuth { socketId, channel }: a pass for the admin channel, for a signed-in team member only. */
+function adminPusherAuth_(user, body) {
+  const channel = String(body.channel || '');
+  const socketId = String(body.socketId || '');
+  if (channel !== LIVE_CHANNEL || !SOCKET_ID.test(socketId)) fail_('invalid');
+  const c = pusherConfig_();
+  if (!c) fail_('live-off');
+  return { ok: true, auth: pusherAuthSig_(socketId, channel, c.key, c.secret) };
 }
 
 // ---------------------------------------------------------------- PRICING

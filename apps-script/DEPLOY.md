@@ -282,6 +282,72 @@ Customers who upload their own design choose vertical or horizontal
 themselves. The Orders sheet, the WhatsApp messages and the print queue say
 it on every line, e.g. `Custom design · A4 · 30 × 23 cm · horizontal`.
 
+## 11. Live orders in the admin (Pusher, free)
+
+With this on, a new order appears in every open admin page within a second or two: it slides in at the top with a soft sound and a "New order" message. When someone in the team changes a status, everyone else sees it at once. The dot next to the refresh button says **Live**.
+
+Without it, the admin still works: it checks for new orders every 15 seconds while it is open.
+
+About 10 minutes, once. Pusher is a service that keeps the connection open, because Apps Script can't do that itself. The free plan (200,000 messages a day, 100 open pages at once) is far more than Postry needs.
+
+### a. Create the Pusher app
+
+1. Open **dashboard.pusher.com** and sign up (Google sign-in works).
+2. Choose **Channels** ▸ **Create app**:
+   - Name: `postry-admin`.
+   - Cluster: **eu (EU, Ireland)**. This is the closest to Morocco.
+   - Front end: **Vanilla JS**. Back end: anything; it isn't used.
+   - Click **Create app**.
+3. Open **App Keys**. You will need four values: **app_id**, **key**, **secret** and **cluster** (`eu`).
+   - The **secret** is a password. It only goes in Apps Script (step b). Never put it in the site's code, a message or a screenshot.
+   - The **key** and the cluster are public: every admin page shows them to the browser.
+4. Open **App Settings** and leave the defaults:
+   - **Enable client events**: off. Pages only listen; only Apps Script sends.
+   - **Enable authorized connections**: off. Each page is checked another way: it must ask Apps Script for a pass, and Apps Script gives one only to a signed-in Active member of the Team tab.
+
+### b. Give the four values to Apps Script
+
+In Apps Script, open ⚙ **Project Settings** ▸ **Script Properties** ▸ **Add script property**, four times:
+
+| Property | Value |
+| --- | --- |
+| `PUSHER_APP_ID` | the app_id (only digits) |
+| `PUSHER_KEY` | the key |
+| `PUSHER_SECRET` | the secret |
+| `PUSHER_CLUSTER` | `eu` |
+
+Click **Save script properties**.
+- If one of the four is missing, Apps Script sends nothing and the admin falls back to checking every 15 seconds. Orders are never affected.
+- If Pusher is ever down, orders still save and the email and Telegram alerts still go out.
+
+### c. Give the key to the site
+
+In `src/config.js`, set `PUSHER_KEY: '…'` to the same key, and keep `PUSHER_CLUSTER: 'eu'`. Commit and push. Or send me the key (not the secret) and I'll add it.
+
+### d. Publish a new version (same URL)
+
+Paste the latest `Code.gs`, then **Deploy ▸ Manage deployments ▸ ✏️ Edit ▸ Version: New version ▸ Deploy**.
+- Edit the existing deployment. Don't create a new one: the web app URL must stay the same.
+- Until you do this, the admin shows **Offline** next to the refresh button and keeps checking every 15 seconds.
+
+### e. Check it
+
+1. Open the admin. After a few seconds the dot says **Live**.
+2. In another tab, or on your phone, place a test order on the shop.
+3. Within a second or two it appears at the top of the admin, with "New order · PST-… · city · 3 posters" and an **Open** button. Mark it as a test afterwards.
+
+### Good to know
+
+- **Sound**: the sidebar has a **New-order sound** switch. Each person's choice is remembered on their device. Browsers only play sound after you have clicked once on the page.
+- **Notifications**: click **Enable alerts** in the sidebar once, then allow it. A notification then appears for new orders when the admin tab is in the background. The button is only there until you answer.
+- **Tab title**: when the tab is in the background, its title shows how many new orders arrived, e.g. `(2) Orders · Postry admin`. The count clears when you come back to the tab.
+- **The dot**:
+  - **Live**: connected.
+  - **Reconnecting…**: the connection dropped. It comes back on its own, and meanwhile the page checks every 15 seconds.
+  - **Offline**: no connection. The page keeps checking every 15 seconds.
+- **What goes through Pusher**: only order numbers, statuses and the first name of the person who made a change. Never a customer's name, phone, address or total: the page fetches those from Apps Script, with your Google sign-in.
+- **Sign-out**: signing out, or the Google session running out, closes the connection. Signing in again reopens it.
+
 ## Day-to-day, in the sheet
 
 | You want to… | Do this |

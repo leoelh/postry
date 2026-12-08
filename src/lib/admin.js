@@ -293,3 +293,97 @@ export function when(iso, now = new Date()) {
   const date = d.toLocaleDateString('en-GB', opts);
   return d.getFullYear() === now.getFullYear() ? `${date} ${time}` : date;
 }
+
+// ---------------------------------------------------------------- live updates
+
+const pendingOf = (pending, id) => (pending instanceof Map ? pending.get(id) : pending?.[id]);
+const time = (o) => { const t = Date.parse(o?.date); return Number.isNaN(t) ? -Infinity : t; };
+/** What the sheet holds for an order (status as saved, no page-only `_` fields), for comparing. */
+const sheetView = (o) => JSON.stringify(Object.keys(o).filter((k) => !k.startsWith('_')).sort()
+  .map((k) => [k, k === 'status' && '_saved' in o ? o._saved : o[k]]));
+
+/**
+ * Merges a fresh list from the server into the one on screen.
+ * - one order per id (the first one sent wins), newest first;
+ * - a status change still waiting to be saved (pending: Map or object id ->
+ *   status) wins over the sheet; `_saved` keeps what the sheet holds;
+ * - orders already on screen keep their object (updated in place), so code
+ *   holding one across a request still holds the live one.
+ * Returns { orders, added, updated, removed } (ids). With no current list
+ * (first load) nothing counts as added.
+ */
+export function mergeOrders(current, incoming, { pending } = {}) {
+  const before = new Map((current || []).map((o) => [o.id, o]));
+  const seen = new Set();
+  const added = [];
+  const updated = [];
+  const orders = [];
+  (incoming || []).forEach((src) => {
+    if (!src || !src.id || seen.has(src.id)) return;
+    seen.add(src.id);
+    const old = before.get(src.id);
+    const next = { ...src, _saved: src.status };
+    const mine = pendingOf(pending, src.id);
+    if (mine) next.status = mine;
+    if (!old) {
+      if (current) added.push(src.id);
+      orders.push(next);
+      return;
+    }
+    if (sheetView(old) !== sheetView(next)) updated.push(src.id);
+    Object.keys(old).forEach((k) => { if (!(k in next)) delete old[k]; });
+    orders.push(Object.assign(old, next));
+  });
+  const order = new Map(orders.map((o, i) => [o.id, i]));
+  orders.sort((a, b) => (time(b) - time(a)) || (order.get(a.id) - order.get(b.id)));
+  const removed = current ? [...before.keys()].filter((id) => !seen.has(id)) : [];
+  return { orders, added: orders.map((o) => o.id).filter((id) => added.includes(id)), updated, removed };
+}
+
+/**
+ * order.updated { ids, status }: sets the status of those orders on screen at
+ * once (the full order follows with the next refresh). A change of our own
+ * still waiting to be saved keeps its status; `_saved` learns the sheet's.
+ * Returns the ids whose status on screen changed.
+ */
+export function applyLiveStatus(orders, { ids, status } = {}, { pending } = {}) {
+  if (!Array.isArray(ids) || !STATUSES.includes(status)) return [];
+  const want = new Set(ids);
+  const changed = [];
+  (orders || []).forEach((o) => {
+    if (!want.has(o.id)) return;
+    o._saved = status;
+    if (pendingOf(pending, o.id) || o.status === status) return;
+    o.status = status;
+    changed.push(o.id);
+  });
+  return changed;
+}
+
+/** "3 posters", "1 poster + 1 Iris", "2 Iris" for a new-order alert. */
+export function piecesText(o) {
+  const lines = o?.lines?.length ? o.lines.map((l) => ({ kind: l.type, qty: Number(l.qty) || 1 })) : parseItems(o?.items).lines;
+  let posters = 0;
+  let iris = 0;
+  lines.forEach((l) => { if (l.kind === 'iris') iris += l.qty; else posters += l.qty; });
+  if (!posters && !iris) posters = Number(o?.qty) || 0;
+  const out = [];
+  if (posters) out.push(`${posters} ${posters === 1 ? 'poster' : 'posters'}`);
+  if (iris) out.push(`${iris} Iris`);
+  return out.join(' + ');
+}
+
+/** The toast for orders that just arrived: "New order · PST-… · Casablanca · 3 posters", or "3 new orders". */
+export function newOrdersText(orders) {
+  const list = (orders || []).filter(Boolean);
+  if (list.length > 1) return `${list.length} new orders`;
+  const o = list[0];
+  if (!o) return '';
+  return ['New order', o.id, o.city, piecesText(o)].filter(Boolean).join(' · ');
+}
+
+/** "(2) Orders · Postry admin": the unread count in front of the page title (none at 0). */
+export function titleWithCount(title, n) {
+  const base = String(title ?? '').replace(/^\(\d+\)\s+/, '');
+  return n > 0 ? `(${n > 99 ? '99+' : n}) ${base}` : base;
+}

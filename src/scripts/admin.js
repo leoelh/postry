@@ -12,8 +12,9 @@ import { post, apiUrl } from '../lib/api.js';
 import { DEFAULT_PRODUCTS } from '../data/defaults.js';
 import {
   STATUSES, PIPELINE, PIPELINE_SIDE, TONE, telLink, waLink, renderTemplate, templateFor, advanceOf, remainingOf,
-  dateRange, filterOrders, countByStatus, headStats, itemsShort, needsAction, when, rangeIds, printQueue,
+  dateRange, filterOrders, countByStatus, headStats, itemsShort, needsAction, when, rangeIds, printQueue, mergeOrders,
 } from '../lib/admin.js';
+import { initLive, liveLoaded, stopLive, liveConnected, liveSocketId, liveTyping } from './admin-live.js';
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -157,6 +158,7 @@ function signOut() {
   // Customer data leaves the screen and memory.
   Object.assign(state, { user: null, orders: null, team: null, costsSet: false, sheetUrl: '', messages: {} });
   sel.clear(); queue.clear(); failed.clear();
+  stopLive();
   parkToast();
   if (panel.open) panel.close();
   panel.innerHTML = '';
@@ -210,7 +212,8 @@ const problem = (err) => PROBLEMS[err?.code || err?.message] || `Something went 
 async function call(op, extra = {}, { write = false, again = false, timeout = 40000 } = {}) {
   const idToken = await token();
   try {
-    return await post({ action: 'admin', op, idToken, ...extra }, { timeout, retries: write ? 0 : 1 });
+    // socketId: this page's live connection, left out when Apps Script tells the team about this change.
+    return await post({ action: 'admin', op, idToken, socketId: liveSocketId() || undefined, ...extra }, { timeout, retries: write ? 0 : 1 });
   } catch (err) {
     if (err.code === 'auth' && !again) {
       // Expired or revoked: sign in again, then repeat the request once.
@@ -242,12 +245,9 @@ async function load({ quiet = false } = {}) {
   $('[data-refresh]').classList.add('is-spinning');
   try {
     const r = await call('orders');
-    const orders = r.orders.map((o) => {
-      o._saved = o.status; // what the sheet holds
-      const mine = queue.get(o.id) ?? inflight.get(o.id);
-      if (mine) o.status = mine; // a change still on its way wins over the sheet
-      return o;
-    });
+    // One per id, newest first. A change still on its way wins over the sheet (_saved: what the sheet holds).
+    const merged = mergeOrders(state.orders, r.orders, { pending: new Map([...inflight, ...queue]) });
+    const orders = merged.orders;
     const ids = new Set(orders.map((o) => o.id));
     [...sel].forEach((id) => { if (!ids.has(id)) sel.delete(id); });
     Object.assign(state, {
@@ -256,8 +256,9 @@ async function load({ quiet = false } = {}) {
       messages: r.messages || {}, advance: r.advance || state.advance,
     });
     showApp();
-    if (quiet) renderAll();
+    if (quiet) { renderAll(); refocusAfterRender(); }
     else route({ fromLoad: true });
+    liveLoaded(merged, { quiet }); // live updates: connect once signed in, announce new orders
   } catch (err) {
     if (err.code === 'forbidden') return;
     if (!state.orders) {
@@ -507,11 +508,11 @@ function rowHtml(o) {
   const tone = TONE[o.status] || 'off';
   return `<tr class="row${needsAction(o) ? ' row--act' : ''}${o.test ? ' row--test' : ''}${sel.has(o.id) ? ' is-sel' : ''}" data-id="${esc(o.id)}" tabindex="-1" data-tone="${tone}" aria-selected="${sel.has(o.id)}">
     <td class="c-sel">${checkbox(o)}</td>
-    <td><span class="oid num">${esc(o.id)}</span><span class="sub">${esc(when(o.date))}</span></td>
-    <td class="c-cust"><span class="name" dir="auto">${esc(o.name)}</span>${badges(o) ? `<span class="badges">${badges(o)}</span>` : ''}<span class="sub num">${esc(o.phone)}</span></td>
-    <td dir="auto">${esc(o.city)}</td>
-    <td class="c-items">${esc(itemsShort(o.items) || `${o.qty} items`)}</td>
-    <td class="r num strong">${mad(o.total)}</td>
+    <td class="c-oid"><span class="oid num" title="${esc(o.id)}">${esc(o.id)}</span><span class="sub">${esc(when(o.date))}</span></td>
+    <td class="c-cust"><span class="name" dir="auto" title="${esc(o.name)}">${esc(o.name)}</span><span class="c-cust__meta"><span class="sub num">${esc(o.phone)}</span>${badges(o) ? `<span class="badges">${badges(o)}</span>` : ''}</span></td>
+    <td class="c-city"><span class="trunc" dir="auto" title="${esc(o.city)}">${esc(o.city)}</span></td>
+    <td class="c-items"><span class="trunc" title="${esc(itemsShort(o.items) || `${o.qty} items`)}">${esc(itemsShort(o.items) || `${o.qty} items`)}</span></td>
+    <td class="r num strong c-total">${mad(o.total)}</td>
     <td><span class="c-status">${statusButton(o)}${saveMark(o)}</span></td>
     <td class="r"><span class="acts">${waButton(o)}${callButton(o)}
       <button class="act" type="button" data-open aria-label="Open order ${esc(o.id)}" title="Open">${svg('open', 17)}</button>
@@ -522,9 +523,9 @@ function rowHtml(o) {
 function cardHtml(o) {
   const tone = TONE[o.status] || 'off';
   return `<li class="row card${needsAction(o) ? ' row--act' : ''}${o.test ? ' row--test' : ''}${sel.has(o.id) ? ' is-sel' : ''}" data-id="${esc(o.id)}" tabindex="-1" data-tone="${tone}" aria-selected="${sel.has(o.id)}">
-    <div class="card__top">${checkbox(o)}<span class="sub num">${esc(o.id)} · ${esc(when(o.date))}</span>${pill(o.status)}</div>
-    <div class="card__mid"><span class="name" dir="auto">${esc(o.name)}</span><span class="num strong">${mad(o.total)}</span></div>
-    <div class="card__meta"><span dir="auto">${esc(o.city)}</span> · ${esc(itemsShort(o.items) || `${o.qty} items`)} · <span class="num">${esc(o.phone)}</span></div>
+    <div class="card__top">${checkbox(o)}<span class="sub num" title="${esc(o.id)} · ${esc(when(o.date))}">${esc(o.id)} · ${esc(when(o.date))}</span>${pill(o.status)}</div>
+    <div class="card__mid"><span class="name" dir="auto" title="${esc(o.name)}">${esc(o.name)}</span><span class="num strong">${mad(o.total)}</span></div>
+    <div class="card__meta" title="${esc(o.address || o.city)}"><span dir="auto">${esc(o.city)}</span> · ${esc(itemsShort(o.items) || `${o.qty} items`)} · <span class="num">${esc(o.phone)}</span></div>
     ${badges(o) || saveMark(o) ? `<div class="badges">${badges(o)}${saveMark(o)}</div>` : ''}
     <div class="card__acts">
       ${waButton(o, { label: true })}
@@ -535,7 +536,7 @@ function cardHtml(o) {
 }
 
 const statusButton = (o, wide = false) =>
-  `<button type="button" class="stbtn${wide ? ' stbtn--wide' : ''}" data-tone="${TONE[o.status] || 'off'}" data-status-btn aria-haspopup="listbox" aria-expanded="false" aria-label="Status ${esc(o.status)}. Change">` +
+  `<button type="button" class="stbtn${wide ? ' stbtn--wide' : ''}" data-tone="${TONE[o.status] || 'off'}" data-status-btn aria-haspopup="listbox" aria-expanded="false" aria-label="Status ${esc(o.status)}. Change" title="${esc(o.status)}">` +
   `<i aria-hidden="true"></i><span>${esc(o.status)}</span>${svg('chevron', 14)}</button>`;
 
 // Pipeline (Kanban)
@@ -554,7 +555,7 @@ function boardHtml(list) {
         <i aria-hidden="true"></i><span class="kcol__vname">${esc(s)}</span><span class="num">${items.length}</span></button>`;
     }
     return `<section class="kcol" data-tone="${TONE[s]}" aria-label="${esc(s)}">
-      <header class="kcol__head"><i aria-hidden="true"></i><span class="kcol__name">${esc(s)}</span><span class="kcol__n num">${items.length}</span>${sum}
+      <header class="kcol__head"><i aria-hidden="true"></i><span class="kcol__name" title="${esc(s)}">${esc(s)}</span><span class="kcol__n num">${items.length}</span>${sum}
         ${side ? `<button type="button" class="iconbtn iconbtn--ghost kcol__hide" data-expand="${esc(s)}" aria-label="Hide ${esc(s)}">${svg('close', 14)}</button>` : ''}</header>
       <div class="kcol__body" data-drop="${esc(s)}">
         ${items.slice(0, COLUMN_MAX).map(kcardHtml).join('') || '<p class="kcol__empty">No orders</p>'}
@@ -569,9 +570,9 @@ function kcardHtml(o) {
   const tone = TONE[o.status] || 'off';
   const drag = finePointer() ? ' draggable="true"' : '';
   return `<article class="row kcard${needsAction(o) ? ' row--act' : ''}${o.test ? ' row--test' : ''}${sel.has(o.id) ? ' is-sel' : ''}" data-id="${esc(o.id)}" tabindex="-1" data-tone="${tone}" aria-selected="${sel.has(o.id)}"${drag}>
-    <div class="kcard__top">${checkbox(o)}<span class="sub num">${esc(o.id)} · ${esc(when(o.date))}</span>${saveMark(o)}</div>
-    <div class="kcard__name" dir="auto">${esc(o.name)}</div>
-    <div class="kcard__meta"><span dir="auto">${esc(o.city)}</span> · ${esc(itemsShort(o.items) || `${o.qty} items`)}</div>
+    <div class="kcard__top">${checkbox(o)}<span class="sub num" title="${esc(o.id)} · ${esc(when(o.date))}">${esc(o.id)} · ${esc(when(o.date))}</span>${saveMark(o)}</div>
+    <div class="kcard__name" dir="auto" title="${esc(o.name)}">${esc(o.name)}</div>
+    <div class="kcard__meta" title="${esc(o.city)} · ${esc(itemsShort(o.items) || `${o.qty} items`)}"><span dir="auto">${esc(o.city)}</span> · ${esc(itemsShort(o.items) || `${o.qty} items`)}</div>
     ${badges(o) ? `<div class="badges">${badges(o)}</div>` : ''}
     <div class="kcard__foot"><span class="num strong">${mad(o.total)}</span>
       <span class="acts">${o.status === 'Awaiting advance' && !o.advancePaid ? `<button type="button" class="act act--sm act--adv" data-adv title="Advance received" aria-label="Advance received for ${esc(o.id)}">${svg('cash', 15)}</button>` : ''}${waButton(o, { small: true })}${callButton(o, true)}</span></div>
@@ -582,15 +583,21 @@ function kcardHtml(o) {
 function renderTiles() {
   const owner = state.user?.role === 'owner';
   const s = headStats(state.orders, new Date(), { money: owner });
-  const tile = (key, label, value, sub, gold = false) =>
+  // Orders today vs all of yesterday, from the orders already loaded (tests left out, as in headStats).
+  const [y0, y1] = dateRange('yesterday', new Date());
+  const yday = state.orders.filter((o) => !o.test && new Date(o.date) >= y0 && new Date(o.date) < y1).length;
+  const diff = s.today - yday;
+  const trend = `<span class="tile__trend num" data-trend="${diff > 0 ? 'up' : diff < 0 ? 'down' : 'flat'}" title="${yday} yesterday">${diff > 0 ? '+' : diff < 0 ? '−' : '±'}${Math.abs(diff)} vs yesterday</span>`;
+  const unit = (v) => String(v).replace(/ MAD$/, '<span class="tile__unit">MAD</span>');
+  const tile = (key, label, value, sub, gold = false, extra = '') =>
     `<button type="button" class="tile${gold ? ' tile--gold' : ''}" data-tile="${key}">` +
-    `<span class="tile__label">${label}</span><span class="tile__value num">${value}</span><span class="tile__sub">${sub}</span></button>`;
+    `<span class="tile__head"><span class="tile__label">${label}</span>${extra}</span><span class="tile__value num">${unit(value)}</span><span class="tile__sub">${sub}</span></button>`;
   const week = owner
     ? `${s.deliveredWeek} delivered · ${s.advancesWeek} advances${state.costsSet ? ` · est. profit ${mad(s.deliveredWeekProfit)}` : ''}`
     : 'orders since Monday';
   $('[data-tiles]').innerHTML =
     tile('toconfirm', 'To confirm', s.toConfirm, `New + No answer${s.awaiting ? ` · ${s.awaiting} awaiting advance` : ''}`, s.toConfirm > 0) +
-    tile('today', 'Orders today', s.today, owner ? `${mad(s.todayValue)} ordered` : 'since midnight') +
+    tile('today', 'Orders today', s.today, owner ? `${mad(s.todayValue)} ordered` : 'since midnight', false, trend) +
     tile('shipped', 'In delivery', s.inDelivery, owner ? `${mad(s.toCollect)} to collect` : 'shipped, on the road') +
     tile('delivered', owner ? 'Revenue this week' : 'Delivered this week', owner ? mad(s.revenueWeek) : s.deliveredWeek, week);
 }
@@ -961,14 +968,20 @@ function refocusAfterRender() {
   (focusMemo.status ? $('[data-status-btn]', row) : row)?.focus({ preventScroll: true });
 }
 
-// Every 60 s: new orders arrive; selection, queue and typing stay.
+// Background refresh: every 60 s while live updates are connected (a safety
+// net), every 15 s when they are not (not set up, offline). Selection, queue
+// and typing stay; never during a drag, with the menu open or while typing in the panel.
+const refreshEvery = () => (liveConnected() ? 60_000 : 15_000);
+let refreshTried = 0;
 setInterval(() => {
-  if (document.visibilityState !== 'visible' || !state.orders || !valid() || dragIds || !menu.hidden || state.loading) return;
+  if (document.visibilityState !== 'visible' || !state.orders || !valid() || dragIds || !menu.hidden || state.loading || liveTyping()) return;
+  if (Date.now() - Math.max(state.loadedAt, refreshTried) < refreshEvery()) return;
+  refreshTried = Date.now();
   load({ quiet: true });
-}, 60_000);
+}, 1_000);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !state.orders || !valid()) return;
-  if (Date.now() - state.loadedAt > 60_000) load({ quiet: true });
+  if (Date.now() - state.loadedAt > refreshEvery()) load({ quiet: true });
 });
 
 // ---------------------------------------------------------------- status menu (rows, cards, bulk bar)
@@ -1173,7 +1186,7 @@ function renderPanel(o) {
   <header class="p-head">
     <div class="p-head__main">
       <p class="sub num">${esc(o.id)} · placed ${esc(when(o.date))}</p>
-      <h2 class="p-title" id="panel-title" dir="auto">${esc(o.name)}</h2>
+      <h2 class="p-title" id="panel-title" dir="auto" title="${esc(o.name)}">${esc(o.name)}</h2>
       <div class="p-pills">${pill(o.status)}${saveMark(o)}${o.test ? '<span class="badge badge--test">Test</span>' : ''}${o.waSent ? `<span class="badge badge--ok">${svg('check', 12)} WhatsApp sent ${esc(when(o.waSent))}</span>` : ''}<span class="p-total num">${mad(o.total)}</span></div>
     </div>
     <button class="iconbtn" type="button" data-close aria-label="Close">${svg('close')}</button>
@@ -1205,11 +1218,44 @@ function renderPanel(o) {
     </section>
 
     <section class="sec">
-      <h3 class="sec__t">WhatsApp <span class="sec__hint">Darija + French</span></h3>
-      <div class="duo">
-        ${waButton(o, { label: WA_LABEL[kind] })}
-        <a class="btn btn--ghost" href="${esc(telLink(o.phone))}">${svg('call', 16)}Call</a>
-      </div>
+      <h3 class="sec__t">Customer</h3>
+      <dl class="kv">
+        <div><dt>Phone</dt><dd><a class="num" href="${esc(telLink(o.phone))}">${esc(o.phone)}</a></dd></div>
+        <div><dt>Address</dt><dd dir="auto">${esc(o.address)}</dd></div>
+        <div><dt>City</dt><dd dir="auto">${esc(o.city)}</dd></div>
+        <div><dt>Language</dt><dd>${lang}</dd></div>
+      </dl>
+    </section>
+
+    <section class="sec">
+      <h3 class="sec__t">Items</h3>
+      <ul class="items" role="list">
+        ${lines.map((l, i) => `<li class="item">${thumb(l)}<span class="item__main"><span class="item__name" dir="auto" title="${esc(l.name)}">${esc(l.name)}</span><span class="sub">${esc([l.size, l.cm && `${l.cm} cm`, l.orient, `× ${l.qty}`].filter(Boolean).join(' · '))}${l.from ? ` · from ${esc(l.from)}` : ''}</span></span><span class="num strong">${mad(l.total)}</span>
+          <button class="act" type="button" data-dl="${i}" aria-label="Download ${esc(l.name)} ${esc(l.size)}" title="Download the full-quality file">${svg('download', 16)}</button></li>`).join('')}
+        ${!lines.length && o.items ? `<li class="pre">${esc(o.items)}</li>` : ''}
+      </ul>
+      <dl class="sums">
+        ${extras.map((x) => { const [k, ...v] = x.split(':'); return `<div><dt>${esc(k)}</dt><dd class="num">${esc(v.join(':').trim())}</dd></div>`; }).join('')}
+        <div class="sums__total"><dt>Total</dt><dd class="num">${mad(o.total)}</dd></div>
+        ${typeof o.cost === 'number' ? `<div class="sums__owner"><dt>Est. cost <span class="owner-tag">owner</span></dt><dd class="num">${mad(o.cost)}</dd></div><div class="sums__owner"><dt>Est. profit <span class="owner-tag">owner</span></dt><dd class="num">${mad(o.profit)}</dd></div>` : ''}
+      </dl>
+      ${o.files ? `<a class="btn btn--ghost btn--block" href="${esc(o.files)}" target="_blank" rel="noopener noreferrer">${svg('drive', 16)}Design files (Drive)</a>` : ''}
+    </section>
+
+    <section class="sec">
+      <h3 class="sec__t">Payment <span class="sec__hint">advance by transfer, rest on delivery</span></h3>
+      ${o.advancePaid
+        ? `<p class="adv">${svg('check', 16)} <span><b>${mad(o.advanceAmount)}</b> received ${esc(when(o.advanceDate))}</span> <button type="button" class="linkbtn" data-adv-undo>Undo</button></p>`
+        : `<button class="btn btn--gold btn--block" type="button" data-adv>${svg('cash', 16)}Advance received (${mad(adv)})</button>`}
+      <dl class="sums">
+        <div><dt>Order total</dt><dd class="num">${mad(o.total)}</dd></div>
+        <div><dt>Advance${o.advancePaid ? ' (received)' : ' (expected)'}</dt><dd class="num">${mad(adv)}</dd></div>
+        <div class="sums__total"><dt>To collect on delivery</dt><dd class="num">${mad(rest)}</dd></div>
+      </dl>
+    </section>
+
+    <section class="sec">
+      <h3 class="sec__t">Messages <span class="sec__hint">WhatsApp · Darija + French</span></h3>
       ${kind === 'New' && !String(state.advance.info || '').trim() ? '<p class="sub">No payment details in Settings yet: the message tells the customer you will send them in your next message.</p>' : ''}
       ${offerNext ? `<div class="next"><span>Confirmation sent ${esc(when(o.waSent))}. Move to:</span>
         <button class="btn btn--ghost btn--sm" type="button" data-next="Awaiting advance">Awaiting advance</button>
@@ -1226,43 +1272,7 @@ function renderPanel(o) {
     </section>
 
     <section class="sec">
-      <h3 class="sec__t">Advance</h3>
-      ${o.advancePaid
-        ? `<p class="adv">${svg('check', 16)} <span><b>${mad(o.advanceAmount)}</b> received ${esc(when(o.advanceDate))}</span> <button type="button" class="linkbtn" data-adv-undo>Undo</button></p>`
-        : `<button class="btn btn--gold btn--block" type="button" data-adv>${svg('cash', 16)}Advance received (${mad(adv)})</button>`}
-      <dl class="sums">
-        <div><dt>Advance${o.advancePaid ? '' : ' (expected)'}</dt><dd class="num">${mad(adv)}</dd></div>
-        <div><dt>To collect on delivery</dt><dd class="num">${mad(rest)}</dd></div>
-      </dl>
-    </section>
-
-    <section class="sec">
-      <h3 class="sec__t">Customer</h3>
-      <dl class="kv">
-        <div><dt>Phone</dt><dd><a class="num" href="${esc(telLink(o.phone))}">${esc(o.phone)}</a></dd></div>
-        <div><dt>Address</dt><dd dir="auto">${esc(o.address)}</dd></div>
-        <div><dt>City</dt><dd dir="auto">${esc(o.city)}</dd></div>
-        <div><dt>Language</dt><dd>${lang}</dd></div>
-      </dl>
-    </section>
-
-    <section class="sec">
-      <h3 class="sec__t">Items</h3>
-      <ul class="items" role="list">
-        ${lines.map((l, i) => `<li class="item">${thumb(l)}<span class="item__main"><span class="item__name" dir="auto">${esc(l.name)}</span><span class="sub">${esc([l.size, l.cm && `${l.cm} cm`, l.orient, `× ${l.qty}`].filter(Boolean).join(' · '))}${l.from ? ` · from ${esc(l.from)}` : ''}</span></span><span class="num strong">${mad(l.total)}</span>
-          <button class="act" type="button" data-dl="${i}" aria-label="Download ${esc(l.name)} ${esc(l.size)}" title="Download the full-quality file">${svg('download', 16)}</button></li>`).join('')}
-        ${!lines.length && o.items ? `<li class="pre">${esc(o.items)}</li>` : ''}
-      </ul>
-      <dl class="sums">
-        ${extras.map((x) => { const [k, ...v] = x.split(':'); return `<div><dt>${esc(k)}</dt><dd class="num">${esc(v.join(':').trim())}</dd></div>`; }).join('')}
-        <div class="sums__total"><dt>Total</dt><dd class="num">${mad(o.total)}</dd></div>
-        ${typeof o.cost === 'number' ? `<div class="sums__owner"><dt>Est. cost <span class="owner-tag">owner</span></dt><dd class="num">${mad(o.cost)}</dd></div><div class="sums__owner"><dt>Est. profit <span class="owner-tag">owner</span></dt><dd class="num">${mad(o.profit)}</dd></div>` : ''}
-      </dl>
-      ${o.files ? `<a class="btn btn--ghost btn--block" href="${esc(o.files)}" target="_blank" rel="noopener noreferrer">${svg('drive', 16)}Design files (Drive)</a>` : ''}
-    </section>
-
-    <section class="sec">
-      <h3 class="sec__t">Shipping and notes</h3>
+      <h3 class="sec__t">Delivery and notes</h3>
       <form class="form" data-save novalidate>
         <div class="duo">
           <label class="lbl"><span>Courier</span><input class="input" name="courier" value="${esc(o.courier)}" autocomplete="off" /></label>
@@ -1282,7 +1292,12 @@ function renderPanel(o) {
       <h3 class="sec__t">Status history</h3>
       ${log.length ? `<ol class="log" role="list">${log.map((l) => `<li>${esc(l)}</li>`).join('')}</ol>` : '<p class="sub">No status changes yet.</p>'}
     </section>
-  </div>`;
+  </div>
+
+  <footer class="p-foot">
+    ${waButton(o, { label: WA_LABEL[kind] })}
+    <a class="btn btn--ghost" href="${esc(telLink(o.phone))}">${svg('call', 16)}Call</a>
+  </footer>`;
 
   if (!$('[data-toast]').hidden) panel.appendChild($('[data-toast]'));
   const form = $('[data-save]', panel);
@@ -1443,9 +1458,9 @@ function renderPrint() {
         <button class="btn btn--ghost btn--sm" type="button" data-zip="${size}">${svg('download', 15)}Download ${size}</button></header>
       <ul class="pq__list" role="list">
         ${list.map(({ order: o, line: l }) => `<li class="pq__line">${thumb(l)}
-          <span class="pq__main"><span class="item__name" dir="auto">${esc(l.name)}</span><span class="sub">${esc([SIZE_LABEL[size], l.cm && `${l.cm} cm`].filter(Boolean).join(' · '))} · × ${l.qty}</span>${l.orient ? `<span class="pq__orient" data-orient="${esc(l.orient)}"><i aria-hidden="true"></i>${esc(l.orient)}</span>` : ''}</span>
+          <span class="pq__main"><span class="item__name" dir="auto" title="${esc(l.name)}">${esc(l.name)}</span><span class="sub">${esc([SIZE_LABEL[size], l.cm && `${l.cm} cm`].filter(Boolean).join(' · '))} · × ${l.qty}</span>${l.orient ? `<span class="pq__orient" data-orient="${esc(l.orient)}"><i aria-hidden="true"></i>${esc(l.orient)}</span>` : ''}</span>
           <a class="pq__order num" href="?id=${encodeURIComponent(o.id)}" data-ref="${esc(o.id)}">${esc(o.id)}</a>
-          <span class="pq__cust" dir="auto">${esc(o.name)}</span></li>`).join('')}
+          <span class="pq__cust" dir="auto" title="${esc(o.name)}">${esc(o.name)}</span></li>`).join('')}
       </ul>
     </section>`;
   };
@@ -1552,6 +1567,15 @@ function toast(text, { undo, actions = [], danger = false, ms } = {}) {
 }
 
 // ---------------------------------------------------------------- start
+
+// Live updates (src/scripts/admin-live.js): what it may read and call here.
+initLive({
+  state, call, load, valid, renderAll, refocusAfterRender, openPanel, dirty, panel,
+  panelId: () => (panel.open ? panelFor : ''),
+  dragging: () => !!dragIds,
+  menuOpen: () => !menu.hidden,
+  pending: () => new Map([...inflight, ...queue]),
+});
 
 if (valid()) { closeGate(); load(); }
 else gate();

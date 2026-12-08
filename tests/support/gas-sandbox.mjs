@@ -59,7 +59,9 @@ function fakeSheet(rows, name = '') {
 }
 
 export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
-  const sent = { mail: [], telegram: [], tokeninfo: [] };
+  const sent = { mail: [], telegram: [], tokeninfo: [], pusher: [] };
+  // Pusher REST calls fail on demand: fail.pusher = 'throw' (network error) or an HTTP code.
+  const fail = { pusher: opts.pusherFails || '' };
   const sheets = {
     Orders: fakeSheet([['Order ID', 'Date', 'Customer', 'Phone', 'City', 'Address', 'Items', 'Qty', 'Total (MAD)', 'Status', 'Notes', 'Design files', 'Source']], 'Orders'),
     Settings: fakeSheet([['Setting', 'Value', 'What it does'], ...Object.entries(settings).map(([k, v]) => [k, String(v), ''])], 'Settings'),
@@ -183,7 +185,8 @@ export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
       base64Decode: (s) => [...Buffer.from(s, 'base64')],
       base64EncodeWebSafe: (bytes) => Buffer.from(bytes).toString('base64url'),
       computeHmacSha256Signature: (v, k) => [...createHmac('sha256', k).update(v).digest()],
-      DigestAlgorithm: { SHA_256: 'sha256' },
+      DigestAlgorithm: { SHA_256: 'sha256', MD5: 'md5' },
+      Charset: { UTF_8: 'UTF-8', US_ASCII: 'US-ASCII' },
       computeDigest: (alg, v) => [...createHash(alg).update(v).digest()].map((b) => (b > 127 ? b - 256 : b)), // signed, like Apps Script
     },
     MailApp: { sendEmail: (m) => { if (opts.mailFails) throw new Error('quota'); sent.mail.push(m); } },
@@ -198,6 +201,15 @@ export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
             getResponseCode: () => (claims ? 200 : 400),
             getContentText: () => JSON.stringify(claims || { error: 'invalid_token' }),
           };
+        }
+        if (/^https:\/\/api-[a-z0-9-]+\.pusher\.com\//.test(url)) {
+          // Pusher REST: recorded with the query parsed and the event data decoded.
+          const u = new URL(url);
+          const body = JSON.parse(o.payload);
+          sent.pusher.push({ url, path: u.pathname, query: Object.fromEntries(u.searchParams), payload: o.payload, body, event: body.name, data: JSON.parse(body.data), options: o });
+          if (fail.pusher === 'throw') throw new Error('Address unavailable: ' + u.host);
+          const code = Number(fail.pusher) || 200;
+          return { getResponseCode: () => code, getContentText: () => (code === 200 ? '{}' : 'error') };
         }
         const method = url.split('/').pop();
         const body = JSON.parse(o.payload);
@@ -221,6 +233,6 @@ export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
   vm.runInContext(CODE, ctx);
   const post = (body) => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(body) } }).body);
   const get = (action) => JSON.parse(ctx.doGet({ parameter: { action } }).body);
-  return { ctx, sheets, folders, shared, cacheMap, props, sent, post, get, makeFolder, makeFile, files, triggers, idTokens };
+  return { ctx, sheets, folders, shared, cacheMap, props, sent, fail, post, get, makeFolder, makeFile, files, triggers, idTokens };
 }
 

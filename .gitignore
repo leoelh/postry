@@ -7,3 +7,6 @@ dist/
 incoming/
 # Print-ready files (kept locally, not published)
 print-files/
+
+# Admin screenshots (local only)
+admin-shots/

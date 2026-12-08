@@ -16,6 +16,13 @@ export const CONFIG = {
   // gets in. See apps-script/DEPLOY.md, section 8.
   ADMIN_GOOGLE_CLIENT_ID: '177631437212-7lqqorgr78iphrdbgr3b5j3slkls42o5.apps.googleusercontent.com',
 
+  // Live orders in /admin (Pusher Channels): the app's "key" and "cluster".
+  // Both are public by design; the secret stays in Apps Script's Script
+  // Properties. Empty: /admin checks for new orders every 15 s instead.
+  // See apps-script/DEPLOY.md, section 11.
+  PUSHER_KEY: '',
+  PUSHER_CLUSTER: 'eu',
+
   // Language served at "/" (the others live under /en and /ar).
   DEFAULT_LANG: 'en',
 };
