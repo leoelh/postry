@@ -387,3 +387,120 @@ export function titleWithCount(title, n) {
   const base = String(title ?? '').replace(/^\(\d+\)\s+/, '');
   return n > 0 ? `(${n > 99 ? '99+' : n}) ${base}` : base;
 }
+
+// ---------------------------------------------------------------- dashboard
+
+/** Orders that got through the phone confirmation (whatever happened after). */
+export const CONFIRMED_LIKE = ['Confirmed', 'Printing', 'Shipped', 'Delivered', 'Returned'];
+
+const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const monthKey = (d) => dayKey(d).slice(0, 7);
+
+/** [{ key, n }] sorted by n (desc), then key; at most `max`. */
+const ranked = (map, max) =>
+  [...map].map(([key, n]) => ({ key, n })).sort((a, b) => b.n - a.n || String(a.key).localeCompare(String(b.key))).slice(0, max);
+
+/**
+ * Everything the Dashboard shows, for the orders placed in [from, to).
+ * Test orders are left out. Money (revenue, profit, average) only when the
+ * orders carry costs, i.e. the server sent them to the owner; otherwise null.
+ * series: one entry per day (per month when the range is longer than 62 days).
+ */
+export function dashboardStats(orders, [from, to] = [null, null], { now = new Date(), max = 6 } = {}) {
+  const list = orders.filter((o) => !o.test && (!from || new Date(o.date) >= from) && (!to || new Date(o.date) < to));
+  const money = list.some((o) => typeof o.cost === 'number');
+  const by = (s) => list.filter((o) => s.includes(o.status)).length;
+  const delivered = list.filter((o) => o.status === 'Delivered');
+  const returned = by(['Returned']);
+  const settled = list.filter((o) => !TO_CONFIRM.includes(o.status)).length; // no longer waiting for the call
+  const out = {
+    orders: list.length,
+    delivered: delivered.length,
+    returned,
+    cancelled: by(['Cancelled']),
+    confirmed: by(CONFIRMED_LIKE),
+    confirmRate: settled ? by(CONFIRMED_LIKE) / settled : null,
+    deliveryRate: delivered.length + returned ? delivered.length / (delivered.length + returned) : null,
+    revenue: money ? delivered.reduce((n, o) => n + (Number(o.total) || 0), 0) : null,
+    profit: money ? delivered.reduce((n, o) => n + (Number(o.profit) || 0), 0) : null,
+    average: money && list.length ? Math.round(list.reduce((n, o) => n + (Number(o.total) || 0), 0) / list.length) : null,
+  };
+
+  // Orders per day (or per month), every slot present so gaps show as zero.
+  const first = from || (list.length ? new Date(Math.min(...list.map((o) => +new Date(o.date)))) : new Date(now));
+  const last = to ? new Date(+to - 1) : new Date(now);
+  const monthly = (last - first) / 864e5 > 62;
+  const slots = new Map();
+  const cur = new Date(first.getFullYear(), first.getMonth(), monthly ? 1 : first.getDate());
+  for (let i = 0; cur <= last && i < 400; i++) {
+    slots.set(monthly ? monthKey(cur) : dayKey(cur), 0);
+    if (monthly) cur.setMonth(cur.getMonth() + 1); else cur.setDate(cur.getDate() + 1);
+  }
+  list.forEach((o) => {
+    const k = monthly ? monthKey(new Date(o.date)) : dayKey(new Date(o.date));
+    if (slots.has(k)) slots.set(k, slots.get(k) + 1);
+  });
+  out.unit = monthly ? 'month' : 'day';
+  out.series = [...slots].map(([key, n]) => ({ key, n }));
+
+  // What sells and where orders come from.
+  const posters = new Map(), sizes = new Map([['A4', 0], ['A3', 0], ['A5', 0]]), cities = new Map(), sources = new Map(), status = new Map();
+  list.forEach((o) => {
+    (o.lines || []).forEach((l) => {
+      const qty = Number(l.qty) || 1;
+      if (l.type === 'catalog') posters.set(l.name, (posters.get(l.name) || 0) + qty);
+      const size = l.type === 'iris' ? 'A5' : String(l.size || 'A4').toUpperCase();
+      if (sizes.has(size)) sizes.set(size, sizes.get(size) + qty);
+    });
+    const city = String(o.city || '').trim() || '—';
+    cities.set(city, (cities.get(city) || 0) + 1);
+    const source = String(o.source || '').split('|')[0].trim() || 'direct';
+    sources.set(source, (sources.get(source) || 0) + 1);
+    status.set(o.status, (status.get(o.status) || 0) + 1);
+  });
+  out.posters = ranked(posters, max);
+  out.sizes = [...sizes].map(([key, n]) => ({ key, n }));
+  out.cities = ranked(cities, max);
+  out.sources = ranked(sources, max);
+  out.status = STATUSES.map((key) => ({ key, n: status.get(key) || 0 }));
+  return out;
+}
+
+// ---------------------------------------------------------------- customers
+
+/**
+ * One entry per customer, found by phone number (06 12 34 56 78, +212 6…
+ * and 212 6… are the same person). Newest order first; test orders left out.
+ * spent: delivered totals, only when the orders carry costs (owner).
+ */
+export function customersFrom(orders) {
+  const money = orders.some((o) => typeof o.cost === 'number');
+  const byPhone = new Map();
+  [...orders]
+    .filter((o) => !o.test)
+    .sort((a, b) => new Date(b.date) - new Date(a.date))
+    .forEach((o) => {
+      const key = intlPhone(o.phone) || `name:${String(o.name || '').trim().toLowerCase()}`;
+      let c = byPhone.get(key);
+      if (!c) {
+        c = { key, name: o.name, phone: o.phone, city: o.city, lang: o.lang, last: o.date, first: o.date, ids: [], orders: 0, delivered: 0, returned: 0, cancelled: 0, spent: money ? 0 : null };
+        byPhone.set(key, c);
+      }
+      c.ids.push(o.id);
+      c.orders++;
+      c.first = o.date; // older each time (sorted newest first)
+      if (o.status === 'Delivered') { c.delivered++; if (money) c.spent += Number(o.total) || 0; }
+      if (o.status === 'Returned') c.returned++;
+      if (o.status === 'Cancelled') c.cancelled++;
+    });
+  return [...byPhone.values()];
+}
+
+/** Customers matching a search (name, phone digits, city), accents and case ignored. */
+export function searchCustomers(list, q) {
+  const norm = (s) => String(s ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const t = norm(q).trim();
+  if (!t) return list;
+  const d = t.replace(/\D/g, '');
+  return list.filter((c) => norm(c.name).includes(t) || norm(c.city).includes(t) || (d.length >= 3 && intlPhone(c.phone).includes(d.replace(/^0/, ''))));
+}

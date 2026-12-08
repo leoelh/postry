@@ -15,6 +15,7 @@ import {
   dateRange, filterOrders, countByStatus, headStats, itemsShort, needsAction, when, rangeIds, printQueue, mergeOrders,
 } from '../lib/admin.js';
 import { initLive, liveLoaded, stopLive, liveConnected, liveSocketId, liveTyping } from './admin-live.js';
+import { renderDashboard, bindDashboard, renderCustomers, bindCustomers } from './admin-views.js';
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -46,6 +47,7 @@ const ICON = {
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
   download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
   cash: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
 };
 const svg = (name, size = 18) =>
@@ -163,7 +165,7 @@ function signOut() {
   if (panel.open) panel.close();
   panel.innerHTML = '';
   $('[data-app]').hidden = true;
-  ['[data-rows]', '[data-cards]', '[data-board]', '[data-view="team"]', '[data-view="print"]'].forEach((s) => ($(s).innerHTML = ''));
+  ['[data-rows]', '[data-cards]', '[data-board]', '[data-view="team"]', '[data-view="print"]', '[data-view="dashboard"]', '[data-view="customers"]'].forEach((s) => ($(s).innerHTML = ''));
   renderBulk();
   gate({ text: 'You are signed out.' });
 }
@@ -339,6 +341,8 @@ function currentView() {
   const v = new URLSearchParams(location.search).get('view');
   if (v === 'team' && state.user?.role === 'owner') return 'team';
   if (v === 'print') return 'print';
+  if (v === 'dashboard') return 'dashboard';
+  if (v === 'customers') return 'customers';
   return 'list';
 }
 
@@ -348,7 +352,7 @@ function route() {
   const view = currentView();
   $$('[data-view]').forEach((v) => (v.hidden = v.dataset.view !== view));
   $$('[data-tab]').forEach((a) => (a.dataset.tab === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
-  document.title = `${id || { team: 'Team', print: 'Print queue', list: 'Orders' }[view]} · Postry admin`;
+  document.title = `${id || { team: 'Team', print: 'Print queue', list: 'Orders', dashboard: 'Dashboard', customers: 'Customers' }[view]} · Postry admin`;
   renderAll();
   if (id) openPanel(id, { push: false });
   else if (panel.open) closePanel({ fromHistory: true });
@@ -371,12 +375,19 @@ document.addEventListener('click', (e) => {
   go(a.getAttribute('href'));
 });
 
+// Dashboard and Customers (src/scripts/admin-views.js): computed from the loaded orders.
+const viewCtx = () => ({ state, esc, mad, svg, when });
+bindDashboard($('[data-view="dashboard"]'), () => renderAll());
+bindCustomers($('[data-view="customers"]'), { rerender: () => renderAll(), openOrder: (id) => openPanel(id) });
+
 /** Redraws whatever is on screen (list or pipeline, print queue, panel, bars). */
 function renderAll() {
   if (!state.orders) return;
   const view = currentView();
   if (view === 'list') renderList();
   else if (view === 'print') renderPrint();
+  else if (view === 'dashboard') renderDashboard($('[data-view="dashboard"]'), viewCtx());
+  else if (view === 'customers') renderCustomers($('[data-view="customers"]'), viewCtx());
   else renderTeam();
   renderNavCounts();
   if (panel.open) refreshPanel(find(panelFor));

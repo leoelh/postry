@@ -44,14 +44,14 @@ const KEYS = ['New', 'No answer', 'Awaiting advance', 'Confirmed', 'Printing', '
           <Fragment set:html={svg('orders', 20)} /><span class="side__label">Orders</span><span class="side__count num" data-nav-count hidden></span>
         </a>
         <a class="side__link" href="/admin/orders/?view=print" data-nav data-tab="print">
-          <Fragment set:html={svg('print', 20)} /><span class="side__label">Print queue</span><span class="side__count side__count--soft num" data-print-count hidden></span>
+          <Fragment set:html={svg('print', 20)} /><span class="side__label" data-short="Print">Print queue</span><span class="side__count side__count--soft num" data-print-count hidden></span>
         </a>
-        <span class="side__link side__link--soon" aria-disabled="true" title="Coming in a later phase">
-          <Fragment set:html={svg('dashboard', 20)} /><span class="side__label">Dashboard</span><span class="soon">Soon</span>
-        </span>
-        <span class="side__link side__link--soon" aria-disabled="true" title="Coming in a later phase">
-          <Fragment set:html={svg('customers', 20)} /><span class="side__label">Customers</span><span class="soon">Soon</span>
-        </span>
+        <a class="side__link" href="/admin/orders/?view=dashboard" data-nav data-tab="dashboard">
+          <Fragment set:html={svg('dashboard', 20)} /><span class="side__label" data-short="Stats">Dashboard</span>
+        </a>
+        <a class="side__link" href="/admin/orders/?view=customers" data-nav data-tab="customers">
+          <Fragment set:html={svg('customers', 20)} /><span class="side__label" data-short="Clients">Customers</span>
+        </a>
         <a class="side__link" href="/admin/orders/?view=team" data-nav data-tab="team" data-owner hidden>
           <Fragment set:html={svg('team', 20)} /><span class="side__label">Team</span>
         </a>
@@ -166,6 +166,10 @@ const KEYS = ['New', 'No answer', 'Awaiting advance', 'Confirmed', 'Printing', '
 
       <!-- Print queue -->
       <section data-view="print" hidden></section>
+
+      <!-- Dashboard and Customers (src/scripts/admin-views.js) -->
+      <section data-view="dashboard" hidden></section>
+      <section data-view="customers" hidden></section>
 
       <!-- Team (owner) -->
       <section data-view="team" hidden></section>
