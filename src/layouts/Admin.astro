@@ -13,7 +13,7 @@ interface Props { title: string }
 const { title } = Astro.props;
 ---
 <!doctype html>
-<html lang="en" dir="ltr" data-theme="dark">
+<html lang="en" dir="ltr" data-theme="light">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -21,15 +21,15 @@ const { title } = Astro.props;
     <meta name="robots" content="noindex, nofollow" />
     <meta name="referrer" content="no-referrer" />
     <meta name="color-scheme" content="dark light" />
-    <meta name="theme-color" content="#0E0F12" />
+    <meta name="theme-color" content="#F1F1F1" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <script is:inline>
       (function () {
         var t;
-        try { t = localStorage.getItem('postry-admin-theme'); } catch (e) {}
-        if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        try { t = localStorage.getItem('postry-admin-theme-v2'); } catch (e) {}
+        if (t !== 'light' && t !== 'dark') t = 'light';
         document.documentElement.dataset.theme = t;
-        document.querySelector('meta[name="theme-color"]').content = t === 'light' ? '#F4F4F1' : '#0E0F12';
+        document.querySelector('meta[name="theme-color"]').content = t === 'light' ? '#F1F1F1' : '#141414';
       })();
     </script>
     <script src="https://accounts.google.com/gsi/client" async></script>
