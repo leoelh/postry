@@ -227,7 +227,6 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
       </div>
       <div class="slot__body">
         <p class="slot__label" data-label></p>
-        <p class="q" data-q hidden><span class="q__ok"><Icon name="check" /></span><span class="q__warn"><Icon name="alert" /></span><span data-q-text></span></p>
         <label class="slot__zoom" data-zoom-row hidden><span>{I.photos.zoom}</span><input type="range" min="1" max="4" step="0.01" value="1.6" data-zoom /></label>
         <div class="slot__actions" data-actions hidden>
           <label class="slot__link"><input class="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/*" data-file />{I.photos.replace}</label>
@@ -247,7 +246,7 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
   import { irisPrice } from '../lib/pricing.js';
   import { state, lang, storeOpen } from '../lib/store.js';
   import { money, fill, plural } from '../lib/format.js';
-  import { prepareImage, quality } from '../lib/images.js';
+  import { prepareImage } from '../lib/images.js';
   import { putFile, deleteFile, cleanup, newId } from '../lib/uploads.js';
   import { layoutEyes, textY, cropCss, clampCrop, renderThumb, MAX_EYES } from '../lib/iris.js';
   import { track } from '../lib/track.js';
@@ -375,15 +374,11 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
     circle.setAttribute('aria-label', eye?.ready ? `${labelFor(i)} · ${I.photos.adjust}` : '');
     $('[data-zoom-row]', li).hidden = !eye?.ready;
     $('[data-actions]', li).hidden = !eye?.ready;
-    $('[data-q]', li).hidden = !eye?.ready;
     if (!eye?.ready) return;
     const img = $('[data-photo]', li);
     if (img.getAttribute('src') !== eye.thumb) img.src = eye.thumb;
     Object.assign(img.style, cropCss(eye.crop, eye.w, eye.h));
     $('[data-zoom]', li).value = String(eye.crop.z);
-    const q = quality({ width: eye.w, height: eye.h, sharpness: eye.sharp }, 'a4');
-    $('[data-q]', li).dataset.level = q.level;
-    $('[data-q-text]', li).textContent = I.photos.q[q.key];
   }
 
   let alertTimer = 0;
@@ -864,18 +859,11 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
   .slots :global(.slot__label) { font-family: var(--display); text-transform: var(--display-case); font-size: 1.2rem; line-height: 1.1; color: var(--ink-deep); }
   :lang(ar) .slots :global(.slot__label) { font-size: 1rem; font-weight: 700; line-height: 1.5; }
   .slots :global(.slot__zoom) { display: flex; align-items: center; gap: var(--s-3); font-size: var(--fs-xs); font-weight: 700; color: var(--ink-2); }
-  .slots :global(.slot__zoom[hidden]), .slots :global(.slot__actions[hidden]), .slots :global(.q[hidden]) { display: none; }
+  .slots :global(.slot__zoom[hidden]), .slots :global(.slot__actions[hidden]) { display: none; }
   .slots :global(.slot__zoom input) { flex: 1; min-width: 0; accent-color: var(--green); }
   .slots :global(.slot__actions) { display: flex; gap: var(--s-4); }
   .slots :global(.slot__link) { font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding-block: var(--s-1); }
   .slots :global(.slot__link:has(input:focus-visible)) { outline: 2px solid var(--focus); outline-offset: 2px; }
-  .slots :global(.q) { display: flex; gap: var(--s-2); align-items: flex-start; font-size: var(--fs-xs); font-weight: 600; line-height: 1.4; }
-  .slots :global(.q .icon) { font-size: 1rem; margin-block-start: 1px; }
-  .slots :global(.q__ok), .slots :global(.q__warn) { display: none; flex: none; }
-  .slots :global(.q[data-level='ok']) { color: var(--green); }
-  .slots :global(.q[data-level='ok'] .q__ok) { display: inline-flex; }
-  .slots :global(.q[data-level='warn']), .slots :global(.q[data-level='bad']) { color: #7a5d2e; }
-  .slots :global(.q[data-level='warn'] .q__warn), .slots :global(.q[data-level='bad'] .q__warn) { display: inline-flex; }
   .slots__hint { font-size: var(--fs-xs); color: var(--ink-2); }
   @media (min-width: 48rem) { .slots :global(.slot) { grid-template-columns: 8.5rem minmax(0, 1fr); } }
   @media (prefers-reduced-motion: reduce) { .slots :global(.slot), .slots :global(.slot__busy) { animation: none; } }

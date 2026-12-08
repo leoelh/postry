@@ -71,7 +71,6 @@ const C = T.cart;
     <div class="dcard__body">
       <p class="dcard__name" data-name></p>
       <p class="dcard__px num" data-px></p>
-      <p class="q" data-q><span class="q__ok"><Icon name="check" /></span><span class="q__warn"><Icon name="alert" /></span><span data-q-text></span></p>
       <div class="dcard__row">
         <span class="dcard__label">{D.size}</span>
         <div class="seg" role="group" aria-label={D.size}>
@@ -108,7 +107,7 @@ const C = T.cart;
   import { unitPrice } from '../lib/pricing.js';
   import { state, lang, storeOpen } from '../lib/store.js';
   import { money, amount, fill, plural } from '../lib/format.js';
-  import { prepareImage, quality } from '../lib/images.js';
+  import { prepareImage } from '../lib/images.js';
   import { putFile, deleteFile, cleanup, newId } from '../lib/uploads.js';
   import { track } from '../lib/track.js';
   import { frameCm } from '../lib/frames.js';
@@ -161,10 +160,6 @@ const C = T.cart;
     const img = $('[data-img]', el);
     if (img.getAttribute('src') !== s.thumb) img.src = s.thumb;
     $('[data-px]', el).textContent = fill(D.px, { w: s.width, h: s.height });
-    const q = quality({ width: s.width!, height: s.height!, sharpness: s.sharpness! }, s.size);
-    const qEl = $('[data-q]', el);
-    qEl.dataset.level = q.level;
-    $('[data-q-text]', el).textContent = D.q[q.key];
   }
 
   function paint() {
@@ -397,13 +392,6 @@ const C = T.cart;
   .dcard__body { display: grid; gap: var(--s-2); align-content: start; min-width: 0; transition: opacity var(--dur-ui) ease; }
   .dcard__name { font-size: var(--fs-sm); font-weight: 700; color: var(--ink-deep); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dcard__px { margin-block-start: -0.35rem; font-size: var(--fs-xs); color: var(--ink-2); }
-  .q { display: flex; gap: var(--s-2); align-items: flex-start; font-size: var(--fs-xs); font-weight: 600; line-height: 1.4; }
-  .q :global(.icon) { font-size: 1rem; margin-block-start: 1px; }
-  .q__ok, .q__warn { display: none; flex: none; }
-  .q[data-level='ok'] { color: var(--green); }
-  .q[data-level='ok'] .q__ok { display: inline-flex; }
-  .q[data-level='warn'], .q[data-level='bad'] { color: #7a5d2e; } /* brass, darkened for 4.5:1 text contrast */
-  .q[data-level='warn'] .q__warn, .q[data-level='bad'] .q__warn { display: inline-flex; }
   .dcard__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); }
   .dcard__label { font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-2); }
   :lang(ar) .dcard__label { letter-spacing: 0; font-size: var(--fs-xs); }

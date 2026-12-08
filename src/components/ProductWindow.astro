@@ -30,7 +30,7 @@ const C = T.cart;
 // Strings the script needs (this component's own; the shared bundle has cart/catalog only).
 const winT = {
   ...W,
-  q: T.design.q, all: T.catalog.all, count: T.catalog.count, closed: T.catalog.closed,
+  all: T.catalog.all, count: T.catalog.count, closed: T.catalog.closed,
   limit: T.design.limit, badFile: T.design.badFile, storage: T.design.storage,
   irisHref: href(lang, 'iris'),
 };
@@ -88,7 +88,6 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
             <Icon name="upload" /> <span data-pw-pick-label>{W.pick}</span>
           </label>
           <p class="pw__hint">{W.hint}</p>
-          <p class="q" data-pw-q hidden><span class="q__ok"><Icon name="check" /></span><span class="q__warn"><Icon name="alert" /></span><span data-pw-q-text></span></p>
         </div>
 
         <div class="pw__opts">
@@ -213,7 +212,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
   import { state, T, lang, catLabel, findProduct, storeOpen, nameIn, productName } from '../lib/store.js';
   import { money, fill, plural } from '../lib/format.js';
   import { frameCm } from '../lib/frames.js';
-  import { prepareImage, quality } from '../lib/images.js';
+  import { prepareImage } from '../lib/images.js';
   import { putFile, getFile, deleteFile, newId } from '../lib/uploads.js';
   import { track } from '../lib/track.js';
 
@@ -293,13 +292,6 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
 
     $('[data-pw-upload-row]').hidden = !mine;
     $('[data-pw-pick-label]').textContent = st.upload ? W.change : W.pick;
-    const qEl = $('[data-pw-q]');
-    qEl.hidden = !mine || !st.upload;
-    if (mine && st.upload) {
-      const q = quality(st.upload, st.size);
-      qEl.dataset.level = q.level;
-      $('[data-pw-q-text]').textContent = W.q[q.key];
-    }
 
     $('[data-pw-orient-row]').hidden = !mine;
     $$('[data-pw-orient]').forEach((b: HTMLElement) => b.setAttribute('aria-pressed', String(b.dataset.pwOrient === st.orient)));
@@ -1173,14 +1165,6 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
   .pw__pick:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 3px; }
   :root[data-theme='dark'] .pw__pick { background: var(--ink-deep); color: var(--cream); }
   .pw__hint { font-size: var(--fs-xs); color: var(--ink-2); }
-  .q { display: flex; gap: var(--s-2); align-items: flex-start; font-size: var(--fs-xs); font-weight: 600; line-height: 1.4; }
-  .q[hidden] { display: none; }
-  .q :global(.icon) { font-size: 1rem; margin-block-start: 1px; }
-  .q__ok, .q__warn { display: none; flex: none; }
-  .q[data-level='ok'] { color: var(--green); }
-  .q[data-level='ok'] .q__ok { display: inline-flex; }
-  .q[data-level='warn'], .q[data-level='bad'] { color: var(--pw-bronze); }
-  .q[data-level='warn'] .q__warn, .q[data-level='bad'] .q__warn { display: inline-flex; }
 
   /* Size + orientation + quantity: one row when it fits, wrapping otherwise. */
   .pw__opts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); min-width: 0; }
