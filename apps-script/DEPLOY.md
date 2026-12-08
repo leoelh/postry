@@ -89,13 +89,15 @@ This creates a Drive folder **Postry products** with sub-folders **Morocco**, **
 To add a poster:
 - Put the image in the right category sub-folder, from your computer or the Google Drive app on your phone.
 - Name the file with the poster's **French title**, e.g. `Nuit au Sahara.jpg`.
-- Within 10 minutes it's on the site. The script fills the row in **Products**: id, French name, English and Arabic translations, category, image link, position. It also makes the image viewable and sends you a Telegram message.
+- Within 10 minutes the script adds a row in **Products**: id, French name, English and Arabic translations, category, image link, position, with **Active unticked**. It also makes the image viewable and sends you a Telegram message.
+- Check the names and the category, then **tick Active**: the poster is on the site within about a minute. Nothing goes on the site until you tick it.
+- A picture already in the Products tab is never added twice, whatever its link looks like (`…/view`, `…/view?usp=drivesdk`, `open?id=…`): the script compares the Drive file itself.
 
 Tips:
 - Use the **artwork itself**: a flat, portrait image in A4/A3 proportions (1 : 1.41), at least 1600 px wide. Not a photo of a framed poster, because the site draws the frame.
 - The translations are automatic. Fix any name directly in the Products tab.
 - A new sub-folder (e.g. `Cities`) becomes a new filter on the site. Its name shows exactly as you type it, in every language.
-- To hide a poster, set **Active** to `FALSE`. Deleting or renaming the file in Drive doesn't change the site once the poster has been added.
+- To hide a poster, untick **Active** (don't delete the row: the script would add the picture again from the Drive folder). Deleting or renaming the file in Drive doesn't change the site once the poster has been added.
 - To reorder posters, change the **Position** numbers (1 shows first).
 
 ## 7. Choosing the home page favourites

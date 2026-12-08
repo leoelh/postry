@@ -170,7 +170,7 @@ test('alerts: no Telegram without a token; a failing email never loses the order
   assert.equal(env.sent.telegram.length, 0);
 });
 
-test('products: photos dropped in Drive become rows once, translated and live', () => {
+test('products: photos dropped in Drive become rows once, translated, waiting for approval', () => {
   const env = makeEnv(DEFAULT_SETTINGS, { props: { TELEGRAM_TOKEN: '123:abc', TELEGRAM_CHAT_ID: '4242' } });
   const root = env.makeFolder('Postry products');
   env.props.set('productsFolderId', root.id);
@@ -185,16 +185,24 @@ test('products: photos dropped in Drive become rows once, translated and live', 
   assert.deepEqual([...added].sort(), ['Majorelle (Nature)', 'Nuit au sahara (Nature)', 'Sans catégorie']);
   const rows = env.sheets.Products.rows;
   const row = rows.find((r) => r[3] === 'Nuit au sahara');
-  assert.deepEqual(row.slice(0, 6), [true, 'nuit-au-sahara', '[en] Nuit au sahara', 'Nuit au sahara', '[ar] Nuit au sahara', 'Nature']);
+  // Added unticked: the owner approves each poster before it goes on the site.
+  assert.deepEqual(row.slice(0, 6), [false, 'nuit-au-sahara', '[en] Nuit au sahara', 'Nuit au sahara', '[ar] Nuit au sahara', 'Nature']);
   assert.match(row[6], /^https:\/\/drive\.google\.com\/file\/d\/F/);
   assert.deepEqual(rows.slice(4).map((r) => r[7]).sort(), [4, 5, 6]); // after the 3 existing positions
   assert.ok(rows.some((r) => r[1] === 'majorelle-2'), 'id kept unique');
   assert.equal(env.shared.filter((id) => id.startsWith('F')).length, 3, 'new images shared by link');
 
-  // the site sees them at once (catalog cache cleared)
-  const ids = env.get('catalog').products.map((p) => p.id);
-  assert.ok(ids.includes('nuit-au-sahara') && ids.includes('majorelle-2'));
-  assert.match(env.sent.telegram.at(-1).body.text, /New posters on the site/);
+  // not on the site until ticked; the alert says so
+  let ids = env.get('catalog').products.map((p) => p.id);
+  assert.ok(!ids.includes('nuit-au-sahara') && !ids.includes('majorelle-2'));
+  assert.match(env.sent.telegram.at(-1).body.text, /waiting for your approval/);
+  assert.match(env.sent.telegram.at(-1).body.text, /tick Active/);
+
+  // ticked by the owner: on the site at the next catalog refresh
+  row[0] = true;
+  env.cacheMap.clear();
+  ids = env.get('catalog').products.map((p) => p.id);
+  assert.ok(ids.includes('nuit-au-sahara'));
 
   // second run: nothing new, nothing duplicated
   assert.deepEqual([...env.ctx.importProducts()], []);
@@ -263,4 +271,32 @@ test('catalog: of two rows with the same picture, the one with a category wins, 
   rows.push(['TRUE', 'photo-5-copy', 'Photo 5 - Copy', 'Photo 5 - Copy', 'Photo 5 - Copy', '', majorelle[6], 1, '']);
   const ids = env.get('catalog').products.map((p) => p.id);
   assert.deepEqual(ids, ['atlas', 'majorelle']);
+});
+
+test('products: a Drive file already in the sheet is skipped whatever its link looks like', () => {
+  const env = makeEnv();
+  const root = env.makeFolder('Postry products');
+  env.props.set('productsFolderId', root.id);
+  const a = root.addPhoto('Coucher de soleil.jpg');
+  const b = root.addPhoto('Dunes.jpg');
+  const c = root.addPhoto('Medina.jpg');
+  const rows = env.sheets.Products.rows;
+  // The same files, pasted by hand with three different link styles.
+  rows.push(['TRUE', 'sunset', 'Sunset', 'Coucher', 'غروب', 'Nature', `https://drive.google.com/file/d/${a.id}/view?usp=drivesdk`, 10, '']);
+  rows.push(['TRUE', 'dunes', 'Dunes', 'Dunes', 'كثبان', 'Nature', `https://drive.google.com/open?id=${b.id}`, 11, '']);
+  rows.push(['TRUE', 'medina', 'Medina', 'Médina', 'المدينة', 'Ville', `https://lh3.googleusercontent.com/d/${c.id}=w1600`, 12, '']);
+  const before = rows.length;
+  assert.deepEqual([...env.ctx.importProducts()], []);
+  assert.equal(rows.length, before);
+});
+
+test('catalog: one picture per Drive file, whatever the link style', () => {
+  const env = makeEnv();
+  const rows = env.sheets.Products.rows;
+  const id = '1SameFileAbCdEfGhIjKlMnOpQrStUv';
+  rows.push(['TRUE', 'a', 'A', 'A', 'A', 'Art', `https://drive.google.com/file/d/${id}/view`, 10, '']);
+  rows.push(['TRUE', 'b', 'B', 'B', 'B', '', `https://drive.google.com/file/d/${id}/view?usp=drivesdk`, 11, '']);
+  rows.push(['TRUE', 'c', 'C', 'C', 'C', '', `https://drive.google.com/open?id=${id}`, 12, '']);
+  const ids = env.get('catalog').products.map((p) => p.id);
+  assert.deepEqual(ids.filter((x) => ['a', 'b', 'c'].includes(x)), ['a']);
 });

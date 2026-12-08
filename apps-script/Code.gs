@@ -124,17 +124,21 @@ function catalog_() {
   const all = readProducts_()
     .filter((p) => p.active)
     .sort((a, b) => a.position - b.position)
-    .map((p) => ({ id: p.id, name: p.name, category: p.category, image: imageUrl_(p.imageLink), position: p.position, featured: p.featured, orientation: p.orient === 'landscape' ? 'Horizontal' : 'Vertical' }));
-  // The same Drive picture on two rows (e.g. added again by the folder import)
-  // is shown once: the row with a category (the one filled in by hand), else
-  // the first by position.
+    .map((p) => ({ id: p.id, name: p.name, category: p.category, image: imageUrl_(p.imageLink), position: p.position, featured: p.featured, orientation: p.orient === 'landscape' ? 'Horizontal' : 'Vertical', file: driveId_(p.imageLink) || p.imageLink }));
+  // The same Drive file on two rows (whatever the link looks like) is shown
+  // once: the row with a category (the one filled in by hand), else the first
+  // by position.
   const best = {};
   all.forEach((p) => {
-    if (!p.image) return;
-    const cur = best[p.image];
-    if (!cur || (!cur.category && p.category)) best[p.image] = p;
+    if (!p.file) return;
+    const cur = best[p.file];
+    if (!cur || (!cur.category && p.category)) best[p.file] = p;
   });
-  const products = all.filter((p) => !p.image || best[p.image] === p);
+  const products = all.filter((p) => !p.file || best[p.file] === p).map((p) => {
+    const out = Object.assign({}, p);
+    delete out.file; // internal only
+    return out;
+  });
   const out = { ok: true, settings: publicSettings_(settings), products };
   catalogToCache_(cache, out, 60);
   return out;
@@ -232,9 +236,8 @@ const ORIENT_WORD = { portrait: 'vertical', landscape: 'horizontal' };
 /** Drive share link -> direct image URL; the file is made viewable by link once. */
 function imageUrl_(link) {
   if (!link) return '';
-  const m = String(link).match(/\/d\/([\w-]{20,})/) || String(link).match(/[?&]id=([\w-]{20,})/);
-  if (!m) return /^https:\/\//.test(link) ? link : '';
-  const id = m[1];
+  const id = driveId_(link);
+  if (!id) return /^https:\/\//.test(link) ? link : '';
   if (!sharedIds_().has(id)) {
     try {
       DriveApp.getFileById(id).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
@@ -611,8 +614,10 @@ function telegramChat_(token) {
 // Drop a photo in Drive "Postry products/<Category>/" named with the French
 // title (e.g. "Nuit au Sahara.jpg"). Every 10 minutes importProducts() adds the
 // row: id, names (FR + automatic EN/AR translation), category, image link,
-// next position, Active TRUE. Photos already in the Products tab are skipped,
-// so renaming or moving the file later changes nothing on the site.
+// next position, Active unticked (owner's choice, 2026-12-08: each poster is
+// approved by ticking Active). Photos already in the Products tab (matched by
+// Drive file id, whatever the link) are skipped, so renaming or moving the
+// file later changes nothing.
 
 const PRODUCTS_FOLDER = 'Postry products';
 const CATEGORIES = ['Humour', 'Motivation', 'Ville'];
@@ -639,7 +644,8 @@ function importProducts() {
     const head = rows[0].map((h) => String(h).trim().toLowerCase());
     const col = (start) => head.findIndex((h) => h.indexOf(start) === 0);
     const c = { id: col('id'), image: col('image'), position: col('position') };
-    const known = rows.slice(1).map((r) => String(r[c.image] || '')).join(' ');
+    // Files already in the sheet, by Drive file id (any link style).
+    const known = new Set(rows.slice(1).map((r) => driveId_(r[c.image])).filter(Boolean));
     const ids = new Set(rows.slice(1).map((r) => String(r[c.id]).trim()));
     let position = rows.slice(1).reduce((m, r) => Math.max(m, Number(r[c.position]) || 0), 0);
 
@@ -657,12 +663,13 @@ function importProducts() {
       while (files.hasNext()) {
         const file = files.next();
         if (!/^image\//.test(file.getMimeType())) continue;
-        if (known.indexOf(file.getId()) >= 0) continue;
+        if (known.has(file.getId())) continue;
 
         const fr = titleFromFile_(file.getName());
         if (!fr) continue;
         const id = uniqueId_(slugify_(fr), ids);
         ids.add(id);
+        known.add(file.getId());
         const en = translate_(fr, 'en');
         const ar = translate_(fr, 'ar');
         try {
@@ -673,7 +680,7 @@ function importProducts() {
         }
         position += 1;
         const row = head.map((h) => {
-          if (h.indexOf('active') === 0) return true;
+          if (h.indexOf('active') === 0) return false; // unticked: the owner approves each poster first
           if (h.indexOf('id') === 0) return id;
           if (h.indexOf('name en') === 0) return safe_(en);
           if (h.indexOf('name fr') === 0) return safe_(fr);
@@ -732,11 +739,11 @@ function translate_(text, to) {
 }
 
 function notifyProducts_(added) {
-  const msg = 'New poster' + (added.length > 1 ? 's' : '') + ' on the site:\n' + added.map((a) => '• ' + a).join('\n');
+  const msg = 'New poster' + (added.length > 1 ? 's' : '') + ' waiting for your approval:\n' + added.map((a) => '• ' + a).join('\n');
   try {
     const token = PropertiesService.getScriptProperties().getProperty('TELEGRAM_TOKEN');
     const chat = token && telegramChat_(token);
-    if (chat) telegram_(token, 'sendMessage', { chat_id: chat, text: msg + '\n\nFix names in the Products tab if needed.' });
+    if (chat) telegram_(token, 'sendMessage', { chat_id: chat, text: msg + '\n\nCheck the names and category in the Products tab, then tick Active to put each one on the site.' });
   } catch (err) {
     console.error('Telegram product alert failed: ' + err);
   }
@@ -1603,6 +1610,11 @@ function parseItemsText_(text, products) {
   return out;
 }
 
+/**
+ * The Drive file id in any link to it: …/file/d/<id>/view, …/view?usp=drivesdk,
+ * open?id=<id>, uc?id=<id>, lh3.googleusercontent.com/d/<id>=w1600. '' if none.
+ * Used for product pictures (import, catalog, image links) and admin downloads.
+ */
 function driveId_(link) {
   const m = String(link || '').match(/\/d\/([\w-]{20,})/) || String(link || '').match(/[?&]id=([\w-]{20,})/);
   return m ? m[1] : '';
