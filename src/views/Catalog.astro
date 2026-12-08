@@ -69,7 +69,7 @@ const p = (key: keyof typeof S) => priceTag(key, S[key] as number, lang);
 </Base>
 
 <script>
-  import { state, T, lang, links, catLabel, retryLive, imgAt } from '../lib/store.js';
+  import { state, T, lang, links, catLabel, retryLive, imgAt, productName } from '../lib/store.js';
   import { plural } from '../lib/format.js';
   import { initTilt } from '../lib/tilt.js';
 
@@ -121,7 +121,7 @@ const p = (key: keyof typeof S) => priceTag(key, S[key] as number, lang);
   // ---------- Live products from the sheet ----------
   const tpl = document.querySelector<HTMLTemplateElement>('#card-tpl')!;
   function fillCard(li: HTMLElement, prod: any) {
-    const name = prod.name?.[lang] ?? prod.name?.fr ?? prod.id;
+    const name = productName(prod);
     li.dataset.cat = prod.category;
     li.dataset.id = prod.id;
     li.dataset.names = norm([prod.name?.fr, prod.name?.en, prod.name?.ar, prod.id].filter(Boolean).join(' '));
@@ -132,10 +132,12 @@ const p = (key: keyof typeof S) => priceTag(key, S[key] as number, lang);
     const img = li.querySelector('img')!;
     img.src = imgAt(prod.image, 700);
     img.alt = name;
-    li.querySelector('[data-name]')!.textContent = name;
+    const nameEl = li.querySelector<HTMLElement>('[data-name]')!;
+    nameEl.textContent = name;
+    if (lang === 'ar') { nameEl.lang = 'en'; nameEl.dir = 'ltr'; } // English names keep the English look
     li.querySelector('[data-cat-label]')!.textContent = catLabel(prod.category);
   }
-  const sig = (list: any[]) => list.map((p) => `${p.id}|${p.image}|${p.category}|${p.name?.[lang]}`).join(',');
+  const sig = (list: any[]) => list.map((p) => `${p.id}|${p.image}|${p.category}|${productName(p)}`).join(',');
   let builtSig: string | null = null; // nothing built yet: the HTML only has placeholders
   function renderGrid() {
     const next = sig(state.products);

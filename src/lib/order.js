@@ -57,7 +57,7 @@ export function buildOrder({ items, customer, settings, lang, token, source }) {
     },
     items: r.lines.map((l) => {
       const base = { type: l.type, qty: l.qty, unit: l.unit };
-      if (l.type === 'catalog') return { ...base, id: l.id, name: l.name?.fr ?? l.id, size: l.size, orient: l.orient === 'landscape' ? 'landscape' : 'portrait' };
+      if (l.type === 'catalog') return { ...base, id: l.id, name: l.name?.en || l.name?.fr || l.id, size: l.size, orient: l.orient === 'landscape' ? 'landscape' : 'portrait' };
       if (l.type === 'design') return { ...base, size: l.size, fit: l.fit, orient: l.orient, fileName: clean(l.fileName, 80), width: l.width, height: l.height };
       return {
         ...base, format: l.format, eyes: l.eyes, bg: l.bg, layout: l.layout,
@@ -82,7 +82,7 @@ export function whatsappText({ items, customer, settings, lang, strings }) {
       return `${String(l.size).toUpperCase()} \u2066${frameCm(l.size, o, settings)}\u2069 ${strings.cm ?? 'cm'}, ${strings.orient?.[o] ?? o}`;
     };
     const what =
-      l.type === 'catalog' ? `${l.name?.[lang] ?? l.name?.fr ?? l.id}, ${frame()}`
+      l.type === 'catalog' ? `${l.name?.en || l.name?.fr || l.id}, ${frame()}`
       : l.type === 'design' ? `${strings.design}, ${frame()}`
       : `${strings.irisNames?.[l.format] ?? 'Iris'} (${l.eyes})`;
     return `- ${l.qty} × ${what} = ${l.total} ${cur}`;

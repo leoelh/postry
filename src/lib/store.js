@@ -35,7 +35,8 @@ const ENGLISH_NAMES = Boolean(DATA.catEn);
 const CAT = ENGLISH_NAMES ? DATA.catEn : T.cat;
 export const catLabel = (c) => (CAT && CAT[c]) || c;
 /** A poster's display name from its { fr, en, ar } names ('' if none). */
-export const nameIn = (name) => (ENGLISH_NAMES ? name?.en || name?.fr : name?.[lang] || name?.fr) || '';
+// Poster names are always in English, in every language (owner's choice, 2026-12-08).
+export const nameIn = (name) => name?.en || name?.fr || '';
 export const productName = (p) => nameIn(p?.name) || p?.id || '';
 
 // The starter posters have image files in /public/art, used when their sheet row

@@ -366,7 +366,7 @@ function cleanItems_(raw, settings) {
     if (it.type === 'catalog') {
       const p = products[String(it.id)];
       if (!p || !p.active) fail_('unavailable'); // deleted or switched off in the sheet
-      return { type: 'catalog', id: p.id, name: p.name.fr || p.name.en, size: size(it.size), qty: qty(it.qty), image: p.imageLink, orient: p.orient || 'portrait' };
+      return { type: 'catalog', id: p.id, name: p.name.en || p.name.fr, size: size(it.size), qty: qty(it.qty), image: p.imageLink, orient: p.orient || 'portrait' };
     }
     if (it.type === 'design') {
       return {

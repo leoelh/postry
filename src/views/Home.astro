@@ -415,7 +415,7 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
 
   // ---------- Favourites + style tiles, from the Products sheet ----------
   import * as cart from '../lib/cart.js';
-  import { state, lang, links, catLabel, findProduct, retryLive, imgAt } from '../lib/store.js';
+  import { state, lang, links, catLabel, findProduct, retryLive, imgAt, productName } from '../lib/store.js';
   import { fill } from '../lib/format.js';
   import { initTilt } from '../lib/tilt.js';
 
@@ -426,7 +426,7 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
   const stylesSec = document.querySelector<HTMLElement>('[data-styles-section]')!;
   const stylesEl = document.querySelector<HTMLElement>('[data-styles]')!;
   const styleTpl = document.querySelector<HTMLTemplateElement>('#style-tpl')!;
-  const nameOf = (p: any) => p.name?.[lang] ?? p.name?.fr ?? p.id;
+  const nameOf = (p: any) => productName(p);
   const productLink = (id: string) => `${links.catalog}?p=${encodeURIComponent(id)}`;
   let shownSig: string | null = null;
 
@@ -442,7 +442,9 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
       img.src = imgAt(p.image, 700);
       img.alt = nameOf(p);
       if (i < 2) img.loading = 'eager';
-      li.querySelector('[data-name]')!.textContent = nameOf(p);
+      const nameEl = li.querySelector<HTMLElement>('[data-name]')!;
+      nameEl.textContent = nameOf(p);
+      if (lang === 'ar') { nameEl.lang = 'en'; nameEl.dir = 'ltr'; } // English names keep the English look
       li.querySelector('[data-cat-label]')!.textContent = catLabel(p.category);
       const b = li.querySelector<HTMLButtonElement>('[data-quick-add]')!;
       b.dataset.quickAdd = p.id;

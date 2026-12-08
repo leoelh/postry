@@ -40,7 +40,7 @@ test('order body: totals, cleaned fields, iris details', () => {
   assert.equal(o.customer.phone, '0612345678');
   assert.equal(o.files, 3);
   assert.equal(o.items[2].eyesDetail[1].crop.z, 2);
-  assert.equal(o.items[0].name, "Crépuscule de l'Atlas");
+  assert.equal(o.items[0].name, 'Atlas Dusk'); // poster names are always English
 });
 
 test('WhatsApp fallback lists items, total and customer', () => {
@@ -50,7 +50,7 @@ test('WhatsApp fallback lists items, total and customer', () => {
     customer: { name: 'Salma', phone: '0612345678', city: 'Rabat', address: 'Agdal', note: '' },
   });
   // ⁦…⁩ (invisible) keep the numbers in order inside Arabic text.
-  assert.match(txt, /1 × Crépuscule de l'Atlas, A3 ⁦30 × 40⁩ cm, vertical = 149 MAD/);
+  assert.match(txt, /1 × Atlas Dusk, A3 ⁦30 × 40⁩ cm, vertical = 149 MAD/);
   assert.match(txt, /2 × Votre design, A4 ⁦30 × 23⁩ cm, horizontal = 198 MAD/);
   assert.match(txt, /Total: 616 MAD/);
   assert.match(txt, /Images à envoyer/);
