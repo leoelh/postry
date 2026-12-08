@@ -118,16 +118,75 @@ function readProducts_() {
 
 function catalog_() {
   const cache = CacheService.getScriptCache();
-  const hit = cache.get('catalog');
-  if (hit) return JSON.parse(hit);
+  const hit = catalogFromCache_(cache);
+  if (hit) return hit;
   const settings = readSettings_();
-  const products = readProducts_()
+  const all = readProducts_()
     .filter((p) => p.active)
     .sort((a, b) => a.position - b.position)
     .map((p) => ({ id: p.id, name: p.name, category: p.category, image: imageUrl_(p.imageLink), position: p.position, featured: p.featured, orientation: p.orient === 'landscape' ? 'Horizontal' : 'Vertical' }));
+  // The same Drive picture on two rows (e.g. added again by the folder import)
+  // is shown once: the row with a category (the one filled in by hand), else
+  // the first by position.
+  const best = {};
+  all.forEach((p) => {
+    if (!p.image) return;
+    const cur = best[p.image];
+    if (!cur || (!cur.category && p.category)) best[p.image] = p;
+  });
+  const products = all.filter((p) => !p.image || best[p.image] === p);
   const out = { ok: true, settings: publicSettings_(settings), products };
-  cache.put('catalog', JSON.stringify(out), 60);
+  catalogToCache_(cache, out, 60);
   return out;
+}
+
+// ---------------------------------------------------------------- catalog cache
+// A cache value holds at most 100 KB, which the catalog passes at about 330
+// posters (~300 bytes each). So it is saved in pieces: 'catalog' holds a stamp
+// and the number of pieces, 'catalog:<stamp>:<n>' the pieces. Removing
+// 'catalog' (the import and setup functions do) drops the whole entry. The
+// cache only saves time: if it fails, the posters are still sent.
+
+const CATALOG_KEY = 'catalog';
+const CACHE_PIECE = 30000; // characters: at most 90 KB in UTF-8 (3 bytes a character, worst case)
+
+function catalogFromCache_(cache) {
+  try {
+    const head = JSON.parse(cache.get(CATALOG_KEY) || 'null');
+    if (!head || !head.stamp || !(head.n > 0)) return null; // empty, or the old one-key format
+    const keys = [];
+    for (let i = 0; i < head.n; i++) keys.push(CATALOG_KEY + ':' + head.stamp + ':' + i);
+    const got = cache.getAll(keys);
+    const parts = keys.map((k) => got[k]);
+    if (parts.some((p) => typeof p !== 'string')) return null; // a piece was evicted
+    return JSON.parse(parts.join(''));
+  } catch (err) {
+    console.warn('Catalog cache unreadable: ' + err);
+    return null;
+  }
+}
+
+function catalogToCache_(cache, out, seconds) {
+  try {
+    const text = JSON.stringify(out);
+    const pieces = [];
+    for (let i = 0; i < text.length;) {
+      let end = Math.min(text.length, i + CACHE_PIECE);
+      const code = text.charCodeAt(end - 1);
+      if (end < text.length && code >= 0xd800 && code <= 0xdbff) end -= 1; // never split an emoji in two
+      pieces.push(text.slice(i, end));
+      i = end;
+    }
+    const stamp = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const values = {};
+    pieces.forEach((p, i) => (values[CATALOG_KEY + ':' + stamp + ':' + i] = p));
+    // Pieces first, then the key that points to them: a reader never finds a
+    // pointer without its pieces. Pieces live a little longer than the pointer.
+    cache.putAll(values, seconds + 30);
+    cache.put(CATALOG_KEY, JSON.stringify({ stamp, n: pieces.length }), seconds);
+  } catch (err) {
+    console.warn('Catalog not cached (' + err + '): sent without the cache.');
+  }
 }
 
 /** Only what the site needs (never anything added later for internal use). */

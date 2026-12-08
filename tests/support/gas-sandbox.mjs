@@ -139,7 +139,23 @@ export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
         return v;
       },
     },
-    CacheService: { getScriptCache: () => ({ get: (k) => cacheMap.get(k) ?? null, put: (k, v) => cacheMap.set(k, v), remove: (k) => cacheMap.delete(k) }) },
+    // Like Google's: a value holds at most 100 KB (UTF-8) and a bigger one throws.
+    // opts.cacheBroken makes every save throw (the service failing).
+    CacheService: { getScriptCache: () => {
+      const putOne = (k, v) => {
+        if (opts.cacheBroken) throw new Error('Service error: Cache');
+        if (Buffer.byteLength(String(v), 'utf8') > 100 * 1024) throw new Error('Argument too large: value');
+        cacheMap.set(k, String(v));
+      };
+      return {
+        get: (k) => cacheMap.get(k) ?? null,
+        getAll: (keys) => Object.fromEntries(keys.filter((k) => cacheMap.has(k)).map((k) => [k, cacheMap.get(k)])),
+        put: (k, v) => putOne(k, v),
+        putAll: (o) => Object.entries(o).forEach(([k, v]) => putOne(k, v)),
+        remove: (k) => cacheMap.delete(k),
+        removeAll: (keys) => keys.forEach((k) => cacheMap.delete(k)),
+      };
+    } },
     PropertiesService: {
       getScriptProperties: () => ({
         getProperty: (k) => props.get(k) ?? null,

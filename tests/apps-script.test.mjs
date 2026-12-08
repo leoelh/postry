@@ -200,3 +200,67 @@ test('products: photos dropped in Drive become rows once, translated and live', 
   assert.deepEqual([...env.ctx.importProducts()], []);
   assert.equal(env.sheets.Products.rows.length, rows.length);
 });
+
+// ---------------------------------------------------------------- big catalogs
+// A cache value holds 100 KB at most, about 330 posters: bigger catalogs are
+// cached in pieces, and a failed cache save never costs the site its posters.
+function bigCatalogEnv(n, opts) {
+  const env = makeEnv(DEFAULT_SETTINGS, opts);
+  const rows = env.sheets.Products.rows;
+  for (let i = 0; i < n; i++) {
+    const id = `poster-${i}`;
+    const drive = `1Big${String(i).padStart(4, '0')}abcdefghijklmnopqrstuv`; // a Drive file id
+    rows.push(['TRUE', id, `Poster number ${i}`, `Affiche numéro ${i}`, `الملصق رقم ${i}`, 'Art', `https://drive.google.com/file/d/${drive}/view`, 10 + i, '']);
+  }
+  return env;
+}
+
+test('catalog: 600 posters are served, then served again from the cache in pieces', () => {
+  const env = bigCatalogEnv(600);
+  const first = env.get('catalog');
+  assert.equal(first.ok, true);
+  assert.equal(first.products.length, 602); // 600 + the 2 active fixture posters
+  assert.ok(JSON.stringify(first).length > 150 * 1024, 'well over one cache value');
+  const pieces = [...env.cacheMap.keys()].filter((k) => k.startsWith('catalog:'));
+  assert.ok(pieces.length >= 2, 'saved in several pieces');
+  // Second request: from the cache (the sheet is not read again).
+  env.sheets.Products.rows.splice(1);
+  const second = env.get('catalog');
+  assert.deepEqual(second, first);
+});
+
+test('catalog: when the cache cannot save, the posters still come back', () => {
+  const env = bigCatalogEnv(600, { cacheBroken: true });
+  const c = env.get('catalog');
+  assert.equal(c.ok, true);
+  assert.equal(c.products.length, 602);
+});
+
+test('catalog: a missing cache piece means a fresh read, never a broken answer', () => {
+  const env = bigCatalogEnv(400);
+  env.get('catalog');
+  const piece = [...env.cacheMap.keys()].find((k) => k.startsWith('catalog:'));
+  env.cacheMap.delete(piece); // evicted by Google
+  const c = env.get('catalog');
+  assert.equal(c.ok, true);
+  assert.equal(c.products.length, 402);
+});
+
+test('catalog: the same Drive picture is listed once (the first by position)', () => {
+  const env = makeEnv();
+  const rows = env.sheets.Products.rows;
+  const majorelle = rows.find((r) => r[1] === 'majorelle');
+  // An import added the same file again under another name, later in the list.
+  rows.push(['TRUE', 'img-2894-copy', 'IMG 2894 - Copy', 'IMG 2894 - Copy', 'IMG 2894 - Copy', '', majorelle[6], 50, '']);
+  const ids = env.get('catalog').products.map((p) => p.id);
+  assert.deepEqual(ids, ['atlas', 'majorelle']);
+});
+
+test('catalog: of two rows with the same picture, the one with a category wins, even placed later', () => {
+  const env = makeEnv();
+  const rows = env.sheets.Products.rows;
+  const majorelle = rows.find((r) => r[1] === 'majorelle'); // position 2, category Morocco
+  rows.push(['TRUE', 'photo-5-copy', 'Photo 5 - Copy', 'Photo 5 - Copy', 'Photo 5 - Copy', '', majorelle[6], 1, '']);
+  const ids = env.get('catalog').products.map((p) => p.id);
+  assert.deepEqual(ids, ['atlas', 'majorelle']);
+});
