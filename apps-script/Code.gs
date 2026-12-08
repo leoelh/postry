@@ -94,6 +94,7 @@ function readProducts_() {
   const c = {
     active: col('active'), id: col('id'), en: col('name en'), fr: col('name fr'), ar: col('name ar'),
     category: col('category'), image: col('image'), position: col('position'), featured: col('featured'),
+    orientation: col('orientation'),
   };
   const get = (r, k) => (c[k] >= 0 ? r[c[k]] : '');
   return rows.slice(1)
@@ -110,6 +111,7 @@ function readProducts_() {
         imageLink: String(get(r, 'image')).trim(),
         position: Number(get(r, 'position')) || 999,
         featured: yes(get(r, 'featured')),
+        orient: toOrient_(get(r, 'orientation')), // Vertical (default) or Horizontal
       };
     });
 }
@@ -122,7 +124,7 @@ function catalog_() {
   const products = readProducts_()
     .filter((p) => p.active)
     .sort((a, b) => a.position - b.position)
-    .map((p) => ({ id: p.id, name: p.name, category: p.category, image: imageUrl_(p.imageLink), position: p.position, featured: p.featured }));
+    .map((p) => ({ id: p.id, name: p.name, category: p.category, image: imageUrl_(p.imageLink), position: p.position, featured: p.featured, orientation: p.orient === 'landscape' ? 'Horizontal' : 'Vertical' }));
   const out = { ok: true, settings: publicSettings_(settings), products };
   cache.put('catalog', JSON.stringify(out), 60);
   return out;
@@ -134,7 +136,7 @@ function publicSettings_(s) {
     'a4_price_1', 'a4_price_2', 'a4_price_3plus', 'a3_price_1', 'a3_price_2', 'a3_price_3plus',
     'delivery_fee', 'free_delivery_from', 'discount_from', 'discount_percent', 'whatsapp', 'instagram',
     'max_uploads', 'store_open', 'iris_price_1', 'iris_price_2', 'iris_price_3', 'iris_price_4plus',
-    'iris_extra_eye', 'iris_free_delivery', 'advance_amount',
+    'iris_extra_eye', 'iris_free_delivery', 'advance_amount', 'a4_frame_cm', 'a3_frame_cm',
   ];
   const out = {};
   keys.forEach((k) => {
@@ -143,6 +145,30 @@ function publicSettings_(s) {
   });
   return out;
 }
+
+// ---------------------------------------------------------------- frames
+// Same rules as src/lib/frames.js: Settings a4_frame_cm / a3_frame_cm hold the
+// outside size of each frame, short side first; a horizontal frame swaps them.
+
+const FRAME_CM = { a4: '23 × 30', a3: '30 × 40' };
+
+/** 'Horizontal', 'paysage', 'landscape', 'أفقي' -> 'landscape'; anything else (or empty) -> 'portrait'. */
+function toOrient_(v) {
+  return /^\s*(h|land|pay|أفق)/i.test(String(v === undefined || v === null ? '' : v)) ? 'landscape' : 'portrait';
+}
+
+/** "23 × 30" (vertical A4) or "30 × 23" (horizontal A4). */
+function frameCm_(size, orient, s) {
+  const key = size === 'a3' ? 'a3' : 'a4';
+  const raw = String((s && s[key + '_frame_cm']) || '').trim() || FRAME_CM[key];
+  const nums = raw.match(/\d+(?:[.,]\d+)?/g) || [];
+  if (nums.length < 2) return raw;
+  const n = (x) => Number(x.replace(',', '.'));
+  const pair = n(nums[0]) <= n(nums[1]) ? [nums[0], nums[1]] : [nums[1], nums[0]];
+  return orient === 'landscape' ? pair[1] + ' × ' + pair[0] : pair[0] + ' × ' + pair[1];
+}
+
+const ORIENT_WORD = { portrait: 'vertical', landscape: 'horizontal' };
 
 /** Drive share link -> direct image URL; the file is made viewable by link once. */
 function imageUrl_(link) {
@@ -273,7 +299,7 @@ function order_(body) {
       customer.phone,
       safe_(customer.city),
       safe_(customer.address),
-      itemsText_(priced),
+      itemsText_(priced, settings),
       priced.posterCount + priced.irisCount,
       priced.total,
       'New',
@@ -283,7 +309,7 @@ function order_(body) {
     ];
     // Admin columns (after Source), once setupAdmin() has added them.
     const cols = orderCols_(sheet);
-    const extra = [['lang', lang], ['courier', DEFAULT_COURIER], ['itemsData', JSON.stringify(itemsData_(priced))], ['advPaid', false]];
+    const extra = [['lang', lang], ['courier', DEFAULT_COURIER], ['itemsData', JSON.stringify(itemsData_(priced, settings))], ['advPaid', false]];
     if (cols.flags >= 0) {
       const dups = findDuplicates_(
         { id, time: Date.now(), row: Infinity, phone: dupPhone_(customer.phone), name: normName_(customer.name), city: normName_(customer.city), ignore: [], merged: false },
@@ -305,7 +331,7 @@ function order_(body) {
     res = { ok: true, id, total: priced.total };
     if (needsFiles) res.uploadKey = uploadKey_(id);
     if (token) cache.put('tok:' + token, JSON.stringify(res), TOKEN_TTL);
-    alert = { id, customer, total: priced.total, items: itemsText_(priced), folderUrl, lang, source: sourceText_(body.source), photos: needsFiles };
+    alert = { id, customer, total: priced.total, items: itemsText_(priced, settings), folderUrl, lang, source: sourceText_(body.source), photos: needsFiles };
   } finally {
     lock.releaseLock();
   }
@@ -340,7 +366,7 @@ function cleanItems_(raw, settings) {
     if (it.type === 'catalog') {
       const p = products[String(it.id)];
       if (!p || !p.active) fail_('unavailable'); // deleted or switched off in the sheet
-      return { type: 'catalog', id: p.id, name: p.name.fr || p.name.en, size: size(it.size), qty: qty(it.qty), image: p.imageLink };
+      return { type: 'catalog', id: p.id, name: p.name.fr || p.name.en, size: size(it.size), qty: qty(it.qty), image: p.imageLink, orient: p.orient || 'portrait' };
     }
     if (it.type === 'design') {
       return {
@@ -379,18 +405,19 @@ function cleanItems_(raw, settings) {
 
 const IRIS_NAMES = { solo: 'Iris Solo', duo: 'Iris Duo', family: 'Iris Family' };
 
-/** "Majorelle · A3", "Custom design · A4 · portrait", "Iris Duo · 2 eyes · …". */
-function lineLabel_(l) {
-  if (l.type === 'catalog') return l.name + ' · ' + l.size.toUpperCase();
-  if (l.type === 'design') return 'Custom design · ' + l.size.toUpperCase() + ' · ' + l.orient + (l.fit === 'contain' ? ' · whole image' : '');
+/** "Majorelle · A3 · 30 × 40 cm · vertical", "Custom design · A4 · 30 × 23 cm · horizontal", "Iris Duo · 2 eyes · …". */
+function lineLabel_(l, s) {
+  const frame = () => l.size.toUpperCase() + ' · ' + frameCm_(l.size, l.orient, s) + ' cm · ' + (ORIENT_WORD[l.orient] || 'vertical');
+  if (l.type === 'catalog') return l.name + ' · ' + frame();
+  if (l.type === 'design') return 'Custom design · ' + frame() + (l.fit === 'contain' ? ' · whole image' : '');
   const text = [l.names, l.date].filter(Boolean).join(' · ');
   return IRIS_NAMES[l.format] + ' · ' + l.eyes + (l.eyes > 1 ? ' eyes' : ' eye') + ' · ' + l.bg + ' background' +
     (l.eyes > 1 ? ' · ' + (l.layout === 'merge' ? 'merged' : 'side by side') : '') + (text ? ' · "' + text + '"' : '');
 }
 
 /** One readable line per cart line, then discount and delivery. */
-function itemsText_(p) {
-  return linesText_(p.lines.map((l) => ({ qty: l.qty, label: lineLabel_(l), total: l.total })), p);
+function itemsText_(p, s) {
+  return linesText_(p.lines.map((l) => ({ qty: l.qty, label: lineLabel_(l, s), total: l.total })), p);
 }
 
 function linesText_(lines, p) {
@@ -405,14 +432,16 @@ function linesText_(lines, p) {
  * downloads. pos = the line's number in its order (uploads are saved in the
  * order's Drive folder as "NN-…"); image = the product's Drive link.
  */
-function itemsData_(priced) {
+function itemsData_(priced, s) {
   return priced.lines.map((l, i) => {
     const d = {
       pos: i + 1, type: l.type,
       name: l.type === 'catalog' ? l.name : l.type === 'design' ? 'Custom design' : IRIS_NAMES[l.format],
       size: l.type === 'iris' ? 'A5' : l.size.toUpperCase(),
-      qty: l.qty, unit: l.unit, total: l.total, label: lineLabel_(l),
+      qty: l.qty, unit: l.unit, total: l.total, label: lineLabel_(l, s),
     };
+    // Posters: how the print hangs and the frame's outside size, for the print queue.
+    if (l.type !== 'iris') { d.orient = ORIENT_WORD[l.orient] || 'vertical'; d.cm = frameCm_(l.size, l.orient, s); }
     if (l.type === 'catalog') { d.id = l.id; if (l.image) d.image = l.image; }
     if (l.type === 'iris') { d.eyes = l.eyes; d.format = l.format; }
     return d;
@@ -800,6 +829,8 @@ const SETTINGS_ADD = [
   ['cost_shipping', '', 'Owner only: what the courier charges you per parcel (MAD)'],
   ['advance_amount', 80, 'Advance the customer sends after the WhatsApp confirmation (MAD). 0 = no advance'],
   ['advance_payment_info', '', 'Where to send the advance (bank, RIB, CashPlus…): goes into the WhatsApp confirmation message'],
+  ['a4_frame_cm', '23 × 30', 'Outside size of the A4 frame in cm, short side first (a horizontal frame swaps them)'],
+  ['a3_frame_cm', '30 × 40', 'Outside size of the A3 frame in cm, short side first (a horizontal frame swaps them)'],
 ];
 const DEFAULT_ADVANCE = 80;
 
@@ -1023,6 +1054,7 @@ function orderFromRow_(r, cols, costs, ctx) {
     const image = d.image || (p && p.imageLink) || '';
     return {
       pos: d.pos, type: d.type, name: d.name, size: d.size, qty: d.qty, total: d.total, label: d.label,
+      orient: d.orient || '', cm: d.cm || '',
       thumb: d.type === 'catalog' && image ? imageUrl_(image).replace(/=w\d+$/, '=w400') : '',
       from: d.from || '',
     };
@@ -1801,6 +1833,34 @@ function setupFeatured() {
   sheet.getRange(2, col, rows, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireCheckbox().build());
   CacheService.getScriptCache().remove('catalog');
   console.log('Featured column ready (column ' + col + '). Tick the posters to show on the home page.');
+}
+
+/**
+ * Run once (Run ▸ setupFrames): adds the frame sizes to Settings (a4_frame_cm
+ * "23 × 30", a3_frame_cm "30 × 40") and an "Orientation" column to the
+ * Products tab with a Vertical / Horizontal dropdown (empty = Vertical).
+ * Safe to run again: values already there are kept.
+ */
+function setupFrames() {
+  const ss = SpreadsheetApp.getActive();
+  const settings = ss.getSheetByName(SETTINGS);
+  const known = settings.getDataRange().getValues().map((r) => String(r[0]).trim());
+  SETTINGS_ADD.filter(([key]) => /_frame_cm$/.test(key)).forEach(([key, value, what]) => {
+    if (known.indexOf(key) < 0) settings.appendRow([key, value, what]);
+  });
+  const sheet = ss.getSheetByName(PRODUCTS);
+  const head = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map((h) => String(h).trim().toLowerCase());
+  let col = head.findIndex((h) => h.indexOf('orientation') === 0) + 1;
+  if (!col) {
+    col = sheet.getLastColumn() + 1;
+    sheet.getRange(1, col).setValue('Orientation').setFontWeight('bold');
+  }
+  const rows = Math.max(sheet.getMaxRows() - 1, 1);
+  sheet.getRange(2, col, rows, 1).setDataValidation(
+    SpreadsheetApp.newDataValidation().requireValueInList(['Vertical', 'Horizontal'], true).setAllowInvalid(true).build(),
+  );
+  CacheService.getScriptCache().remove('catalog');
+  console.log('Frames ready: Settings a4_frame_cm / a3_frame_cm, Products column ' + col + ' (Orientation). Empty = Vertical.');
 }
 
 /**

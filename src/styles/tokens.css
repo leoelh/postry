@@ -95,7 +95,7 @@
 /* Arabic: heavy Kufi for display, Plex for text. No letter-spacing and no
    uppercase (both break Arabic letter joining). */
 :lang(ar) {
-  --display: 'Noto Kufi Arabic Variable', 'Noto Kufi Arabic', system-ui, sans-serif;
+  --display: 'Noto Kufi Arabic Variable', 'Noto Kufi Arabic', 'Manrope Variable', system-ui, sans-serif;
   --sans: 'IBM Plex Sans Arabic', 'Manrope Variable', system-ui, sans-serif;
   --tracking-caps: 0;
   --display-case: none;

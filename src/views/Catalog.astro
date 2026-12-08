@@ -1,6 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
-import Frame from '../components/Frame.astro';
+import ProductWindow from '../components/ProductWindow.astro';
 import ProductCard from '../components/ProductCard.astro';
 import Icon from '../components/Icon.astro';
 import SplitText from '../components/SplitText.astro';
@@ -16,7 +16,6 @@ const C = T.catalog;
 const p = (key: keyof typeof S) => priceTag(key, S[key] as number, lang);
 // Products come only from the Products sheet (active rows, by position), built
 // in the browser; the HTML carries loading placeholders, never an old list.
-const perkIcons = ['cash', 'truck', 'check'] as const;
 ---
 <Base lang={lang} slug="catalogue" title={C.title} description={C.lead}>
   <section class="cat tone-plum">
@@ -60,73 +59,19 @@ const perkIcons = ['cash', 'truck', 'check'] as const;
         <p>{C.more.text}</p>
       </div>
       <div class="more__links">
-        <a class="btn btn--outline" href={href(lang, 'votre-design')}>{C.more.link} <Icon name="arrow" /></a>
+        <a class="btn btn--outline" href={href(lang, 'votre-design')} data-pw-upload>{C.more.link} <Icon name="arrow" /></a>
         <a class="link-arrow" href={href(lang, 'iris')}>{C.more.iris} <Icon name="arrow" class="arrow" /></a>
       </div>
     </div>
   </section>
 
-  <!-- ============ QUICK VIEW ============ -->
-  <dialog class="qv" data-qv aria-labelledby="qv-name">
-    <div class="qv__panel">
-      <button class="qv__x" type="button" data-qv-close aria-label={T.nav.close}><Icon name="close" /></button>
-      <div class="qv__visual">
-        <div class="qv__frame" data-qv-frame data-size="a4">
-          <Frame size="a4"><img data-qv-img alt="" width="300" height="424" decoding="async" /></Frame>
-        </div>
-      </div>
-      <div class="qv__body">
-        <p class="eyebrow" data-qv-cat></p>
-        <h2 id="qv-name" class="qv__name" data-qv-name></h2>
-
-        <fieldset class="sizes">
-          <legend class="qv__label">{C.size}</legend>
-          {(['a4', 'a3'] as const).map((sz, i) => (
-            <label class="size">
-              <input type="radio" name="qv-size" value={sz} checked={i === 0} />
-              <span class="size__name">{sz.toUpperCase()}</span>
-              <span class="size__dim">{C.dims[sz]}</span>
-              <span class="size__price num" data-size-price={sz}></span>
-            </label>
-          ))}
-        </fieldset>
-
-        <div class="qv__tiers">
-          <p class="qv__label">{C.tiers}</p>
-          <ol role="list" data-qv-tiers>
-            {C.tierLabels.map((label, i) => (
-              <li data-tier={i}><span>{label}</span><span class="num" data-tier-price></span></li>
-            ))}
-          </ol>
-        </div>
-
-        <div class="qv__buy">
-          <div class="stepper" role="group" aria-label={C.qty}>
-            <button type="button" data-qv-dec aria-label={T.cart.decrease}><Icon name="minus" /></button>
-            <output class="num" data-qv-qty>1</output>
-            <button type="button" data-qv-inc aria-label={T.cart.increase}><Icon name="plus" /></button>
-          </div>
-          <button type="button" class="btn btn--solid qv__add" data-qv-add>
-            <span>{C.add}</span><span class="qv__sep" aria-hidden="true"></span><span class="num" data-qv-total></span>
-          </button>
-        </div>
-        <p class="qv__closed" data-qv-closed hidden>{C.closed}</p>
-
-        <ul class="qv__perks" role="list">
-          {C.perks.map((perk, i) => <li><Icon name={perkIcons[i]} /><span data-perk={i}>{fill(perk, { free: String(S.free_delivery_from) })}</span></li>)}
-        </ul>
-      </div>
-    </div>
-  </dialog>
+  <ProductWindow lang={lang} />
 </Base>
 
 <script>
-  import * as cart from '../lib/cart.js';
-  import { unitPrice } from '../lib/pricing.js';
-  import { state, T, lang, links, catLabel, findProduct, storeOpen, retryLive } from '../lib/store.js';
-  import { money, fill, plural } from '../lib/format.js';
+  import { state, T, lang, links, catLabel, retryLive, imgAt } from '../lib/store.js';
+  import { plural } from '../lib/format.js';
   import { initTilt } from '../lib/tilt.js';
-  import { track } from '../lib/track.js';
 
   const C = T.catalog;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -185,7 +130,7 @@ const perkIcons = ['cash', 'truck', 'check'] as const;
     a.href = `${links.catalog}?p=${encodeURIComponent(prod.id)}`;
     a.dataset.product = prod.id;
     const img = li.querySelector('img')!;
-    img.src = prod.image;
+    img.src = imgAt(prod.image, 700);
     img.alt = name;
     li.querySelector('[data-name]')!.textContent = name;
     li.querySelector('[data-cat-label]')!.textContent = catLabel(prod.category);
@@ -222,9 +167,6 @@ const perkIcons = ['cash', 'truck', 'check'] as const;
     applyFilter(current);
     initTilt(grid);
   }
-  // A ?p= link opens its poster once the sheet has answered, and only if that
-  // poster is still active there; otherwise the link just shows the catalogue.
-  let pendingP = params.get('p');
   const failEl = document.querySelector<HTMLElement>('[data-load-fail]')!;
   function onStore() {
     if (!state.ready) {
@@ -237,103 +179,9 @@ const perkIcons = ['cash', 'truck', 'check'] as const;
     failEl.hidden = true;
     grid.hidden = false;
     renderGrid();
-    paintStatic();
-    if (pendingP !== null) {
-      const id = pendingP;
-      pendingP = null;
-      if (findProduct(id)) openQv(id);
-      else setParam('p', null);
-    }
-    if (qv.open && prod && !findProduct(prod.id)) qv.close(); // switched off meanwhile
-    else if (qv.open) paintQv();
   }
   document.addEventListener('store:update', onStore);
   document.querySelector('[data-retry]')!.addEventListener('click', () => retryLive());
-
-  // ---------- Quick view ----------
-  const qv = document.querySelector<HTMLDialogElement>('[data-qv]')!;
-  const q = (sel: string): any => qv.querySelector(sel);
-  let prod: any = null;
-  let size: 'a4' | 'a3' = 'a4';
-  let qty = 1;
-
-  /** Unit prices this poster would get, given what is already in the cart. */
-  function posterCountInCart() {
-    return cart.read().filter((i: any) => i.type === 'catalog' || i.type === 'design').reduce((n: number, i: any) => n + (i.qty || 1), 0);
-  }
-
-  function paintQv() {
-    if (!prod) return;
-    const s = state.settings;
-    const after = posterCountInCart() + qty;
-    (['a4', 'a3'] as const).forEach((sz) => (q(`[data-size-price="${sz}"]`).textContent = money(unitPrice(sz, after, s), lang)));
-    const tierIdx = after >= 3 ? 2 : after - 1;
-    qv.querySelectorAll<HTMLElement>('[data-tier]').forEach((li, i) => {
-      li.querySelector('[data-tier-price]')!.textContent = money(unitPrice(size, i + 1, s), lang);
-      li.classList.toggle('is-on', i === tierIdx);
-      if (i === tierIdx) li.setAttribute('aria-current', 'true');
-      else li.removeAttribute('aria-current');
-    });
-    q('[data-qv-qty]').textContent = String(qty);
-    q('[data-qv-dec]').disabled = qty <= 1;
-    q('[data-qv-inc]').disabled = qty >= cart.MAX_QTY;
-    q('[data-qv-total]').textContent = money(unitPrice(size, after, s) * qty, lang);
-    q('[data-qv-frame]').dataset.size = size;
-    const open = storeOpen();
-    q('[data-qv-add]').disabled = !open;
-    q('[data-qv-closed]').hidden = open;
-  }
-
-  function openQv(id: string) {
-    prod = findProduct(id);
-    if (!prod) return;
-    size = 'a4';
-    qty = 1;
-    const name = prod.name?.[lang] ?? prod.name?.fr ?? prod.id;
-    q('[data-qv-name]').textContent = name;
-    q('[data-qv-cat]').textContent = catLabel(prod.category);
-    const img = q('[data-qv-img]');
-    img.src = prod.image;
-    img.alt = name;
-    q('input[value="a4"]').checked = true;
-    paintQv();
-    if (!qv.open) qv.showModal();
-    setParam('p', id);
-    track('ViewContent', { content_ids: [id], content_type: 'product', value: unitPrice('a4', posterCountInCart() + 1, state.settings) });
-  }
-
-  grid.addEventListener('click', (e) => {
-    const a = (e.target as Element).closest<HTMLElement>('[data-product]');
-    if (!a) return;
-    e.preventDefault();
-    openQv(a.dataset.product!);
-  });
-  qv.addEventListener('change', (e) => {
-    const r = e.target as HTMLInputElement;
-    if (r.name === 'qv-size') { size = r.value as 'a4' | 'a3'; paintQv(); }
-  });
-  q('[data-qv-dec]').addEventListener('click', () => { qty = Math.max(1, qty - 1); paintQv(); if (qty === 1) q('[data-qv-inc]').focus(); });
-  q('[data-qv-inc]').addEventListener('click', () => { qty = Math.min(cart.MAX_QTY, qty + 1); paintQv(); });
-  q('[data-qv-close]').addEventListener('click', () => qv.close());
-  qv.addEventListener('click', (e) => { if (e.target === qv) qv.close(); });
-  qv.addEventListener('close', () => setParam('p', null));
-
-  q('[data-qv-add]').addEventListener('click', () => {
-    if (!prod || !storeOpen()) return;
-    const value = unitPrice(size, posterCountInCart() + qty, state.settings) * qty;
-    cart.add({ type: 'catalog', id: prod.id, size, qty, name: prod.name, image: prod.image, category: prod.category });
-    track('AddToCart', { content_ids: [prod.id], content_type: 'product', value });
-    qv.close();
-    // Show the cart, with its tier progress, right after adding.
-    document.dispatchEvent(new CustomEvent('cart:open'));
-  });
-
-  // ---------- Prices that depend on settings beyond [data-price] ----------
-  function paintStatic() {
-    const s = state.settings;
-    const perk = document.querySelector('[data-perk="2"]');
-    if (perk) perk.textContent = fill(C.perks[2], { free: String(s.free_delivery_from) });
-  }
 
   // ---------- Start ----------
   // The category from ?cat= is kept until the sheet's categories are known.
@@ -400,110 +248,4 @@ const perkIcons = ['cash', 'truck', 'check'] as const;
   .more__links { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-5); }
   @media (min-width: 60rem) { .more__inner { grid-template-columns: 1fr auto; } }
 
-  /* ============ Quick view ============ */
-  .qv {
-    --d: 220ms;
-    width: min(100% - 2rem, 62rem); max-width: none; max-height: min(100dvh - 2rem, 44rem);
-    margin: auto; padding: 0; border: 0; border-radius: 6px;
-    background: var(--cream); color: var(--ink);
-    box-shadow: 0 30px 80px -20px rgb(18 21 19 / 0.5);
-    opacity: 0; transform: scale(0.96);
-    transition:
-      opacity var(--d) var(--ease-out), transform var(--d) var(--ease-out),
-      display var(--d) allow-discrete, overlay var(--d) allow-discrete;
-  }
-  .qv[open] { --d: 300ms; opacity: 1; transform: none; }
-  @starting-style { .qv[open] { opacity: 0; transform: scale(0.96); } }
-  .qv::backdrop { background: rgb(18 21 19 / 0); transition: background-color 300ms ease, display 300ms allow-discrete, overlay 300ms allow-discrete; }
-  .qv[open]::backdrop { background: rgb(18 21 19 / 0.45); }
-  @starting-style { .qv[open]::backdrop { background: rgb(18 21 19 / 0); } }
-
-  .qv__panel { position: relative; display: grid; max-height: inherit; overflow-y: auto; overscroll-behavior: contain; }
-  .qv__x {
-    position: absolute; top: var(--s-3); inset-inline-end: var(--s-3); z-index: 2;
-    display: grid; place-items: center; width: 2.5rem; height: 2.5rem;
-    font-size: 1.35rem; color: var(--ink-deep); background: rgb(251 248 243 / 0.85); border-radius: var(--pill);
-    transition: background-color var(--dur-hover) ease, transform var(--dur-press) var(--ease-out);
-  }
-  .qv__x:active { transform: scale(0.92); }
-  @media (hover: hover) and (pointer: fine) { .qv__x:hover { background: var(--cream-2); } }
-
-  .qv__visual { display: grid; place-items: center; padding: var(--s-7) var(--s-6); background: var(--cream-2); }
-  /* The frame grows when A3 is picked: the size change you can see. */
-  .qv__frame { width: min(60%, 15rem); transform-origin: 50% 60%; transition: transform 380ms var(--ease-out); }
-  .qv__frame[data-size='a4'] { transform: scale(0.84); }
-  @media (prefers-reduced-motion: reduce) { .qv__frame { transition: none; } }
-
-  .qv__body > * { min-width: 0; }
-  .qv__body { display: grid; gap: var(--s-5); align-content: start; min-width: 0; padding: var(--s-6) var(--s-5) var(--s-6); }
-  .qv__name { font-size: var(--fs-lg); line-height: 1.05; margin-block-start: calc(-1 * var(--s-3)); color: var(--ink-deep); }
-  .qv__label { margin-block-end: var(--s-3); font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-2); }
-  :lang(ar) .qv__label { letter-spacing: 0; font-size: var(--fs-xs); }
-
-  .sizes { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
-  .sizes legend { padding: 0; }
-  .size {
-    position: relative; display: grid; gap: 0.1rem; padding: var(--s-3) var(--s-4);
-    border: 1px solid var(--line-strong); border-radius: var(--radius); cursor: pointer;
-    transition: border-color var(--dur-hover) ease, background-color var(--dur-hover) ease;
-  }
-  .size input { position: absolute; opacity: 0; pointer-events: none; }
-  .size:has(input:checked) { border-color: var(--green); background: var(--cream-3); box-shadow: inset 0 0 0 1px var(--green); }
-  .size:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
-  .size__name { font-family: var(--display); font-size: 1.5rem; line-height: 1; color: var(--ink-deep); }
-  .size__dim { font-size: var(--fs-xs); color: var(--ink-2); }
-  .size__price { margin-block-start: var(--s-2); font-size: var(--fs-sm); font-weight: 800; color: var(--green); }
-  @media (hover: hover) and (pointer: fine) { .size:hover { border-color: var(--ink-deep); } }
-
-  .qv__tiers ol { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: var(--radius); }
-  .qv__tiers li {
-    display: grid; gap: 0.1rem; padding: var(--s-2) var(--s-3);
-    font-size: var(--fs-xs); color: var(--ink-2);
-    transition: background-color var(--dur-ui) ease, color var(--dur-ui) ease;
-  }
-  .qv__tiers li + li { border-inline-start: 1px solid var(--line); }
-  .qv__tiers li .num { font-weight: 800; font-size: var(--fs-sm); color: var(--ink); }
-  .qv__tiers li.is-on { background: var(--green); color: var(--on-dark-2); }
-  .qv__tiers li.is-on .num { color: var(--cream-3); }
-
-  .qv__buy { display: flex; gap: var(--s-3); }
-  .qv__buy .stepper { height: 3.25rem; flex: none; }
-  .qv__buy .stepper button { width: 2.75rem; }
-  .qv__add { flex: 1; gap: var(--s-3); padding-inline: var(--s-5); }
-  .qv__sep { width: 1px; height: 1rem; background: currentColor; opacity: 0.35; }
-  .qv__closed { font-size: var(--fs-sm); font-weight: 600; color: var(--green); }
-
-  .qv__perks { display: grid; gap: var(--s-2); padding-block-start: var(--s-4); border-block-start: 1px solid var(--line); font-size: var(--fs-sm); color: var(--ink); }
-  .qv__perks li { display: flex; align-items: center; gap: var(--s-3); }
-  .qv__perks :global(.icon) { font-size: 1.15rem; color: var(--green); flex: none; }
-
-  @media (min-width: 52rem) {
-    .qv__panel { grid-template-columns: 1.05fr 1fr; overflow: hidden; }
-    .qv__visual { padding: var(--s-8) var(--s-6); }
-    .qv__body { padding: var(--s-7) var(--s-6); overflow-y: auto; }
-  }
-
-  /* Phones: the quick view is a bottom sheet that rises from the edge. */
-  @media (max-width: 51.99rem) {
-    .qv {
-      width: 100%; max-height: 92dvh; margin: auto 0 0; border-radius: 14px 14px 0 0;
-      opacity: 1; transform: translateY(100%);
-      transition:
-        transform var(--d) var(--ease-out),
-        display var(--d) allow-discrete, overlay var(--d) allow-discrete;
-    }
-    .qv[open] { --d: 420ms; transform: none; transition-timing-function: var(--ease-drawer); }
-    @starting-style { .qv[open] { transform: translateY(100%); opacity: 1; } }
-    .qv__visual { padding: var(--s-6) var(--s-5) var(--s-5); }
-    .qv__frame { width: min(42%, 11rem); }
-    /* The size cards already show the price; keep the button on one line. */
-    .qv__add .qv__sep, .qv__add [data-qv-total] { display: none; }
-    .qv__add { padding-inline: var(--s-4); letter-spacing: 0.14em; }
-    .qv__body { padding-block-end: max(var(--s-6), env(safe-area-inset-bottom)); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .qv, .qv[open] { transform: none !important; }
-    .qv { opacity: 0; transition: opacity 200ms ease, display 200ms allow-discrete, overlay 200ms allow-discrete; }
-    .qv[open] { opacity: 1; }
-  }
 </style>

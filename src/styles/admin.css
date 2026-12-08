@@ -810,3 +810,12 @@ body.has-bulk > .toast { bottom: 5.5rem; }
 .toast--wide .toast__acts { flex-basis: 100%; }
 .toast--danger { background: var(--danger); color: #fff; }
 :root[data-theme='dark'] .toast--danger { color: #1a0d0d; }
+
+/* Print queue: how the print hangs (vertical / horizontal), so it comes out the right way. */
+.pq__orient {
+  justify-self: start; display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 0.25rem;
+  padding: 0.1rem 0.5rem; border-radius: 999px; border: 1px solid var(--accent-line);
+  font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent-ink);
+}
+.pq__orient i { display: inline-block; width: 0.5rem; height: 0.7rem; border: 1.5px solid currentColor; border-radius: 1px; }
+.pq__orient[data-orient='horizontal'] i { width: 0.7rem; height: 0.5rem; }

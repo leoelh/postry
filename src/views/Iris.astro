@@ -108,9 +108,24 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
             <p class="panel__text">{I.photos.text}</p>
 
             <details class="guide" open>
-              <summary><Icon name="eye" /> <span>{I.guide.title}</span><Icon name="plus" class="guide__plus" /></summary>
+              <summary><Icon name="eye" /> <span>{I.guide.short}</span><Icon name="plus" class="guide__plus" /></summary>
               <div class="guide__body">
-                <div class="guide__top">
+                <ul class="tips4" role="list">
+                  {I.guide.tips4.map((tip, i) => (
+                    <li><span class="tips4__icon" aria-hidden="true"><Icon name={(['macro', 'sun', 'noflash', 'eye'] as const)[i]} /></span><span><b>{tip.t}</b> {tip.d}</span></li>
+                  ))}
+                </ul>
+                <div class="ex ex--2">
+                  <figure class="ex__item ex__item--good">
+                    <div class="ex__img"><img src="/iris/iris-good.webp" alt="" width="900" height="675" loading="lazy" decoding="async" /></div>
+                    <figcaption><span class="ex__badge ex__badge--ok"><Icon name="check" /></span><span><b>{I.guide.good}</b> · {I.guide.goodWhy}</span></figcaption>
+                  </figure>
+                  <figure class="ex__item">
+                    <div class="ex__img"><img src="/iris/iris-bad.webp" alt="" width="900" height="675" loading="lazy" decoding="async" /></div>
+                    <figcaption><span class="ex__badge"><Icon name="close" /></span><span><b>{I.guide.bad}</b> · {I.guide.badAll}</span></figcaption>
+                  </figure>
+                </div>
+                <div class="guide__more">
                   <figure class="tuto">
                     <div class="tuto__screen">
                       <img src="/media/iris-tuto.webp" alt="" width="720" height="976" loading="lazy" decoding="async" />
@@ -120,34 +135,12 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
                         <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
                       </button>
                     </div>
-                    <figcaption>{I.guide.videoCaption}</figcaption>
                   </figure>
-                  <ul class="guide__tips" role="list">
-                    {I.guide.items.map((tip) => <li><Icon name="check" /><span>{tip}</span></li>)}
-                  </ul>
+                  <div>
+                    <p class="guide__tip">{I.guide.videoCaption}</p>
+                    <p class="guide__tip">{I.guide.tip}</p>
+                  </div>
                 </div>
-                <div class="ex">
-                  <figure class="ex__item ex__item--good">
-                    <div class="ex__img"><img src="/iris/iris-macro.webp" alt="" width="480" height="480" loading="lazy" decoding="async" /></div>
-                    <figcaption><span class="ex__badge ex__badge--ok"><Icon name="check" /></span>{I.guide.good}</figcaption>
-                  </figure>
-                  <figure class="ex__item">
-                    <div class="ex__img ex__img--far">
-                      <svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#b98d70"/><path d="M22 52 Q50 30 78 52 Q50 70 22 52Z" fill="#f2ece4"/><circle cx="50" cy="51" r="9" fill="#5b3b22"/><circle cx="50" cy="51" r="3.6" fill="#0b0806"/><path d="M20 46 Q50 22 80 46" fill="none" stroke="#6b4a37" stroke-width="2"/></svg>
-                    </div>
-                    <figcaption><span class="ex__badge"><Icon name="close" /></span>{I.guide.badWhy[0]}</figcaption>
-                  </figure>
-                  <figure class="ex__item">
-                    <div class="ex__img ex__img--blur"><img src="/iris/iris-macro.webp" alt="" width="480" height="480" loading="lazy" decoding="async" /></div>
-                    <figcaption><span class="ex__badge"><Icon name="close" /></span>{I.guide.badWhy[1]}</figcaption>
-                  </figure>
-                  <figure class="ex__item">
-                    <div class="ex__img ex__img--flash"><img src="/iris/iris-macro.webp" alt="" width="480" height="480" loading="lazy" decoding="async" /><span class="ex__glare"></span></div>
-                    <figcaption><span class="ex__badge"><Icon name="close" /></span>{I.guide.badWhy[2]}</figcaption>
-                  </figure>
-                </div>
-                <figure class="howto"><img src="/iris/how-to.webp" alt={I.guide.howto} width="900" height="830" loading="lazy" decoding="async" /></figure>
-                <p class="guide__tip">{I.guide.tip}</p>
               </div>
             </details>
 
@@ -609,6 +602,12 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
   document.addEventListener('cart:change', paintNav);
 
   cleanup(cart.read());
+  // ?f=duo / ?f=family (links from the product window) picks the format.
+  const f0 = new URLSearchParams(location.search).get('f');
+  if (f0 === 'duo' || f0 === 'family') {
+    ($(`input[name="fmt"][value="${f0}"]`) as HTMLInputElement).checked = true;
+    st.format = f0;
+  }
   setCount();
   // Photo tutorial: silent loop that plays while it is on screen (for everyone,
   // the owner's choice); the button pauses it for good.
@@ -731,7 +730,7 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
     content: ''; position: absolute; inset-inline: 0; bottom: -1px; height: 2px; background: var(--green);
     transform: scaleX(0); transform-origin: var(--origin, left); transition: transform 360ms var(--ease-out);
   }
-  [dir='rtl'] .b__step::after { --origin: right; }
+  :global([dir='rtl']) .b__step::after { --origin: right; }
   .b__step[aria-current='step']::after { transform: scaleX(1); }
 
   .panel { display: grid; gap: var(--s-5); border: 0; padding: 0; margin: 0; min-width: 0; }
@@ -796,6 +795,18 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
   .tuto__btn svg { width: 0.85rem; height: 0.85rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
   .tuto__btn .i-play { fill: currentColor; stroke: none; }
   .tuto__btn[aria-pressed='false'] .i-play, .tuto__btn[aria-pressed='true'] .i-pause { display: none; }
+  /* Short photo guide: 4 tips, one good and one bad example */
+  .tips4 { display: grid; gap: var(--s-3); }
+  .tips4 li { display: flex; gap: var(--s-3); align-items: flex-start; font-size: var(--fs-sm); color: var(--ink); }
+  .tips4 b { color: var(--ink-deep); }
+  .tips4__icon { flex: none; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--cream-2); color: var(--ink-deep); font-size: 1.15rem; }
+  @media (min-width: 40rem) { .tips4 { grid-template-columns: 1fr 1fr; } }
+  .ex.ex--2 { grid-template-columns: 1fr 1fr; }
+  .ex--2 .ex__img { aspect-ratio: 4 / 3; }
+  .ex--2 figcaption { display: flex; gap: var(--s-2); align-items: flex-start; font-size: var(--fs-xs); }
+  .guide__more { display: grid; grid-template-columns: 6.5rem 1fr; gap: var(--s-4); align-items: center; padding-block-start: var(--s-4); border-block-start: 1px solid var(--line); }
+  .guide__more .tuto__screen { width: 100%; }
+  .guide__more .guide__tip + .guide__tip { margin-block-start: var(--s-2); }
   .guide__tips { display: grid; gap: var(--s-2); font-size: var(--fs-sm); }
   .guide__tips li { display: flex; gap: var(--s-2); align-items: flex-start; }
   .guide__tips :global(.icon) { flex: none; color: var(--green); margin-block-start: 3px; }

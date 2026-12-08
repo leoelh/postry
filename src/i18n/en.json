@@ -244,10 +244,6 @@
     "view": "View poster",
     "from": "From {price}",
     "size": "Size",
-    "dims": {
-      "a4": "21 × 29.7 cm",
-      "a3": "29.7 × 42 cm"
-    },
     "qty": "Quantity",
     "add": "Add to cart",
     "tiers": "Price per poster, by the number of posters in your cart",
@@ -328,7 +324,18 @@
     "eyes": {
       "one": "{n} eye",
       "other": "{n} eyes"
-    }
+    },
+    "cm": "cm",
+    "orient": {
+      "portrait": "vertical",
+      "landscape": "horizontal"
+    },
+    "orientName": {
+      "portrait": "Vertical",
+      "landscape": "Horizontal"
+    },
+    "orientLabel": "Orientation",
+    "frameOf": "{size} frame"
   },
   "design": {
     "eyebrow": "Your design",
@@ -475,7 +482,28 @@
       "videoPause": "Pause the tutorial",
       "videoPlay": "Play the tutorial",
       "videoCaption": "Tip from the video: light the eye from the side with a second phone's torch, then zoom in.",
-      "howto": "The 3 steps: light from the side, phone close to the eye, a sharp photo of the iris"
+      "howto": "The 3 steps: light from the side, phone close to the eye, a sharp photo of the iris",
+      "tips4": [
+        {
+          "t": "Macro or close-up mode",
+          "d": "Get as close as your phone can focus."
+        },
+        {
+          "t": "Daylight, near a window",
+          "d": "Soft natural light shows every colour."
+        },
+        {
+          "t": "No flash",
+          "d": "Flash leaves a white glare on the iris."
+        },
+        {
+          "t": "Eye wide open, sharp",
+          "d": "Look at the lens and tap to focus on the iris."
+        }
+      ],
+      "goodWhy": "Close, sharp, daylight",
+      "badAll": "Too far, blurry or flash glare",
+      "short": "How to take your iris photo"
     },
     "style": {
       "title": "The style of your piece",
@@ -589,7 +617,8 @@
     "wa": "Message us on WhatsApp",
     "waMsg": "Hello Postry, my order {id}.",
     "back": "Back to home",
-    "missing": "Your order has been sent."
+    "missing": "Your order has been sent.",
+    "items": "Your order"
   },
   "legal": {
     "updated": "Last updated: December 2026",
@@ -753,5 +782,135 @@
   "sticky": {
     "cta": "Order · from {price}",
     "wa": "Message us on WhatsApp"
+  },
+  "win": {
+    "how": "How do you want it?",
+    "shown": "As shown",
+    "shownD": "Printed exactly like the picture.",
+    "mine": "Drop your own design instead",
+    "mineShort": "My design",
+    "mineD": "Same frame and price, vertical or horizontal.",
+    "size": "Size",
+    "qty": "Quantity",
+    "pick": "Choose an image",
+    "change": "Change image",
+    "hint": "JPG or PNG from your phone, best in high quality.",
+    "dropHere": "Drop your image here",
+    "busy": "Preparing your image…",
+    "designCat": "Your design",
+    "designName": "Your photo, framed",
+    "wall": "Complete your wall",
+    "wallLead": "Add more posters from here. The more you add, the less each one costs.",
+    "chipDesign": "+ Your design",
+    "chipIris": "+ Iris",
+    "inCart": "In cart · {sizes}",
+    "view": "View {name}",
+    "addAria": "Add {name} in {size}",
+    "seeAll": "See all {n}",
+    "seeLess": "Show fewer",
+    "nudge": {
+      "tier": "Add 1 more: A4 {a4}, A3 {a3}",
+      "tierFree": "Add 1 more: A4 {a4}, A3 {a3} + free delivery",
+      "discount": {
+        "one": "Add 1 more: −{pct}% on your posters",
+        "other": "Add {n} more: −{pct}% on your posters"
+      },
+      "best": "Best price reached: −{pct}% applied",
+      "bestNoPct": "Best price reached",
+      "start": "From the 2nd poster, every poster costs less",
+      "iris": "Free delivery with Iris"
+    },
+    "total": "{sub} + {fee} delivery = {total}",
+    "totalFree": "{total} · free delivery",
+    "add": "Add to cart",
+    "needImage": "Choose your image first",
+    "designTile": "Your image",
+    "designAdded": "Added to your cart",
+    "iris": {
+      "t": "Iris · signature gift",
+      "d": "A close-up photo of your eye becomes a unique A5 artwork. Alone, as a couple or with the whole family.",
+      "cta": "Create my Iris",
+      "solo": "Solo",
+      "duo": "Duo",
+      "family": "Family 3+",
+      "from": "from {price}"
+    }
+  },
+  "yd": {
+    "eyebrow": "Your design",
+    "title": "Your photo. Printed & framed.",
+    "text": "Send us any image and we print it on premium paper, in a real frame. Upload it, choose the size and orientation, and see it framed before you order.",
+    "c1t": "Drop your design",
+    "c1d": "Already have the image? Upload it and we print it as it is.",
+    "c1m": "A4 frame {a4} cm · A3 frame {a3} cm · from {price}",
+    "c2t": "Vertical or horizontal",
+    "c2d": "Choose how your photo hangs. You see it in its frame before you order.",
+    "c2m": "Preview on WhatsApp before printing",
+    "chips": [
+      "Couple photos",
+      "Family & kids",
+      "Quotes & verses",
+      "Your artwork"
+    ],
+    "send": "You send",
+    "receive": "You receive",
+    "sendAlt": "A photo on a phone",
+    "receiveAlt": "The same photo printed and framed",
+    "steps": [
+      {
+        "t": "Upload",
+        "d": "JPG or PNG from your phone, best in high quality."
+      },
+      {
+        "t": "Choose size & orientation",
+        "d": "A4 or A3, vertical or horizontal, see the preview."
+      },
+      {
+        "t": "Approve on WhatsApp",
+        "d": "We send the preview, we print only after your OK."
+      }
+    ],
+    "cta": "Upload my design",
+    "examples": "See examples",
+    "examplesTitle": "Examples from our customers",
+    "phSend": "Your photo",
+    "phReceive": "Framed"
+  },
+  "irisHome": {
+    "eyebrow": "Iris · Signature gift",
+    "title": "The colours of your eye, framed forever.",
+    "text": "No two irises are alike. Take a close-up photo of your eye with your phone, and we turn it into a unique A5 artwork. Together as a couple or a family? We merge your eyes into one piece.",
+    "solo": "Solo · 1 eye",
+    "duo": "Duo · two eyes merged",
+    "soloAlt": "Iris Solo: one eye turned into an artwork, in a black A5 frame",
+    "duoAlt": "Iris Duo: two eyes merged into one artwork",
+    "tip": "Just a phone photo. Close-up of your eye, in daylight, no flash. We turn it into art.",
+    "steps": [
+      {
+        "t": "Photograph your eye",
+        "d": "Phone close-up, near a window: we show you how."
+      },
+      {
+        "t": "Upload one per person",
+        "d": "You, your partner, your kids."
+      },
+      {
+        "t": "Approve, then we print",
+        "d": "Preview on WhatsApp first."
+      }
+    ],
+    "cards": {
+      "solo": "Solo",
+      "duo": "Duo",
+      "family": "Family 3+",
+      "soloD": "1 eye",
+      "duoD": "2 eyes merged",
+      "familyD": "3 or more",
+      "from": "from",
+      "loved": "Most loved"
+    },
+    "cta": "Create my Iris",
+    "small": "A5 framed · free delivery · {advance} advance",
+    "smallNoAdv": "A5 framed · free delivery"
   }
 }

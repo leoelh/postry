@@ -1249,7 +1249,7 @@ function renderPanel(o) {
     <section class="sec">
       <h3 class="sec__t">Items</h3>
       <ul class="items" role="list">
-        ${lines.map((l, i) => `<li class="item">${thumb(l)}<span class="item__main"><span class="item__name" dir="auto">${esc(l.name)}</span><span class="sub">${esc([l.size, `× ${l.qty}`].filter(Boolean).join(' · '))}${l.from ? ` · from ${esc(l.from)}` : ''}</span></span><span class="num strong">${mad(l.total)}</span>
+        ${lines.map((l, i) => `<li class="item">${thumb(l)}<span class="item__main"><span class="item__name" dir="auto">${esc(l.name)}</span><span class="sub">${esc([l.size, l.cm && `${l.cm} cm`, l.orient, `× ${l.qty}`].filter(Boolean).join(' · '))}${l.from ? ` · from ${esc(l.from)}` : ''}</span></span><span class="num strong">${mad(l.total)}</span>
           <button class="act" type="button" data-dl="${i}" aria-label="Download ${esc(l.name)} ${esc(l.size)}" title="Download the full-quality file">${svg('download', 16)}</button></li>`).join('')}
         ${!lines.length && o.items ? `<li class="pre">${esc(o.items)}</li>` : ''}
       </ul>
@@ -1443,7 +1443,7 @@ function renderPrint() {
         <button class="btn btn--ghost btn--sm" type="button" data-zip="${size}">${svg('download', 15)}Download ${size}</button></header>
       <ul class="pq__list" role="list">
         ${list.map(({ order: o, line: l }) => `<li class="pq__line">${thumb(l)}
-          <span class="pq__main"><span class="item__name" dir="auto">${esc(l.name)}</span><span class="sub">${esc(SIZE_LABEL[size])} · × ${l.qty}</span></span>
+          <span class="pq__main"><span class="item__name" dir="auto">${esc(l.name)}</span><span class="sub">${esc([SIZE_LABEL[size], l.cm && `${l.cm} cm`].filter(Boolean).join(' · '))} · × ${l.qty}</span>${l.orient ? `<span class="pq__orient" data-orient="${esc(l.orient)}"><i aria-hidden="true"></i>${esc(l.orient)}</span>` : ''}</span>
           <a class="pq__order num" href="?id=${encodeURIComponent(o.id)}" data-ref="${esc(o.id)}">${esc(o.id)}</a>
           <span class="pq__cust" dir="auto">${esc(o.name)}</span></li>`).join('')}
       </ul>

@@ -261,6 +261,25 @@ In the **Messages** tab, change the **Template** text: the next message sent use
 - `{total}`, `{advance}`, `{remaining}` (total − advance), `{payment info}`
 - `{address}`, `{city}`, `{tracking}`
 
+## 10. Frame sizes and orientation
+
+The site shows each frame's outside size (A4 frame 23 × 30 cm, A3 frame
+30 × 40 cm) and whether a print hangs vertical or horizontal. Both come from
+the sheet:
+
+1. Paste the new `Code.gs`, then **Deploy ▸ Manage deployments ▸ ✏️ Edit ▸
+   Version: New version ▸ Deploy** (same web app URL).
+2. Run **setupFrames** once (Run ▸ setupFrames). It adds two Settings rows,
+   `a4_frame_cm` = `23 × 30` and `a3_frame_cm` = `30 × 40` (short side first;
+   a horizontal frame swaps them), and an **Orientation** column to the
+   Products tab with a Vertical / Horizontal dropdown.
+3. In **Orientation**, choose **Horizontal** for every poster that is wider
+   than tall. Empty means Vertical.
+
+Customers who upload their own design choose vertical or horizontal
+themselves. The Orders sheet, the WhatsApp messages and the print queue say
+it on every line, e.g. `Custom design · A4 · 30 × 23 cm · horizontal`.
+
 ## Day-to-day, in the sheet
 
 | You want to… | Do this |

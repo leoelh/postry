@@ -115,7 +115,7 @@ test('merge (owner): lines join the first order, prices recomputed, the duplicat
   // 2 A3 -> tier "2" (159 each), still below free delivery (3)
   assert.equal(row(a)[col('Total (MAD)')], 159 * 2 + 35);
   assert.equal(row(a)[col('Qty')], 2);
-  assert.match(row(a)[col('Items')], /1 × Crépuscule de l'Atlas · A3 = 159 MAD\n1 × Majorelle · A3 = 159 MAD\nDelivery: 35 MAD/);
+  assert.match(row(a)[col('Items')], /1 × Crépuscule de l'Atlas · A3 · 30 × 40 cm · vertical = 159 MAD\n1 × Majorelle · A3 · 30 × 40 cm · vertical = 159 MAD\nDelivery: 35 MAD/);
   const data = JSON.parse(row(a)[col('Items data')]);
   assert.equal(data[1].from, b, 'the merged line still finds its files in its own order');
   assert.match(row(a)[col('Admin notes')], new RegExp(`Merged ${b} into this order`));

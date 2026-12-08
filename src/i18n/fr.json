@@ -244,10 +244,6 @@
     "view": "Voir l'affiche",
     "from": "Dès {price}",
     "size": "Format",
-    "dims": {
-      "a4": "21 × 29,7 cm",
-      "a3": "29,7 × 42 cm"
-    },
     "qty": "Quantité",
     "add": "Ajouter au panier",
     "tiers": "Prix à l'unité selon le nombre d'affiches dans votre panier",
@@ -328,7 +324,18 @@
     "eyes": {
       "one": "{n} œil",
       "other": "{n} yeux"
-    }
+    },
+    "cm": "cm",
+    "orient": {
+      "portrait": "vertical",
+      "landscape": "horizontal"
+    },
+    "orientName": {
+      "portrait": "Vertical",
+      "landscape": "Horizontal"
+    },
+    "orientLabel": "Orientation",
+    "frameOf": "Cadre {size}"
   },
   "design": {
     "eyebrow": "Votre design",
@@ -475,7 +482,28 @@
       "videoPause": "Mettre le tutoriel en pause",
       "videoPlay": "Lire le tutoriel",
       "videoCaption": "Astuce de la vidéo : éclairez l'œil de côté avec la lampe d'un 2e téléphone, puis zoomez.",
-      "howto": "Les 3 étapes : lampe sur le côté, téléphone tout près de l’œil, photo nette de l’iris"
+      "howto": "Les 3 étapes : lampe sur le côté, téléphone tout près de l’œil, photo nette de l’iris",
+      "tips4": [
+        {
+          "t": "Mode macro ou gros plan",
+          "d": "Approchez-vous autant que votre téléphone peut faire la mise au point."
+        },
+        {
+          "t": "Lumière du jour, près d'une fenêtre",
+          "d": "Une lumière douce et naturelle révèle toutes les couleurs."
+        },
+        {
+          "t": "Sans flash",
+          "d": "Le flash laisse un reflet blanc sur l'iris."
+        },
+        {
+          "t": "Œil grand ouvert, net",
+          "d": "Regardez l'objectif et touchez l'écran pour faire la mise au point sur l'iris."
+        }
+      ],
+      "goodWhy": "Près, net, lumière du jour",
+      "badAll": "Trop loin, floue ou reflet du flash",
+      "short": "Comment photographier votre iris"
     },
     "style": {
       "title": "Le style de votre œuvre",
@@ -589,7 +617,8 @@
     "wa": "Nous écrire sur WhatsApp",
     "waMsg": "Bonjour Postry, ma commande {id}.",
     "back": "Retour à l'accueil",
-    "missing": "Votre commande a bien été envoyée."
+    "missing": "Votre commande a bien été envoyée.",
+    "items": "Votre commande"
   },
   "legal": {
     "updated": "Dernière mise à jour : décembre 2026",
@@ -753,5 +782,135 @@
   "sticky": {
     "cta": "Commander · dès {price}",
     "wa": "Nous écrire sur WhatsApp"
+  },
+  "win": {
+    "how": "Comment la voulez-vous ?",
+    "shown": "Telle quelle",
+    "shownD": "Imprimée exactement comme sur la photo.",
+    "mine": "Déposer votre propre design à la place",
+    "mineShort": "Mon design",
+    "mineD": "Même cadre, même prix, vertical ou horizontal.",
+    "size": "Taille",
+    "qty": "Quantité",
+    "pick": "Choisir une image",
+    "change": "Changer d'image",
+    "hint": "JPG ou PNG depuis votre téléphone, de préférence en haute qualité.",
+    "dropHere": "Déposez votre image ici",
+    "busy": "Préparation de votre image…",
+    "designCat": "Votre design",
+    "designName": "Votre photo, encadrée",
+    "wall": "Complétez votre mur",
+    "wallLead": "Ajoutez d'autres affiches d'ici. Plus vous en ajoutez, moins chacune coûte.",
+    "chipDesign": "+ Votre design",
+    "chipIris": "+ Iris",
+    "inCart": "Au panier · {sizes}",
+    "view": "Voir {name}",
+    "addAria": "Ajouter {name} en {size}",
+    "seeAll": "Voir les {n}",
+    "seeLess": "Voir moins",
+    "nudge": {
+      "tier": "Encore 1 : A4 {a4}, A3 {a3}",
+      "tierFree": "Encore 1 : A4 {a4}, A3 {a3} + livraison offerte",
+      "discount": {
+        "one": "Encore 1 : −{pct} % sur vos affiches",
+        "other": "Encore {n} : −{pct} % sur vos affiches"
+      },
+      "best": "Meilleur prix atteint : −{pct} % appliqués",
+      "bestNoPct": "Meilleur prix atteint",
+      "start": "Dès la 2e affiche, chaque affiche coûte moins cher",
+      "iris": "Livraison offerte avec Iris"
+    },
+    "total": "{sub} + {fee} de livraison = {total}",
+    "totalFree": "{total} · livraison offerte",
+    "add": "Ajouter au panier",
+    "needImage": "Choisissez d'abord votre image",
+    "designTile": "Votre image",
+    "designAdded": "Ajoutée au panier",
+    "iris": {
+      "t": "Iris · le cadeau signature",
+      "d": "Une photo en gros plan de votre œil devient une œuvre unique en A5. Seul, à deux ou avec toute la famille.",
+      "cta": "Créer mon Iris",
+      "solo": "Solo",
+      "duo": "Duo",
+      "family": "Famille 3+",
+      "from": "dès {price}"
+    }
+  },
+  "yd": {
+    "eyebrow": "Votre design",
+    "title": "Votre photo. Imprimée & encadrée.",
+    "text": "Envoyez-nous n'importe quelle image : nous l'imprimons sur papier premium, dans un vrai cadre. Importez-la, choisissez la taille et l'orientation, et voyez-la encadrée avant de commander.",
+    "c1t": "Déposez votre design",
+    "c1d": "Vous avez déjà l'image ? Importez-la, nous l'imprimons telle quelle.",
+    "c1m": "Cadre A4 {a4} cm · Cadre A3 {a3} cm · dès {price}",
+    "c2t": "Vertical ou horizontal",
+    "c2d": "Choisissez comment votre photo sera accrochée. Vous la voyez dans son cadre avant de commander.",
+    "c2m": "Aperçu sur WhatsApp avant l'impression",
+    "chips": [
+      "Photos de couple",
+      "Famille & enfants",
+      "Citations & versets",
+      "Vos créations"
+    ],
+    "send": "Vous envoyez",
+    "receive": "Vous recevez",
+    "sendAlt": "Une photo sur un téléphone",
+    "receiveAlt": "La même photo imprimée et encadrée",
+    "steps": [
+      {
+        "t": "Importez",
+        "d": "JPG ou PNG depuis votre téléphone, de préférence en haute qualité."
+      },
+      {
+        "t": "Taille & orientation",
+        "d": "A4 ou A3, vertical ou horizontal, voyez l'aperçu."
+      },
+      {
+        "t": "Validez sur WhatsApp",
+        "d": "Nous vous envoyons l'aperçu, nous imprimons seulement après votre accord."
+      }
+    ],
+    "cta": "Importer mon design",
+    "examples": "Voir des exemples",
+    "examplesTitle": "Exemples de nos clients",
+    "phSend": "Votre photo",
+    "phReceive": "Encadrée"
+  },
+  "irisHome": {
+    "eyebrow": "Iris · Le cadeau signature",
+    "title": "Les couleurs de votre œil, encadrées pour toujours.",
+    "text": "Il n'existe pas deux iris identiques. Prenez votre œil en photo de près avec votre téléphone, nous en faisons une œuvre unique en A5. En couple ou en famille ? Nous réunissons vos yeux dans une seule pièce.",
+    "solo": "Solo · 1 œil",
+    "duo": "Duo · deux yeux réunis",
+    "soloAlt": "Iris Solo : un œil devenu œuvre, dans un cadre A5 noir",
+    "duoAlt": "Iris Duo : deux yeux réunis dans une seule œuvre",
+    "tip": "Une simple photo au téléphone. Votre œil en gros plan, à la lumière du jour, sans flash. Nous en faisons de l'art.",
+    "steps": [
+      {
+        "t": "Photographiez votre œil",
+        "d": "En gros plan, près d'une fenêtre : on vous montre comment."
+      },
+      {
+        "t": "Une photo par personne",
+        "d": "Vous, votre partenaire, vos enfants."
+      },
+      {
+        "t": "Validez, puis on imprime",
+        "d": "Aperçu sur WhatsApp d'abord."
+      }
+    ],
+    "cards": {
+      "solo": "Solo",
+      "duo": "Duo",
+      "family": "Famille 3+",
+      "soloD": "1 œil",
+      "duoD": "2 yeux réunis",
+      "familyD": "3 ou plus",
+      "from": "dès",
+      "loved": "Le plus aimé"
+    },
+    "cta": "Créer mon Iris",
+    "small": "A5 encadré · livraison offerte · avance de {advance}",
+    "smallNoAdv": "A5 encadré · livraison offerte"
   }
 }

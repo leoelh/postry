@@ -24,6 +24,9 @@ export const DEFAULT_SETTINGS = {
   iris_extra_eye: 50,
   iris_free_delivery: true,
   advance_amount: 80, // sent by the customer after the WhatsApp confirmation; the rest on delivery
+  // Outside size of each frame, short side first (vertical); horizontal swaps them.
+  a4_frame_cm: '23 × 30',
+  a3_frame_cm: '30 × 40',
 };
 
 // The starter posters (the owner's 5, then the Postry Originals); images ship in /public/art.

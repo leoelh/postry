@@ -11,11 +11,13 @@ interface Props {
   dark?: boolean;      // black mat, used for Iris
   eager?: boolean;     // above-the-fold images
   land?: boolean;      // landscape (hung sideways)
+  ratio?: 'iso' | '34'; // iso: A-paper shape; 34: the real frame (23 x 30 cm), 3:4 / 4:3
+  mat?: boolean;       // white mat (passe-partout) around the print
   class?: string;
 }
-const { src, alt = '', size = 'a4', dark = false, eager = false, land = false, class: cls } = Astro.props;
+const { src, alt = '', size = 'a4', dark = false, eager = false, land = false, ratio = 'iso', mat = false, class: cls } = Astro.props;
 ---
-<figure class:list={['frame', `frame--${size}`, { 'frame--dark': dark, 'frame--land': land }, cls]}>
+<figure class:list={['frame', `frame--${size}`, { 'frame--dark': dark, 'frame--land': land, 'frame--34': ratio === '34', 'frame--mat': mat }, cls]}>
   <div class="frame__mat">
     <div class="frame__art">
       {src
@@ -67,6 +69,13 @@ const { src, alt = '', size = 'a4', dark = false, eager = false, land = false, c
     box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.05);
   }
   .frame--land .frame__art { aspect-ratio: 1.4142 / 1; }
+  /* The real frames: 23 x 30 and 30 x 40 cm, i.e. 3:4 (4:3 hung sideways). */
+  .frame--34 .frame__art { aspect-ratio: 3 / 4; }
+  .frame--34.frame--land .frame__art { aspect-ratio: 4 / 3; }
+  /* White mat around the print (the frame stays black). */
+  .frame--mat .frame__mat { padding: 7%; background: #fbfaf7; }
+  .frame--mat.frame--land .frame__mat { padding: 5.25%; }
+  .frame--mat.frame--dark .frame__mat { background: #fbfaf7; }
   .frame--dark .frame__art { background: #000; }
   .frame__art :global(img),
   .frame__art :global(svg) { width: 100%; height: 100%; object-fit: cover; }

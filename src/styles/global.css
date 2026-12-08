@@ -163,6 +163,15 @@ p { text-wrap: pretty; max-width: 62ch; }
 .seg button[aria-pressed='true'] { background: var(--green); color: var(--cream-3); }
 @media (hover: hover) and (pointer: fine) { .seg button[aria-pressed='false']:hover { color: var(--ink-deep); } }
 
+/* Orientation switch: a tall and a wide rectangle (vertical | horizontal). */
+.seg--icons button { display: grid; place-items: center; min-width: 2.6rem; }
+.oi { display: block; border: 1.5px solid currentColor; border-radius: 2px; }
+.oi--tall { width: 0.65rem; height: 0.9rem; }
+.oi--wide { width: 0.9rem; height: 0.65rem; }
+
+/* Frame sizes ("23 × 30") read left to right, also inside Arabic text. */
+[data-frame-cm], [data-pw-cm], [data-cm] { direction: ltr; unicode-bidi: isolate; }
+
 /* While a drawer or dialog is open the page behind it stays still. */
 html { scrollbar-gutter: stable; }
 html:has(dialog[open]) { overflow: hidden; }

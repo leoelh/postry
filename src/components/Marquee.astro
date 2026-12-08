@@ -30,7 +30,7 @@ const row = [...items, ...items]; // one copy is enough to fill wide screens
   :lang(ar) .marquee__item { font-weight: 800; }
   .marquee__star { font-family: var(--sans); font-size: 0.4em; color: var(--brass); }
   @keyframes marquee { to { transform: translateX(-50%); } }
-  [dir='rtl'] .marquee__track { animation-name: marquee-rtl; }
+  :global([dir='rtl']) .marquee__track { animation-name: marquee-rtl; }
   @keyframes marquee-rtl { to { transform: translateX(50%); } }
   @media (hover: hover) and (pointer: fine) { .marquee:hover .marquee__track { animation-play-state: paused; } }
   @media (prefers-reduced-motion: reduce) { .marquee__track { animation: none; } }

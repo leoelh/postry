@@ -50,9 +50,11 @@ export function itemsForMessage(o) {
   const out = lines.map((l) => {
     const type = l.type || l.kind; // server lines say type, parsed text says kind
     const name = type === 'design' ? 'Design perso' : l.name;
+    // "- Majorelle, A4 23 × 30 cm, vertical, x1: 99 DH" (cm and orientation on newer orders).
+    const frame = [l.size, l.cm ? `${l.cm} cm` : ''].filter(Boolean).join(' ') + (l.orient ? `, ${l.orient}` : '');
     return type === 'iris'
       ? `- ${name} (A5)${l.qty > 1 ? `, x${l.qty}` : ''}: ${l.total} DH`
-      : `- ${name}, ${l.size}, x${l.qty}: ${l.total} DH`;
+      : `- ${name}, ${frame}, x${l.qty}: ${l.total} DH`;
   });
   const disc = parsed.extras.map((x) => x.match(/^Discount: -(\d+(?:\.\d+)?) MAD/)).find(Boolean);
   if (disc) out.push(`- Remise: -${disc[1]} DH`);

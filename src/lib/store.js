@@ -7,6 +7,7 @@ import { apiUrl } from './api.js';
 import { amount, money, fill } from './format.js';
 import { keepCatalog } from './cart.js';
 import { DEFAULT_PRODUCTS } from '../data/defaults.js';
+import { toOrient, frameCm } from './frames.js';
 
 const el = document.getElementById('postry-data');
 const DATA = el ? JSON.parse(el.textContent) : { lang: 'en', settings: {}, products: [], t: {}, links: {} };
@@ -25,6 +26,8 @@ export const state = {
 const yes = (v) => v === true || String(v).trim().toUpperCase() === 'TRUE';
 export const storeOpen = () => state.settings.store_open === undefined || yes(state.settings.store_open);
 export const findProduct = (id) => state.products.find((p) => p.id === id);
+/** A Drive picture at a given width (the sheet's links come at 1600 px); other images as they are. */
+export const imgAt = (src, w) => (src && /googleusercontent\.com/.test(src) ? src.replace(/=w\d+$/, `=w${w}`) : src);
 
 // On the ad landing pages, poster names and categories are always in English,
 // whatever the page language (the owner's choice for every landing page).
@@ -51,6 +54,7 @@ function normalizeProducts(list) {
       image: p.image || `/art/${p.id}.webp`,
       position: Number(p.position) || 999,
       featured: yes(p.featured), // ticked in the sheet's Featured column
+      orient: toOrient(p.orientation), // the sheet's Orientation column (Vertical by default)
     }))
     .sort((a, b) => a.position - b.position);
 }
@@ -62,6 +66,10 @@ export function hydrate(root = document) {
     const v = s[n.dataset.price];
     const num = n.querySelector('.num');
     if (num && v !== undefined && v !== '') num.textContent = amount(v, lang);
+  });
+  // Frame sizes in cm (Settings a4_frame_cm / a3_frame_cm): <span data-frame-cm="a4" data-orient="landscape">.
+  root.querySelectorAll('[data-frame-cm]').forEach((n) => {
+    n.textContent = frameCm(n.dataset.frameCm, n.dataset.orient, s);
   });
   if (s.whatsapp) root.querySelectorAll('[data-wa-link]').forEach((a) => (a.href = `https://wa.me/${s.whatsapp}`));
   root.querySelectorAll('[data-setting-href]').forEach((a) => {

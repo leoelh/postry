@@ -7,13 +7,15 @@ import Frame from './Frame.astro';
 import Icon from './Icon.astro';
 import { t, fill } from '../i18n/index.js';
 import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
+import { frameCm } from '../lib/frames.js';
 
 interface Props { lang: string }
 const { lang } = Astro.props;
 const T = t(lang, Astro.locals.dialect);
 const D = T.design;
 // Strings the script needs (the short add label is for the phone bar).
-const pageT = { ...D, addShort: T.catalog.add };
+const pageT = { ...D, addShort: T.catalog.add, cm: T.cart.cm, orient: T.cart.orient };
+const C = T.cart;
 ---
 <div class="up" data-up>
   <div class="up__main">
@@ -62,7 +64,7 @@ const pageT = { ...D, addShort: T.catalog.add };
   <li class="dcard is-busy" data-fit="cover">
     <div class="dcard__visual">
       <div class="dcard__frame" data-size="a4">
-        <Frame size="a4"><img data-img alt="" width="300" height="424" decoding="async" /></Frame>
+        <Frame size="a4" ratio="34" mat><img data-img alt="" width="300" height="400" decoding="async" /></Frame>
       </div>
       <span class="dcard__busy">{D.busy}</span>
     </div>
@@ -77,6 +79,14 @@ const pageT = { ...D, addShort: T.catalog.add };
           <button type="button" data-size="a3" aria-pressed="false">A3</button>
         </div>
       </div>
+      <div class="dcard__row">
+        <span class="dcard__label">{C.orientLabel}</span>
+        <div class="seg seg--icons" role="group" aria-label={C.orientLabel}>
+          <button type="button" data-orient="portrait" aria-pressed="true" aria-label={C.orientName.portrait} title={C.orientName.portrait}><span class="oi oi--tall" aria-hidden="true"></span></button>
+          <button type="button" data-orient="landscape" aria-pressed="false" aria-label={C.orientName.landscape} title={C.orientName.landscape}><span class="oi oi--wide" aria-hidden="true"></span></button>
+        </div>
+      </div>
+      <p class="dcard__cm num" data-cm></p>
       <div class="dcard__row">
         <span class="dcard__label">{D.fit}</span>
         <div class="seg" role="group" aria-label={D.fit}>
@@ -101,6 +111,7 @@ const pageT = { ...D, addShort: T.catalog.add };
   import { prepareImage, quality } from '../lib/images.js';
   import { putFile, deleteFile, cleanup, newId } from '../lib/uploads.js';
   import { track } from '../lib/track.js';
+  import { frameCm } from '../lib/frames.js';
 
   // This page's strings come from the page itself (not the shared cart bundle).
   const D = JSON.parse(document.getElementById('design-t')!.textContent!);
@@ -112,7 +123,7 @@ const pageT = { ...D, addShort: T.catalog.add };
   const tpl = $('#dcard-tpl') as HTMLTemplateElement;
 
   type Staged = {
-    id: string; name: string; size: 'a4' | 'a3'; fit: 'cover' | 'contain';
+    id: string; name: string; size: 'a4' | 'a3'; fit: 'cover' | 'contain'; orient: 'portrait' | 'landscape';
     ready: boolean; width?: number; height?: number; sharpness?: number; thumb?: string; el: HTMLElement;
   };
   let staged: Staged[] = [];
@@ -139,9 +150,12 @@ const pageT = { ...D, addShort: T.catalog.add };
     $('[data-name]', el).textContent = s.name;
     el.querySelectorAll('[data-size]').forEach((b: any) => b.setAttribute('aria-pressed', String(b.dataset.size === s.size)));
     el.querySelectorAll('button[data-fit]').forEach((b: any) => b.setAttribute('aria-pressed', String(b.dataset.fit === s.fit)));
+    el.querySelectorAll('button[data-orient]').forEach((b: any) => b.setAttribute('aria-pressed', String(b.dataset.orient === s.orient)));
     $('.dcard__frame', el).dataset.size = s.size;
+    // "A4 frame · 30 × 23 cm": the size you get, the way it hangs.
+    $('[data-cm]', el).textContent = `${s.size.toUpperCase()} · ${frameCm(s.size, s.orient, state.settings)} ${D.cm}`;
     if (!s.ready) return;
-    const land = (s.width ?? 0) > (s.height ?? 0);
+    const land = s.orient === 'landscape';
     $('.frame', el).classList.toggle('frame--land', land);
     el.classList.toggle('is-land', land);
     const img = $('[data-img]', el);
@@ -194,7 +208,7 @@ const pageT = { ...D, addShort: T.catalog.add };
     if (images.length > room) say(fill(D.limit, { max: maxUploads() }));
     for (const file of images.slice(0, room)) {
       const el = tpl.content.firstElementChild!.cloneNode(true) as HTMLElement;
-      const s: Staged = { id: newId(), name: file.name || 'image', size: 'a4', fit: 'cover', ready: false, el };
+      const s: Staged = { id: newId(), name: file.name || 'image', size: 'a4', fit: 'cover', orient: 'portrait', ready: false, el };
       el.dataset.id = s.id;
       el.style.setProperty('--i', String(staged.length));
       staged.push(s);
@@ -203,7 +217,8 @@ const pageT = { ...D, addShort: T.catalog.add };
       try {
         const out = await prepareImage(file, { max: 3500, quality: 0.9 });
         await putFile(s.id, out.blob).catch(() => { throw new Error('storage'); });
-        Object.assign(s, { ready: true, width: out.width, height: out.height, sharpness: out.sharpness, thumb: out.thumb });
+        // Wider than tall: starts horizontal (the customer can turn it).
+        Object.assign(s, { ready: true, width: out.width, height: out.height, sharpness: out.sharpness, thumb: out.thumb, orient: out.width > out.height ? 'landscape' : 'portrait' });
         // An image that can't make a good A3 starts at A4; big ones too (customer chooses).
         paint();
       } catch (err: any) {
@@ -252,6 +267,7 @@ const pageT = { ...D, addShort: T.catalog.add };
     if (!s) return;
     if (b.dataset.size) s.size = b.dataset.size as 'a4' | 'a3';
     else if (b.dataset.fit) s.fit = b.dataset.fit as 'cover' | 'contain';
+    else if (b.dataset.orient) s.orient = b.dataset.orient as 'portrait' | 'landscape';
     else if (b.hasAttribute('data-remove')) {
       const next = (el.nextElementSibling ?? el.previousElementSibling) as HTMLElement | null;
       removeStaged(s.id);
@@ -271,7 +287,7 @@ const pageT = { ...D, addShort: T.catalog.add };
       value += unitPrice(s.size, count, state.settings);
       cart.add({
         key: `d:${s.id}`, type: 'design', fileId: s.id, size: s.size, qty: 1, fit: s.fit,
-        orient: (s.width ?? 0) > (s.height ?? 0) ? 'landscape' : 'portrait',
+        orient: s.orient,
         image: s.thumb, fileName: s.name, width: s.width, height: s.height,
       });
       s.el.remove();
@@ -394,6 +410,7 @@ const pageT = { ...D, addShort: T.catalog.add };
   .dcard__row .seg { flex: none; }
   .dcard__row .seg button { height: 1.75rem; padding-inline: var(--s-3); }
   :lang(ar) .dcard__row .seg button { font-size: var(--fs-xs); letter-spacing: 0; }
+  .dcard__cm { margin-block-start: -0.2rem; font-size: var(--fs-xs); font-weight: 700; color: var(--ink-2); }
   .dcard__foot { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); padding-block-start: var(--s-2); border-block-start: 1px solid var(--line); }
   .dcard__price { font-weight: 800; font-size: var(--fs-sm); color: var(--green); }
   .dcard__price :global(s) { font-weight: 500; color: var(--ink-2); margin-inline-end: 0.2em; }

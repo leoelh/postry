@@ -94,6 +94,7 @@ const advance = Number(S.advance_amount) || 0;
   import { money, amount, currency, fill, plural } from '../lib/format.js';
   import { track } from '../lib/track.js';
   import { deleteFile } from '../lib/uploads.js';
+  import { sizeLine } from '../lib/frames.js';
 
   const dlg = document.querySelector<HTMLDialogElement>('[data-cart]')!;
   const $ = (sel: string, root: ParentNode = dlg): any => root.querySelector(sel);
@@ -143,16 +144,16 @@ const advance = Number(S.advance_amount) || 0;
       line.type === 'iris' ? (N[line.format] ?? T.cart.iris)
       : nameIn(p?.name) || nameIn(line.name) || (line.type === 'design' ? T.cart.design : line.id);
     $('[data-name]', li).textContent = name;
+    // Posters: the frame's size in cm and how it hangs ("23 × 30 cm · vertical").
     $('[data-meta]', li).textContent =
-      line.type === 'catalog' ? catLabel(p?.category ?? line.category ?? '')
-      : line.type === 'design' ? (line.fileName ?? '')
+      line.type !== 'iris' ? sizeLine({ ...line, orient: p?.orient ?? line.orient }, state.settings, T.cart).split(' · ').slice(1).join(' · ')
       : [plural(T.cart.eyes, line.eyes, lang), line.bg === 'white' ? N.bgWhite : N.bgBlack].filter(Boolean).join(' · ');
     $('.frame', li).classList.toggle('frame--dark', line.type === 'iris' && line.bg !== 'white');
     const img = $('[data-img]', li);
     const src = p?.image ?? line.image ?? '';
     if (img.getAttribute('src') !== src) img.src = src;
     img.style.objectFit = line.fit === 'contain' ? 'contain' : '';
-    $('.frame', li).classList.toggle('frame--land', line.orient === 'landscape');
+    $('.frame', li).classList.toggle('frame--land', (p?.orient ?? line.orient) === 'landscape');
 
     const isIris = line.type === 'iris';
     $('[data-sizes]', li).hidden = isIris;
@@ -330,7 +331,7 @@ const advance = Number(S.advance_amount) || 0;
     --off: 100%;
     transition: transform var(--d) var(--ease-out);
   }
-  [dir='rtl'] .drawer__panel { --off: -100%; box-shadow: 24px 0 60px -30px rgb(18 21 19 / 0.45); }
+  :global([dir='rtl']) .drawer__panel { --off: -100%; box-shadow: 24px 0 60px -30px rgb(18 21 19 / 0.45); }
   .drawer[open] .drawer__panel { transform: none; transition-timing-function: var(--ease-drawer); }
   @starting-style { .drawer[open] .drawer__panel { transform: translateX(var(--off)); } }
   @media (prefers-reduced-motion: reduce) {
@@ -378,7 +379,7 @@ const advance = Number(S.advance_amount) || 0;
     transform: scaleX(0); transform-origin: left;
     transition: transform 500ms var(--ease-out);
   }
-  [dir='rtl'] .tierbar__fill { transform-origin: right; }
+  :global([dir='rtl']) .tierbar__fill { transform-origin: right; }
   .tierbar__steps { position: relative; display: flex; justify-content: space-between; }
   .tierbar__steps li { display: grid; justify-items: center; gap: 0.3rem; min-width: 0; }
   .tierbar__steps li:first-child { justify-items: start; }

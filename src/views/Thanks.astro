@@ -25,6 +25,10 @@ const K = T.thanks;
         <div data-adv-cell><dt>{K.advance}</dt><dd class="num" data-advance></dd></div>
         <div><dt>{K.total}</dt><dd class="num" data-total></dd></div>
       </dl>
+      <div class="ty__items" data-items hidden>
+        <p class="ty__items-t">{K.items}</p>
+        <ul role="list" data-item-list></ul>
+      </div>
       <p class="ty__note" data-advance-note hidden><Icon name="cash" /> <span data-advance-text></span></p>
       <p class="ty__lead" data-missing hidden>{K.missing}</p>
 
@@ -41,8 +45,9 @@ const K = T.thanks;
 </Base>
 
 <script>
-  import { state, lang, hydrate } from '../lib/store.js';
-  import { money, fill } from '../lib/format.js';
+  import { state, lang, hydrate, T } from '../lib/store.js';
+  import { money, fill, plural } from '../lib/format.js';
+  import { sizeLine } from '../lib/frames.js';
   import { track } from '../lib/track.js';
 
   const K = JSON.parse(document.getElementById('ty-t')!.textContent!);
@@ -68,6 +73,25 @@ const K = T.thanks;
     };
     showMoney();
     document.addEventListener('store:update', showMoney);
+    // What was ordered: "2 × Freedom · A4 · 23 × 30 cm · vertical".
+    const showItems = () => {
+      if (!Array.isArray(o.lines) || !o.lines.length) return;
+      const C = T.cart;
+      $('[data-item-list]').replaceChildren(...o.lines.map((l: any) => {
+        const li = document.createElement('li');
+        const name = l.type === 'iris' ? C.irisNames?.[l.format] ?? C.iris : l.type === 'design' ? C.design : l.name;
+        const what = l.type === 'iris' ? `A5 · ${plural(C.eyes, l.eyes, lang)}` : sizeLine(l, state.settings, C);
+        const b = document.createElement('b');
+        b.textContent = `${l.qty} × ${name}`;
+        const s = document.createElement('span');
+        s.textContent = what;
+        li.append(b, s);
+        return li;
+      }));
+      $('[data-items]').hidden = false;
+    };
+    showItems();
+    document.addEventListener('store:update', showItems);
     $('[data-facts]').hidden = false;
     $('[data-iris]').hidden = !o.hasIris;
     $('[data-failed]').hidden = !o.failed;
@@ -116,6 +140,14 @@ const K = T.thanks;
   .ty__facts dd { font-family: var(--display); font-size: 1.5rem; line-height: 1.1; color: var(--green); overflow-wrap: anywhere; }
   :lang(ar) .ty__facts dd { font-family: var(--sans); font-weight: 700; font-size: 1.25rem; }
 
+  .ty__items { width: 100%; text-align: start; padding: var(--s-4) var(--s-5); background: var(--cream-3); border: 1px solid var(--line); border-radius: 6px; }
+  .ty__items[hidden] { display: none; }
+  .ty__items-t { margin-block-end: var(--s-2); font-size: var(--fs-xs); font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-2); }
+  :lang(ar) .ty__items-t { letter-spacing: 0; font-size: var(--fs-sm); }
+  .ty__items ul { display: grid; gap: var(--s-2); }
+  .ty__items li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--s-3); font-size: var(--fs-sm); }
+  .ty__items li b { color: var(--ink-deep); }
+  .ty__items li span { color: var(--ink-2); }
   .ty__note { display: flex; gap: var(--s-3); align-items: flex-start; text-align: start; max-width: 46ch; padding: var(--s-4); font-size: var(--fs-sm); color: var(--ink); background: var(--cream-3); border: 1px solid var(--line); border-radius: 6px; }
   .ty__note :global(.icon) { flex: none; margin-block-start: 0.15em; color: var(--green); }
   .ty__note--warn { border-color: var(--brass); }

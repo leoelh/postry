@@ -46,11 +46,29 @@ test('order body: totals, cleaned fields, iris details', () => {
 test('WhatsApp fallback lists items, total and customer', () => {
   const txt = whatsappText({
     items: cart, settings: S, lang: 'fr',
-    strings: { waIntro: 'Bonjour', design: 'Votre design', irisNames: { duo: 'Iris Duo' }, discount: 'Remise', delivery: 'Livraison', free: 'Offerte', total: 'Total', waImages: 'Images à envoyer' },
+    strings: { waIntro: 'Bonjour', design: 'Votre design', cm: 'cm', orient: { portrait: 'vertical', landscape: 'horizontal' }, irisNames: { duo: 'Iris Duo' }, discount: 'Remise', delivery: 'Livraison', free: 'Offerte', total: 'Total', waImages: 'Images à envoyer' },
     customer: { name: 'Salma', phone: '0612345678', city: 'Rabat', address: 'Agdal', note: '' },
   });
-  assert.match(txt, /1 × Crépuscule de l'Atlas A3 = 149 MAD/);
-  assert.match(txt, /2 × Votre design A4 = 198 MAD/);
+  // ⁦…⁩ (invisible) keep the numbers in order inside Arabic text.
+  assert.match(txt, /1 × Crépuscule de l'Atlas, A3 ⁦30 × 40⁩ cm, vertical = 149 MAD/);
+  assert.match(txt, /2 × Votre design, A4 ⁦30 × 23⁩ cm, horizontal = 198 MAD/);
   assert.match(txt, /Total: 616 MAD/);
   assert.match(txt, /Images à envoyer/);
+});
+
+import { frameCm, toOrient, sizeLine } from '../src/lib/frames.js';
+
+test('frame sizes come from Settings and swap for a horizontal frame', () => {
+  assert.equal(frameCm('a4', 'portrait', {}), '23 × 30');
+  assert.equal(frameCm('a4', 'landscape', {}), '30 × 23');
+  assert.equal(frameCm('a3', 'landscape', { a3_frame_cm: '30 × 40' }), '40 × 30');
+  // Written either way round, or with an "x", still reads short side first.
+  assert.equal(frameCm('a3', 'portrait', { a3_frame_cm: '42x31' }), '31 × 42');
+  assert.equal(frameCm('a4', 'portrait', { a4_frame_cm: '21,5 × 29,7' }), '21,5 × 29,7');
+  assert.equal(sizeLine({ size: 'a4', orient: 'landscape' }, {}, { cm: 'cm', orient: { landscape: 'horizontal' } }), 'A4 · ⁦30 × 23⁩ cm · horizontal');
+});
+
+test('the Products Orientation column: Horizontal in any language, else Vertical', () => {
+  ['Horizontal', 'horizontale', 'Paysage', 'landscape', 'أفقي'].forEach((v) => assert.equal(toOrient(v), 'landscape', v));
+  ['Vertical', '', undefined, 'Portrait', 'عمودي'].forEach((v) => assert.equal(toOrient(v), 'portrait', String(v)));
 });

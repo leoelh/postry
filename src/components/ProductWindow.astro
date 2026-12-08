@@ -1,0 +1,1095 @@
+---
+/**
+ * Product window: opens over the page when a poster is clicked (home
+ * favourites, catalogue), or in "My design" mode from an upload button.
+ *
+ *   Desktop: a large modal. Left: framed preview, "As shown" / "My design",
+ *   size + quantity. Right: "Complete your wall", every active poster with
+ *   + A4 / + A3 quick adds. Bottom: a dark bar with the tier progress, the
+ *   nudge and the live total.
+ *   Phone: the same as a bottom sheet (swipe down to close).
+ *
+ * Open it with a click on any a.product[data-product] (ProductCard), on an
+ * element with [data-pw-upload] ("My design" mode), with ?p=<id> in the URL,
+ * or with document.dispatchEvent(new CustomEvent('pw:open', { detail: { id, mode } })).
+ * Prices, tiers and frame sizes come from the Settings tab (src/lib/pricing.js, frames.js).
+ */
+import Frame from './Frame.astro';
+import Icon from './Icon.astro';
+import { t, href, fill } from '../i18n/index.js';
+import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
+import { frameCm } from '../lib/frames.js';
+
+interface Props { lang: string }
+const { lang } = Astro.props;
+const T = t(lang, Astro.locals.dialect);
+const W = T.win;
+const C = T.cart;
+// Strings the script needs (this component's own; the shared bundle has cart/catalog only).
+const winT = {
+  ...W,
+  q: T.design.q, all: T.catalog.all, count: T.catalog.count, closed: T.catalog.closed,
+  limit: T.design.limit, badFile: T.design.badFile, storage: T.design.storage,
+  irisHref: href(lang, 'iris'),
+};
+const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
+---
+<dialog class="pw" data-pw aria-labelledby="pw-name">
+  <div class="pw__panel" data-pw-panel>
+    <span class="pw__handle" data-pw-drag aria-hidden="true"></span>
+    <button class="pw__x" type="button" data-pw-close aria-label={T.nav.close}><Icon name="close" /></button>
+
+    <!-- ============ LEFT: the poster you clicked ============ -->
+    <section class="pw__left" aria-labelledby="pw-name">
+      <div class="pw__stage" data-pw-drag-zone>
+        <div class="pw__frame" data-pw-frame data-size="a4">
+          <Frame size="a4" ratio="34" mat>
+            <img class="pw__img" data-pw-img alt="" width="300" height="400" decoding="async" />
+            <label class="pw__empty" data-pw-empty hidden>
+              <input class="visually-hidden" type="file" accept={accept} data-pw-file />
+              <Icon name="upload" />
+              <span class="pw__empty-t">{W.dropHere}</span>
+            </label>
+            <span class="pw__busy" data-pw-busy hidden>{W.busy}</span>
+          </Frame>
+        </div>
+      </div>
+
+      <div class="pw__title" data-pw-drag-zone>
+        <p class="pw__cat" data-pw-cat></p>
+        <h2 id="pw-name" class="pw__name" data-pw-name></h2>
+      </div>
+
+      <fieldset class="pw__how" data-pw-how>
+        <legend class="pw__label">{W.how}</legend>
+        <label class="how" data-how="shown">
+          <input type="radio" name="pw-mode" value="shown" checked />
+          <span class="how__dot" aria-hidden="true"></span>
+          <span class="how__t">{W.shown}</span>
+          <span class="how__d">{W.shownD}</span>
+        </label>
+        <label class="how" data-how="mine">
+          <input type="radio" name="pw-mode" value="mine" />
+          <span class="how__dot" aria-hidden="true"></span>
+          <span class="how__t"><span class="how__long">{W.mine}</span><span class="how__short">{W.mineShort}</span></span>
+          <span class="how__d">{W.mineD}</span>
+        </label>
+      </fieldset>
+
+      <div class="pw__upload" data-pw-upload-row hidden>
+        <label class="pw__pick">
+          <input class="visually-hidden" type="file" accept={accept} data-pw-file />
+          <Icon name="upload" /> <span data-pw-pick-label>{W.pick}</span>
+        </label>
+        <p class="pw__hint">{W.hint}</p>
+        <p class="q" data-pw-q hidden><span class="q__ok"><Icon name="check" /></span><span class="q__warn"><Icon name="alert" /></span><span data-pw-q-text></span></p>
+      </div>
+
+      <div class="pw__opts">
+        <div class="pw__sizes" role="radiogroup" aria-label={W.size}>
+          {(['a4', 'a3'] as const).map((sz, i) => (
+            <button type="button" class="szb" role="radio" data-pw-size={sz} aria-checked={i === 0 ? 'true' : 'false'}>
+              <span class="szb__n">{sz.toUpperCase()}</span>
+              <span class="szb__cm num"><span data-pw-cm={sz}>{frameCm(sz, 'portrait', S)}</span> {C.cm}</span>
+            </button>
+          ))}
+        </div>
+        <div class="seg seg--icons pw__orient" role="group" aria-label={C.orientLabel} data-pw-orient-row hidden>
+          <button type="button" data-pw-orient="portrait" aria-pressed="true" aria-label={C.orientName.portrait} title={C.orientName.portrait}><span class="oi oi--tall" aria-hidden="true"></span></button>
+          <button type="button" data-pw-orient="landscape" aria-pressed="false" aria-label={C.orientName.landscape} title={C.orientName.landscape}><span class="oi oi--wide" aria-hidden="true"></span></button>
+        </div>
+        <div class="stepper pw__qty" role="group" aria-label={W.qty}>
+          <button type="button" data-pw-dec aria-label={C.decrease}><Icon name="minus" /></button>
+          <output class="num" data-pw-qty>1</output>
+          <button type="button" data-pw-inc aria-label={C.increase}><Icon name="plus" /></button>
+        </div>
+      </div>
+      <p class="pw__alert" data-pw-alert role="status" hidden></p>
+    </section>
+
+    <!-- ============ RIGHT: complete your wall ============ -->
+    <section class="pw__right" aria-labelledby="pw-wall">
+      <div class="pw__rhead">
+        <h3 id="pw-wall" class="pw__wall">{W.wall}</h3>
+        <p class="pw__lead">{W.wallLead}</p>
+        <div class="pw__chips" role="group" aria-label={T.catalog.filter} data-pw-chips>
+          <button type="button" class="pchip" data-cat="" aria-pressed="true">{T.catalog.all}</button>
+          <span class="pw__cats" data-pw-cats></span>
+          <label class="pchip pchip--dash">
+            <input class="visually-hidden" type="file" accept={accept} data-pw-extra-file />
+            {W.chipDesign}
+          </label>
+          <button type="button" class="pchip pchip--dash" data-pw-iris-chip aria-expanded="false" aria-controls="pw-iris">{W.chipIris}</button>
+        </div>
+      </div>
+
+      <div class="pw__scroll" data-pw-scroll>
+        <div class="pw__iris" id="pw-iris" data-pw-iris hidden>
+          <img class="pw__iris-img" src="/iris/home-solo.webp" alt="" width="600" height="600" loading="lazy" decoding="async" />
+          <div class="pw__iris-body">
+            <p class="pw__iris-t">{W.iris.t}</p>
+            <p class="pw__iris-d">{W.iris.d}</p>
+            <ul class="pw__iris-fmts" role="list">
+              <li><a href={`${winT.irisHref}?f=solo#creer`}><span>{W.iris.solo}</span><b data-price="iris_price_1"><span class="num">{S.iris_price_1}</span> <span class="cur">{lang === 'ar' ? 'درهم' : 'MAD'}</span></b></a></li>
+              <li><a href={`${winT.irisHref}?f=duo#creer`}><span>{W.iris.duo}</span><b data-price="iris_price_2"><span class="num">{S.iris_price_2}</span> <span class="cur">{lang === 'ar' ? 'درهم' : 'MAD'}</span></b></a></li>
+              <li><a href={`${winT.irisHref}?f=family#creer`}><span>{W.iris.family}</span><b data-price="iris_price_3"><span class="num">{S.iris_price_3}</span> <span class="cur">{lang === 'ar' ? 'درهم' : 'MAD'}</span></b></a></li>
+            </ul>
+            <a class="btn btn--light pw__iris-cta" href={`${winT.irisHref}#creer`}>{W.iris.cta} <Icon name="arrow" /></a>
+          </div>
+        </div>
+        <ul class="pw__extras" role="list" data-pw-extras></ul>
+        <ul class="pw__grid" role="list" data-pw-grid></ul>
+        <button type="button" class="pw__all" data-pw-all hidden></button>
+      </div>
+    </section>
+
+    <!-- ============ BOTTOM BAR ============ -->
+    <div class="pw__bar">
+      <div class="pw__sum">
+        <p class="pw__count"><b class="num" data-pw-count></b><span class="pw__names" data-pw-names></span></p>
+        <span class="pw__track" aria-hidden="true"><span class="pw__fill" data-pw-fill></span></span>
+        <p class="pw__nudge" data-pw-nudge aria-live="polite"></p>
+      </div>
+      <div class="pw__buy">
+        <p class="pw__total num" data-pw-total aria-live="polite"></p>
+        <button type="button" class="pw__add" data-pw-add><span data-pw-add-label>{W.add}</span> <Icon name="arrow" /></button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<template id="pw-tile-tpl">
+  <li class="tile">
+    <button type="button" class="tile__view" data-view>
+      <span class="tile__frame"><img alt="" width="150" height="200" loading="lazy" decoding="async" /></span>
+    </button>
+    <p class="tile__name" data-name></p>
+    <p class="tile__in" data-in></p>
+    <div class="tile__adds">
+      <button type="button" class="tile__add" data-add="a4">+ A4</button>
+      <button type="button" class="tile__add" data-add="a3">+ A3</button>
+    </div>
+  </li>
+</template>
+<template id="pw-extra-tpl">
+  <li class="tile tile--design">
+    <span class="tile__frame"><img alt="" width="150" height="200" decoding="async" /></span>
+    <div class="tile__dbody">
+      <p class="tile__name">{W.designTile}</p>
+      <p class="tile__cm num" data-cm></p>
+      <p class="tile__in" data-in></p>
+      <div class="seg seg--icons" role="group" aria-label={C.orientLabel}>
+        <button type="button" data-orient="portrait" aria-pressed="true" aria-label={C.orientName.portrait} title={C.orientName.portrait}><span class="oi oi--tall" aria-hidden="true"></span></button>
+        <button type="button" data-orient="landscape" aria-pressed="false" aria-label={C.orientName.landscape} title={C.orientName.landscape}><span class="oi oi--wide" aria-hidden="true"></span></button>
+      </div>
+      <div class="tile__adds">
+        <button type="button" class="tile__add" data-add="a4">+ A4</button>
+        <button type="button" class="tile__add" data-add="a3">+ A3</button>
+      </div>
+    </div>
+  </li>
+</template>
+<script type="application/json" id="pw-t" set:html={JSON.stringify(winT).replace(/</g, '\\u003c')}></script>
+
+<script>
+  import * as cart from '../lib/cart.js';
+  import { priceCart, unitPrice } from '../lib/pricing.js';
+  import { state, T, lang, catLabel, findProduct, storeOpen, nameIn, productName } from '../lib/store.js';
+  import { money, fill, plural } from '../lib/format.js';
+  import { frameCm } from '../lib/frames.js';
+  import { prepareImage, quality } from '../lib/images.js';
+  import { putFile, getFile, deleteFile, newId } from '../lib/uploads.js';
+  import { track } from '../lib/track.js';
+
+  const W = JSON.parse(document.getElementById('pw-t')!.textContent!);
+  const C = T.cart;
+  const dlg = document.querySelector<HTMLDialogElement>('[data-pw]')!;
+  const $ = (sel: string, root: ParentNode = dlg): any => root.querySelector(sel);
+  const $$ = (sel: string, root: ParentNode = dlg): any[] => [...root.querySelectorAll(sel)];
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const phone = matchMedia('(max-width: 63.99rem)');
+  const PHONE_TILES = 3;
+
+  type Size = 'a4' | 'a3';
+  type Orient = 'portrait' | 'landscape';
+  type Upload = { id: string; name: string; thumb: string; width: number; height: number; sharpness: number; used?: boolean };
+
+  const st = {
+    product: null as any,           // the poster on the left (null: "My design" only)
+    mode: 'shown' as 'shown' | 'mine',
+    size: 'a4' as Size,
+    qty: 1,
+    orient: 'portrait' as Orient,   // for an upload; a catalog poster has its own
+    upload: null as Upload | null,
+    busy: false,
+    cat: '',
+    expanded: false,                // phone: the full grid instead of 3 tiles
+  };
+  // Images added from the "+ Your design" chip, shown as tiles above the grid.
+  const extras: (Upload & { orient: Orient; el: HTMLElement })[] = [];
+
+  // Google Drive pictures come at 1600 px; tiles need far less.
+  const sized = (src: string, w: number) => (src && /googleusercontent\.com/.test(src) ? src.replace(/=w\d+$/, `=w${w}`) : src);
+  const settings = () => state.settings;
+  const productOrient = (p: any): Orient => (p?.orient === 'landscape' ? 'landscape' : 'portrait');
+  const mainOrient = (): Orient => (st.mode === 'mine' ? st.orient : productOrient(st.product));
+  const maxUploads = () => Number(settings().max_uploads) || 6;
+  const designsInCart = () => cart.read().filter((i: any) => i.type === 'design').length;
+
+  let alertTimer = 0;
+  function say(msg: string) {
+    const a = $('[data-pw-alert]');
+    a.textContent = msg;
+    a.hidden = false;
+    clearTimeout(alertTimer);
+    alertTimer = window.setTimeout(() => (a.hidden = true), 8000);
+  }
+
+  // ---------- What "Add to cart" would add ----------
+  function pending(): any | null {
+    if (st.mode === 'mine') {
+      if (!st.upload) return null;
+      return {
+        key: `d:${st.upload.id}`, type: 'design', fileId: st.upload.id, size: st.size, qty: st.qty, fit: 'cover',
+        orient: st.orient, image: st.upload.thumb, fileName: st.upload.name, width: st.upload.width, height: st.upload.height,
+      };
+    }
+    const p = st.product;
+    if (!p) return null;
+    return { type: 'catalog', id: p.id, size: st.size, qty: st.qty, name: p.name, image: p.image, category: p.category, orient: productOrient(p) };
+  }
+
+  // ---------- Left side ----------
+  function paintLeft() {
+    const p = st.product;
+    const mine = st.mode === 'mine';
+    const orient = mainOrient();
+    // Without a poster ("Upload my design"), only the design choice makes sense.
+    $('[data-pw-how]').hidden = !p;
+    $('[data-pw-cat]').textContent = mine || !p ? W.designCat : catLabel(p.category);
+    $('[data-pw-name]').textContent = mine || !p ? W.designName : productName(p);
+    $$('input[name="pw-mode"]').forEach((r: HTMLInputElement) => (r.checked = r.value === st.mode));
+
+    const frame = $('[data-pw-frame]');
+    frame.dataset.size = st.size;
+    $('.frame', frame).classList.toggle('frame--land', orient === 'landscape');
+    frame.classList.toggle('is-land', orient === 'landscape');
+    const img = $('[data-pw-img]');
+    // Same size as the catalogue cards: already in the browser cache, so it shows at once.
+    const src = mine ? st.upload?.thumb ?? '' : sized(p?.image ?? '', 700);
+    if (src && img.getAttribute('src') !== src) {
+      img.classList.remove('is-loaded');
+      img.onload = () => img.classList.add('is-loaded');
+      img.src = src;
+      if (img.complete) img.classList.add('is-loaded');
+    }
+    img.hidden = !src;
+    img.alt = mine ? '' : productName(p);
+    $('[data-pw-empty]').hidden = !mine || Boolean(st.upload) || st.busy;
+    $('[data-pw-busy]').hidden = !st.busy;
+
+    $('[data-pw-upload-row]').hidden = !mine;
+    $('[data-pw-pick-label]').textContent = st.upload ? W.change : W.pick;
+    const qEl = $('[data-pw-q]');
+    qEl.hidden = !mine || !st.upload;
+    if (mine && st.upload) {
+      const q = quality(st.upload, st.size);
+      qEl.dataset.level = q.level;
+      $('[data-pw-q-text]').textContent = W.q[q.key];
+    }
+
+    $('[data-pw-orient-row]').hidden = !mine;
+    $$('[data-pw-orient]').forEach((b: HTMLElement) => b.setAttribute('aria-pressed', String(b.dataset.pwOrient === st.orient)));
+    $$('[data-pw-size]').forEach((b: HTMLElement) => {
+      const sz = b.dataset.pwSize as Size;
+      b.setAttribute('aria-checked', String(sz === st.size));
+      b.tabIndex = sz === st.size ? 0 : -1;
+      $(`[data-pw-cm="${sz}"]`, b).textContent = frameCm(sz, orient, settings());
+    });
+    $('[data-pw-qty]').textContent = String(st.qty);
+    $('[data-pw-dec]').disabled = st.qty <= 1;
+    $('[data-pw-inc]').disabled = st.qty >= cart.MAX_QTY;
+  }
+
+  // ---------- Right side: the grid ----------
+  const grid = $('[data-pw-grid]');
+  const tileTpl = document.querySelector<HTMLTemplateElement>('#pw-tile-tpl')!;
+  let builtSig: string | null = null;
+
+  function buildGrid() {
+    const sig = state.products.map((p: any) => `${p.id}|${p.image}|${p.category}|${p.orient}|${productName(p)}`).join(',');
+    if (sig === builtSig) return;
+    builtSig = sig;
+    grid.replaceChildren(...state.products.map((p: any) => {
+      const li = tileTpl.content.firstElementChild!.cloneNode(true) as HTMLElement;
+      const name = productName(p);
+      li.dataset.id = p.id;
+      li.dataset.cat = p.category;
+      li.classList.toggle('is-land', productOrient(p) === 'landscape');
+      const img = $('img', li);
+      img.src = sized(p.image, 360);
+      $('[data-view]', li).setAttribute('aria-label', fill(W.view, { name }));
+      $('[data-name]', li).textContent = name;
+      $$('[data-add]', li).forEach((b: HTMLElement) => b.setAttribute('aria-label', fill(W.addAria, { name, size: b.dataset.add!.toUpperCase() })));
+      return li;
+    }));
+    // Category chips: the active posters' categories, in order of first appearance.
+    const cats = [...new Set(state.products.map((p: any) => p.category))].filter(Boolean) as string[];
+    const proto = $('[data-pw-chips] .pchip');
+    $('[data-pw-cats]').replaceChildren(...cats.map((c) => {
+      const b = proto.cloneNode(false) as HTMLElement;
+      b.dataset.cat = c;
+      b.textContent = catLabel(c);
+      b.setAttribute('aria-pressed', 'false');
+      return b;
+    }));
+    if (st.cat && !cats.includes(st.cat)) st.cat = '';
+  }
+
+  /** Sizes of a poster already in the cart: "A4", "A4/A3". */
+  function inCartSizes(id: string) {
+    const sizes = new Set(cart.read().filter((i: any) => i.type === 'catalog' && String(i.id) === id).map((i: any) => i.size));
+    return (['a4', 'a3'] as const).filter((s) => sizes.has(s)).map((s) => s.toUpperCase()).join('/');
+  }
+
+  function paintRight() {
+    buildGrid();
+    $$('[data-pw-chips] [data-cat]').forEach((b: HTMLElement) => b.setAttribute('aria-pressed', String((b.dataset.cat ?? '') === st.cat)));
+    const tiles = $$('.tile', grid) as HTMLElement[];
+    let shown = 0;
+    const limit = phone.matches && !st.expanded ? PHONE_TILES : Infinity;
+    const matching = tiles.filter((li) => !st.cat || li.dataset.cat === st.cat);
+    tiles.forEach((li) => {
+      const on = matching.includes(li) && shown < limit;
+      if (on) shown++;
+      li.hidden = !on;
+      const sizes = inCartSizes(li.dataset.id!);
+      li.classList.toggle('is-in', Boolean(sizes));
+      $('[data-in]', li).textContent = sizes ? fill(W.inCart, { sizes }) : '';
+      li.classList.toggle('is-current', st.mode === 'shown' && st.product?.id === li.dataset.id);
+    });
+    const all = $('[data-pw-all]');
+    all.hidden = !phone.matches || matching.length <= PHONE_TILES;
+    all.textContent = st.expanded ? W.seeLess : fill(W.seeAll, { n: matching.length });
+    const open = storeOpen();
+    $$('.tile__add').forEach((b: HTMLButtonElement) => (b.disabled = !open));
+    extras.forEach(paintExtra);
+  }
+
+  // ---------- Bottom bar ----------
+  function paintBar() {
+    const s = settings();
+    const p = pending();
+    const items = [...cart.read(), ...(p ? [p] : [])];
+    const r = priceCart(items, s);
+    const n = r.posterCount;
+    $('[data-pw-count]').textContent = n ? plural(W.count, n, lang) : '';
+    // Names of the posters in the cart plus the one on the left.
+    const names = [...new Set(items.filter((i: any) => i.type !== 'iris').map((i: any) =>
+      i.type === 'design' ? C.design : productName(findProduct(String(i.id))) || nameIn(i.name) || i.id))];
+    $('[data-pw-names]').textContent = names.join(lang === 'ar' ? '، ' : ', ');
+
+    // Progress towards the next milestone (2, 3, free delivery, discount), all from Settings.
+    const marks = [...new Set([2, 3, Number(s.free_delivery_from) || 0, Number(s.discount_from) || 0])].filter((m) => m > 0).sort((a, b) => a - b);
+    const next = marks.find((m) => m > n);
+    $('[data-pw-fill]').style.transform = `scaleX(${next ? n / next : 1})`;
+
+    const N = W.nudge;
+    const strong = (x: string) => `<strong>${x}</strong>`;
+    const nu = r.nudge;
+    let html = '';
+    if (!n) html = r.irisCount ? N.iris : N.start;
+    else if (nu?.kind === 'tier') html = fill(nu.unlocksFree ? N.tierFree : N.tier, { a4: strong(money(nu.a4, lang)), a3: strong(money(nu.a3, lang)) });
+    else if (nu?.kind === 'discount') html = plural(N.discount, nu.add, lang, { pct: String(nu.pct) });
+    else if (nu) html = nu.pct ? fill(N.best, { pct: String(nu.pct) }) : N.bestNoPct;
+    $('[data-pw-nudge]').innerHTML = html;
+
+    // "268 MAD + 35 delivery = 303 MAD" or "303 MAD · free delivery".
+    const sub = r.subtotal - r.discount;
+    $('[data-pw-total]').textContent = !items.length ? ''
+      : r.delivery ? fill(W.total, { sub: money(sub, lang), fee: money(r.delivery, lang), total: money(r.total, lang) })
+      : fill(W.totalFree, { total: money(r.total, lang) });
+
+    const open = storeOpen();
+    const add = $('[data-pw-add]');
+    add.disabled = !open || !p || st.busy;
+    $('[data-pw-add-label]').textContent = !open ? W.closed : st.mode === 'mine' && !st.upload ? W.needImage : W.add;
+  }
+
+  function paint() {
+    if (!dlg.open) return;
+    paintLeft();
+    paintRight();
+    paintBar();
+  }
+
+  // ---------- Opening and closing ----------
+  const setParam = (v: string | null) => {
+    const u = new URL(location.href);
+    v ? u.searchParams.set('p', v) : u.searchParams.delete('p');
+    history.replaceState(history.state, '', u);
+  };
+
+  function open({ id, mode }: { id?: string; mode?: 'shown' | 'mine' } = {}) {
+    const p = id ? findProduct(id) : null;
+    if (id && !p) return; // switched off in the sheet: no window
+    st.product = p;
+    st.mode = mode ?? (p ? 'shown' : 'mine');
+    st.size = 'a4';
+    st.qty = 1;
+    st.expanded = false;
+    if (!st.upload) st.orient = 'portrait';
+    $('[data-pw-alert]').hidden = true;
+    if (!dlg.open) {
+      panel.style.transform = ''; // after a swipe-down close
+      dlg.showModal();
+      $('[data-pw-scroll]').scrollTop = 0;
+      $('.pw__left').scrollTop = 0;
+    }
+    paint();
+    if (p) {
+      setParam(p.id);
+      track('ViewContent', { content_ids: [p.id], content_type: 'product', value: unitPrice('a4', 1, settings()) });
+    }
+  }
+
+  function close() {
+    if (dlg.open) dlg.close();
+  }
+
+  dlg.addEventListener('close', () => {
+    setParam(null);
+    // An image that never reached the cart is dropped.
+    if (st.upload && !st.upload.used) deleteFile(st.upload.id);
+    st.upload = null;
+    extras.splice(0).forEach((x) => { if (!x.used) deleteFile(x.id); x.el.remove(); });
+  });
+  $('[data-pw-close]').addEventListener('click', close);
+  // A click on the dimmed area (the dialog box itself, outside the panel) closes it.
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) close(); });
+
+  // Any poster card on the page opens the window instead of following its link.
+  document.addEventListener('click', (e) => {
+    const t = e.target as Element;
+    const up = t.closest?.('[data-pw-upload]');
+    if (up) { e.preventDefault(); open({ mode: 'mine' }); return; }
+    const a = t.closest?.('a.product[data-product]') as HTMLElement | null;
+    if (!a || !a.dataset.product || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    if (!findProduct(a.dataset.product)) return; // not loaded yet: follow the link
+    e.preventDefault();
+    open({ id: a.dataset.product });
+  });
+  document.addEventListener('pw:open', (e: any) => open(e.detail ?? {}));
+
+  // ---------- Left controls ----------
+  dlg.addEventListener('change', (e) => {
+    const r = e.target as HTMLInputElement;
+    if (r.name === 'pw-mode') {
+      st.mode = r.value as 'shown' | 'mine';
+      // "Drop your own design": the file picker opens right away.
+      if (st.mode === 'mine' && !st.upload && !st.busy) $('[data-pw-upload-row] [data-pw-file]').click();
+      paint();
+    }
+  });
+  $$('[data-pw-size]').forEach((b: HTMLElement) => b.addEventListener('click', () => { st.size = b.dataset.pwSize as Size; paint(); }));
+  // Arrow keys move between the two size buttons (radio group).
+  $('.pw__sizes').addEventListener('keydown', (e: KeyboardEvent) => {
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+    e.preventDefault();
+    st.size = st.size === 'a4' ? 'a3' : 'a4';
+    paint();
+    $(`[data-pw-size="${st.size}"]`).focus();
+  });
+  $$('[data-pw-orient]').forEach((b: HTMLElement) => b.addEventListener('click', () => { st.orient = b.dataset.pwOrient as Orient; paint(); }));
+  $('[data-pw-dec]').addEventListener('click', () => { st.qty = Math.max(1, st.qty - 1); paint(); if (st.qty === 1) $('[data-pw-inc]').focus(); });
+  $('[data-pw-inc]').addEventListener('click', () => { st.qty = Math.min(cart.MAX_QTY, st.qty + 1); paint(); });
+
+  /** Picked file -> resized JPEG kept in IndexedDB, with a preview and its pixel size. */
+  async function stage(file: File): Promise<Upload | null> {
+    if (designsInCart() + extras.filter((x) => !x.used).length + (st.upload && !st.upload.used ? 1 : 0) >= maxUploads()) {
+      say(fill(W.limit, { max: maxUploads() }));
+      return null;
+    }
+    try {
+      const out = await prepareImage(file, { max: 3500, quality: 0.9 });
+      const id = newId();
+      await putFile(id, out.blob).catch(() => { throw new Error('storage'); });
+      return { id, name: file.name || 'image', thumb: out.thumb, width: out.width, height: out.height, sharpness: out.sharpness };
+    } catch (err: any) {
+      say(err?.message === 'storage' ? W.storage : fill(W.badFile, { name: file.name }));
+      return null;
+    }
+  }
+
+  async function onMainFile(input: HTMLInputElement) {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    st.busy = true;
+    st.mode = 'mine';
+    paint();
+    const up = await stage(file);
+    st.busy = false;
+    if (up) {
+      if (st.upload && !st.upload.used) deleteFile(st.upload.id);
+      st.upload = up;
+      // Wider than tall: starts horizontal (the customer can turn it).
+      st.orient = up.width > up.height ? 'landscape' : 'portrait';
+    }
+    paint();
+  }
+  $$('[data-pw-file]').forEach((inp: HTMLInputElement) => inp.addEventListener('change', () => onMainFile(inp)));
+
+  // Drag and drop an image onto the preview (desktop).
+  const stage$ = $('.pw__stage');
+  stage$.addEventListener('dragover', (e: DragEvent) => { e.preventDefault(); stage$.classList.add('is-over'); });
+  stage$.addEventListener('dragleave', () => stage$.classList.remove('is-over'));
+  stage$.addEventListener('drop', async (e: DragEvent) => {
+    e.preventDefault();
+    stage$.classList.remove('is-over');
+    const f = [...(e.dataTransfer?.files ?? [])].find((x) => x.type.startsWith('image/') || /\.(heic|heif)$/i.test(x.name));
+    if (!f) return;
+    const dt = new DataTransfer();
+    dt.items.add(f);
+    const inp = $('[data-pw-upload-row] [data-pw-file]') as HTMLInputElement;
+    inp.files = dt.files;
+    onMainFile(inp);
+  });
+
+  /** A design line needs its own stored file (removing one line deletes its file). */
+  async function fileFor(up: Upload) {
+    if (!up.used) { up.used = true; return up.id; }
+    const blob = await getFile(up.id);
+    const id = newId();
+    await putFile(id, blob);
+    return id;
+  }
+
+  // ---------- Add to cart (the poster on the left) ----------
+  $('[data-pw-add]').addEventListener('click', async () => {
+    const p = pending();
+    if (!p || !storeOpen()) return;
+    const before = priceCart(cart.read(), settings()).posterCount;
+    if (p.type === 'design') {
+      const fileId = await fileFor(st.upload!);
+      cart.add({ ...p, key: `d:${fileId}`, fileId });
+    } else cart.add(p);
+    track('AddToCart', { content_ids: p.id ? [p.id] : [], content_type: p.type === 'design' ? 'design' : 'product', value: unitPrice(p.size, before + p.qty, settings()) * p.qty });
+    close();
+    // Show the cart, with its tier progress, right after adding.
+    document.dispatchEvent(new CustomEvent('cart:open'));
+  });
+
+  // ---------- Right: chips, quick adds, extras ----------
+  $('[data-pw-chips]').addEventListener('click', (e: Event) => {
+    const chip = (e.target as Element).closest<HTMLElement>('[data-cat]');
+    if (chip) { st.cat = chip.dataset.cat ?? ''; st.expanded = false; paintRight(); return; }
+    const iris = (e.target as Element).closest<HTMLElement>('[data-pw-iris-chip]');
+    if (iris) {
+      const panelEl = $('[data-pw-iris]');
+      panelEl.hidden = !panelEl.hidden;
+      iris.setAttribute('aria-expanded', String(!panelEl.hidden));
+      if (!panelEl.hidden) $('[data-pw-scroll]').scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+    }
+  });
+
+  function flash(btn: HTMLElement) {
+    if (reduceMotion) return;
+    btn.animate([{ transform: 'scale(0.94)' }, { transform: 'scale(1)' }], { duration: 160, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+  }
+
+  grid.addEventListener('click', (e: Event) => {
+    const t = e.target as Element;
+    const li = t.closest<HTMLElement>('.tile');
+    if (!li) return;
+    const p = findProduct(li.dataset.id!);
+    if (!p) return;
+    const add = t.closest<HTMLElement>('[data-add]');
+    if (add) {
+      if (!storeOpen()) return;
+      const size = add.dataset.add as Size;
+      const before = priceCart(cart.read(), settings()).posterCount;
+      cart.add({ type: 'catalog', id: p.id, size, qty: 1, name: p.name, image: p.image, category: p.category, orient: productOrient(p) });
+      track('AddToCart', { content_ids: [p.id], content_type: 'product', value: unitPrice(size, before + 1, settings()) });
+      flash(add);
+      return;
+    }
+    if (t.closest('[data-view]')) {
+      // Show this poster on the left (as shown, A4, 1 copy).
+      open({ id: p.id, mode: 'shown' });
+      if (phone.matches) $('.pw__left').scrollIntoView?.({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
+    }
+  });
+
+  $('[data-pw-all]').addEventListener('click', () => { st.expanded = !st.expanded; paintRight(); });
+
+  // "+ Your design": the image becomes a tile with its own orientation and + A4 / + A3.
+  const extraTpl = document.querySelector<HTMLTemplateElement>('#pw-extra-tpl')!;
+  const extrasEl = $('[data-pw-extras]');
+  const extraInput = $('[data-pw-extra-file]') as HTMLInputElement;
+  function paintExtra(x: (typeof extras)[number]) {
+    const li = x.el;
+    li.classList.toggle('is-land', x.orient === 'landscape');
+    $$('[data-orient]', li).forEach((b: HTMLElement) => b.setAttribute('aria-pressed', String(b.dataset.orient === x.orient)));
+    $('[data-cm]', li).textContent = `A4 ${frameCm('a4', x.orient, settings())} · A3 ${frameCm('a3', x.orient, settings())} ${C.cm}`;
+    const sizes = [...new Set(cart.read().filter((i: any) => i.type === 'design' && i.src === x.id).map((i: any) => i.size.toUpperCase()))].sort().reverse().join('/');
+    li.classList.toggle('is-in', Boolean(sizes));
+    $('[data-in]', li).textContent = sizes ? fill(W.inCart, { sizes }) : '';
+    $$('.tile__add', li).forEach((b: HTMLButtonElement) => (b.disabled = !storeOpen()));
+  }
+  extraInput.addEventListener('change', async () => {
+    const file = extraInput.files?.[0];
+    extraInput.value = '';
+    if (!file) return;
+    const up = await stage(file);
+    if (!up) return;
+    const el = extraTpl.content.firstElementChild!.cloneNode(true) as HTMLElement;
+    $('img', el).src = up.thumb;
+    const x = { ...up, orient: (up.width > up.height ? 'landscape' : 'portrait') as Orient, el };
+    el.dataset.id = up.id;
+    extras.unshift(x);
+    extrasEl.prepend(el);
+    paintExtra(x);
+    $('[data-pw-scroll]').scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+  });
+  extrasEl.addEventListener('click', async (e: Event) => {
+    const t = e.target as Element;
+    const li = t.closest<HTMLElement>('.tile');
+    const x = extras.find((v) => v.el === li);
+    if (!x) return;
+    const o = t.closest<HTMLElement>('[data-orient]');
+    if (o) { x.orient = o.dataset.orient as Orient; paintExtra(x); return; }
+    const add = t.closest<HTMLElement>('[data-add]');
+    if (!add || !storeOpen()) return;
+    if (designsInCart() >= maxUploads()) return say(fill(W.limit, { max: maxUploads() }));
+    const size = add.dataset.add as Size;
+    const fileId = await fileFor(x);
+    cart.add({
+      key: `d:${fileId}`, type: 'design', fileId, src: x.id, size, qty: 1, fit: 'cover', orient: x.orient,
+      image: x.thumb, fileName: x.name, width: x.width, height: x.height,
+    });
+    track('AddToCart', { content_type: 'design', num_items: 1, value: unitPrice(size, priceCart(cart.read(), settings()).posterCount, settings()) });
+    flash(add);
+  });
+
+  // ---------- Phone: swipe the sheet down to close ----------
+  const panel = $('[data-pw-panel]') as HTMLElement;
+  let drag: { y: number; t: number; dy: number; id: number } | null = null;
+  const dragStart = (e: PointerEvent) => {
+    if (!phone.matches || e.button !== 0) return;
+    if ((e.target as Element).closest('button, a, input, label')) return;
+    drag = { y: e.clientY, t: performance.now(), dy: 0, id: e.pointerId };
+    panel.setPointerCapture(e.pointerId);
+    panel.classList.add('is-dragging');
+  };
+  panel.addEventListener('pointerdown', (e: PointerEvent) => {
+    if ((e.target as Element).closest('[data-pw-drag], [data-pw-drag-zone]')) dragStart(e);
+  });
+  panel.addEventListener('pointermove', (e: PointerEvent) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dy = e.clientY - drag.y;
+    // Down follows the finger; up resists (the sheet is already fully open).
+    drag.dy = dy > 0 ? dy : dy / 6;
+    panel.style.transform = `translateY(${drag.dy}px)`;
+  });
+  const dragEnd = (e: PointerEvent) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const v = drag.dy / Math.max(1, performance.now() - drag.t); // px per ms
+    const far = drag.dy > Math.min(160, panel.offsetHeight * 0.25);
+    panel.classList.remove('is-dragging');
+    const dismissed = drag.dy > 0 && (far || v > 0.5);
+    drag = null;
+    if (dismissed) {
+      // Leave from where the finger let go, the way it came in.
+      panel.style.transform = 'translateY(100%)';
+      panel.addEventListener('transitionend', () => close(), { once: true });
+      setTimeout(close, 450); // in case no transition runs (reduced motion)
+    } else panel.style.transform = '';
+  };
+  panel.addEventListener('pointerup', dragEnd);
+  panel.addEventListener('pointercancel', dragEnd);
+
+  // ---------- Keep in step with the cart, the sheet and the screen size ----------
+  document.addEventListener('cart:change', paint);
+  phone.addEventListener('change', () => { st.expanded = false; paint(); });
+
+  // A ?p= link opens its poster once the sheet has answered, and only if that
+  // poster is still active there; otherwise the link just shows the page.
+  let pendingP = new URLSearchParams(location.search).get('p');
+  document.addEventListener('store:update', () => {
+    if (!state.ready) return;
+    if (pendingP !== null) {
+      const id = pendingP;
+      pendingP = null;
+      if (findProduct(id)) open({ id });
+      else setParam(null);
+      return;
+    }
+    if (dlg.open && st.product && !findProduct(st.product.id)) {
+      // Switched off meanwhile: the poster leaves the window.
+      st.product = null;
+      st.mode = 'mine';
+    }
+    paint();
+  });
+</script>
+
+<style>
+  /* ================= Window shell ================= */
+  .pw {
+    --d: 200ms;
+    --pw-ink: #16140f;
+    --pw-gold: #e2c68c;
+    --pw-bronze: #7a5c27;
+    width: min(100% - 2rem, 77.5rem); max-width: none; height: min(100dvh - 2rem, 54rem); max-height: none;
+    margin: auto; padding: 0; border: 0; border-radius: 10px; overflow: hidden;
+    background: var(--cream); color: var(--ink);
+    box-shadow: 0 40px 100px -30px rgb(18 16 12 / 0.55);
+    opacity: 0; transform: scale(0.96);
+    transition:
+      opacity var(--d) var(--ease-out), transform var(--d) var(--ease-out),
+      display var(--d) allow-discrete, overlay var(--d) allow-discrete;
+  }
+  .pw[open] { --d: 260ms; opacity: 1; transform: none; }
+  @starting-style { .pw[open] { opacity: 0; transform: scale(0.96); } }
+  .pw::backdrop { background: rgb(18 16 12 / 0); transition: background-color 260ms ease, display 260ms allow-discrete, overlay 260ms allow-discrete; }
+  .pw[open]::backdrop { background: rgb(18 16 12 / 0.5); }
+  @starting-style { .pw[open]::backdrop { background: rgb(18 16 12 / 0); } }
+
+  .pw__panel {
+    position: relative; height: 100%;
+    display: grid; grid-template-columns: minmax(0, 33rem) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-areas: 'left right' 'bar bar';
+  }
+  .pw__handle { display: none; }
+  .pw__x {
+    position: absolute; top: var(--s-3); inset-inline-end: var(--s-3); z-index: 3;
+    display: grid; place-items: center; width: 2.5rem; height: 2.5rem;
+    font-size: 1.3rem; color: var(--ink-deep); background: color-mix(in srgb, var(--cream-3) 88%, transparent); border-radius: var(--pill);
+    transition: background-color var(--dur-hover) ease, transform var(--dur-press) var(--ease-out);
+  }
+  .pw__x:active { transform: scale(0.92); }
+  @media (hover: hover) and (pointer: fine) { .pw__x:hover { background: var(--cream-2); } }
+
+  /* ================= Left ================= */
+  .pw__left {
+    grid-area: left; overflow-y: auto; overscroll-behavior: contain;
+    display: grid; align-content: start; gap: var(--s-5);
+    padding: 0 var(--s-6) var(--s-6);
+    border-inline-end: 1px solid var(--line);
+  }
+  .pw__stage {
+    display: grid; place-items: center; margin-inline: calc(-1 * var(--s-6));
+    height: clamp(15rem, 40vh, 24rem); padding: var(--s-6);
+    background: var(--cream-2);
+    transition: background-color var(--dur-hover) ease;
+  }
+  .pw__stage.is-over { background: var(--cream-3); outline: 2px dashed var(--line-strong); outline-offset: -10px; }
+  /* The frame keeps a fixed box: switching A4/A3 or orientation never moves the page. */
+  .pw__frame { height: 100%; aspect-ratio: 3 / 4; display: grid; place-items: center; transition: transform 240ms var(--ease-out); }
+  .pw__frame.is-land { height: auto; width: min(100%, 22rem); aspect-ratio: 4 / 3; }
+  .pw__frame :global(.frame) { width: 100%; }
+  .pw__frame[data-size='a4'] { transform: scale(0.86); }
+  .pw__frame :global(.frame__art) { position: relative; background: #fff; }
+  .pw__img { opacity: 0; transition: opacity 220ms ease; }
+  .pw__img.is-loaded { opacity: 1; }
+  .pw__img[hidden] { display: none; }
+  .pw__empty {
+    position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: var(--s-2);
+    padding: var(--s-3); text-align: center; cursor: pointer;
+    color: var(--ink-2); background: repeating-linear-gradient(135deg, #fff 0 10px, #f6f3ee 10px 20px);
+    font-size: 1.6rem;
+  }
+  .pw__empty[hidden] { display: none; }
+  .pw__empty-t { font-size: var(--fs-xs); font-weight: 700; color: var(--ink-deep); }
+  .pw__empty:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: -4px; }
+  .pw__busy { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--s-3); font-size: var(--fs-xs); font-weight: 700; color: var(--ink-2); background: #fff; text-align: center; }
+  .pw__busy[hidden] { display: none; }
+
+  .pw__title { display: grid; gap: var(--s-1); }
+  .pw__cat {
+    font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase; color: var(--pw-bronze);
+  }
+  :lang(ar) .pw__cat { letter-spacing: 0; font-size: var(--fs-xs); }
+  .pw__name {
+    font-family: var(--display); text-transform: var(--display-case); font-size: clamp(1.7rem, 1.3rem + 1.2vw, 2.4rem);
+    line-height: 1.02; color: var(--ink-deep); overflow-wrap: anywhere;
+  }
+  :lang(ar) .pw__name { font-size: 1.5rem; font-weight: 700; line-height: 1.4; }
+  .pw__label {
+    margin-block-end: var(--s-3); padding: 0;
+    font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-2);
+  }
+  :lang(ar) .pw__label { letter-spacing: 0; font-size: var(--fs-xs); }
+
+  /* "How do you want it?" radio cards */
+  .pw__how { display: grid; gap: var(--s-2); border: 0; padding: 0; margin: 0; min-width: 0; }
+  .pw__how[hidden] { display: none; }
+  .how {
+    position: relative; display: grid; grid-template-columns: auto 1fr; column-gap: var(--s-3); row-gap: 0.15rem;
+    padding: var(--s-3) var(--s-4); cursor: pointer;
+    background: var(--cream-3); border: 1px solid var(--line-strong); border-radius: 8px;
+    transition: border-color var(--dur-hover) ease, background-color var(--dur-hover) ease;
+  }
+  .how input { position: absolute; opacity: 0; pointer-events: none; }
+  .how__dot {
+    grid-row: span 2; align-self: start; margin-block-start: 0.2rem;
+    width: 1.05rem; height: 1.05rem; border-radius: 50%; border: 1.5px solid var(--line-strong);
+    transition: border-color var(--dur-hover) ease, border-width var(--dur-hover) ease;
+  }
+  .how__t { font-size: var(--fs-sm); font-weight: 800; color: var(--ink-deep); }
+  .how__d { font-size: var(--fs-xs); color: var(--ink-2); }
+  .how__short { display: none; }
+  .how:has(input:checked) { border-color: var(--ink-deep); box-shadow: inset 0 0 0 1px var(--ink-deep); }
+  .how:has(input:checked) .how__dot { border: 5px solid var(--ink-deep); }
+  .how:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+  @media (hover: hover) and (pointer: fine) { .how:hover { border-color: var(--ink-deep); } }
+
+  .pw__upload { display: grid; gap: var(--s-2); justify-items: start; }
+  .pw__upload[hidden] { display: none; }
+  .pw__pick {
+    display: inline-flex; align-items: center; gap: var(--s-2); min-height: 2.75rem; padding-inline: var(--s-5);
+    font-size: var(--fs-xs); font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--cream-3); background: var(--pw-ink); border-radius: var(--pill); cursor: pointer;
+    transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-hover) ease;
+  }
+  :lang(ar) .pw__pick { letter-spacing: 0; font-size: var(--fs-sm); }
+  .pw__pick:active { transform: scale(0.97); }
+  .pw__pick:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 3px; }
+  :root[data-theme='dark'] .pw__pick { background: var(--ink-deep); color: var(--cream); }
+  .pw__hint { font-size: var(--fs-xs); color: var(--ink-2); }
+  .q { display: flex; gap: var(--s-2); align-items: flex-start; font-size: var(--fs-xs); font-weight: 600; line-height: 1.4; }
+  .q[hidden] { display: none; }
+  .q :global(.icon) { font-size: 1rem; margin-block-start: 1px; }
+  .q__ok, .q__warn { display: none; flex: none; }
+  .q[data-level='ok'] { color: var(--green); }
+  .q[data-level='ok'] .q__ok { display: inline-flex; }
+  .q[data-level='warn'], .q[data-level='bad'] { color: var(--pw-bronze); }
+  .q[data-level='warn'] .q__warn, .q[data-level='bad'] .q__warn { display: inline-flex; }
+
+  /* Size + orientation + quantity, one row */
+  .pw__opts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
+  .pw__sizes { display: flex; gap: var(--s-2); }
+  .szb {
+    display: grid; justify-items: center; gap: 0.1rem; min-width: 5.5rem; padding: var(--s-2) var(--s-3);
+    border: 1px solid var(--line-strong); border-radius: 8px; background: var(--cream-3);
+    transition: border-color var(--dur-hover) ease, background-color var(--dur-hover) ease, color var(--dur-hover) ease, transform var(--dur-press) var(--ease-out);
+  }
+  .szb:active { transform: scale(0.97); }
+  .szb__n { font-family: 'Anton', Impact, sans-serif; font-size: 1.35rem; line-height: 1; color: var(--ink-deep); }
+  .szb__cm { font-size: 0.6875rem; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
+  .szb[aria-checked='true'] { background: var(--pw-ink); border-color: var(--pw-ink); }
+  .szb[aria-checked='true'] .szb__n { color: #fbf8f3; }
+  .szb[aria-checked='true'] .szb__cm { color: var(--pw-gold); }
+  :root[data-theme='dark'] .szb[aria-checked='true'] { background: var(--ink-deep); border-color: var(--ink-deep); }
+  :root[data-theme='dark'] .szb[aria-checked='true'] .szb__n { color: var(--cream); }
+  :root[data-theme='dark'] .szb[aria-checked='true'] .szb__cm { color: var(--pw-bronze); }
+  @media (hover: hover) and (pointer: fine) { .szb[aria-checked='false']:hover { border-color: var(--ink-deep); } }
+  .pw__orient[hidden] { display: none; }
+  .pw__orient button[aria-pressed='true'], .tile .seg button[aria-pressed='true'] { background: var(--pw-ink); color: #fbf8f3; }
+  .pw__qty { height: 3.1rem; margin-inline-start: auto; }
+  .pw__alert { padding: var(--s-3) var(--s-4); font-size: var(--fs-sm); color: var(--ink-deep); background: var(--cream-3); border: 1px solid var(--pw-bronze); border-radius: var(--radius); }
+  .pw__alert[hidden] { display: none; }
+
+  /* ================= Right ================= */
+  .pw__right { grid-area: right; display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+  .pw__rhead { display: grid; gap: var(--s-2); padding: var(--s-6) var(--s-6) var(--s-4); padding-inline-end: calc(var(--s-6) + 2.5rem); }
+  .pw__wall { font-family: var(--display); text-transform: var(--display-case); font-size: clamp(1.5rem, 1.2rem + 0.9vw, 2rem); line-height: 1; color: var(--ink-deep); }
+  :lang(ar) .pw__wall { font-size: 1.35rem; font-weight: 700; line-height: 1.4; }
+  .pw__lead { font-size: var(--fs-sm); color: var(--ink-2); max-width: 46ch; }
+  .pw__chips, .pw__cats { display: flex; gap: var(--s-2); }
+  .pw__chips { margin-block-start: var(--s-2); flex-wrap: wrap; }
+  .pw__cats { display: contents; }
+  .pchip {
+    flex: none; display: inline-flex; align-items: center; min-height: 2.25rem; padding-inline: var(--s-4); cursor: pointer;
+    font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; white-space: nowrap;
+    color: var(--ink-deep); border: 1px solid var(--line-strong); border-radius: var(--pill);
+    transition: background-color var(--dur-hover) ease, color var(--dur-hover) ease, border-color var(--dur-hover) ease, transform var(--dur-press) var(--ease-out);
+  }
+  :lang(ar) .pchip { letter-spacing: 0; font-size: var(--fs-xs); }
+  .pchip:active { transform: scale(0.96); }
+  .pchip[aria-pressed='true'], .pchip[aria-expanded='true'] { background: var(--pw-ink); border-color: var(--pw-ink); color: #fbf8f3; }
+  :root[data-theme='dark'] .pchip[aria-pressed='true'], :root[data-theme='dark'] .pchip[aria-expanded='true'] { background: var(--ink-deep); color: var(--cream); }
+  .pchip--dash { border-style: dashed; border-color: var(--pw-bronze); color: var(--pw-bronze); }
+  .pchip--dash:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+  @media (hover: hover) and (pointer: fine) { .pchip[aria-pressed='false']:hover, .pchip--dash:hover { border-color: var(--ink-deep); color: var(--ink-deep); } }
+
+  .pw__scroll { overflow-y: auto; overscroll-behavior: contain; padding: var(--s-2) var(--s-6) var(--s-6); }
+  .pw__grid, .pw__extras { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: var(--s-5) var(--s-4); }
+  .pw__extras:empty { display: none; }
+  .pw__extras { margin-block-end: var(--s-5); grid-template-columns: 1fr; }
+
+  /* Iris panel ("+ Iris") */
+  .pw__iris {
+    display: grid; grid-template-columns: 8rem 1fr; gap: var(--s-4); align-items: center;
+    margin-block-end: var(--s-5); padding: var(--s-4); border-radius: 10px;
+    background: #0f0e0c; color: #ece5d8;
+  }
+  .pw__iris[hidden] { display: none; }
+  .pw__iris-img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 50%; box-shadow: 0 0 40px rgb(226 198 140 / 0.25); }
+  .pw__iris-body { display: grid; gap: var(--s-2); justify-items: start; }
+  .pw__iris-t { font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: var(--pw-gold); }
+  :lang(ar) .pw__iris-t { letter-spacing: 0; font-size: var(--fs-xs); }
+  .pw__iris-d { font-size: var(--fs-sm); color: #cfc7b8; }
+  .pw__iris-fmts { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+  .pw__iris-fmts a {
+    display: grid; padding: var(--s-2) var(--s-3); border: 1px solid rgb(226 198 140 / 0.35); border-radius: 6px;
+    font-size: var(--fs-xs); color: #ece5d8; transition: border-color var(--dur-hover) ease;
+  }
+  .pw__iris-fmts b { color: var(--pw-gold); font-weight: 800; }
+  @media (hover: hover) and (pointer: fine) { .pw__iris-fmts a:hover { border-color: var(--pw-gold); } }
+  .pw__iris-cta { min-height: 2.6rem; background: var(--pw-gold); color: #16140f; }
+
+  /* Poster tiles */
+  .tile { display: grid; gap: var(--s-2); align-content: start; min-width: 0; }
+  .tile[hidden] { display: none; }
+  .tile__view { display: grid; place-items: center; aspect-ratio: 4 / 5; padding: 10% 16%; background: var(--cream-2); border-radius: 6px; transition: background-color var(--dur-hover) ease; }
+  .tile__view:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .tile__frame {
+    display: block; width: 100%; aspect-ratio: 3 / 4; padding: 7%;
+    background: #fbfaf7; border: 4px solid #16140f; box-shadow: 0 10px 18px -10px rgb(22 20 15 / 0.55);
+    transition: transform var(--dur-hover) var(--ease-out);
+  }
+  .tile.is-land .tile__frame { aspect-ratio: 4 / 3; padding: 5.25%; }
+  .tile__frame img { width: 100%; height: 100%; object-fit: cover; background: var(--cream-2); }
+  @media (hover: hover) and (pointer: fine) { .tile__view:hover .tile__frame { transform: translateY(-3px); } .tile__view:hover { background: var(--cream-3); } }
+  .tile.is-current .tile__view { box-shadow: inset 0 0 0 1.5px var(--ink-deep); }
+  .tile__name { font-size: var(--fs-sm); font-weight: 700; line-height: 1.25; color: var(--ink-deep); overflow-wrap: anywhere; }
+  .tile__in { min-height: 1rem; font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.06em; color: var(--pw-bronze); opacity: 0; transform: translateY(2px); transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out); }
+  :lang(ar) .tile__in { letter-spacing: 0; }
+  .tile.is-in .tile__in { opacity: 1; transform: none; }
+  .tile__adds { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
+  .tile__add {
+    min-height: 2.4rem; font-size: var(--fs-xs); font-weight: 800; letter-spacing: 0.04em;
+    color: var(--ink-deep); border: 1px solid var(--line-strong); border-radius: var(--pill);
+    transition: background-color var(--dur-hover) ease, color var(--dur-hover) ease, border-color var(--dur-hover) ease;
+  }
+  .tile__add:disabled { opacity: 0.4; }
+  @media (hover: hover) and (pointer: fine) { .tile__add:not(:disabled):hover { background: var(--pw-ink); border-color: var(--pw-ink); color: #fbf8f3; } }
+
+  /* Your own image, added from "+ Your design" */
+  .tile--design { grid-template-columns: 7rem 1fr; gap: var(--s-4); padding: var(--s-3); background: var(--cream-3); border: 1px dashed var(--pw-bronze); border-radius: 8px; }
+  .tile--design .tile__frame { align-self: center; }
+  .tile__dbody { display: grid; gap: var(--s-2); align-content: start; justify-items: start; }
+  .tile__dbody .tile__adds { width: 100%; max-width: 14rem; }
+  .tile__cm { font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); }
+
+  .pw__all {
+    width: 100%; min-height: 2.75rem; margin-block-start: var(--s-4);
+    font-size: var(--fs-xs); font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--ink-deep); border: 1px solid var(--ink-deep); border-radius: var(--pill);
+  }
+  :lang(ar) .pw__all { letter-spacing: 0; font-size: var(--fs-sm); }
+  .pw__all[hidden] { display: none; }
+
+  /* ================= Bottom bar ================= */
+  .pw__bar {
+    grid-area: bar; display: flex; align-items: center; gap: var(--s-5);
+    padding: var(--s-4) var(--s-6); background: #16140f; color: #ece5d8;
+  }
+  .pw__sum { flex: 1; min-width: 0; display: grid; gap: var(--s-2); }
+  .pw__count { display: flex; gap: var(--s-2); align-items: baseline; min-width: 0; font-size: var(--fs-sm); }
+  .pw__count b { flex: none; color: #fbf8f3; font-weight: 800; }
+  .pw__names { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #a69d8f; }
+  .pw__track { display: block; height: 4px; border-radius: 4px; background: rgb(255 255 255 / 0.12); overflow: hidden; max-width: 30rem; }
+  .pw__fill { display: block; height: 100%; background: var(--pw-gold); transform-origin: left; transform: scaleX(0); transition: transform 300ms var(--ease-out); }
+  :global([dir='rtl']) .pw__fill { transform-origin: right; }
+  .pw__nudge { font-size: var(--fs-sm); color: #cfc7b8; }
+  .pw__nudge :global(strong) { color: var(--pw-gold); font-weight: 800; }
+  .pw__buy { display: flex; align-items: center; gap: var(--s-5); }
+  .pw__total { font-size: var(--fs-sm); font-weight: 700; color: #fbf8f3; text-align: end; }
+  .pw__add {
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 3.25rem; padding-inline: var(--s-6);
+    font-size: var(--fs-xs); font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; white-space: nowrap;
+    color: #16140f; background: var(--pw-gold); border-radius: var(--pill);
+    transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-hover) ease;
+  }
+  :lang(ar) .pw__add { letter-spacing: 0; font-size: var(--fs-sm); }
+  .pw__add :global(.icon) { font-size: 1.1rem; }
+  :global([dir='rtl']) .pw__add :global(.icon) { transform: scaleX(-1); }
+  .pw__add:active { transform: scale(0.97); }
+  .pw__add:disabled { opacity: 0.55; pointer-events: none; }
+  @media (hover: hover) and (pointer: fine) { .pw__add:hover { background: #ecd7a8; } }
+
+  /* ================= Phone: bottom sheet ================= */
+  @media (max-width: 63.99rem) {
+    .pw {
+      width: 100%; height: auto; max-height: 94dvh; margin: auto 0 0; border-radius: 16px 16px 0 0;
+      opacity: 1; transform: translateY(100%);
+      transition: transform var(--d) var(--ease-drawer), display var(--d) allow-discrete, overlay var(--d) allow-discrete;
+    }
+    .pw[open] { --d: 400ms; transform: none; }
+    @starting-style { .pw[open] { transform: translateY(100%); } }
+    .pw__panel {
+      height: auto; max-height: 94dvh; overflow-y: auto; overscroll-behavior: contain;
+      grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; grid-template-areas: 'left' 'right' 'bar';
+      transition: transform 300ms var(--ease-drawer);
+    }
+    .pw__panel.is-dragging { transition: none; }
+    .pw__handle { display: block; position: sticky; top: 0; z-index: 4; height: 1.4rem; margin-block-end: -1.4rem; touch-action: none; }
+    .pw__handle::before { content: ''; position: absolute; top: 0.5rem; left: 50%; width: 2.5rem; height: 4px; margin-left: -1.25rem; border-radius: 4px; background: var(--line-strong); }
+    .pw__x { position: absolute; top: var(--s-4); width: 2.25rem; height: 2.25rem; font-size: 1.15rem; }
+
+    .pw__left {
+      overflow: visible; border: 0; gap: var(--s-4); padding: var(--s-6) var(--gutter) var(--s-4);
+      grid-template-columns: 5.5rem minmax(0, 1fr); align-items: center;
+    }
+    .pw__left > :not(.pw__stage, .pw__title) { grid-column: 1 / -1; }
+    .pw__stage, .pw__title { touch-action: none; }
+    .pw__stage { margin: 0; height: 7rem; padding: var(--s-2); border-radius: 8px; }
+    .pw__frame.is-land { width: 100%; }
+    .pw__title { padding-inline-end: 2.5rem; }
+    .pw__name { font-size: 1.45rem; }
+    :lang(ar) .pw__name { font-size: 1.2rem; }
+
+    .pw__how { grid-template-columns: 1fr 1fr; }
+    .pw__how .pw__label { grid-column: 1 / -1; margin-block-end: var(--s-1); }
+    .how { grid-template-columns: auto 1fr; padding: var(--s-3); align-items: center; }
+    .how__d { display: none; }
+    .how__dot { grid-row: auto; margin: 0; }
+    .how__long { display: none; }
+    .how__short { display: inline; }
+
+    .pw__opts { flex-wrap: nowrap; gap: var(--s-2); }
+    .szb { min-width: 0; flex: 1; padding-inline: var(--s-2); }
+    .pw__sizes { flex: 1; min-width: 0; }
+    .pw__qty { height: 2.9rem; margin: 0; }
+    .pw__qty button { width: 2.25rem; }
+
+    .pw__right { display: block; border-block-start: 1px solid var(--line); }
+    .pw__rhead { padding: var(--s-5) var(--gutter) var(--s-3); }
+    .pw__chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); }
+    .pw__chips::-webkit-scrollbar { display: none; }
+    .pw__scroll { overflow: visible; padding: var(--s-2) var(--gutter) var(--s-5); }
+    .pw__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4) var(--s-3); }
+    .tile__view { padding: 9% 12%; }
+    .tile__name { font-size: var(--fs-xs); }
+    .tile__adds { grid-template-columns: 1fr; gap: var(--s-1); }
+    .tile__add { min-height: 2.1rem; }
+    .tile--design { grid-template-columns: 5.5rem 1fr; }
+    .tile--design .tile__adds { grid-template-columns: 1fr 1fr; }
+    .pw__iris { grid-template-columns: 5rem 1fr; }
+
+    .pw__bar {
+      position: sticky; bottom: 0; z-index: 2; flex-wrap: wrap; gap: var(--s-2) var(--s-3);
+      padding: var(--s-3) var(--gutter) max(var(--s-3), env(safe-area-inset-bottom));
+      box-shadow: 0 -10px 24px -14px rgb(0 0 0 / 0.5);
+    }
+    .pw__sum { flex-basis: 100%; gap: var(--s-1); }
+    .pw__count { display: none; }
+    .pw__track { max-width: none; }
+    .pw__nudge { font-size: var(--fs-xs); }
+    .pw__buy { flex: 1; justify-content: space-between; gap: var(--s-3); }
+    .pw__total { text-align: start; font-size: var(--fs-xs); }
+    .pw__add { min-height: 3rem; padding-inline: var(--s-5); letter-spacing: 0.12em; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pw, .pw[open] { transform: none !important; }
+    .pw { opacity: 0; transition: opacity 200ms ease, display 200ms allow-discrete, overlay 200ms allow-discrete; }
+    .pw[open] { opacity: 1; }
+    @starting-style { .pw[open] { opacity: 0; } }
+    .pw__frame, .pw__panel, .tile__frame, .tile__in { transition: none; }
+    .tile__in { transform: none; }
+  }
+</style>

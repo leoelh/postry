@@ -31,6 +31,9 @@ const { lang, slug = '', class: cls } = Astro.props;
     transition: opacity var(--dur-hover) ease, background-color var(--dur-hover) ease;
   }
   a[lang='ar'] { font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif; font-size: var(--fs-base); letter-spacing: 0; }
+  /* On the English and French pages the one Arabic letter uses the phone's own font:
+     no 45 KB Arabic font download just for it. */
+  :global(html:not([lang='ar'])) a[lang='ar'] { font-family: system-ui, sans-serif; }
   a[aria-current] { opacity: 1; box-shadow: inset 0 0 0 1.5px currentColor; }
   @media (hover: hover) and (pointer: fine) { a:hover { opacity: 1; } }
 </style>

@@ -1,6 +1,7 @@
 // Turning a cart + customer into what Apps Script receives, plus the
 // WhatsApp fallback message. Pure functions: unit-tested in tests/order.test.mjs.
 import { priceCart } from './pricing.js';
+import { frameCm } from './frames.js';
 
 // Arabic-Indic (٠-٩) and Persian (۰-۹) digits typed on Arabic keyboards.
 const toLatinDigits = (s) =>
@@ -56,7 +57,7 @@ export function buildOrder({ items, customer, settings, lang, token, source }) {
     },
     items: r.lines.map((l) => {
       const base = { type: l.type, qty: l.qty, unit: l.unit };
-      if (l.type === 'catalog') return { ...base, id: l.id, name: l.name?.fr ?? l.id, size: l.size };
+      if (l.type === 'catalog') return { ...base, id: l.id, name: l.name?.fr ?? l.id, size: l.size, orient: l.orient === 'landscape' ? 'landscape' : 'portrait' };
       if (l.type === 'design') return { ...base, size: l.size, fit: l.fit, orient: l.orient, fileName: clean(l.fileName, 80), width: l.width, height: l.height };
       return {
         ...base, format: l.format, eyes: l.eyes, bg: l.bg, layout: l.layout,
@@ -75,9 +76,14 @@ export function whatsappText({ items, customer, settings, lang, strings }) {
   const r = priceCart(items, settings);
   const cur = lang === 'ar' ? 'درهم' : 'MAD';
   const lines = r.lines.map((l) => {
+    // "Freedom, A4 23 × 30 cm, vertical"
+    const frame = () => {
+      const o = l.orient === 'landscape' ? 'landscape' : 'portrait';
+      return `${String(l.size).toUpperCase()} \u2066${frameCm(l.size, o, settings)}\u2069 ${strings.cm ?? 'cm'}, ${strings.orient?.[o] ?? o}`;
+    };
     const what =
-      l.type === 'catalog' ? `${l.name?.[lang] ?? l.name?.fr ?? l.id} ${String(l.size).toUpperCase()}`
-      : l.type === 'design' ? `${strings.design} ${String(l.size).toUpperCase()}`
+      l.type === 'catalog' ? `${l.name?.[lang] ?? l.name?.fr ?? l.id}, ${frame()}`
+      : l.type === 'design' ? `${strings.design}, ${frame()}`
       : `${strings.irisNames?.[l.format] ?? 'Iris'} (${l.eyes})`;
     return `- ${l.qty} × ${what} = ${l.total} ${cur}`;
   });

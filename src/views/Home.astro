@@ -8,7 +8,10 @@ import Stories from '../components/Stories.astro';
 import { HIGHLIGHTS } from '../data/reviews.js';
 import { t, href, fill, currency, priceTag } from '../i18n/index.js';
 import ProductSkeleton from '../components/ProductSkeleton.astro';
+import ProductWindow from '../components/ProductWindow.astro';
 import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
+import { frameCm } from '../lib/frames.js';
+import fs from 'node:fs';
 
 interface Props { lang: string }
 const { lang } = Astro.props;
@@ -36,6 +39,15 @@ const kicker = [
   { slug: 'iris', label: T.nav.iris },
 ];
 const [line1, line2] = T.hero.giant;
+const Y = T.yd;
+const IH = T.irisHome;
+// Customer examples: every image dropped in public/images/examples/ (read at
+// build time). The first one is the "You send -> You receive" picture.
+const EX_DIR = 'public/images/examples';
+const examples = (fs.existsSync(EX_DIR) ? fs.readdirSync(EX_DIR) : [])
+  .filter((f) => /\.(jpe?g|png|webp|avif)$/i.test(f)).sort()
+  .map((f) => `/images/examples/${encodeURIComponent(f)}`);
+const example = examples[0];
 const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/ /g, '')].length;
 ---
 <Base lang={lang}>
@@ -175,37 +187,133 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
     </div>
   </section>
 
-  <!-- ============ MADE FOR YOU: Iris + your design ============ -->
-  <section class="section tone-plum" aria-labelledby="custom-title">
+  <!-- ============ YOUR DESIGN: your photo, printed & framed ============ -->
+  <section class="section yd tone-plum" aria-labelledby="yd-title">
     <div class="container">
-      <div class="section-head">
-        <p class="eyebrow" data-reveal>{T.ways.customEyebrow}</p>
-        <SplitText as="h2" id="custom-title" text={T.ways.customTitle} lang={lang} />
+      <div class="yd__grid">
+        <div class="yd__copy">
+          <p class="eyebrow yd__eyebrow" data-reveal>{Y.eyebrow}</p>
+          <SplitText as="h2" id="yd-title" text={Y.title} lang={lang} class="yd__title" />
+          <p class="yd__text" data-reveal style="--i:1">{Y.text}</p>
+          <div class="yd__cards">
+            <article class="ydc" data-reveal style="--i:2">
+              <span class="ydc__icon" aria-hidden="true"><Icon name="upload" /></span>
+              <h3 class="ydc__t">{Y.c1t}</h3>
+              <p class="ydc__d">{Y.c1d}</p>
+              <p class="ydc__m" set:html={fill(Y.c1m, {
+                a4: `<span class="num" data-frame-cm="a4" data-orient="landscape">${frameCm('a4', 'landscape', S)}</span>`,
+                a3: `<span class="num" data-frame-cm="a3" data-orient="landscape">${frameCm('a3', 'landscape', S)}</span>`,
+                price: p('a4_price_3plus'),
+              })} />
+            </article>
+            <article class="ydc ydc--dark" data-reveal style="--i:3">
+              <span class="ydc__icon ydc__icon--orient" aria-hidden="true"><span class="oi oi--tall"></span><span class="oi oi--wide"></span></span>
+              <h3 class="ydc__t">{Y.c2t}</h3>
+              <p class="ydc__d">{Y.c2d}</p>
+              <p class="ydc__m"><Icon name="whatsapp" /> {Y.c2m}</p>
+            </article>
+          </div>
+          <ul class="yd__chips" role="list" data-reveal style="--i:4">
+            {Y.chips.map((c) => <li>{c}</li>)}
+          </ul>
+        </div>
+
+        <!-- You send -> You receive: the same image on a phone, then framed. -->
+        <div class="yd__visual" data-reveal style="--i:1">
+          <figure class="yd__send">
+            <div class="phone">
+              <span class="phone__notch" aria-hidden="true"></span>
+              {example
+                ? <img src={example} alt={Y.sendAlt} width="300" height="560" loading="lazy" decoding="async" />
+                : <span class="yd__ph yd__ph--phone" role="img" aria-label={Y.sendAlt}><Icon name="heart" /></span>}
+            </div>
+            <figcaption>{Y.send}</figcaption>
+          </figure>
+          <span class="yd__arrow" aria-hidden="true"><Icon name="arrow" /></span>
+          <figure class="yd__receive">
+            <div class="yd__frame">
+              <Frame size="a4" ratio="34" mat>
+                {example
+                  ? <img src={example} alt={Y.receiveAlt} width="300" height="400" loading="lazy" decoding="async" />
+                  : <span class="yd__ph" role="img" aria-label={Y.receiveAlt}><Icon name="heart" /></span>}
+              </Frame>
+            </div>
+            <figcaption>{Y.receive}</figcaption>
+          </figure>
+        </div>
       </div>
-      <div class="ways__grid ways__grid--2">
-        <a class="way way--iris lift-host" href={href(lang, 'iris')} data-reveal style="--i:0">
-          <div class="way__visual">
-            <span class="way__tag">{T.ways.iris.tag}</span>
-            <img class="way__photo" src="/iris/frame-hand.webp" alt={T.ways.iris.photoAlt} width="1000" height="800" loading="lazy" decoding="async" />
-          </div>
-          <div class="way__body">
-            <h3>{T.ways.iris.title}</h3>
-            <p>{T.ways.iris.text}</p>
-            <p class="way__price" set:html={fill(T.ways.iris.price, { price: p('iris_price_1') })} />
-            <span class="link-arrow">{T.ways.iris.link} <Icon name="arrow" class="arrow" /></span>
-          </div>
-        </a>
-        <a class="way lift-host" href={href(lang, 'votre-design')} data-reveal style="--i:1">
-          <div class="way__visual">
-            <div class="way__tilt" data-tilt><Frame src="/art/your-design.svg" size="a4" /></div>
-          </div>
-          <div class="way__body">
-            <h3>{T.ways.design.title}</h3>
-            <p>{T.ways.design.text}</p>
-            <p class="way__price">{T.ways.design.price}</p>
-            <span class="link-arrow">{T.ways.design.link} <Icon name="arrow" class="arrow" /></span>
-          </div>
-        </a>
+
+      <ol class="yd__steps" role="list">
+        {Y.steps.map((s, i) => (
+          <li data-reveal style={`--i:${i}`}>
+            <span class="yd__n num" aria-hidden="true">0{i + 1}</span>
+            <h3>{s.t}</h3>
+            <p>{s.d}</p>
+          </li>
+        ))}
+      </ol>
+
+      <div class="yd__ctas" data-reveal>
+        <a class="btn btn--solid yd__cta" href={href(lang, 'votre-design')} data-pw-upload><Icon name="upload" /> {Y.cta}</a>
+        <button type="button" class="btn btn--outline" data-yd-examples aria-expanded="false" aria-controls="yd-examples">{Y.examples}</button>
+      </div>
+
+      <div class="yd__examples" id="yd-examples" data-yd-gallery hidden>
+        <p class="yd__ex-title">{Y.examplesTitle}</p>
+        <ul class="yd__ex-list" role="list">
+          {examples.length
+            ? examples.map((src, i) => (
+              <li><Frame size="a4" ratio="34" mat><img src={src} alt="" width="300" height="400" loading="lazy" decoding="async" /></Frame></li>
+            ))
+            : Y.chips.map((c, i) => (
+              <li><Frame size="a4" ratio="34" mat><span class={`yd__ph yd__ph--${i}`} role="img" aria-label={c}><span>{c}</span></span></Frame></li>
+            ))}
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ IRIS: the signature gift ============ -->
+  <section class="ih2" aria-labelledby="ih2-title">
+    <div class="container ih2__grid">
+      <div class="ih2__visual">
+        <div class="ih2__pieces">
+          <figure class="ih2__main" data-reveal>
+            <span class="ih2__glow" aria-hidden="true"></span>
+            <div class="ih2__frame"><Frame size="a5" mat src="/iris/home-solo.webp" alt={IH.soloAlt} /></div>
+            <figcaption>{IH.solo}</figcaption>
+          </figure>
+          <figure class="ih2__duo" data-reveal style="--i:1">
+            <div class="ih2__frame ih2__frame--land"><Frame size="a5" land mat src="/iris/home-duo.webp" alt={IH.duoAlt} /></div>
+            <figcaption>{IH.duo}</figcaption>
+          </figure>
+        </div>
+        <p class="ih2__tip" data-reveal style="--i:2"><span class="ih2__tip-icon" aria-hidden="true"><Icon name="phone" /></span><span>{IH.tip}</span></p>
+      </div>
+
+      <div class="ih2__copy">
+        <p class="eyebrow ih2__eyebrow" data-reveal>{IH.eyebrow}</p>
+        <SplitText as="h2" id="ih2-title" text={IH.title} lang={lang} class="ih2__title" />
+        <p class="ih2__text" data-reveal style="--i:1">{IH.text}</p>
+        <ol class="ih2__steps" role="list">
+          {IH.steps.map((s, i) => (
+            <li data-reveal style={`--i:${i + 2}`}><span class="ih2__n num" aria-hidden="true">{i + 1}</span><span><b>{s.t}</b> {s.d}</span></li>
+          ))}
+        </ol>
+        <ul class="ih2__prices" role="list">
+          {([['solo', 'iris_price_1', false], ['duo', 'iris_price_2', true], ['family', 'iris_price_3', false]] as const).map(([k, key, loved], i) => (
+            <li class:list={['ipc', { 'ipc--loved': loved }]} data-reveal style={`--i:${i + 4}`}>
+              {loved && <span class="ipc__badge">{IH.cards.loved}</span>}
+              <span class="ipc__t">{IH.cards[k]}</span>
+              <span class="ipc__d">{IH.cards[`${k}D`]}</span>
+              <span class="ipc__p">{k === 'family' && <small>{IH.cards.from} </small>}<Fragment set:html={p(key)} /></span>
+            </li>
+          ))}
+        </ul>
+        <div class="ih2__cta" data-reveal>
+          <a class="btn ih2__btn" href={`${href(lang, 'iris')}#creer`}>{IH.cta} <Icon name="arrow" /></a>
+          <p class="ih2__small" data-iris-small data-no-adv={IH.smallNoAdv} set:html={fill(IH.small, { advance: p('advance_amount') })} />
+        </div>
       </div>
     </div>
   </section>
@@ -271,6 +379,7 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
       </div>
     </div>
   </section>
+  <ProductWindow lang={lang} />
   <div class="sticky" data-sticky aria-hidden="true">
     <a class="sticky__cta" href={href(lang, 'catalogue')} tabindex="-1"><span set:html={fill(T.sticky.cta, { price: p('a4_price_3plus') })} /> <Icon name="arrow" /></a>
     <a class="sticky__wa" href={wa} target="_blank" rel="noopener" data-wa-link aria-label={T.sticky.wa} tabindex="-1"><Icon name="whatsapp" /></a>
@@ -305,7 +414,7 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
 
   // ---------- Favourites + style tiles, from the Products sheet ----------
   import * as cart from '../lib/cart.js';
-  import { state, lang, links, catLabel, findProduct, retryLive } from '../lib/store.js';
+  import { state, lang, links, catLabel, findProduct, retryLive, imgAt } from '../lib/store.js';
   import { fill } from '../lib/format.js';
   import { initTilt } from '../lib/tilt.js';
 
@@ -329,7 +438,7 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
       a.href = productLink(p.id);
       a.dataset.product = p.id;
       const img = li.querySelector('img')!;
-      img.src = p.image;
+      img.src = imgAt(p.image, 700);
       img.alt = nameOf(p);
       if (i < 2) img.loading = 'eager';
       li.querySelector('[data-name]')!.textContent = nameOf(p);
@@ -348,7 +457,7 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
     stylesEl.replaceChildren(...cats.map((c) => {
       const li = styleTpl.content.firstElementChild!.cloneNode(true) as HTMLElement;
       li.querySelector<HTMLAnchorElement>('a')!.href = `${links.catalog}?cat=${encodeURIComponent(c)}`;
-      li.querySelector('img')!.src = state.products.find((p: any) => p.category === c)!.image;
+      li.querySelector('img')!.src = imgAt(state.products.find((p: any) => p.category === c)!.image, 500);
       li.querySelector('.style__name')!.textContent = catLabel(c);
       return li;
     }));
@@ -383,12 +492,30 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
     if (!b) return;
     const p = findProduct(b.dataset.quickAdd!);
     if (!p) return;
-    cart.add({ type: 'catalog', id: p.id, size: 'a4', qty: 1, name: p.name, image: p.image, category: p.category });
+    cart.add({ type: 'catalog', id: p.id, size: 'a4', qty: 1, name: p.name, image: p.image, category: p.category, orient: p.orient });
     const label = b.querySelector('[data-quick-label]')!;
     const base = b.dataset.base ?? (b.dataset.base = label.textContent!);
     b.classList.add('is-done'); label.textContent = b.dataset.added!;
     setTimeout(() => { b.classList.remove('is-done'); label.textContent = base; }, 1600);
   });
+
+  // "See examples": the customer examples open under the buttons.
+  const exBtn = document.querySelector<HTMLButtonElement>('[data-yd-examples]');
+  const exBox = document.querySelector<HTMLElement>('[data-yd-gallery]');
+  exBtn?.addEventListener('click', () => {
+    const open = exBox!.hidden;
+    exBox!.hidden = !open;
+    exBtn.setAttribute('aria-expanded', String(open));
+    if (open) exBox!.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  });
+
+  // Iris line "A5 framed · free delivery · 80 MAD advance": no advance in Settings, no mention.
+  const irisSmall = document.querySelector<HTMLElement>('[data-iris-small]');
+  const syncAdvance = () => {
+    if (irisSmall && !(Number(state.settings.advance_amount) > 0)) irisSmall.textContent = irisSmall.dataset.noAdv!;
+  };
+  syncAdvance();
+  document.addEventListener('store:update', syncAdvance);
 
   // Sticky order bar: on after the hero, off over the footer.
   const bar = document.querySelector<HTMLElement>('[data-sticky]');
@@ -572,7 +699,6 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
   .style__name { font-size: var(--fs-xs); font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; }
   :lang(ar) .style__name { letter-spacing: 0; font-size: var(--fs-sm); }
 
-  @media (min-width: 48rem) { .ways__grid--2 { grid-template-columns: repeat(2, 1fr) !important; } }
 
   /* Sticky order bar (phones), shown once the hero is scrolled past. */
   .sticky {
@@ -592,37 +718,161 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
   .sticky__wa { display: grid; place-items: center; width: 3.25rem; height: 3.25rem; flex: none; font-size: 1.4rem; color: var(--green); border: 1.5px solid var(--green); border-radius: 50%; }
   @media (min-width: 64rem) { .sticky { display: none; } }
 
-  /* =================== THREE WAYS =================== */
-  .ways__grid { display: grid; gap: var(--s-7); }
-  .way { display: grid; gap: var(--s-5); align-content: start; color: inherit; }
-  .way__visual {
-    position: relative; display: grid; place-items: center;
-    aspect-ratio: 4 / 3.6; padding: 10% 28%;
-    background: var(--cream-3); border-radius: var(--radius); overflow: hidden;
-    transition: border-radius 400ms var(--ease-out);
+  /* =================== YOUR DESIGN =================== */
+  .yd { --bronze: #7a5c27; }
+  :root[data-theme='dark'] .yd { --bronze: #e2c68c; }
+  .yd__grid { display: grid; gap: var(--s-7); align-items: center; }
+  .yd__copy { display: grid; gap: var(--s-5); justify-items: start; min-width: 0; }
+  .yd__eyebrow { color: var(--bronze); }
+  .yd :global(.yd__title) { font-size: var(--fs-xl); line-height: 1.02; color: var(--ink-deep); }
+  .yd__text { max-width: 50ch; color: var(--ink); }
+  .yd__cards { display: grid; gap: var(--s-3); width: 100%; }
+  .ydc {
+    display: grid; gap: var(--s-2); align-content: start; padding: var(--s-5);
+    background: var(--cream-3); border: 1px solid var(--line); border-radius: 12px;
   }
-  .way--iris .way__visual { background: var(--night); }
-  .way__photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 600ms var(--ease-out); }
-  .way__tag { z-index: 1; background: rgb(18 21 19 / 0.55); }
-  @media (hover: hover) and (pointer: fine) { .way:hover .way__photo { transform: scale(1.03); } }
-  .way__tilt { width: 100%; max-width: 13rem; }
-  .way__tilt--a5 { max-width: 10.5rem; }
-  .way__num {
-    position: absolute; top: var(--s-4); inset-inline-start: var(--s-5);
-    font-family: 'Anton', Impact, sans-serif; font-size: 2.75rem; line-height: 1; color: var(--fg);
+  .ydc--dark { background: #16140f; border-color: #16140f; color: #cfc7b8; }
+  .ydc__icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; margin-block-end: var(--s-1); font-size: 1.2rem; color: var(--ink-deep); border: 1px solid var(--line-strong); border-radius: 50%; }
+  .ydc--dark .ydc__icon { color: #e2c68c; border-color: rgb(226 198 140 / 0.4); }
+  .ydc__icon--orient { display: flex; justify-content: center; align-items: center; gap: 4px; }
+  .ydc__icon--orient .oi--tall { width: 0.55rem; height: 0.8rem; }
+  .ydc__icon--orient .oi--wide { width: 0.8rem; height: 0.55rem; }
+  .ydc__t { font-family: var(--display); text-transform: var(--display-case); font-size: 1.35rem; line-height: 1.05; color: var(--ink-deep); }
+  :lang(ar) .ydc__t { font-size: 1.1rem; font-weight: 700; line-height: 1.5; }
+  .ydc--dark .ydc__t { color: #fbf8f3; }
+  .ydc__d { font-size: var(--fs-sm); }
+  .ydc__m { margin-block-start: var(--s-2); font-size: var(--fs-xs); font-weight: 800; line-height: 1.6; color: var(--bronze); }
+  .ydc--dark .ydc__m { color: #e2c68c; }
+  .ydc__m :global(.icon) { font-size: 1rem; vertical-align: -0.2em; margin-inline-end: 0.2em; }
+  .yd__chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+  .yd__chips li {
+    padding: 0.35rem 0.9rem; border: 1px solid var(--line-strong); border-radius: var(--pill);
+    font-size: var(--fs-xs); font-weight: 700; color: var(--ink);
   }
-  .way--iris .way__num { color: var(--brass); }
-  .way__tag {
-    position: absolute; top: var(--s-5); inset-inline-end: var(--s-5);
-    padding: 0.3rem 0.8rem; border-radius: var(--pill); border: 1px solid var(--brass); color: var(--brass);
-    font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase;
+  @media (min-width: 40rem) { .yd__cards { grid-template-columns: 1fr 1fr; } }
+
+  /* You send -> You receive */
+  .yd__visual {
+    display: grid; grid-template-columns: minmax(0, 0.85fr) auto minmax(0, 1fr); align-items: center; gap: var(--s-4);
+    padding: var(--s-7) var(--s-5); background: var(--cream-2); border-radius: 16px;
   }
-  :lang(ar) .way__tag { letter-spacing: 0; }
-  .way__body { display: grid; gap: var(--s-3); justify-items: start; }
-  .way__body h3 { font-size: clamp(1.6rem, 1.35rem + 1vw, 2.2rem); }
-  .way__price { font-size: var(--fs-sm); font-weight: 800; color: var(--orange-ink); }
-  @media (hover: hover) and (pointer: fine) { .way:hover .way__visual { border-radius: 40px; } }
-  @media (min-width: 48rem) { .ways__grid { grid-template-columns: repeat(3, 1fr); gap: var(--s-6); } }
+  .yd__visual figure { display: grid; gap: var(--s-3); justify-items: center; margin: 0; }
+  .yd__visual figcaption { font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: var(--bronze); }
+  :lang(ar) .yd__visual figcaption { letter-spacing: 0; font-size: var(--fs-xs); }
+  .phone {
+    position: relative; width: min(100%, 11rem); aspect-ratio: 9 / 18; padding: 7% 6%;
+    background: #16140f; border-radius: 1.6rem; box-shadow: 0 24px 40px -22px rgb(22 20 15 / 0.7);
+    transform: rotate(-4deg);
+  }
+  .phone__notch { position: absolute; top: 3.2%; left: 50%; width: 30%; height: 2.4%; margin-left: -15%; border-radius: 999px; background: #000; z-index: 1; }
+  .phone img, .phone .yd__ph { width: 100%; height: 100%; object-fit: cover; border-radius: 1.05rem; }
+  .yd__arrow { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--cream-3); color: var(--bronze); font-size: 1.1rem; }
+  :global([dir='rtl']) .yd__arrow :global(.icon) { transform: scaleX(-1); }
+  .yd__frame { width: min(100%, 13rem); }
+  .yd__frame :global(.frame__art) { background: #fff; }
+  .yd__frame :global(img) { width: 100%; height: 100%; object-fit: cover; }
+  /* Placeholders until public/images/examples/ has pictures */
+  .yd__ph {
+    display: grid; place-items: center; width: 100%; height: 100%;
+    background: linear-gradient(160deg, #efe6d8, #cdb89a); color: rgb(255 255 255 / 0.9); font-size: 2rem;
+  }
+  .yd__ph--phone { font-size: 1.6rem; }
+  .yd__ph span { padding: var(--s-2); font-size: var(--fs-xs); font-weight: 800; text-align: center; color: #fff; text-shadow: 0 1px 6px rgb(0 0 0 / 0.25); }
+  .yd__ph--1 { background: linear-gradient(160deg, #e8ecdf, #a7b59a); }
+  .yd__ph--2 { background: linear-gradient(160deg, #2a2621, #6e5d45); }
+  .yd__ph--3 { background: linear-gradient(160deg, #f1ddd2, #c99682); }
+  @media (min-width: 60rem) {
+    .yd__grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: var(--s-8); }
+  }
+
+  .yd__steps { display: grid; gap: var(--s-5); margin-block-start: var(--s-8); }
+  .yd__steps li { display: grid; gap: var(--s-2); align-content: start; padding-block-start: var(--s-4); border-block-start: 2px solid var(--ink-deep); }
+  .yd__n { font-family: 'Anton', Impact, sans-serif; font-size: 1.6rem; line-height: 1; color: var(--bronze); }
+  .yd__steps h3 { font-size: 1.3rem; line-height: 1.1; }
+  :lang(ar) .yd__steps h3 { font-size: 1.05rem; line-height: 1.5; }
+  .yd__steps p { font-size: var(--fs-sm); color: var(--ink); }
+  @media (min-width: 48rem) { .yd__steps { grid-template-columns: repeat(3, 1fr); gap: var(--s-6); } }
+  .yd__ctas { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-block-start: var(--s-7); }
+  .yd__cta { background: var(--ink-deep); }
+  :root[data-theme='dark'] .yd__cta { color: var(--cream); }
+  @media (max-width: 39.99rem) { .yd__ctas .btn { flex: 1 1 100%; justify-content: center; } }
+  .yd__examples { margin-block-start: var(--s-6); padding: var(--s-6); background: var(--cream-2); border-radius: 16px; }
+  .yd__examples[hidden] { display: none; }
+  .yd__ex-title { margin-block-end: var(--s-5); font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: var(--bronze); }
+  :lang(ar) .yd__ex-title { letter-spacing: 0; font-size: var(--fs-xs); }
+  .yd__ex-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-6) var(--s-5); }
+  .yd__ex-list li { padding-inline: 8%; }
+  .yd__ex-list :global(img) { width: 100%; height: 100%; object-fit: cover; }
+  @media (min-width: 48rem) { .yd__ex-list { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+  /* =================== IRIS (dark) =================== */
+  .ih2 {
+    --gold: #e2c68c;
+    padding-block: var(--s-9); background: #0f0e0c; color: #cfc7b8;
+    --fg: #fbf8f3; --bg: #0f0e0c; --line: rgb(226 198 140 / 0.18);
+  }
+  .ih2__grid { display: grid; gap: var(--s-8); align-items: center; }
+  .ih2__visual { display: grid; gap: var(--s-6); justify-items: center; }
+  .ih2__pieces { display: flex; align-items: flex-end; justify-content: center; gap: var(--s-5); width: 100%; }
+  .ih2__pieces figure { display: grid; gap: var(--s-3); justify-items: center; margin: 0; position: relative; isolation: isolate; }
+  .ih2__pieces figcaption { font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: var(--gold); white-space: nowrap; }
+  :lang(ar) .ih2__pieces figcaption { letter-spacing: 0; font-size: var(--fs-xs); }
+  .ih2__main { flex: 0 1 46%; }
+  .ih2__duo { flex: 0 1 44%; }
+  .ih2__frame { width: 100%; }
+  .ih2__frame :global(.frame) { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.07), 0 30px 60px -24px rgb(0 0 0 / 0.9); }
+  /* A soft gold light behind the solo piece (opacity + scale only). */
+  .ih2__glow {
+    position: absolute; z-index: -1; left: -30%; right: -30%; top: -18%; bottom: -10%;
+    background: radial-gradient(closest-side, rgb(226 198 140 / 0.32), rgb(226 198 140 / 0.08) 55%, transparent);
+    animation: ih2-breathe 6s ease-in-out infinite alternate;
+  }
+  @keyframes ih2-breathe { from { transform: scale(0.92); opacity: 0.75; } to { transform: scale(1.05); opacity: 1; } }
+  .ih2__tip {
+    display: flex; gap: var(--s-4); align-items: center; max-width: 30rem; padding: var(--s-4) var(--s-5);
+    border: 1px solid rgb(226 198 140 / 0.28); border-radius: 12px; background: rgb(255 255 255 / 0.03);
+    font-size: var(--fs-sm); color: #ece5d8;
+  }
+  .ih2__tip-icon { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; color: #16140f; background: var(--gold); font-size: 1.35rem; }
+
+  .ih2__copy { display: grid; gap: var(--s-5); justify-items: start; }
+  .ih2__eyebrow { color: var(--gold); }
+  .ih2 :global(.ih2__title) { font-size: var(--fs-xl); line-height: 1.02; color: #fbf8f3; }
+  .ih2__text { max-width: 52ch; color: #cfc7b8; }
+  .ih2__steps { display: grid; gap: var(--s-3); }
+  .ih2__steps li { display: flex; gap: var(--s-3); align-items: baseline; font-size: var(--fs-sm); }
+  .ih2__steps b { color: #fbf8f3; font-weight: 800; }
+  .ih2__n { flex: none; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border: 1px solid var(--gold); border-radius: 50%; font-size: 0.75rem; font-weight: 800; color: var(--gold); transform: translateY(0.3rem); }
+  .ih2__prices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); width: 100%; max-width: 34rem; margin-block-start: var(--s-2); }
+  .ipc {
+    position: relative; display: grid; gap: 0.15rem; align-content: start; padding: var(--s-4) var(--s-3) var(--s-3);
+    background: #1a1815; border: 1px solid rgb(255 255 255 / 0.08); border-radius: 10px;
+  }
+  .ipc--loved { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 18px 40px -24px rgb(226 198 140 / 0.6); }
+  .ipc__badge {
+    position: absolute; top: 0; inset-inline-start: 50%; transform: translate(-50%, -50%); white-space: nowrap;
+    padding: 0.15rem 0.6rem; border-radius: var(--pill); background: var(--gold); color: #16140f;
+    font-size: 0.625rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase;
+  }
+  :global([dir='rtl']) .ipc__badge { transform: translate(50%, -50%); }
+  :lang(ar) .ipc__badge { letter-spacing: 0; font-size: 0.7rem; }
+  .ipc__t { font-family: var(--display); text-transform: var(--display-case); font-size: 1.15rem; line-height: 1.1; color: #fbf8f3; }
+  :lang(ar) .ipc__t { font-size: 1rem; font-weight: 700; }
+  .ipc__d { font-size: var(--fs-xs); color: #a69d8f; }
+  .ipc__p { margin-block-start: var(--s-2); font-weight: 800; color: var(--gold); font-size: var(--fs-sm); }
+  .ipc__p small { font-weight: 600; color: #a69d8f; }
+  .ih2__cta { display: grid; gap: var(--s-2); justify-items: start; margin-block-start: var(--s-2); }
+  .ih2__btn { min-height: 3.4rem; padding-inline: var(--s-7); background: var(--gold); color: #16140f; }
+  @media (hover: hover) and (pointer: fine) { .ih2__btn:hover { background: #ecd7a8; } }
+  .ih2__small { font-size: var(--fs-xs); color: #a69d8f; }
+  @media (min-width: 60rem) { .ih2__grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-8); } }
+  @media (max-width: 39.99rem) {
+    .ih2__prices { gap: var(--s-2); }
+    .ipc { padding-inline: var(--s-2); }
+    .ih2__btn { width: 100%; justify-content: center; }
+    .ih2__cta { width: 100%; justify-items: center; }
+  }
+  @media (prefers-reduced-motion: reduce) { .ih2__glow { animation: none; } }
 
   /* =================== PRICING LADDER =================== */
   .ladder__head { max-width: 46rem; }
@@ -672,34 +922,6 @@ const line1Count = lang === 'ar' ? line1.split(' ').length : [...line1.replace(/
   }
   .ladder__math { max-width: none; }
   .ladder__math strong, .ladder__free { color: var(--fg); font-weight: 800; }
-
-  /* =================== IRIS =================== */
-  .iris__grid { display: grid; gap: var(--s-7); align-items: center; }
-  .iris__visual {
-    position: relative; display: grid; place-items: center; overflow: hidden;
-    padding-block: var(--s-7); background: var(--night); border-radius: var(--radius);
-    isolation: isolate;
-  }
-  /* A soft warm halo that breathes behind the frame (opacity + scale only). */
-  .iris__halo {
-    position: absolute; width: 85%; aspect-ratio: 1; border-radius: 50%; z-index: -1;
-    background: radial-gradient(closest-side, rgb(168 137 92 / 0.28), rgb(168 137 92 / 0.08) 55%, transparent);
-    animation: breathe 6s ease-in-out infinite alternate;
-  }
-  @keyframes breathe { from { transform: scale(0.9); opacity: 0.7; } to { transform: scale(1.08); opacity: 1; } }
-  .iris__tilt { position: relative; width: min(56%, 16rem); }
-  .iris__visual .ph-label { background: rgb(22 12 34 / 0.7); color: var(--on-dark); border-color: rgb(248 241 232 / 0.4); }
-  .iris__copy { display: grid; gap: var(--s-5); justify-items: start; }
-  .iris__points { display: grid; gap: var(--s-3); color: var(--ink); }
-  .iris__points li { display: flex; align-items: center; gap: var(--s-3); }
-  .iris__points :global(.icon) { color: var(--fg); flex: none; font-size: 1.25rem; }
-  .iris__prices {
-    display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); font-size: var(--fs-sm);
-    padding-block: var(--s-4); border-block: 1px solid var(--line-strong); width: 100%; max-width: 34rem;
-  }
-  .iris__prices b { color: var(--fg); font-weight: 800; }
-  @media (min-width: 60rem) { .iris__grid { grid-template-columns: 5fr 6fr; gap: var(--s-8); } }
-  @media (prefers-reduced-motion: reduce) { .iris__halo { animation: none; } }
 
   /* =================== STEPS + QUALITY =================== */
   .steps { display: grid; gap: var(--s-4); }

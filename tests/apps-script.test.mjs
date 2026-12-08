@@ -62,8 +62,9 @@ test('order: row written with server total, text phone, safe notes, Drive folder
   assert.equal(row[7], 4); // 3 posters + 1 iris
   assert.equal(row[8], 616);
   assert.equal(row[9], 'New');
-  assert.match(row[6], /1 × Majorelle · A3 = 149 MAD/);
-  assert.match(row[6], /2 × Custom design · A4 · landscape = 198 MAD/);
+  // Frame size in cm and orientation: the sheet's own for a catalog poster, the customer's for a design.
+  assert.match(row[6], /1 × Majorelle · A3 · 30 × 40 cm · vertical = 149 MAD/);
+  assert.match(row[6], /2 × Custom design · A4 · 30 × 23 cm · horizontal = 198 MAD/);
   assert.match(row[6], /Iris Duo · 2 eyes · black background · merged · "Sara & Youssef · 2026" = 269 MAD/);
   assert.match(row[6], /Delivery: free/);
   assert.ok(row[10].startsWith("'="), 'formula-looking note is neutralised');

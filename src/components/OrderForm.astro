@@ -22,6 +22,8 @@ const agree = fill(C.agree, { terms: `<a href="${href(lang, 'conditions')}" targ
 const pageT = {
   ...C,
   design: T.cart.design,
+  cm: T.cart.cm,
+  orient: T.cart.orient,
   irisNames: T.cart.irisNames,
   eyes: T.cart.eyes,
   discount: T.cart.discount,
@@ -138,6 +140,7 @@ const pageT = {
   import { priceCart } from '../lib/pricing.js';
   import { state, lang, links, findProduct, catLabel, storeOpen, nameIn } from '../lib/store.js';
   import { money, fill, plural } from '../lib/format.js';
+  import { sizeLine } from '../lib/frames.js';
   import { getFile, cleanup } from '../lib/uploads.js';
   import { post, toBase64, apiUrl } from '../lib/api.js';
   import { normalizePhone, buildOrder, uploadsFor, whatsappText } from '../lib/order.js';
@@ -184,7 +187,7 @@ const pageT = {
           : nameIn(p?.name) || nameIn(l.name) || l.id;
         const meta =
           l.type === 'iris' ? plural(C.eyes, l.eyes, lang)
-          : `${String(l.size).toUpperCase()} · ${l.type === 'design' ? l.fileName ?? '' : catLabel(p?.category ?? l.category ?? '')}`;
+          : [sizeLine(l, state.settings, C), l.type === 'design' ? l.fileName ?? '' : catLabel(p?.category ?? l.category ?? '')].filter(Boolean).join(' · ');
         $('[data-name]', li).textContent = name;
         $('[data-meta]', li).textContent = meta;
         $('[data-total]', li).textContent = money(l.total, lang);
@@ -366,6 +369,11 @@ const pageT = {
       sessionStorage.setItem('postry-last-order', JSON.stringify({
         id: res.id, total: res.total ?? body.clientTotal, name: c.name.trim().split(' ')[0], hasIris, failed,
         num: items.reduce((n: number, i: any) => n + (i.qty || 1), 0),
+        // What was ordered, for the thanks page (names, sizes in cm, orientation).
+        lines: priceCart(items, state.settings).lines.map((l: any) => ({
+          type: l.type, qty: l.qty, total: l.total, size: l.size, orient: l.orient, format: l.format, eyes: l.eyes,
+          name: l.type === 'catalog' ? nameIn(findProduct(l.id)?.name) || nameIn(l.name) || l.id : '',
+        })),
       }));
       sessionStorage.removeItem('postry-token');
     } catch {}
@@ -413,7 +421,7 @@ const pageT = {
   .f textarea { resize: vertical; min-height: 4.5rem; line-height: 1.5; }
   .f input:focus, .f textarea:focus, .f select:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 1px var(--green); }
   .f ::placeholder { color: rgb(106 100 91 / 0.6); }
-  [dir='rtl'] .f input[dir='ltr'] { text-align: right; }
+  :global([dir='rtl']) .f input[dir='ltr'] { text-align: right; }
   .select { position: relative; }
   .select select { appearance: none; padding-inline-end: 2.5rem; cursor: pointer; }
   .select::after { content: ''; position: absolute; inset-inline-end: 1rem; top: 50%; width: 0.5rem; height: 0.5rem; border: solid var(--ink-2); border-width: 0 1.5px 1.5px 0; transform: translateY(-70%) rotate(45deg); pointer-events: none; }
@@ -467,7 +475,7 @@ const pageT = {
   .progress[hidden] { display: none; }
   .progress__bar { height: 3px; background: var(--line); border-radius: 3px; overflow: hidden; }
   .progress__bar span { display: block; height: 100%; background: var(--green); transform: scaleX(0); transform-origin: left; transition: transform 500ms var(--ease-out); }
-  [dir='rtl'] .progress__bar span { transform-origin: right; }
+  :global([dir='rtl']) .progress__bar span { transform-origin: right; }
   .progress__t { font-size: var(--fs-sm); font-weight: 700; color: var(--ink-deep); }
   .progress__keep { font-size: var(--fs-xs); color: var(--ink-2); }
   .co__closed { font-size: var(--fs-sm); font-weight: 600; color: var(--green); }

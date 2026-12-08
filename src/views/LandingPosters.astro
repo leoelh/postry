@@ -17,6 +17,7 @@ import LandingBar from '../components/LandingBar.astro';
 import { HIGHLIGHTS } from '../data/reviews.js';
 import { t, fill, priceTag } from '../i18n/index.js';
 import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
+import { frameCm } from '../lib/frames.js';
 
 // slug: where this copy lives (lp = Arabic, darija = Darija), for the canonical link.
 interface Props { lang: string; slug?: string }
@@ -70,8 +71,8 @@ const heroIcons = ['cash', 'truck', 'pin'] as const;
       <div class="lp-tools">
         <div class="lp-size" role="group" aria-label={L.size}>
           <span class="lp-size__label">{L.size}</span>
-          <button type="button" data-lp-size="a4" aria-pressed="true">A4 <small>{T.catalog.dims.a4}</small></button>
-          <button type="button" data-lp-size="a3" aria-pressed="false">A3 <small>{T.catalog.dims.a3}</small></button>
+          <button type="button" data-lp-size="a4" aria-pressed="true">A4 <small><span data-frame-cm="a4">{frameCm('a4', 'portrait', S)}</span> {T.cart.cm}</small></button>
+          <button type="button" data-lp-size="a3" aria-pressed="false">A3 <small><span data-frame-cm="a3">{frameCm('a3', 'portrait', S)}</span> {T.cart.cm}</small></button>
         </div>
         <div class="chips" role="group" aria-label={T.catalog.filter} data-lp-chips>
           <button type="button" class="chip" data-cat="" aria-pressed="true">{T.catalog.all}</button>
@@ -271,7 +272,7 @@ const heroIcons = ['cash', 'truck', 'pin'] as const;
     const p = findProduct(b.dataset.lpAdd!);
     if (!p) return;
     const posters = cart.read().filter((i: any) => i.type === 'catalog' || i.type === 'design').reduce((n: number, i: any) => n + (i.qty || 1), 0);
-    cart.add({ type: 'catalog', id: p.id, size, qty: 1, name: p.name, image: p.image, category: p.category });
+    cart.add({ type: 'catalog', id: p.id, size, qty: 1, name: p.name, image: p.image, category: p.category, orient: p.orient });
     track('AddToCart', { content_ids: [p.id], content_type: 'product', value: unitPrice(size, posters + 1, state.settings) });
   });
   document.querySelector('[data-lp-retry]')!.addEventListener('click', () => retryLive());

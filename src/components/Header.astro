@@ -166,7 +166,7 @@ const links = [
       transform: scaleX(0); transform-origin: var(--origin, left);
       transition: transform 300ms var(--ease-out);
     }
-    [dir='rtl'] .header__nav a::after { --origin: right; }
+    :global([dir='rtl']) .header__nav a::after { --origin: right; }
     .header__nav a[aria-current='page']::after { transform: scaleX(1); }
   }
   @media (hover: hover) and (pointer: fine) { .header__nav a:hover::after { transform: scaleX(1); } }
