@@ -435,13 +435,14 @@ function cleanItems_(raw, settings) {
     if (it.type === 'catalog') {
       const p = products[String(it.id)];
       if (!p || !p.active) fail_('unavailable'); // deleted or switched off in the sheet
-      return { type: 'catalog', id: p.id, name: p.name.en || p.name.fr, size: size(it.size), qty: qty(it.qty), image: p.imageLink, orient: p.orient || 'portrait' };
+      return { type: 'catalog', id: p.id, name: p.name.en || p.name.fr, size: size(it.size), qty: qty(it.qty), image: p.imageLink, orient: p.orient || 'portrait', mat: it.mat === true };
     }
     if (it.type === 'design') {
       return {
         type: 'design', size: size(it.size), qty: qty(it.qty),
         fit: it.fit === 'contain' ? 'contain' : 'cover',
         orient: it.orient === 'landscape' ? 'landscape' : 'portrait',
+        mat: it.mat === true,
         fileName: text_(it.fileName, 80),
         width: Number(it.width) || 0, height: Number(it.height) || 0,
       };
@@ -474,9 +475,12 @@ function cleanItems_(raw, settings) {
 
 const IRIS_NAMES = { solo: 'Iris Solo', duo: 'Iris Duo', family: 'Iris Family' };
 
-/** "Majorelle · A3 · 30 × 40 cm · vertical", "Custom design · A4 · 30 × 23 cm · horizontal", "Iris Duo · 2 eyes · …". */
+/**
+ * "Majorelle · A3 · 30 × 40 cm · vertical", "Custom design · A4 · 30 × 23 cm · horizontal", "Iris Duo · 2 eyes · …".
+ * A poster the customer wants with a white margin inside the frame ends with " · white margin".
+ */
 function lineLabel_(l, s) {
-  const frame = () => l.size.toUpperCase() + ' · ' + frameCm_(l.size, l.orient, s) + ' cm · ' + (ORIENT_WORD[l.orient] || 'vertical');
+  const frame = () => l.size.toUpperCase() + ' · ' + frameCm_(l.size, l.orient, s) + ' cm · ' + (ORIENT_WORD[l.orient] || 'vertical') + (l.mat ? ' · white margin' : '');
   if (l.type === 'catalog') return l.name + ' · ' + frame();
   if (l.type === 'design') return 'Custom design · ' + frame() + (l.fit === 'contain' ? ' · whole image' : '');
   const text = [l.names, l.date].filter(Boolean).join(' · ');
@@ -510,7 +514,7 @@ function itemsData_(priced, s) {
       qty: l.qty, unit: l.unit, total: l.total, label: lineLabel_(l, s),
     };
     // Posters: how the print hangs and the frame's outside size, for the print queue.
-    if (l.type !== 'iris') { d.orient = ORIENT_WORD[l.orient] || 'vertical'; d.cm = frameCm_(l.size, l.orient, s); }
+    if (l.type !== 'iris') { d.orient = ORIENT_WORD[l.orient] || 'vertical'; d.cm = frameCm_(l.size, l.orient, s); if (l.mat) d.mat = true; }
     if (l.type === 'catalog') { d.id = l.id; if (l.image) d.image = l.image; }
     if (l.type === 'iris') { d.eyes = l.eyes; d.format = l.format; }
     return d;
@@ -1137,7 +1141,7 @@ function orderFromRow_(r, cols, costs, ctx) {
     const image = d.image || (p && p.imageLink) || '';
     return {
       pos: d.pos, type: d.type, name: d.name, size: d.size, qty: d.qty, total: d.total, label: d.label,
-      orient: d.orient || '', cm: d.cm || '',
+      orient: d.orient || '', cm: d.cm || '', mat: d.mat === true,
       thumb: d.type === 'catalog' && image ? imageUrl_(image).replace(/=w\d+$/, '=w400') : '',
       from: d.from || '',
     };
@@ -1898,12 +1902,13 @@ function fileSlug_(s) {
 const extOf_ = (name) => { const m = String(name).match(/\.(jpe?g|png|webp|pdf|tiff?)$/i); return m ? '.' + m[1].toLowerCase() : '.jpg'; };
 
 /**
- * The files of one order line, named PST-261207-V8V3_A4_Wanted-Nami.jpg:
+ * The files of one order line, named PST-261207-V8V3_A4_Wanted-Nami.jpg
+ * (…_white-margin.jpg when the customer chose a white margin inside the frame):
  * the product's picture for a catalog poster; the customer's uploads (saved
  * as "NN-…" in the order's Drive folder) for a custom design or an Iris.
  */
 function lineFiles_(orderId, d) {
-  const base = orderId + '_' + (d.size || 'A4') + '_' + fileSlug_(d.name);
+  const base = orderId + '_' + (d.size || 'A4') + '_' + fileSlug_(d.name) + (d.mat ? '_white-margin' : '');
   if (d.type === 'catalog') {
     const id = driveId_(d.image);
     if (!id) return [];

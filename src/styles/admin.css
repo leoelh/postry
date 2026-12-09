@@ -1351,6 +1351,9 @@ body.has-bulk > .toast { bottom: 6rem; }
 }
 .pq__orient i { display: inline-block; width: 0.5rem; height: 0.7rem; border: 1.5px solid currentColor; border-radius: 1px; }
 .pq__orient[data-orient='horizontal'] i { width: 0.7rem; height: 0.5rem; }
+/* White margin: the customer wants a white border inside the frame (file names end in _white-margin). */
+.pq__mat { border-color: var(--tb-new); background: var(--tb-new); color: var(--ti-new); }
+.pq__mat i { padding: 1.5px; background: currentColor content-box; }
 @media (max-width: 47.99rem) {
   .pq__head { flex-wrap: wrap; }
   .pq__line { grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--s3); padding-inline: var(--s3); }

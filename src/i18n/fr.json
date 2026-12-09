@@ -335,6 +335,7 @@
       "landscape": "Horizontal"
     },
     "orientLabel": "Orientation",
+    "mat": "marge blanche",
     "frameOf": "Cadre {size}"
   },
   "design": {
@@ -785,6 +786,9 @@
   },
   "win": {
     "how": "Comment la voulez-vous ?",
+    "finish": "Finition",
+    "fit": "Bord à bord",
+    "margin": "Marge blanche",
     "shown": "Telle quelle",
     "shownD": "Imprimée exactement comme sur la photo.",
     "mine": "Déposer votre propre design à la place",

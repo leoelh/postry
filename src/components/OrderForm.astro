@@ -24,6 +24,7 @@ const pageT = {
   design: T.cart.design,
   cm: T.cart.cm,
   orient: T.cart.orient,
+  mat: T.cart.mat,
   irisNames: T.cart.irisNames,
   eyes: T.cart.eyes,
   discount: T.cart.discount,
@@ -196,6 +197,7 @@ const pageT = {
         img.src = p?.image ?? l.image ?? '';
         if (l.fit === 'contain') img.style.objectFit = 'contain';
         $('.frame', li).classList.toggle('frame--land', l.orient === 'landscape');
+        $('.frame', li).classList.toggle('frame--mat', Boolean(l.mat));
         $('.frame', li).classList.toggle('frame--dark', l.type === 'iris' && l.bg !== 'white');
         return li;
       }),
@@ -371,7 +373,7 @@ const pageT = {
         num: items.reduce((n: number, i: any) => n + (i.qty || 1), 0),
         // What was ordered, for the thanks page (names, sizes in cm, orientation).
         lines: priceCart(items, state.settings).lines.map((l: any) => ({
-          type: l.type, qty: l.qty, total: l.total, size: l.size, orient: l.orient, format: l.format, eyes: l.eyes,
+          type: l.type, qty: l.qty, total: l.total, size: l.size, orient: l.orient, mat: l.mat, format: l.format, eyes: l.eyes,
           name: l.type === 'catalog' ? nameIn(findProduct(l.id)?.name) || nameIn(l.name) || l.id : '',
         })),
       }));

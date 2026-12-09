@@ -57,8 +57,8 @@ export function buildOrder({ items, customer, settings, lang, token, source }) {
     },
     items: r.lines.map((l) => {
       const base = { type: l.type, qty: l.qty, unit: l.unit };
-      if (l.type === 'catalog') return { ...base, id: l.id, name: l.name?.en || l.name?.fr || l.id, size: l.size, orient: l.orient === 'landscape' ? 'landscape' : 'portrait' };
-      if (l.type === 'design') return { ...base, size: l.size, fit: l.fit, orient: l.orient, fileName: clean(l.fileName, 80), width: l.width, height: l.height };
+      if (l.type === 'catalog') return { ...base, id: l.id, name: l.name?.en || l.name?.fr || l.id, size: l.size, orient: l.orient === 'landscape' ? 'landscape' : 'portrait', ...(l.mat ? { mat: true } : {}) };
+      if (l.type === 'design') return { ...base, size: l.size, fit: l.fit, orient: l.orient, ...(l.mat ? { mat: true } : {}), fileName: clean(l.fileName, 80), width: l.width, height: l.height };
       return {
         ...base, format: l.format, eyes: l.eyes, bg: l.bg, layout: l.layout,
         names: clean(l.names, 40), date: clean(l.date, 20),
@@ -79,7 +79,7 @@ export function whatsappText({ items, customer, settings, lang, strings }) {
     // "Freedom, A4 23 × 30 cm, vertical"
     const frame = () => {
       const o = l.orient === 'landscape' ? 'landscape' : 'portrait';
-      return `${String(l.size).toUpperCase()} \u2066${frameCm(l.size, o, settings)}\u2069 ${strings.cm ?? 'cm'}, ${strings.orient?.[o] ?? o}`;
+      return `${String(l.size).toUpperCase()} \u2066${frameCm(l.size, o, settings)}\u2069 ${strings.cm ?? 'cm'}, ${strings.orient?.[o] ?? o}${l.mat ? `, ${strings.mat ?? 'white margin'}` : ''}`;
     };
     const what =
       l.type === 'catalog' ? `${l.name?.en || l.name?.fr || l.id}, ${frame()}`

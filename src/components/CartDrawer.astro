@@ -154,6 +154,7 @@ const advance = Number(S.advance_amount) || 0;
     if (img.getAttribute('src') !== src) img.src = src;
     img.style.objectFit = line.fit === 'contain' ? 'contain' : '';
     $('.frame', li).classList.toggle('frame--land', (p?.orient ?? line.orient) === 'landscape');
+    $('.frame', li).classList.toggle('frame--mat', Boolean(line.mat));
 
     const isIris = line.type === 'iris';
     $('[data-sizes]', li).hidden = isIris;

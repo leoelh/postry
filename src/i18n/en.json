@@ -335,6 +335,7 @@
       "landscape": "Horizontal"
     },
     "orientLabel": "Orientation",
+    "mat": "white margin",
     "frameOf": "{size} frame"
   },
   "design": {
@@ -785,6 +786,9 @@
   },
   "win": {
     "how": "How do you want it?",
+    "finish": "Finish",
+    "fit": "Fit the frame",
+    "margin": "White margin",
     "shown": "As shown",
     "shownD": "Printed exactly like the picture.",
     "mine": "Drop your own design instead",

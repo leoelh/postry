@@ -44,7 +44,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     <!-- ============ The poster, large: full width on phones, the left half on desktop ============ -->
     <div class="pw__media is-loading" data-pw-media>
       <div class="pw__frame" data-pw-frame data-size="a4">
-        <Frame size="a4" mat>
+        <Frame size="a4">
           <span class="pw__shimmer" aria-hidden="true"></span>
           <img class="pw__img" data-pw-img alt="" width="600" height="800" decoding="async" />
           <label class="pw__empty" data-pw-empty hidden>
@@ -107,6 +107,18 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
             <button type="button" data-pw-dec aria-label={C.decrease}><Icon name="minus" /></button>
             <output class="num" data-pw-qty>1</output>
             <button type="button" data-pw-inc aria-label={C.increase}><Icon name="plus" /></button>
+          </div>
+        </div>
+
+        <div class="pw__finish">
+          <p class="pw__label" id="pw-finish">{W.finish}</p>
+          <div class="pw__fins" role="radiogroup" aria-labelledby="pw-finish">
+            <button type="button" class="fin" role="radio" data-pw-mat="0" aria-checked="true">
+              <span class="fin__i" aria-hidden="true"><span></span></span>{W.fit}
+            </button>
+            <button type="button" class="fin" role="radio" data-pw-mat="1" aria-checked="false" tabindex="-1">
+              <span class="fin__i fin__i--mat" aria-hidden="true"><span></span></span>{W.margin}
+            </button>
           </div>
         </div>
         <p class="pw__alert" data-pw-alert role="status" hidden></p>
@@ -235,6 +247,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     size: 'a4' as Size,
     qty: 1,
     orient: 'portrait' as Orient,   // for an upload; a catalog poster has its own
+    mat: false,                     // true: printed with a white margin inside the frame (default: fits the frame)
     upload: null as Upload | null,
     busy: false,
     cat: '',
@@ -267,11 +280,12 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
       return {
         key: `d:${st.upload.id}`, type: 'design', fileId: st.upload.id, size: st.size, qty: st.qty, fit: 'cover',
         orient: st.orient, image: st.upload.thumb, fileName: st.upload.name, width: st.upload.width, height: st.upload.height,
+        ...(st.mat ? { mat: true } : {}),
       };
     }
     const p = st.product;
     if (!p) return null;
-    return { type: 'catalog', id: p.id, size: st.size, qty: st.qty, name: p.name, image: p.image, category: p.category, orient: productOrient(p) };
+    return { type: 'catalog', id: p.id, size: st.size, qty: st.qty, name: p.name, image: p.image, category: p.category, orient: productOrient(p), ...(st.mat ? { mat: true } : {}) };
   }
 
   // ---------- Left side ----------
@@ -301,6 +315,11 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
       b.tabIndex = sz === st.size ? 0 : -1;
       $(`[data-pw-cm="${sz}"]`, b).textContent = frameCm(sz, orient, settings());
     });
+    $$('[data-pw-mat]').forEach((b: HTMLElement) => {
+      const on = (b.dataset.pwMat === '1') === st.mat;
+      b.setAttribute('aria-checked', String(on));
+      b.tabIndex = on ? 0 : -1;
+    });
     $('[data-pw-qty]').textContent = String(st.qty);
     $('[data-pw-dec]').disabled = st.qty <= 1;
     $('[data-pw-inc]').disabled = st.qty >= cart.MAX_QTY;
@@ -320,6 +339,9 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     const p = st.product;
     const mine = st.mode === 'mine';
     frameEl.dataset.size = st.size;
+    // Fit the frame (edge to edge) or a white margin: the preview shows the choice.
+    frameEl.classList.toggle('is-mat', st.mat);
+    $('.frame', frameEl).classList.toggle('frame--mat', st.mat);
     const small = mine ? st.upload?.thumb ?? '' : sized(p?.image ?? '', 700);
     const big = mine ? '' : sized(p?.image ?? '', 1600);
     if (mine) setRatio(st.orient === 'landscape' ? 4 / 3 : 3 / 4);
@@ -588,6 +610,14 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     $(`[data-pw-size="${st.size}"]`).focus();
   });
   $$('[data-pw-orient]').forEach((b: HTMLElement) => b.addEventListener('click', () => { st.orient = b.dataset.pwOrient as Orient; paint(); }));
+  $$('[data-pw-mat]').forEach((b: HTMLElement) => b.addEventListener('click', () => { st.mat = b.dataset.pwMat === '1'; paint(); }));
+  $('.pw__fins').addEventListener('keydown', (e: KeyboardEvent) => {
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+    e.preventDefault();
+    st.mat = !st.mat;
+    paint();
+    $(`[data-pw-mat="${st.mat ? 1 : 0}"]`).focus();
+  });
   $('[data-pw-dec]').addEventListener('click', () => { st.qty = Math.max(1, st.qty - 1); paint(); if (st.qty === 1) $('[data-pw-inc]').focus(); });
   $('[data-pw-inc]').addEventListener('click', () => { st.qty = Math.min(cart.MAX_QTY, st.qty + 1); paint(); });
 
@@ -1062,14 +1092,16 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     transition: background-color var(--dur-hover) ease;
   }
   .pw__media.is-over { background: var(--cream-3); outline: 2px dashed var(--line-strong); outline-offset: -10px; }
-  /* As large as the box allows, in the poster's own proportions (--ar = width / height):
-     the frame + mat add about 0.205 of the width around the picture. */
+  /* As large as the box allows, in the poster's own proportions (--ar = width / height).
+     --k: the picture's share of the frame's width (frame only 0.924; frame + white margin 0.795). */
   .pw__frame {
     --ar: 0.75;
+    --k: 0.924;
     position: relative;
-    width: min(100cqw - 3rem, (100cqh - 3rem) / (0.795 / var(--ar) + 0.205));
+    width: min(100cqw - 3rem, (100cqh - 3rem) / (var(--k) / var(--ar) + 1 - var(--k)));
     transition: transform 240ms var(--ease-out);
   }
+  .pw__frame.is-mat { --k: 0.795; }
   .pw__frame[data-size='a4'] { transform: scale(0.94); }
   .pw__frame :global(.frame) { width: 100%; }
   .pw__frame :global(.frame__art) { position: relative; aspect-ratio: var(--ar); background: #fff; }
@@ -1188,6 +1220,24 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
   .pw__orient[hidden] { display: none; }
   .pw__orient button[aria-pressed='true'], .tile .seg button[aria-pressed='true'] { background: var(--pw-ink); color: #fbf8f3; }
   .pw__qty { flex: none; height: 3.1rem; margin-inline-start: auto; }
+  /* Finish: fit the frame / white margin */
+  .pw__finish .pw__label { margin-block-end: var(--s-2); }
+  .pw__fins { display: flex; gap: var(--s-2); min-width: 0; }
+  .fin {
+    flex: 1 1 0; min-width: 0; min-height: 2.9rem; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
+    padding: var(--s-2) var(--s-3); font-size: var(--fs-sm); font-weight: 800; color: var(--ink-deep); text-align: start;
+    border: 1px solid var(--line-strong); border-radius: 8px; background: var(--cream-3);
+    transition: border-color var(--dur-hover) ease, background-color var(--dur-hover) ease, color var(--dur-hover) ease, transform var(--dur-press) var(--ease-out);
+  }
+  .fin:active { transform: scale(0.97); }
+  .fin:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  /* A tiny frame: the picture fills it, or sits inside a white margin. */
+  .fin__i { flex: none; display: grid; width: 1.05rem; height: 1.35rem; padding: 2px; background: currentColor; border-radius: 1px; }
+  .fin__i span { background: var(--pw-bronze, #b08d57); }
+  .fin__i--mat span { border: 3px solid #fbfaf7; }
+  .fin[aria-checked='true'] { background: var(--pw-ink); border-color: var(--pw-ink); color: #fbf8f3; }
+  :root[data-theme='dark'] .fin[aria-checked='true'] { background: var(--ink-deep); border-color: var(--ink-deep); color: var(--cream); }
+  @media (hover: hover) and (pointer: fine) { .fin[aria-checked='false']:hover { border-color: var(--ink-deep); } }
   .pw__alert { padding: var(--s-3) var(--s-4); font-size: var(--fs-sm); color: var(--ink-deep); background: var(--cream-3); border: 1px solid var(--pw-bronze); border-radius: var(--radius); }
   .pw__alert[hidden] { display: none; }
 
@@ -1246,11 +1296,11 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
   .tile__view { display: grid; place-items: center; aspect-ratio: 4 / 5; padding: 10% 16%; background: var(--cream-2); border-radius: 6px; transition: background-color var(--dur-hover) ease; }
   .tile__view:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   .tile__frame {
-    display: block; width: 100%; aspect-ratio: 3 / 4; padding: 7%;
+    display: block; width: 100%; aspect-ratio: 3 / 4; padding: 0; /* fits the frame, like the posters they add */
     background: #fbfaf7; border: 4px solid #16140f; box-shadow: 0 10px 18px -10px rgb(22 20 15 / 0.55);
     transition: transform var(--dur-hover) var(--ease-out);
   }
-  .tile.is-land .tile__frame { aspect-ratio: 4 / 3; padding: 5.25%; }
+  .tile.is-land .tile__frame { aspect-ratio: 4 / 3; }
   .tile__frame img { width: 100%; height: 100%; object-fit: cover; background: var(--cream-2); }
   @media (hover: hover) and (pointer: fine) { .tile__view:hover .tile__frame { transform: translateY(-3px); } .tile__view:hover { background: var(--cream-3); } }
   .tile.is-current .tile__view { box-shadow: inset 0 0 0 1.5px var(--ink-deep); }

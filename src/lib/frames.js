@@ -28,7 +28,7 @@ export function frameCm(size, orient, settings = {}) {
 
 /**
  * The size line shown under a poster, from the cart strings (T.cart):
- * "A4 · 23 × 30 cm · vertical". `withOrient` false drops the last part.
+ * "A4 · 23 × 30 cm · vertical" (+ " · white margin" when chosen). `withOrient` false drops the orientation.
  */
 export function sizeLine(item, settings, C, { withOrient = true } = {}) {
   const size = item.size === 'a3' ? 'a3' : 'a4';
@@ -36,5 +36,6 @@ export function sizeLine(item, settings, C, { withOrient = true } = {}) {
   // LRI…PDI (\u2066…\u2069) keep "23 × 30" in reading order inside Arabic (right-to-left) text.
   const parts = [size.toUpperCase(), `\u2066${frameCm(size, orient, settings)}\u2069 ${C?.cm ?? 'cm'}`];
   if (withOrient) parts.push(C?.orient?.[orient] ?? (orient === 'landscape' ? 'horizontal' : 'vertical'));
+  if (item.mat) parts.push(C?.mat ?? 'white margin');
   return parts.join(' · ');
 }

@@ -2,7 +2,8 @@
 // is shared across tabs. Every change fires a "cart:change" event on document.
 //
 // Item shapes:
-//   catalog: { key:'c:<id>:<size>', type:'catalog', id, size:'a4'|'a3', qty, name:{fr,en,ar}, image }
+//   catalog: { key:'c:<id>:<size>[:m]', type:'catalog', id, size:'a4'|'a3', qty, name:{fr,en,ar}, image, mat? }
+//            mat: true = printed with a white margin inside the frame (default: fits the frame)
 //   design:  { key:'d:<uploadId>',  type:'design', size, qty:1, name, image }   (step 3)
 //   iris:    { key:'i:<uploadId>',  type:'iris', eyes, qty:1, ... }            (step 4)
 // name/image are snapshots taken when the item is added, so a line still
@@ -36,12 +37,12 @@ export function keepCatalog(ids) {
 }
 
 export const count = (items = read()) => items.reduce((n, i) => n + clampQty(i.qty), 0);
-export const catalogKey = (id, size) => `c:${id}:${size}`;
+export const catalogKey = (id, size, mat = false) => `c:${id}:${size}${mat ? ':m' : ''}`;
 
 /** Add an item; a catalog poster already in the cart in the same size gains quantity. */
 export function add(item) {
   const items = read();
-  const key = item.key || (item.type === 'catalog' ? catalogKey(item.id, item.size) : `x:${Date.now()}`);
+  const key = item.key || (item.type === 'catalog' ? catalogKey(item.id, item.size, item.mat) : `x:${Date.now()}`);
   const existing = items.find((i) => i.key === key);
   if (existing) existing.qty = clampQty((existing.qty || 1) + (item.qty || 1));
   else items.push({ ...item, key, qty: clampQty(item.qty) });
@@ -68,7 +69,7 @@ export function setSize(key, size) {
     write(items);
     return key;
   }
-  const newKey = catalogKey(it.id, size);
+  const newKey = catalogKey(it.id, size, it.mat);
   const twin = items.find((i) => i.key === newKey);
   if (twin) {
     twin.qty = clampQty(twin.qty + it.qty);
@@ -89,7 +90,9 @@ export function clear() {
   write([]);
 }
 
-// Keep tabs in sync.
-addEventListener('storage', (e) => {
-  if (e.key === KEY) document.dispatchEvent(new CustomEvent('cart:change', { detail: { items: read() } }));
-});
+// Keep tabs in sync (in the browser; the tests import this file in Node).
+if (typeof addEventListener === 'function') {
+  addEventListener('storage', (e) => {
+    if (e.key === KEY) document.dispatchEvent(new CustomEvent('cart:change', { detail: { items: read() } }));
+  });
+}
