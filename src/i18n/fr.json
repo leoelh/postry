@@ -897,7 +897,9 @@
     "readyLead": "Chaque image se remplace par votre photo ou par un autre design.",
     "home": "Des packs à votre goût",
     "homeLead": "Touchez une image pour la remplacer par votre photo ou par un autre design.",
-    "all": "Composer mon pack"
+    "all": "Composer mon pack",
+    "prev": "Packs précédents",
+    "next": "Packs suivants"
   },
   "go": {
     "title": "Que voulez-vous encadrer ?",

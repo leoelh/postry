@@ -251,9 +251,14 @@ const story = [
         </div>
         <a class="btn btn--outline" href={href(lang, 'packs')} data-reveal>{T.packs.all} <Icon name="arrow" /></a>
       </div>
-      <ul class="lpks" role="list">
-        {packs.map((x) => <LpPack lang={lang} slim title={packNames[x.k]} n={x.n} mode={x.mode} own={x.own} pool={x.pool} />)}
-      </ul>
+      <div class="side" data-side>
+        <ul class="lpks" role="list">
+          {packs.map((x) => <LpPack lang={lang} slim title={packNames[x.k]} n={x.n} mode={x.mode} own={x.own} pool={x.pool} />)}
+        </ul>
+        {/* With a mouse only: fingers swipe. Each one shows while there is something on its side. */}
+        <button type="button" class="side__b side__b--prev" data-side-prev aria-label={T.packs.prev}><Icon name="arrow" /></button>
+        <button type="button" class="side__b side__b--next is-on" data-side-next aria-label={T.packs.next}><Icon name="arrow" /></button>
+      </div>
     </div>
   </section>
 
@@ -504,6 +509,28 @@ const story = [
     import('../scripts/store-packs.js');
   }, { rootMargin: '900px 0px' }).observe(packsEl);
 
+  // Arrows on the sides of the packs row: one click, as many packs as fit.
+  const side = document.querySelector<HTMLElement>('[data-side]');
+  if (side) {
+    const row = side.querySelector('ul')!;
+    const arrows = [side.querySelector<HTMLElement>('[data-side-prev]')!, side.querySelector<HTMLElement>('[data-side-next]')!];
+    const ends = [row.firstElementChild!, row.lastElementChild!];
+    // The first (or last) pack fully in view: nothing more on that side, its arrow leaves.
+    const io = new IntersectionObserver((entries) => entries.forEach((e) => {
+      const i = ends.indexOf(e.target);
+      const more = e.intersectionRatio < 0.95;
+      if (!more && document.activeElement === arrows[i]) arrows[1 - i].focus({ preventScroll: true });
+      arrows[i].classList.toggle('is-on', more);
+    }), { root: row, threshold: 0.95 });
+    ends.forEach((el) => io.observe(el));
+    const go = (way: number) => {
+      const step = ends[0].getBoundingClientRect().width + parseFloat(getComputedStyle(row).columnGap);
+      const fit = Math.max(1, Math.floor(side.clientWidth / step));
+      row.scrollBy({ left: way * fit * step * (document.dir === 'rtl' ? -1 : 1), behavior: 'smooth' });
+    };
+    arrows.forEach((b, i) => b.addEventListener('click', () => go(i ? 1 : -1)));
+  }
+
   // Quick add (A4) from the favourites.
   favs.addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLButtonElement>('[data-quick-add]');
@@ -541,6 +568,25 @@ const story = [
   }
   /* The packs' options are on the packs page; here, the frames and the price. */
   @media (max-width: 59.99rem) { [data-store-packs] :global(.lpk__opts) { display: none; } }
+
+  /* Round arrows on the edges of the packs row. */
+  .side { position: relative; min-width: 0; }
+  .side__b { display: none; }
+  @media (min-width: 48rem) and (hover: hover) and (pointer: fine) {
+    .side__b {
+      position: absolute; top: 50%; z-index: 2; display: grid; place-items: center; width: 3.25rem; height: 3.25rem; margin-block-start: -1.625rem;
+      border: 2px solid var(--cream-3); border-radius: 50%; background: var(--green); color: var(--cream-3); font-size: 1.35rem; box-shadow: 0 10px 24px -10px rgb(22 20 15 / 0.45);
+      opacity: 0; visibility: hidden;
+      transition: opacity var(--dur-hover) var(--ease-out), visibility 0s var(--dur-hover), transform var(--dur-press) var(--ease-out), background-color var(--dur-hover) ease, color var(--dur-hover) ease;
+    }
+    .side__b.is-on { opacity: 1; visibility: visible; transition-delay: 0s; }
+    .side__b--prev { inset-inline-start: -1.625rem; }
+    .side__b--next { inset-inline-end: -1.625rem; }
+    .side__b:hover { background: var(--ink-deep); }
+    .side__b:active { transform: scale(0.94); }
+    .side__b--prev :global(.icon), :global([dir='rtl']) .side__b--next :global(.icon) { transform: scaleX(-1); }
+    :global([dir='rtl']) .side__b--prev :global(.icon) { transform: none; }
+  }
 
   .head-stack { display: grid; gap: var(--s-5); justify-items: start; }
 
