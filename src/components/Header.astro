@@ -8,6 +8,7 @@ const { lang, slug = '', landing = false, wa = false } = Astro.props;
 const T = t(lang, Astro.locals.dialect);
 const links = [
   { slug: 'catalogue', label: T.nav.catalog },
+  { slug: 'packs', label: T.nav.packs },
   { slug: 'votre-design', label: T.nav.design },
   { slug: 'iris', label: T.nav.iris },
 ];
@@ -55,7 +56,7 @@ const links = [
   <div id="mobile-nav" class="mnav" data-menu>
     <nav class="container mnav__inner" aria-label={T.nav.menu}>
       {links.map((l, i) => <a class="mnav__link" href={href(lang, l.slug)} style={`--i:${i}`}>{l.label}</a>)}
-      <a class="mnav__link" href={`${href(lang)}#faq`} style="--i:3">{T.nav.faq}</a>
+      <a class="mnav__link" href={`${href(lang)}#faq`} style="--i:4">{T.nav.faq}</a>
       <LangSwitch lang={lang} slug={slug} class="mnav__lang" />
     </nav>
   </div>

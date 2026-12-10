@@ -5,6 +5,7 @@
   },
   "nav": {
     "catalog": "Catalog",
+    "packs": "Packs",
     "design": "Your design",
     "iris": "Iris",
     "faq": "FAQ",
@@ -921,5 +922,17 @@
     "cta": "Create my Iris",
     "small": "A5 framed · free delivery · {advance} advance",
     "smallNoAdv": "A5 framed · free delivery"
+  },
+  "packs": {
+    "eyebrow": "Packs",
+    "title": "Several frames, one wall.",
+    "lead": "Start from a theme or from your own photos, then tap any frame to change its picture. The more frames, the lower the price of each.",
+    "metaTitle": "Packs of framed posters",
+    "photo": "Use my photos",
+    "ready": "Ready packs",
+    "readyLead": "Every picture can be changed for your photo or another design.",
+    "home": "Packs you make your own",
+    "homeLead": "Tap any picture to replace it with your photo or another design.",
+    "all": "Make my pack"
   }
 }

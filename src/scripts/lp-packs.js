@@ -1,4 +1,4 @@
-// Packs of the ad landing pages (components/lp/LpPack.astro): every frame holds
+// Packs of frames (components/lp/LpPack.astro), on the ad pages and in the store: every frame holds
 // a design of the shop or the customer's own photo, and can be changed at any time.
 // Own photos stay in memory here; a copy is stored for the order when the pack
 // is added to the cart, so removing it from the cart never empties a frame.
@@ -194,6 +194,7 @@ async function addPack(pack, btn) {
     value: packPrice(sizes, state.settings).goods,
   });
   btn.querySelector('[data-l]').textContent = K.added;
+  document.dispatchEvent(new CustomEvent('pack:added'));
   clearTimeout(pack.done);
   pack.done = setTimeout(() => { pack.done = 0; render(pack, { slots: false }); }, 2000);
 }

@@ -5,6 +5,7 @@
   },
   "nav": {
     "catalog": "Catalogue",
+    "packs": "Packs",
     "design": "Votre design",
     "iris": "Iris",
     "faq": "FAQ",
@@ -924,5 +925,17 @@
     "cta": "Créer mon Iris",
     "small": "A5 encadré · livraison offerte · avance de {advance}",
     "smallNoAdv": "A5 encadré · livraison offerte"
+  },
+  "packs": {
+    "eyebrow": "Packs",
+    "title": "Plusieurs cadres, un seul mur.",
+    "lead": "Partez d'un thème ou de vos photos, puis touchez un cadre pour changer son image. Plus il y a de cadres, moins chacun coûte.",
+    "metaTitle": "Packs d'affiches encadrées",
+    "photo": "Mettre mes photos",
+    "ready": "Des packs prêts",
+    "readyLead": "Chaque image se remplace par votre photo ou par un autre design.",
+    "home": "Des packs à votre goût",
+    "homeLead": "Touchez une image pour la remplacer par votre photo ou par un autre design.",
+    "all": "Composer mon pack"
   }
 }

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { eligible, searchable, postersFor, favourites, readParams, bundle, toFree, COUNTS, packSizes, packPrice, nextCount, fillFrom, resizePack, photoPlaces, searchPosters } from '../src/lib/lp.js';
+import { readyPacks, packThemes } from '../src/lib/ready-packs.js';
 import { GROUPS, GIFT_TABS, THEMES, PACKS, PAGE_PACKS, FAN, FAN_ALIAS } from '../src/data/lp-posters.js';
 import { nextSource, sourceLabel } from '../src/lib/source.js';
 import { DEFAULT_SETTINGS as S } from '../src/data/defaults.js';
@@ -55,8 +56,8 @@ test('?v= and ?c=', () => {
   assert.deepEqual(readParams(''), { v: 'a', c: 'fav' });
 });
 
-test('packs: each one is possible, named in both languages, and own photos stay within the limit', () => {
-  const names = [json('../src/i18n/lp.fr.json'), json('../src/i18n/lp.ary.json')].map((d) => d.common.pk);
+test('packs: each one is possible, named in every language, and own photos stay within the limit', () => {
+  const names = [json('../src/i18n/lp.fr.json'), json('../src/i18n/lp.ary.json'), json('../src/i18n/lp.en.json')].map((d) => d.common.pk);
   for (const [k, p] of Object.entries(PACKS)) {
     assert.ok(COUNTS.includes(p.n), k);
     assert.ok(p.own <= S.max_uploads && (p.own === p.n || GROUPS[p.group]), k);
@@ -65,6 +66,21 @@ test('packs: each one is possible, named in both languages, and own photos stay 
   }
   for (const k of Object.values(PAGE_PACKS).flat()) assert.ok(PACKS[k], k);
   for (const k of THEMES) names.forEach((n) => assert.ok(n.themes[k], k));
+});
+
+test('store packs: filled from the catalog, and left out when a group runs thin', () => {
+  const sample = GROUPS.football.first.map((en, i) => P(`f${i}`, en, 'Sport'));
+  const [a, b] = readyPacks(['football', 'family'], sample);
+  assert.deepEqual([a.k, a.n, a.pool[0].id, b.k, b.pool.length], ['football', 3, 'f0', 'family', 0]);
+  assert.deepEqual(readyPacks(['football', 'family'], sample.slice(0, 2)).map((x) => x.k), ['family']);
+  assert.deepEqual(packThemes(sample).map((x) => x.k), ['football']);
+});
+
+test('store packs: English has the same texts as French', () => {
+  const [fr, en] = ['fr', 'en'].map((l) => json(`../src/i18n/lp.${l}.json`).common);
+  const keys = (o, at = '') => Object.entries(o).flatMap(([k, v]) => (typeof v === 'object' ? keys(v, `${at}${k}.`) : [at + k])).sort();
+  for (const k of ['pk', 'pick']) assert.deepEqual(keys(en[k]), keys(fr[k]), k);
+  for (const l of ['fr', 'en', 'ary']) assert.deepEqual(Object.keys(json(`../src/i18n/${l}.json`).packs), Object.keys(json('../src/i18n/en.json').packs), l);
 });
 
 test('pack sizes and prices come from Settings', () => {
