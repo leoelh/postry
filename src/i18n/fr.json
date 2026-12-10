@@ -66,7 +66,19 @@
     "pause": "Mettre la vidéo en pause",
     "play": "Lire la vidéo",
     "offer": "Encadrées et livrées · dès {price}",
-    "cta": "Voir les affiches"
+    "cta": "Voir les affiches",
+    "madeIn": "Imprimé & encadré au Maroc",
+    "text": "{n} affiches ou votre propre photo, encadrées à la main et livrées chez vous. Dès {price}.",
+    "photo": "Encadrer ma photo",
+    "story": {
+      "titles": ["Doux, rose, pour elle.", "Une Ferrari au mur.", "Envoyez-la. On l'encadre."],
+      "blocks": [
+        { "eyebrow": "Pour sa chambre", "text": "Toute une collection Girls : léopards, chats, citations et couleurs douces. À accrocher par trois.", "cta": "Voir la collection Girls" },
+        { "eyebrow": "Pour les fans de voitures", "text": "Affiches F1 et supercars en A4 et A3, dans le même cadre noir.", "cta": "Voir voitures & F1" },
+        { "eyebrow": "Votre propre photo", "text": "Importez une photo ou envoyez-la sur WhatsApp. On l'imprime, on l'encadre à la main et on la livre chez vous.", "cta": "Encadrer ma photo" }
+      ],
+      "labels": ["Postry · encadré à la main", "{name} · A4 dès {price}", "{name} · A3 dès {price}", "Votre photo · dès {price}"]
+    }
   },
   "ways": {
     "eyebrow": "Trois façons de commander",

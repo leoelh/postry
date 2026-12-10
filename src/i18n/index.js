@@ -31,7 +31,7 @@ const DARIJA = merge(ar, ary);
 // choice), as do poster names and categories (see Base.astro, catEn).
 // Rendered with lang="en" (SplitText, enAttrs below) so they get the English look.
 const EN_TITLES = [
-  'hero.giant', 'featured.title', 'ladder.title', 'styles.title', 'yd.title', 'irisHome.title',
+  'hero.giant', 'hero.story.titles', 'featured.title', 'ladder.title', 'styles.title', 'yd.title', 'irisHome.title',
   'how.title', 'faq.title', 'reviews.eyebrow', 'quality.title',
   'packs.title', 'packs.ready', 'packs.home',
   'catalog.title', 'catalog.more.title', 'design.title', 'design.tips.title',
