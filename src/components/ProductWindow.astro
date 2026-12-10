@@ -18,6 +18,7 @@
  */
 import Frame from './Frame.astro';
 import Icon from './Icon.astro';
+import EmptyPhoto from './EmptyPhoto.astro';
 import { t, href, fill, enAttrs } from '../i18n/index.js';
 import { SETTINGS as S } from '../lib/catalog-data.js';
 import { frameCm } from '../lib/frames.js';
@@ -49,10 +50,8 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
           <img class="pw__img" data-pw-img alt="" width="600" height="800" decoding="async" />
           <label class="pw__empty" data-pw-empty hidden>
             <input class="visually-hidden" type="file" accept={accept} data-pw-file />
-            <Icon name="upload" />
-            <span class="pw__empty-t">{W.dropHere}</span>
+            <EmptyPhoto tap={W.tapPhoto} drop={W.dropPhoto} busy={W.busy} />
           </label>
-          <span class="pw__busy" data-pw-busy hidden>{W.busy}</span>
         </Frame>
         <button type="button" class="pw__zoom" data-pw-zoom aria-label={W.enlarge} title={W.enlarge} hidden><Icon name="expand" /></button>
       </div>
@@ -83,11 +82,17 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
         </fieldset>
 
         <div class="pw__upload" data-pw-upload-row hidden>
-          <label class="pw__pick">
-            <input class="visually-hidden" type="file" accept={accept} data-pw-file />
-            <Icon name="upload" /> <span data-pw-pick-label>{W.pick}</span>
-          </label>
-          <p class="pw__hint">{W.hint}</p>
+          <div class="pw__tools">
+            <label class="pw__tool">
+              <input class="visually-hidden" type="file" accept={accept} data-pw-file />
+              <Icon name="image" /> <span>{W.change}</span>
+            </label>
+            <button type="button" class="pw__tool" data-pw-adjust aria-expanded="false" aria-controls="pw-fit"><Icon name="edit" /> {W.adjust}</button>
+          </div>
+          <div class="seg pw__fit" id="pw-fit" role="group" aria-label={T.design.fit} data-pw-fit-row hidden>
+            <button type="button" data-pw-fit="cover" aria-pressed="true">{T.design.fill}</button>
+            <button type="button" data-pw-fit="contain" aria-pressed="false">{T.design.whole}</button>
+          </div>
         </div>
 
         <div class="pw__opts">
@@ -121,6 +126,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
             </button>
           </div>
         </div>
+        <p class="pw__hint" data-pw-hint hidden>{W.hint}</p>
         <p class="pw__alert" data-pw-alert role="status" hidden></p>
       </section>
 
@@ -248,6 +254,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     orient: 'portrait' as Orient,   // for an upload; a catalog poster has its own
     mat: false,                     // true: printed with a white margin inside the frame (default: fits the frame)
     upload: null as Upload | null,
+    fit: 'cover' as 'cover' | 'contain', // an upload fills the frame, or shows whole (white around it)
     busy: false,
     cat: '',
     expanded: false,                // phone: the full grid instead of 3 tiles
@@ -275,7 +282,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     if (st.mode === 'mine') {
       if (!st.upload) return null;
       return {
-        key: `d:${st.upload.id}`, type: 'design', fileId: st.upload.id, size: st.size, qty: st.qty, fit: 'cover',
+        key: `d:${st.upload.id}`, type: 'design', fileId: st.upload.id, size: st.size, qty: st.qty, fit: st.fit,
         orient: st.orient, image: st.upload.thumb, fileName: st.upload.name, width: st.upload.width, height: st.upload.height,
         ...(st.mat ? { mat: true } : {}),
       };
@@ -301,8 +308,10 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
 
     paintMedia();
 
-    $('[data-pw-upload-row]').hidden = !mine;
-    $('[data-pw-pick-label]').textContent = st.upload ? W.change : W.pick;
+    $('[data-pw-upload-row]').hidden = !mine || !st.upload;
+    $('[data-pw-hint]').hidden = !mine || Boolean(st.upload);
+    $('[data-pw-fit-row]').hidden = !st.upload || $('[data-pw-adjust]').getAttribute('aria-expanded') !== 'true';
+    $$('[data-pw-fit]').forEach((b: HTMLElement) => b.setAttribute('aria-pressed', String(b.dataset.pwFit === st.fit)));
 
     $('[data-pw-orient-row]').hidden = !mine;
     $$('[data-pw-orient]').forEach((b: HTMLElement) => b.setAttribute('aria-pressed', String(b.dataset.pwOrient === st.orient)));
@@ -335,6 +344,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
   function paintMedia() {
     const p = st.product;
     const mine = st.mode === 'mine';
+    media.classList.toggle('is-mine', mine);
     frameEl.dataset.size = st.size;
     // Fit the frame (edge to edge) or a white margin: the preview shows the choice.
     frameEl.classList.toggle('is-mat', st.mat);
@@ -345,13 +355,15 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
       const token = ++loadToken;
       mainImg.dataset.base = small;
       mainImg.classList.remove('is-loaded');
-      media.classList.add('is-loading');
+      media.classList.toggle('is-loading', !mine);
       if (!mine) setRatio(productOrient(p) === 'landscape' ? 4 / 3 : 3 / 4); // until the picture says its shape
       mainImg.onload = () => {
         if (token !== loadToken) return;
         if (!mine && mainImg.naturalWidth) setRatio(mainImg.naturalWidth / mainImg.naturalHeight);
         mainImg.classList.add('is-loaded');
         media.classList.remove('is-loading');
+        // Their photo fades in over the placeholder, inside the same frame.
+        if (mine && !reduceMotion) mainImg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: 'ease' });
       };
       mainImg.onerror = () => {
         if (token === loadToken) media.classList.remove('is-loading');
@@ -365,9 +377,12 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     }
     mainImg.hidden = !small;
     mainImg.alt = mine ? '' : productName(p);
-    mainImg.style.objectFit = mine ? 'cover' : 'contain';
-    $('[data-pw-empty]').hidden = !mine || Boolean(st.upload) || st.busy;
-    $('[data-pw-busy]').hidden = !st.busy;
+    mainImg.style.objectFit = mine ? st.fit : 'contain';
+    const empty = $('[data-pw-empty]');
+    empty.hidden = !mine;
+    empty.classList.toggle('has-photo', Boolean(st.upload));
+    empty.classList.toggle('is-busy', st.busy);
+    $('[data-ep]', empty).toggleAttribute('data-busy', st.busy);
     const zoomable = Boolean(small) && !st.busy;
     $('[data-pw-zoom]').hidden = !zoomable;
     frameEl.classList.toggle('can-zoom', zoomable);
@@ -475,7 +490,8 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     const open = storeOpen();
     const add = $('[data-pw-add]');
     add.disabled = !open || !p || st.busy;
-    $('[data-pw-add-label]').textContent = !open ? W.closed : st.mode === 'mine' && !st.upload ? W.needImage : W.add;
+    // "Add to cart · 139 MAD": what this one costs with the cart as it is.
+    $('[data-pw-add-label]').textContent = !open ? W.closed : !p ? W.needImage : `${W.add} · ${money(unitPrice(p.size, n, s) * p.qty, lang)}`;
   }
 
   function paint() {
@@ -523,7 +539,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     st.size = 'a4';
     st.qty = 1;
     st.expanded = false;
-    if (!st.upload) st.orient = 'portrait';
+    if (!st.upload) { st.orient = 'portrait'; st.fit = 'cover'; $('[data-pw-adjust]').setAttribute('aria-expanded', 'false'); }
     $('[data-pw-alert]').hidden = true;
     if (!dlg.open) {
       panel.style.transform = ''; // after a swipe-down close
@@ -584,7 +600,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     if (r.name === 'pw-mode') {
       st.mode = r.value as 'shown' | 'mine';
       // "Drop your own design": the file picker opens right away.
-      if (st.mode === 'mine' && !st.upload && !st.busy) $('[data-pw-upload-row] [data-pw-file]').click();
+      if (st.mode === 'mine' && !st.upload && !st.busy) $('[data-pw-empty] [data-pw-file]').click();
       paint();
     }
   });
@@ -598,6 +614,13 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     $(`[data-pw-size="${st.size}"]`).focus();
   });
   $$('[data-pw-orient]').forEach((b: HTMLElement) => b.addEventListener('click', () => { st.orient = b.dataset.pwOrient as Orient; paint(); }));
+  // "Adjust": fill the frame, or the whole photo (the same choice as on "Your design").
+  $('[data-pw-adjust]').addEventListener('click', (e: Event) => {
+    const b = e.currentTarget as HTMLElement;
+    b.setAttribute('aria-expanded', String(b.getAttribute('aria-expanded') !== 'true'));
+    paint();
+  });
+  $$('[data-pw-fit]').forEach((b: HTMLElement) => b.addEventListener('click', () => { st.fit = b.dataset.pwFit as 'cover' | 'contain'; paint(); }));
   $$('[data-pw-mat]').forEach((b: HTMLElement) => b.addEventListener('click', () => { st.mat = b.dataset.pwMat === '1'; paint(); }));
   $('.pw__fins').addEventListener('keydown', (e: KeyboardEvent) => {
     if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
@@ -641,6 +664,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
       st.upload = up;
       // Wider than tall: starts horizontal (the customer can turn it).
       st.orient = up.width > up.height ? 'landscape' : 'portrait';
+      st.fit = 'cover';
     }
     paint();
   }
@@ -657,7 +681,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     if (!f) return;
     const dt = new DataTransfer();
     dt.items.add(f);
-    const inp = $('[data-pw-upload-row] [data-pw-file]') as HTMLInputElement;
+    const inp = $('[data-pw-empty] [data-pw-file]') as HTMLInputElement;
     inp.files = dt.files;
     onMainFile(inp);
   });
@@ -1080,10 +1104,9 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     grid-area: media; position: relative; min-width: 0; min-height: 0;
     display: grid; place-items: center;
     container-type: size; /* the frame sizes itself from this box */
-    background: var(--cream-2);
-    transition: background-color var(--dur-hover) ease;
+    background: radial-gradient(80% 65% at 50% 34%, var(--cream-3), transparent), var(--cream-2); /* a lit wall */
   }
-  .pw__media.is-over { background: var(--cream-3); outline: 2px dashed var(--line-strong); outline-offset: -10px; }
+  .pw__media.is-over { outline: 2px dashed var(--line-strong); outline-offset: -10px; }
   /* As large as the box allows, in the poster's own proportions (--ar = width / height).
      --k: the picture's share of the frame's width (frame only 0.924; frame + white margin 0.795). */
   .pw__frame {
@@ -1110,20 +1133,18 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     transform: translateX(-100%); animation: pw-shimmer 1.3s ease-in-out infinite;
   }
   @keyframes pw-shimmer { to { transform: translateX(100%); } }
-  .pw__empty {
-    position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: var(--s-2);
-    padding: var(--s-3); text-align: center; cursor: pointer;
-    color: var(--ink-2); background: repeating-linear-gradient(135deg, #fff 0 10px, #f6f3ee 10px 20px);
-    font-size: 1.6rem;
-  }
+  .pw__empty { position: absolute; inset: 0; }
   .pw__empty[hidden] { display: none; }
-  .pw__empty-t { font-size: var(--fs-xs); font-weight: 700; color: var(--ink-deep); }
-  .pw__empty:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: -4px; }
-  .pw__busy { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: var(--s-3); font-size: var(--fs-xs); font-weight: 700; color: var(--ink-2); background: #fff; text-align: center; }
-  .pw__busy[hidden] { display: none; }
+  .pw__empty:has(input:focus-visible) { z-index: 3; outline: 3px solid var(--focus); outline-offset: 3px; }
+  /* With a photo: nothing left to tap here ("Change photo" is below), and the picture can be enlarged. */
+  .pw__empty.has-photo { pointer-events: none; }
+  .pw__empty.has-photo input { display: none; }
+  .pw__empty.has-photo :global(.ep__bg) { opacity: 0; transition-delay: 250ms; }
+  .pw__empty.has-photo:not(.is-busy) :global(.ep__chip) { opacity: 0; visibility: hidden; }
+  .pw__empty.is-busy { z-index: 2; pointer-events: none; }
   /* "Tap to enlarge" */
   .pw__zoom {
-    position: absolute; z-index: 2; inset-block-end: 0.85rem; inset-inline-end: 0.85rem;
+    position: absolute; z-index: 2; inset-block-end: calc(3.8% + 0.6rem); inset-inline-end: calc(3.8% + 0.6rem);
     display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%;
     font-size: 1.15rem; color: #fbf8f3; background: rgb(22 20 15 / 0.62);
     box-shadow: 0 6px 16px -6px rgb(0 0 0 / 0.5);
@@ -1177,17 +1198,19 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
 
   .pw__upload { display: grid; gap: var(--s-2); justify-items: start; }
   .pw__upload[hidden] { display: none; }
-  .pw__pick {
+  .pw__tools { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+  .pw__fit[hidden], .pw__hint[hidden] { display: none; }
+  .pw__tool {
     position: relative; /* keeps its hidden file input inside the screen */
-    display: inline-flex; align-items: center; gap: var(--s-2); min-height: 2.75rem; padding-inline: var(--s-5);
-    font-size: var(--fs-xs); font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase;
-    color: var(--cream-3); background: var(--pw-ink); border-radius: var(--pill); cursor: pointer;
-    transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-hover) ease;
+    display: inline-flex; align-items: center; gap: var(--s-2); min-height: 2.75rem; padding-inline: var(--s-4); cursor: pointer;
+    font-size: var(--fs-sm); font-weight: 700; color: var(--ink-deep); background: var(--cream-3); border: 1px solid var(--line-strong); border-radius: var(--pill);
+    transition: transform var(--dur-press) var(--ease-out), border-color var(--dur-hover) ease;
   }
-  :lang(ar) .pw__pick { letter-spacing: 0; font-size: var(--fs-sm); }
-  .pw__pick:active { transform: scale(0.97); }
-  .pw__pick:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 3px; }
-  :root[data-theme='dark'] .pw__pick { background: var(--ink-deep); color: var(--cream); }
+  .pw__tool :global(.icon) { font-size: 1.1rem; }
+  .pw__tool:active { transform: scale(0.97); }
+  .pw__tool[aria-expanded='true'] { border-color: var(--ink-deep); box-shadow: inset 0 0 0 1px var(--ink-deep); }
+  .pw__tool:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 3px; }
+  @media (hover: hover) and (pointer: fine) { .pw__tool:hover { border-color: var(--ink-deep); } }
   .pw__hint { font-size: var(--fs-xs); color: var(--ink-2); }
 
   /* Size + orientation + quantity: one row when it fits, wrapping otherwise. */
@@ -1211,6 +1234,9 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
   .pw__orient { flex: none; }
   .pw__orient[hidden] { display: none; }
   .pw__orient button[aria-pressed='true'], .tile .seg button[aria-pressed='true'] { background: var(--pw-ink); color: #fbf8f3; }
+  /* Dark theme: the chosen one is light (black on black would not show), gold for the small labels. */
+  :root[data-theme='dark'] :is(.pw__orient, .tile .seg) button[aria-pressed='true'] { background: var(--ink-deep); color: var(--cream); }
+  :root[data-theme='dark'] :is(.pw__cat, .pchip--dash, .tile__in) { color: var(--pw-gold); }
   .pw__qty { flex: none; height: 3.1rem; margin-inline-start: auto; }
   /* Finish: fit the frame / white margin */
   .pw__finish .pw__label { margin-block-end: var(--s-2); }
@@ -1375,6 +1401,8 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
 
     /* The poster: full sheet width, about 60% of the screen height. */
     .pw__media { height: 60vh; height: 60svh; border-radius: 16px 16px 0 0; }
+    /* "My design": smaller, so the choices under it are on the same screen. */
+    .pw__media.is-mine { height: 45vh; height: 45svh; }
     .pw__frame { width: min(100cqw - 2rem, (100cqh - 2.5rem) / (0.795 / var(--ar) + 0.205)); }
 
     .pw__side { overflow: visible; }
@@ -1391,7 +1419,8 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     .how__short { display: inline; }
 
     .pw__opts { gap: var(--s-2); }
-    .pw__sizes { flex-basis: 11rem; }
+    /* Sizes on one line; orientation and quantity share the next, edge to edge. */
+    .pw__sizes { flex-basis: 100%; }
     .pw__qty { height: 2.9rem; }
     .pw__qty button { width: 2.25rem; }
 
@@ -1415,8 +1444,9 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     .pw__bar {
       position: sticky; bottom: 0; z-index: 2; flex-wrap: wrap; gap: var(--s-2) var(--s-3);
       padding: var(--s-3) var(--gutter) max(var(--s-3), env(safe-area-inset-bottom));
-      box-shadow: 0 -10px 24px -14px rgb(0 0 0 / 0.5);
     }
+    /* What scrolls under the bar fades out first, instead of being cut through. */
+    .pw__bar::before { content: ''; position: absolute; inset: auto 0 100%; height: 1.1rem; background: linear-gradient(to top, var(--cream), transparent); pointer-events: none; }
     .pw__sum { flex-basis: 100%; gap: var(--s-1); }
     .pw__count { display: none; }
     .pw__track { max-width: none; }

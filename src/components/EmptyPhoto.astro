@@ -1,0 +1,57 @@
+---
+/**
+ * What an empty frame shows until the customer picks a photo: a soft, blurred
+ * picture and a glass chip that says what to do. It goes inside a <label> with
+ * the file input. Set data-busy on it while the photo is being prepared.
+ */
+import Icon from './Icon.astro';
+interface Props { tap: string; drop: string; busy?: string }
+const { tap, drop, busy } = Astro.props;
+---
+<span class="ep" data-ep>
+  <span class="ep__bg" aria-hidden="true"></span>
+  <span class="ep__chip">
+    <span class="ep__i" aria-hidden="true"><Icon name="upload" /></span>
+    <span class="ep__t ep__t--tap">{tap}</span>
+    <span class="ep__t ep__t--drop">{drop}</span>
+    {busy && <span class="ep__t ep__t--busy">{busy}</span>}
+  </span>
+</span>
+
+<style>
+  .ep { position: absolute; inset: 0; display: grid; place-items: center; padding: 8%; overflow: hidden; cursor: pointer; }
+  /* Blurred in the file itself: nothing for the phone to compute. Dimmed, warm. */
+  .ep__bg {
+    position: absolute; inset: 0; transition: opacity 250ms ease;
+    background: linear-gradient(200deg, rgb(255 240 214 / 0.35), rgb(70 46 24 / 0.38)), url('/media/ph-photo.webp') center / cover, #b9a58a;
+  }
+  .ep__chip {
+    position: relative; display: grid; justify-items: center; gap: var(--s-2); max-width: min(100%, 15rem); padding: 0.9rem 1.1rem 1rem; overflow: hidden;
+    border: 1px solid rgb(255 255 255 / 0.6); border-radius: 16px;
+    background: rgb(255 252 246 / 0.72); box-shadow: 0 14px 30px -16px rgb(30 22 12 / 0.6); color: #1c1a15;
+    text-align: center; transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-hover) ease;
+  }
+  @supports (backdrop-filter: blur(1px)) { .ep__chip { background: rgb(255 252 246 / 0.56); backdrop-filter: blur(14px) saturate(1.3); } }
+  .ep__i { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: #163d33; color: #fbf8f3; font-size: 1.25rem; animation: ep-pulse 2.4s ease-in-out infinite; }
+  .ep .ep__i :global(svg) { width: 1.25rem; height: 1.25rem; }
+  .ep__t { font-family: var(--sans); font-size: var(--fs-sm); font-weight: 800; line-height: 1.35; text-transform: none; letter-spacing: 0; text-wrap: balance; }
+  @keyframes ep-pulse { 50% { transform: scale(1.07); } }
+  .ep__chip::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(100deg, transparent 35%, rgb(255 255 255 / 0.55) 50%, transparent 65%);
+    transform: translateX(-100%); animation: ep-shine 4.8s ease-in-out infinite;
+  }
+  @keyframes ep-shine { 0%, 55% { transform: translateX(-100%); } 85%, 100% { transform: translateX(100%); } }
+
+  /* A finger taps, a mouse drops. */
+  .ep__t--drop, .ep__t--busy { display: none; }
+  @media (hover: hover) and (pointer: fine) {
+    .ep__t--tap { display: none; } .ep__t--drop { display: inline; }
+    .ep:hover .ep__chip { background: rgb(255 252 246 / 0.8); }
+  }
+  .ep:active .ep__chip { transform: scale(0.97); }
+  .ep[data-busy] { cursor: progress; }
+  .ep[data-busy] .ep__t--tap, .ep[data-busy] .ep__t--drop { display: none; }
+  .ep[data-busy] .ep__t--busy { display: inline; }
+  @media (prefers-reduced-motion: reduce) { .ep__i, .ep__chip::after { animation: none; } }
+</style>

@@ -48,6 +48,7 @@ const D = T.design;
   .dz__intro { display: grid; gap: var(--s-4); justify-items: start; }
   .dz :global(.dz__title) { font-size: var(--fs-xl); line-height: 1.05; }
   .dz__lead { max-width: 54ch; color: var(--ink); }
+  @media (max-width: 47.99rem) { .dz { padding-block-start: var(--s-5); } .dz__head { gap: var(--s-4); margin-block-end: var(--s-5); } .dz__intro { gap: var(--s-3); } }
   @media (min-width: 64rem) { .dz__head { grid-template-columns: 1fr minmax(0, 34rem); align-items: end; gap: var(--s-8); } }
   .tips__title { font-size: var(--fs-lg); margin-block-end: var(--s-6); }
   .tips__list { display: grid; gap: var(--s-6); }
