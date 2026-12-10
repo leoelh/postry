@@ -19,7 +19,7 @@
 import Frame from './Frame.astro';
 import Icon from './Icon.astro';
 import { t, href, fill, enAttrs } from '../i18n/index.js';
-import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
+import { SETTINGS as S } from '../lib/catalog-data.js';
 import { frameCm } from '../lib/frames.js';
 
 interface Props { lang: string }
@@ -221,10 +221,9 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
 <script>
   import * as cart from '../lib/cart.js';
   import { priceCart, unitPrice } from '../lib/pricing.js';
-  import { state, T, lang, catLabel, findProduct, storeOpen, nameIn, productName } from '../lib/store.js';
+  import { state, T, lang, catLabel, findProduct, storeOpen, nameIn, productName, imgAt } from '../lib/store.js';
   import { money, fill, plural } from '../lib/format.js';
   import { frameCm } from '../lib/frames.js';
-  import { prepareImage } from '../lib/images.js';
   import { putFile, getFile, deleteFile, newId } from '../lib/uploads.js';
   import { track } from '../lib/track.js';
 
@@ -256,8 +255,6 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
   // Images added from the "+ Your design" chip, shown as tiles above the grid.
   const extras: (Upload & { orient: Orient; el: HTMLElement })[] = [];
 
-  // Google Drive pictures come at 1600 px; tiles need far less.
-  const sized = (src: string, w: number) => (src && /googleusercontent\.com/.test(src) ? src.replace(/=w\d+$/, `=w${w}`) : src);
   const settings = () => state.settings;
   const productOrient = (p: any): Orient => (p?.orient === 'landscape' ? 'landscape' : 'portrait');
   const mainOrient = (): Orient => (st.mode === 'mine' ? st.orient : productOrient(st.product));
@@ -342,8 +339,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     // Fit the frame (edge to edge) or a white margin: the preview shows the choice.
     frameEl.classList.toggle('is-mat', st.mat);
     $('.frame', frameEl).classList.toggle('frame--mat', st.mat);
-    const small = mine ? st.upload?.thumb ?? '' : sized(p?.image ?? '', 700);
-    const big = mine ? '' : sized(p?.image ?? '', 1600);
+    const small = mine ? st.upload?.thumb ?? '' : imgAt(p?.image ?? '', 640);
     if (mine) setRatio(st.orient === 'landscape' ? 4 / 3 : 3 / 4);
     if (small && mainImg.dataset.base !== small) {
       const token = ++loadToken;
@@ -356,17 +352,9 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
         if (!mine && mainImg.naturalWidth) setRatio(mainImg.naturalWidth / mainImg.naturalHeight);
         mainImg.classList.add('is-loaded');
         media.classList.remove('is-loading');
-        if (big && big !== small && mainImg.getAttribute('src') !== big) {
-          const hi = new Image();
-          hi.onload = () => { if (token === loadToken) mainImg.src = big; };
-          hi.src = big;
-        }
       };
       mainImg.onerror = () => {
-        if (token !== loadToken) return;
-        // The sharp version failed: go back to the one that worked.
-        if (mainImg.getAttribute('src') !== small && mainImg.classList.contains('is-loaded')) mainImg.src = small;
-        else media.classList.remove('is-loading');
+        if (token === loadToken) media.classList.remove('is-loading');
       };
       mainImg.src = small;
     }
@@ -401,7 +389,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
       li.dataset.cat = p.category;
       li.classList.toggle('is-land', productOrient(p) === 'landscape');
       const img = $('img', li);
-      img.src = sized(p.image, 360);
+      img.src = imgAt(p.image, 320);
       $('[data-view]', li).setAttribute('aria-label', fill(W.view, { name }));
       $('[data-name]', li).textContent = name;
       $$('[data-add]', li).forEach((b: HTMLElement) => b.setAttribute('aria-label', fill(W.addAria, { name, size: b.dataset.add!.toUpperCase() })));
@@ -628,6 +616,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
       return null;
     }
     try {
+      const { prepareImage } = await import('../lib/images.js'); // only when someone uploads
       const out = await prepareImage(file, { max: 3500, quality: 0.9 });
       const id = newId();
       await putFile(id, out.blob).catch(() => { throw new Error('storage'); });
@@ -887,7 +876,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
         const blob = await getFile(st.upload.id);
         if (blob) full = pvUrl = URL.createObjectURL(blob);
       } catch {}
-    } else if (st.product) full = sized(st.product.image, 2400);
+    } else if (st.product) full = imgAt(st.product.image, 1080); // the only place that needs the large one
     const shown = mainImg.currentSrc || mainImg.src;
     pvImg.src = shown; // what is already loaded shows at once
     pvImg.alt = mainImg.alt;
@@ -1024,18 +1013,21 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
   document.addEventListener('cart:change', paint);
   phone.addEventListener('change', () => { st.expanded = false; paint(); });
 
-  // A ?p= link opens its poster once the sheet has answered, and only if that
-  // poster is still active there; otherwise the link just shows the page.
+  // A ?p= link opens its poster at once. A poster the built-in catalog does not
+  // know (just added, or switched off) waits for the sheet's answer; if it is not
+  // active there, the link just shows the page.
   let pendingP = new URLSearchParams(location.search).get('p');
+  function openLinked() {
+    if (pendingP === null) return false;
+    const id = pendingP;
+    if (findProduct(id)) { pendingP = null; open({ id }); return true; }
+    if (state.live) { pendingP = null; setParam(null); }
+    return false;
+  }
+  openLinked();
   document.addEventListener('store:update', () => {
     if (!state.ready) return;
-    if (pendingP !== null) {
-      const id = pendingP;
-      pendingP = null;
-      if (findProduct(id)) open({ id });
-      else setParam(null); // switched off: the link just shows the page
-      return;
-    }
+    if (openLinked()) return;
     if (dlg.open && st.product && !findProduct(st.product.id)) {
       // Switched off meanwhile: the poster leaves the window.
       st.product = null;

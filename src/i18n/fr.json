@@ -558,6 +558,9 @@
     ],
     "shotsTitle": "Le rendu, en vrai"
   },
+  "lp": {
+    "orderEmpty": "Ajoutez au moins une affiche plus haut, puis terminez votre commande ici."
+  },
   "checkout": {
     "eyebrow": "Commande",
     "title": "Votre commande",

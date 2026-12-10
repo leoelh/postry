@@ -1,0 +1,109 @@
+---
+/**
+ * Ad landing page "Your photo": /lp/photo/ (French), /ar/lp-photo/ (Darija).
+ * Strategy: try before you buy. The first screen IS the product: the customer
+ * puts a photo in the frame and sees it on a wall before reading anything else.
+ * Style: light and calm, a wall with one frame.
+ */
+import LpShell from '../../components/lp/LpShell.astro';
+import LpPick from '../../components/lp/LpPick.astro';
+import LpPack from '../../components/lp/LpPack.astro';
+import LpOpen from '../../components/lp/LpOpen.astro';
+import LpPhotos from '../../components/lp/LpPhotos.astro';
+import { lpT, rich } from '../../i18n/lp.js';
+import { href } from '../../i18n/index.js';
+import { SETTINGS as S } from '../../lib/catalog-data.js';
+
+interface Props { lang: string }
+const { lang } = Astro.props;
+const T = lpT(lang), C = T.common, P = T.photo;
+const r = (s: string) => rich(s, S, lang);
+const iris = lang === 'ar' ? '/ar/darija-iris' : `${href(lang, 'iris')}#creer`;
+// Each idea sets the frames up (number of frames : sizes).
+const ideas = { one: '1:a3', couple: '3:mix', family: '4:a4', trip: '6:mix', child: '3:a4', pet: '2:a4' };
+const frames = (v: string) => Number(v.split(':')[0]);
+---
+<LpShell lang={lang} lp="photo" faq={['photo', 'delay', 'advance', 'sizes', 'returns']}>
+  <section id="pick" class="ph section">
+    <div class="container ph__in">
+      <div class="ph__text" data-lp-hero-box>
+        {(['a', 'b'] as const).map((v) => (
+          <template data-pick={`v:${v}`}><h1 class="lph2__h">{P[v].h}</h1><p class="lph2__p">{P[v].p}</p></template>
+        ))}
+        <LpPick lp="photo" />
+      </div>
+      <LpPack lang={lang} main n={1} mode="a4" photoCta={P.cta} />
+      <p class="ph__adv" data-lp-adv set:html={r(C.advTitle)} />
+    </div>
+  </section>
+
+  <section class="section tone-plum tone-alt" aria-labelledby="ideas-title">
+    <div class="container">
+      <h2 id="ideas-title" class="lpx__h">{P.ideas}</h2>
+      <p class="lpx__lead">{P.ideasLead}</p>
+      <ul class="phi" role="list">
+        {Object.entries(ideas).map(([k, v]) => (
+          <li><button type="button" data-set-pack={v} data-lp-pack-btn aria-pressed="false">
+            <span class:list={['phi__wall', `phi__wall--${frames(v)}`, { 'is-mix': v.endsWith('mix') }]} aria-hidden="true">{Array.from({ length: frames(v) }, () => <i></i>)}</span>
+            <strong>{(P.idea as any)[k].t}</strong><span>{(P.idea as any)[k].d}</span>
+          </button></li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <section class="section tone-plum" aria-labelledby="how-title">
+    <div class="container phh">
+      <img src="/photos/closeup.webp" alt={C.photoAlts[2]} width="736" height="981" loading="lazy" decoding="async" />
+      <div>
+        <h2 id="how-title" class="lpx__h">{P.how}</h2>
+        <ol class="phh__l" role="list">{P.steps.map((s, i) => <li><b class="num">{i + 1}</b><div><h3>{s.t}</h3><p>{s.d}</p></div></li>)}</ol>
+      </div>
+    </div>
+  </section>
+
+  <section class="section tone-plum tone-alt" aria-labelledby="no-title">
+    <div class="container">
+      <h2 id="no-title" class="lpx__h">{P.noPhoto}</h2>
+      <p class="lpx__lead">{P.noPhotoLead}</p>
+      <LpOpen lang={lang} first="designs" />
+      <p class="ph__iris"><span set:html={r(P.iris)} /> <a href={iris}>{P.irisCta}</a></p>
+    </div>
+  </section>
+
+  <LpPhotos lang={lang} />
+</LpShell>
+
+<style>
+  .ph { padding-block: var(--s-4) var(--s-6) !important; background: var(--cream); }
+  .ph__in { max-width: 34rem; }
+  .ph__text { display: grid; gap: var(--s-2); text-align: center; justify-items: center; }
+  .ph__text :global(.lph2__h) { font-size: clamp(1.75rem, 1.4rem + 2vw, 2.8rem); }
+  .ph__in :global(.lpk) { grid-template-columns: 1fr; margin-block-start: var(--s-4); padding: 0; background: none; }
+  .ph__in :global(.lpk > .lpk__stage) { grid-row: auto; min-height: 0; padding: var(--s-4) var(--s-4) var(--s-5); border-radius: 8px; background: radial-gradient(120% 90% at 30% 0%, #f7f1e7, #ddd2c1); }
+  .ph__in :global(.lpk__wall[data-n='1']) { max-width: min(12.5rem, 27svh); }
+  .ph__adv { margin-block-start: var(--s-3); font-size: var(--fs-sm); text-align: center; color: var(--ink-2); }
+  .ph__iris { margin-block-start: var(--s-5); font-size: var(--fs-sm); }
+  .ph__iris a { font-weight: 800; color: var(--green); text-decoration: underline; text-underline-offset: 3px; }
+
+  .phi { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); margin-block-start: var(--s-5); }
+  @media (min-width: 56rem) { .phi { grid-template-columns: repeat(3, 1fr); } }
+  .phi button { display: grid; align-content: start; justify-items: start; gap: var(--s-1); width: 100%; height: 100%; padding: var(--s-4); border-radius: 8px; border: 1.5px solid transparent; background: var(--cream-3); text-align: start; font-size: var(--fs-sm); line-height: 1.45; color: var(--ink); }
+  .phi button[aria-pressed='true'] { border-color: var(--green); }
+  .phi strong { font-size: 1.05rem; color: var(--ink-deep); }
+  .phi__wall { display: grid; grid-template-columns: repeat(3, 1.15rem); gap: 3px; align-content: end; height: 4.9rem; margin-block-end: var(--s-2); }
+  .phi__wall i { aspect-ratio: 3 / 4; border: 2px solid var(--ink-deep); background: var(--cream-2); }
+  .phi__wall--1 { grid-template-columns: 3.4rem; }
+  .phi__wall--2 { grid-template-columns: repeat(2, 2.2rem); }
+  .phi__wall--4 { grid-template-columns: repeat(4, 1.15rem); }
+  .phi__wall.is-mix i:first-child { grid-column: span 2; grid-row: span 2; aspect-ratio: auto; }
+
+  .phh { display: grid; gap: var(--s-5); }
+  .phh > img { width: 100%; max-height: 24rem; object-fit: cover; object-position: 50% 70%; border-radius: 8px; }
+  @media (min-width: 56rem) { .phh { grid-template-columns: 1fr 1fr; align-items: center; gap: var(--s-7); } .phh > img { max-height: 34rem; } }
+  .phh__l { display: grid; gap: var(--s-4); margin-block-start: var(--s-5); }
+  .phh__l li { display: grid; grid-template-columns: auto 1fr; gap: var(--s-4); }
+  .phh__l b { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border: 1.5px solid var(--green); border-radius: 50%; color: var(--green); }
+  .phh__l h3 { font-size: 1.1rem; line-height: 1.4; }
+  .phh__l p { font-size: var(--fs-sm); }
+</style>

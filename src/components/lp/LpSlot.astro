@@ -1,0 +1,26 @@
+---
+/**
+ * One frame of a pack. One tap opens the picker (all designs, or the customer's
+ * photo). Without `product` it is an empty frame; src/scripts/lp-packs.js clones
+ * it from LpShell's <template> and fills it.
+ */
+import Frame from '../Frame.astro';
+import PosterImage from '../PosterImage.astro';
+import Icon from '../Icon.astro';
+import { lpT } from '../../i18n/lp.js';
+import { fill } from '../../i18n/index.js';
+
+interface Props { lang: string; product?: any; index?: number; big?: boolean }
+const { lang, product, index = 0, big = false } = Astro.props;
+const K = lpT(lang).common.pk;
+const name = product?.name.en || '';
+const n = index + 1;
+---
+<li class:list={['lpk__slot', { 'is-big': big }]} data-slot={product?.id ?? ''} data-state={product ? 'on' : 'empty'}>
+  <button type="button" class="lpk__btn" data-slot-btn aria-haspopup="dialog" aria-label={product ? fill(K.changeA, { n, name }) : fill(K.emptyA, { n })}>
+    <Frame ratio="34" land={product?.orient === 'landscape'}><PosterImage product={product} alt="" width={320} sizes={big ? '(min-width: 64rem) 22rem, 56vw' : '(min-width: 64rem) 11rem, 28vw'} /></Frame>
+    <span class="lpk__empty" aria-hidden="true"><Icon name="plus" /><span>{K.slotEmpty}</span></span>
+    <span class="lpk__edit" aria-hidden="true"><Icon name="edit" /><span>{K.change}</span></span>
+    <span class="lpk__busy" aria-hidden="true"></span>
+  </button>
+</li>

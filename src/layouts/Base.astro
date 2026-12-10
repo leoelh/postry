@@ -1,39 +1,35 @@
 ---
-import '@fontsource/anton/latin-400.css';
-import '@fontsource/anton/latin-ext-400.css';
-import '@fontsource-variable/manrope';
-// Arabic fonts: Arabic glyphs only (Latin text falls back to Manrope).
-import '../styles/fonts-ar.css';
-import '@fontsource/ibm-plex-sans-arabic/arabic-400.css';
-import '@fontsource/ibm-plex-sans-arabic/arabic-600.css';
-// Preloaded on Arabic pages: the headline weight and the text weight.
-import kufiArabic from '../assets/fonts/noto-kufi-arabic-arabic-400.woff2?url';
-import plexArabic from '@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-400-normal.woff2?url';
+import '../styles/fonts.css';
+import { AR_FONT_CSS, AR_DISPLAY_FONT } from '../styles/fonts-ar.js';
+import antonLatin from '@fontsource/anton/files/anton-latin-400-normal.woff2?url';
 import '../styles/global.css';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import CartDrawer from '../components/CartDrawer.astro';
 import Pixels from '../components/Pixels.astro';
-import { DEFAULT_SETTINGS } from '../data/defaults.js';
+import { SETTINGS } from '../lib/catalog-data.js';
 import { LANGS, LANG_META, href, t } from '../i18n/index.js';
 
 // landing: ad landing page, with no menu or links away (header shows the logo
 // and cart only, footer only the legal links) and the order form on the page.
-interface Props { lang: string; slug?: string; title?: string; description?: string; headerBg?: string; noindex?: boolean; landing?: boolean }
-const { lang, slug = '', title, description, headerBg, noindex = false, landing = false } = Astro.props;
+// preloadImage: the picture that fills the first screen (the largest thing shown).
+interface Props { lang: string; slug?: string; title?: string; description?: string; headerBg?: string; noindex?: boolean; landing?: boolean; path?: string; wa?: boolean; preloadImage?: string }
+const { lang, slug = '', title, description, headerBg, noindex = false, landing = false, path, wa = false, preloadImage } = Astro.props;
+// One font is preloaded: the headline's. The Arabic shop pages have English
+// headlines (owner's choice); the Arabic landing pages have Arabic ones.
+const displayFont = lang === 'ar' && landing ? AR_DISPLAY_FONT : antonLatin;
 const T = t(lang, Astro.locals.dialect);
 const meta = LANG_META[lang];
 const pageTitle = title ? `${title} · Postry` : T.meta.title;
 const pageDesc = description ?? T.meta.description;
 const site = Astro.site ?? new URL('https://postry.store');
-const canonical = new URL(href(lang, slug), site).href;
-// Data the browser needs: build-time settings (refreshed from the sheet) and
-// only this language's shop strings. Products are never embedded: they come
-// from the sheet, so a poster switched off there can't show up from old HTML.
+const canonical = new URL(path ?? href(lang, slug), site).href; // path: pages outside the /fr, /ar scheme (/lp/*)
+// Data the browser needs: build-time settings and only this language's shop
+// strings. The posters come with the script (src/lib/catalog-data.js); the sheet
+// is then checked in the background (src/lib/store.js).
 const pageData = JSON.stringify({
   lang,
-  settings: DEFAULT_SETTINGS,
-  products: [],
+  settings: SETTINGS,
   t: { cart: T.cart, catalog: T.catalog, cat: T.cat },
   // Ad landing pages show poster names and categories in English.
   // and so do the Arabic pages (owner's choice).
@@ -60,16 +56,17 @@ const pageData = JSON.stringify({
     <meta property="og:url" content={canonical} />
     <meta name="theme-color" content="#f4ede4" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    {lang === 'ar' && <link rel="preload" href={kufiArabic} as="font" type="font/woff2" crossorigin />}
-    {lang === 'ar' && <link rel="preload" href={plexArabic} as="font" type="font/woff2" crossorigin />}
+    {preloadImage && <link rel="preload" href={preloadImage} as="image" fetchpriority="high" />}
+    <link rel="preload" href={displayFont} as="font" type="font/woff2" crossorigin />
+    {lang === 'ar' && <style is:inline set:html={AR_FONT_CSS}></style>}
     <script is:inline>document.documentElement.classList.add('js');try{if(localStorage.getItem('postry-theme')==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script>
     <Pixels />
   </head>
   <body style={headerBg ? `--header-bg:${headerBg}` : undefined} data-landing={landing || undefined}>
     <a class="skip-link" href="#main">{T.nav.skip}</a>
     <span class="scroll-sentinel" data-scroll-sentinel aria-hidden="true"></span>
-    <Header lang={lang} slug={slug} landing={landing} />
-    <main id="main"><slot /></main>
+    <Header lang={lang} slug={slug} landing={landing} wa={wa} />
+    <main id="main" data-lazy-sections={(slug === '' && !landing) || undefined}><slot /></main>
     <Footer lang={lang} slug={slug} landing={landing} />
     <CartDrawer lang={lang} />
     <script type="application/json" id="postry-data" set:html={pageData}></script>

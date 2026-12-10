@@ -1,0 +1,111 @@
+---
+/** Ad landing page "The gift": /lp/gift/ (French), /ar/lp-gift/ (Darija). */
+import LpShell from '../../components/lp/LpShell.astro';
+import LpPick from '../../components/lp/LpPick.astro';
+import LpCard from '../../components/lp/LpCard.astro';
+import LpBuilder from '../../components/lp/LpBuilder.astro';
+import LpPacks from '../../components/lp/LpPacks.astro';
+import LpOpen from '../../components/lp/LpOpen.astro';
+import LpPhotos from '../../components/lp/LpPhotos.astro';
+import Icon from '../../components/Icon.astro';
+import { lpT, rich } from '../../i18n/lp.js';
+import { href } from '../../i18n/index.js';
+import { bakedCatalog, SETTINGS as S } from '../../lib/catalog-data.js';
+import { postersFor } from '../../lib/lp.js';
+import { GIFT_TABS } from '../../data/lp-posters.js';
+
+interface Props { lang: string }
+const { lang } = Astro.props;
+const T = lpT(lang), C = T.common, P = T.gift;
+const r = (s: string) => rich(s, S, lang);
+const { products } = bakedCatalog();
+const tabs = GIFT_TABS.map((k) => ({ k, list: postersFor(k, products, 6) })).filter((x) => x.list.length >= 4);
+const iris = lang === 'ar' ? '/ar/darija-iris' : `${href(lang, 'iris')}#creer`;
+const icons = ['frame', 'check', 'truck'] as const;
+// a: "stays on the wall" over a real wall; b: "their passion" over the framed Porsche print.
+const hero = { a: { src: '/photos/wall-hero.webp', h: 800, pos: '50% 40%', alt: C.photoAlts[0] }, b: { src: '/photos/room.webp', h: 921, pos: '50% 60%', alt: P.heroAlt } };
+---
+<LpShell lang={lang} lp="gift" cards faq={['photo', 'delay', 'advance', 'sizes', 'returns']}>
+  <section class="lph2">
+    <div class="container lph2__in" data-lp-hero-box>
+      {(['a', 'b'] as const).map((v) => (
+        <template data-pick={`v:${v}`}>
+          <div class="lph2__media"><img src={hero[v].src} alt={hero[v].alt} width="736" height={hero[v].h} style={`object-position:${hero[v].pos}`} fetchpriority="high" /></div>
+          <div class="lph2__text">
+            <p class="lph2__eye">{P.eyebrow}</p>
+            <h1 class="lph2__h">{P[v].h}</h1>
+            <p class="lph2__p">{P[v].p}</p>
+            <p class="lph2__offer" set:html={`${r(C.from)} · ${r(C.ship)}`} />
+            <LpOpen lang={lang} hero />
+            <p class="lph2__adv" data-lp-adv set:html={r(C.advTitle)} />
+          </div>
+        </template>
+      ))}
+      <LpPick lp="gift" />
+    </div>
+  </section>
+
+  <LpBuilder lang={lang} id="pick" title={P.build} lead={P.buildLead} />
+  <LpPacks lang={lang} page="gift" />
+
+  <section class="section tone-plum" aria-labelledby="who-title" data-lp-pick>
+    <div class="container">
+      <h2 id="who-title" class="lpx__h">{P.who}</h2>
+      <div class="gtabs" role="tablist" aria-labelledby="who-title">
+        {tabs.map(({ k }, i) => (
+          <button type="button" role="tab" id={`tab-${k}`} aria-controls={`panel-${k}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1}>{(P.tabs as any)[k]}</button>
+        ))}
+      </div>
+      <p class="lpx__lead">{P.whoLead}</p>
+      <p class="lpx__prices" set:html={`${r(C.one)}<br>${r(C.three)}`} />
+      {tabs.map(({ k, list }, i) => (
+        <div role="tabpanel" id={`panel-${k}`} aria-labelledby={`tab-${k}`} hidden={i > 0}>
+          <ul class="lpx__grid" role="list">{list.map((p) => <LpCard lang={lang} product={p} />)}</ul>
+        </div>
+      ))}
+      <LpOpen lang={lang} first="designs" />
+    </div>
+  </section>
+
+  <section class="section tone-plum tone-alt" aria-labelledby="own-title">
+    <div class="container">
+      <h2 id="own-title" class="lpx__h">{P.own}</h2>
+      <div class="gown">
+        <article class="gown__c">
+          <img src="/iris/home-duo.webp" alt="" width="600" height="600" loading="lazy" decoding="async" />
+          <h3>{P.ownIris.t}</h3><p set:html={r(P.ownIris.d)} />
+          <a class="btn btn--outline" href={iris}>{P.ownIris.cta} <Icon name="arrow" /></a>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section tone-plum" aria-labelledby="how-title">
+    <div class="container">
+      <h2 id="how-title" class="lpx__h">{P.how}</h2>
+      <ol class="gsteps" role="list">
+        {P.steps.map((s, i) => <li><Icon name={icons[i]} /><div><h3>{s.t}</h3><p>{s.d}</p></div></li>)}
+      </ol>
+    </div>
+  </section>
+
+  <LpPhotos lang={lang} photos />
+</LpShell>
+
+<style>
+  .gtabs { display: flex; gap: var(--s-2); margin-block: var(--s-4) var(--s-3); margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); overflow-x: auto; scrollbar-width: none; }
+  .gtabs button { flex: none; min-height: 2.75rem; padding-inline: var(--s-4); border: 1.5px solid var(--line-strong); border-radius: var(--pill); font-size: var(--fs-sm); font-weight: 700; color: var(--ink-deep); }
+  .gtabs button[aria-selected='true'] { background: var(--green); border-color: var(--green); color: var(--cream-3); }
+  .gown { display: grid; gap: var(--s-4); margin-block-start: var(--s-5); }
+  .gown { max-width: 40rem; }
+  .gown__c { display: grid; align-content: start; justify-items: start; gap: var(--s-3); padding: var(--s-5); background: var(--cream-3); border-radius: var(--radius); }
+  .gown__c h3 { font-size: 1.35rem; line-height: 1.3; }
+  .gown__c img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: var(--radius); }
+  .gown__c .btn { width: 100%; margin-block-start: auto; white-space: normal; }
+  .gsteps { display: grid; gap: var(--s-5); margin-block-start: var(--s-5); }
+  @media (min-width: 48rem) { .gsteps { grid-template-columns: repeat(3, 1fr); } }
+  .gsteps li { display: grid; grid-template-columns: auto 1fr; gap: var(--s-4); align-items: start; }
+  .gsteps li > :global(.icon) { font-size: 2rem; color: var(--green); }
+  .gsteps h3 { font-size: 1.15rem; line-height: 1.35; }
+  .gsteps p { font-size: var(--fs-sm); color: var(--ink); }
+</style>

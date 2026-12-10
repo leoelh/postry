@@ -1,8 +1,9 @@
 ---
 /**
  * Meta Pixel and (behind a flag) TikTok Pixel, from src/config.js.
- * The tiny queue stubs run at once so no event is lost; the vendor scripts
- * load only after the page has settled (load + idle), to keep the site fast.
+ * The tiny queue stubs run at once, so no event is lost (PageView included: it
+ * waits in the queue). The vendor scripts load at the visitor's first tap, key
+ * or scroll, or once the page has settled (load + idle), whichever comes first.
  */
 import { CONFIG } from '../config.js';
 const meta = CONFIG.META_PIXEL_ID;
@@ -29,10 +30,15 @@ const tiktok = CONFIG.TIKTOK_ENABLED ? CONFIG.TIKTOK_PIXEL_ID : '';
         t.page();
         later.push('https://analytics.tiktok.com/i18n/pixel/events.js?sdkid=' + tiktok + '&lib=ttq');
       }
+      var gone = false, first = ['pointerdown', 'keydown', 'touchstart', 'scroll'];
       function go() {
+        if (gone) return;
+        gone = true;
+        first.forEach(function (e) { removeEventListener(e, go, true); });
         later.forEach(function (src) { var s = document.createElement('script'); s.async = true; s.src = src; document.head.appendChild(s); });
       }
       function idle() { (window.requestIdleCallback || function (cb) { setTimeout(cb, 1500); })(go, { timeout: 4000 }); }
+      first.forEach(function (e) { addEventListener(e, go, { capture: true, passive: true }); });
       if (document.readyState === 'complete') idle(); else addEventListener('load', idle, { once: true });
     })();
   </script>

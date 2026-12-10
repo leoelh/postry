@@ -1,0 +1,220 @@
+// Behaviour shared by the ad landing pages (/lp/*, /ar/lp-*): adding posters,
+// the ways into the picker, tabs, live prices, bottom bar. The packs are in
+// lp-packs.js, the window with every design in lp-picker.js.
+import * as cart from '../lib/cart.js';
+import { unitPrice, priceCart } from '../lib/pricing.js';
+import { state, lang, findProduct, productName, paintPoster, storeOpen } from '../lib/store.js';
+import { money, fill, plural } from '../lib/format.js';
+import { track } from '../lib/track.js';
+import { toFree, searchable, packPrice, packSizes } from '../lib/lp.js';
+import { openPicker, refreshPicker } from './lp-picker.js';
+import { builder, setBuilder, setTheme, photosToBuilder, checkPacks } from './lp-packs.js';
+
+const root = document.querySelector('[data-lp]');
+const UI = JSON.parse(document.getElementById('lp-ui').textContent);
+const $$ = (sel, el = root) => [...el.querySelectorAll(sel)];
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const info = window.postryLp;
+
+// ---------- Adding ----------
+const posters = () => priceCart(cart.read(), state.settings).posterCount;
+const line = (p, size) => ({ type: 'catalog', id: p.id, size, qty: 1, name: p.name, image: p.image, category: p.category, orient: p.orient });
+
+function addAll(ids, size) {
+  const list = ids.map(findProduct).filter(Boolean);
+  if (!list.length || !storeOpen()) return false;
+  list.forEach((p) => cart.add(line(p, size)));
+  track('AddToCart', {
+    content_ids: list.map((p) => p.id), content_type: 'product', num_items: list.length,
+    value: unitPrice(size, posters(), state.settings) * list.length,
+  });
+  return true;
+}
+
+// ---------- Hero (fan) ----------
+/** A hero poster switched off in the sheet gives way to the next one of its collection;
+ *  with none left its frame is emptied. The frames keep their size: nothing moves. */
+function checkHero(box) {
+  const ids = box.dataset.lpHero.split(',');
+  if (ids.every((id) => !id || findProduct(id))) return;
+  const pool = $$('[data-lp-pick] [data-lp-card]').map((li) => findProduct(li.dataset.lpCard)).filter((p) => p && p.orient !== 'landscape');
+  $$('.frame', box).forEach((frame, i) => {
+    if (!ids[i] || findProduct(ids[i])) return;
+    const p = pool.find((x) => !ids.includes(x.id));
+    frame.style.visibility = p ? '' : 'hidden';
+    ids[i] = p ? p.id : '';
+    if (!p) return;
+    const img = frame.querySelector('img');
+    img.alt = productName(p);
+    paintPoster(img, p);
+  });
+  box.dataset.lpHero = ids.join(',');
+}
+
+// ---------- Every design, in one tap ----------
+const toOrder = () => document.getElementById('order').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' });
+const toBuilder = () => builder?.el.scrollIntoView({ behavior: calm ? 'auto' : 'smooth' });
+function browse(cat = '') {
+  openPicker({
+    title: UI.pick.title,
+    cat,
+    count: (id) => cart.read().reduce((n, i) => n + (i.type === 'catalog' && String(i.id) === id ? i.qty : 0), 0),
+    sum: () => {
+      const items = cart.read();
+      if (!items.length) return UI.pick.hint;
+      const left = toFree(items, state.settings);
+      return [money(priceCart(items, state.settings).total, lang), left ? plural(UI.bar.left, left, lang) : UI.bar.free].join(' · ');
+    },
+    onPick: (p, size) => addAll([p.id], size),
+    onFiles: photosToBuilder,
+    go: () => (cart.read().length ? toOrder() : toBuilder()),
+  });
+}
+document.addEventListener('change', (e) => {
+  if (!e.target.matches?.('[data-lp-file]')) return;
+  const files = [...e.target.files];
+  e.target.value = '';
+  photosToBuilder(files);
+});
+
+// ---------- Clicks ----------
+document.addEventListener('click', (e) => {
+  const open = e.target.closest('[data-lp-open]');
+  if (open) browse(open.dataset.lpOpen);
+});
+root.addEventListener('click', (e) => {
+  const t = e.target.closest('button');
+  if (!t) return;
+  const card = t.closest('[data-lp-card]');
+  if (t.dataset.lpAdd && card) addAll([card.dataset.lpCard], t.dataset.lpAdd);
+  else if (t.hasAttribute('data-lp-view')) document.dispatchEvent(new CustomEvent('pw:open', { detail: { id: card.dataset.lpCard } }));
+  else if (t.dataset.setPack) { // "6 frames", "A family: 4 photos": sets the builder up and goes to it
+    const [n, mode] = t.dataset.setPack.split(':');
+    setBuilder({ n: Number(n), mode: mode || ladderSize });
+    $$('[data-lp-pack-btn]').forEach((b) => b.setAttribute('aria-pressed', String(b === t)));
+    toBuilder();
+  } else if (t.dataset.ladderSize) { ladderSize = t.dataset.ladderSize; paintLadder(); }
+  else if (t.hasAttribute('data-lp-more')) {
+    $$('[data-extra]', t.closest('section')).forEach((li) => { if (findProduct(li.dataset.lpCard)) li.hidden = false; li.removeAttribute('data-extra'); });
+    t.hidden = true;
+  }
+});
+
+// ---------- Price ladder (/lp/pack) ----------
+let ladderSize = 'a4';
+function paintLadder() {
+  $$('[data-ladder-size]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ladderSize === ladderSize)));
+  $$('[data-ladder]').forEach((row) => {
+    const r = packPrice(packSizes(Number(row.dataset.ladder), ladderSize), state.settings);
+    row.querySelector('[data-ld-each]').textContent = money(r.each, lang);
+    row.querySelector('[data-ld-total]').textContent = money(r.goods, lang);
+    row.querySelector('[data-ld-ship]').textContent = r.free ? UI.setShipFree : fill(UI.setShip, { fee: money(r.delivery, lang) });
+  });
+}
+
+// ---------- Tabs (gift) ----------
+const tabs = $$('[role="tab"]');
+function showTab(tab, focus) {
+  tabs.forEach((b) => {
+    const on = b === tab;
+    b.setAttribute('aria-selected', String(on));
+    b.tabIndex = on ? 0 : -1;
+    document.getElementById(b.getAttribute('aria-controls')).hidden = !on;
+  });
+  if (focus) tab.focus();
+}
+tabs.forEach((b, i) => {
+  b.addEventListener('click', () => showTab(b));
+  b.addEventListener('keydown', (e) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    showTab(tabs[(i + (document.dir === 'rtl' ? -step : step) + tabs.length) % tabs.length], true);
+  });
+});
+
+// ---------- Live figures ----------
+function paintFigures() {
+  const s = state.settings;
+  // Thresholds, also in the bottom bar (outside the page's own sections).
+  document.querySelectorAll('[data-set]').forEach((n) => { const v = s[n.dataset.set]; if (v !== undefined && v !== '') n.textContent = String(v); });
+  document.querySelectorAll('[data-lp-phone]').forEach((n) => (n.textContent = String(s.whatsapp ?? '').replace(/^\+?212/, '0')));
+  const adv = Number(s.advance_amount) > 0;
+  $$('[data-lp-adv]').forEach((n) => (n.hidden = !adv));
+  $$('[data-lp-cod]').forEach((n) => (n.hidden = adv));
+}
+
+const inCart = () => cart.read().filter((i) => i.type === 'catalog').reduce((m, i) => m.set(`${i.id}:${i.size}`, (m.get(`${i.id}:${i.size}`) || 0) + i.qty), new Map());
+function paintCards() {
+  const n = inCart();
+  $$('[data-lp-card]').forEach((li) => {
+    $$('[data-lp-add]', li).forEach((b) => {
+      const q = n.get(`${li.dataset.lpCard}:${b.dataset.lpAdd}`) || 0;
+      b.classList.toggle('is-in', q > 0);
+      const c = b.querySelector('[data-n]');
+      c.hidden = !q;
+      c.textContent = q;
+    });
+  });
+}
+
+// ---------- Bottom bar ----------
+const bar = document.querySelector('[data-lp-bar]');
+const barText = bar.querySelector('[data-bar-text]');
+const idleHtml = barText.innerHTML;
+const cta = bar.querySelector('[data-bar-cta]');
+let atHero = true, atOrder = false;
+function paintBar() {
+  const items = cart.read();
+  if (!items.length) {
+    if (cta.getAttribute('href') !== '#pick') barText.innerHTML = idleHtml;
+    cta.href = '#pick';
+    bar.querySelector('[data-bar-label]').textContent = cta.dataset.idle;
+  } else {
+    const r = priceCart(items, state.settings);
+    const left = toFree(items, state.settings);
+    barText.textContent = [plural(UI.bar.count, cart.count(items), lang), left ? plural(UI.bar.left, left, lang) : r.freeDelivery ? UI.bar.free : ''].filter(Boolean).join(' · ');
+    cta.href = '#order';
+    bar.querySelector('[data-bar-label]').textContent = fill(UI.bar.go, { total: money(r.total, lang) });
+  }
+  const on = !atOrder && (!atHero || items.length > 0);
+  bar.classList.toggle('is-on', on);
+  bar.setAttribute('aria-hidden', String(!on));
+  bar.inert = !on;
+}
+const heroCta = root.querySelector('[data-hero-cta]');
+if (heroCta) new IntersectionObserver(([e]) => { atHero = e.isIntersecting; paintBar(); }).observe(heroCta);
+new IntersectionObserver(([e]) => { atOrder = e.isIntersecting; paintBar(); }, { rootMargin: '0px 0px -25% 0px' }).observe(document.getElementById('order'));
+
+// ---------- Wiring ----------
+function onStore() {
+  $$('[data-lp-card]').forEach((li) => { if (!findProduct(li.dataset.lpCard)) li.hidden = true; });
+  checkPacks();
+  paintLadder();
+  refreshPicker();
+  const total = searchable(state.products).length;
+  document.querySelectorAll('[data-lp-total]').forEach((n) => (n.textContent = String(total)));
+  $$('[data-lp-hero]').forEach(checkHero);
+  paintFigures();
+  paintBar();
+}
+document.addEventListener('store:update', onStore);
+document.addEventListener('cart:change', () => { paintCards(); paintBar(); refreshPicker(); });
+// The fan page's collection is also the theme its pack starts with.
+if (info.c && info.c !== 'fav' && builder) {
+  const b = builder.el.querySelector(`[data-pk-theme][data-k="${info.c}"]`);
+  if (b) {
+    $$('[data-pk-theme]', builder.el).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    setTheme(builder, b.dataset.pkTheme.split(',').filter(Boolean));
+  }
+}
+onStore();
+paintCards();
+
+// ---------- Ad pixels ----------
+track('ViewContent', { content_name: ['lp', info.lp, info.c].filter(Boolean).join('-'), content_category: `v=${info.v}`, content_type: 'product_group' });
+// Checkout starts when the form is touched with something in the cart (counted once per page: src/lib/track.js).
+document.querySelector('[data-form]').addEventListener('focusin', () => {
+  const items = cart.read();
+  if (items.length) track('InitiateCheckout', { value: priceCart(items, state.settings).total, num_items: cart.count(items) });
+});

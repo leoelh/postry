@@ -1,0 +1,21 @@
+---
+/** The two ways in, side by side: the customer's own photo, or every design (one tap each). */
+import Icon from '../Icon.astro';
+import { lpT } from '../../i18n/lp.js';
+import { searchable } from '../../lib/lp.js';
+import { bakedCatalog } from '../../lib/catalog-data.js';
+interface Props { lang: string; first?: 'photo' | 'designs'; hero?: boolean; cat?: string }
+const { lang, first = 'photo', hero = false, cat = '' } = Astro.props;
+const K = lpT(lang).common.pick;
+const n = searchable(bakedCatalog().products).length;
+const [a, b] = K.open.split('{n}');
+---
+<div class:list={['lpo', { 'lpo--flip': first === 'designs' }]}>
+  <label class:list={['btn', first === 'photo' ? 'btn--solid' : 'btn--outline']} data-hero-cta={hero && first === 'photo' ? '' : undefined}>
+    <input class="visually-hidden" type="file" accept="image/*" multiple data-lp-file />
+    <Icon name="image" /> <span>{K.photoLong}</span>
+  </label>
+  <button type="button" class:list={['btn', first === 'designs' ? 'btn--solid' : 'btn--outline']} data-lp-open={cat} aria-haspopup="dialog" data-hero-cta={hero && first === 'designs' ? '' : undefined}>
+    <Icon name="grid" /> <span>{a}<span class="num" data-lp-total>{n}</span>{b}</span>
+  </button>
+</div>

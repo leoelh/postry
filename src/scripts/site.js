@@ -3,6 +3,7 @@
 import { initTilt } from '../lib/tilt.js';
 import { count as cartCount } from '../lib/cart.js';
 import { loadLive } from '../lib/store.js';
+import { posterRescue } from '../lib/catalog-data.js';
 import { captureSource } from '../lib/source.js';
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -101,15 +102,26 @@ document.addEventListener('cart:change', (e) => paintBadge(Boolean(e.detail?.add
 // ---- Remember where the visitor came from (UTM tags, ad click ids) ----
 captureSource();
 
-// ---- Live prices and products from the Google Sheet (when connected) ----
-loadLive();
+// ---- Live prices and products from the Google Sheet ----
+// The page already shows the built-in catalog, so the check waits until the
+// page is up. (A copy less than 10 minutes old is used at once, without asking.)
+const soon = () => (window.requestIdleCallback ?? ((f) => setTimeout(f, 300)))(() => loadLive(), { timeout: 3000 });
+if (document.readyState === 'complete') soon(); else addEventListener('load', soon, { once: true });
 
-// ---- Product pictures hosted on Google Drive ----
-// Google sometimes refuses a burst of Drive picture requests for a moment; the
-// picture then shows as broken. Ask again a little later (up to 3 times).
+// ---- Poster pictures that fail to load ----
+// Our own file is gone (a page kept open since before the last publish): take
+// Google's copy. Google sometimes refuses a burst of requests for a moment:
+// ask again a little later (up to 3 times).
 document.addEventListener('error', (e) => {
   const img = e.target;
-  if (!(img instanceof HTMLImageElement) || !img.currentSrc.includes('googleusercontent.com')) return;
+  if (!(img instanceof HTMLImageElement)) return;
+  const rescue = posterRescue(img.currentSrc || img.src);
+  if (rescue) {
+    img.closest('picture')?.querySelectorAll('source').forEach((s) => s.remove());
+    img.src = rescue;
+    return;
+  }
+  if (!(img.currentSrc || img.src).includes('googleusercontent.com')) return;
   const n = Number(img.dataset.retry || 0);
   if (n >= 3) return;
   img.dataset.retry = String(n + 1);

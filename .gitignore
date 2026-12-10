@@ -1,6 +1,13 @@
 node_modules/
 dist/
 .astro/
+.buildlock/
+
+# Made by the build from the sheet and Drive (scripts/*.mjs)
+.cache/
+public/p/
+public/catalog-version.json
+src/data/posters.json
 .DS_Store
 
 # Raw files from the owner (processed copies go to public/)

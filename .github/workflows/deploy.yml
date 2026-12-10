@@ -1,10 +1,27 @@
-# Builds the site and publishes it on GitHub Pages at every push to main.
+# Builds the site and publishes it on GitHub Pages:
+#   - at every push to main
+#   - every 30 minutes, if the sheet's catalog changed (posters, prices)
+#   - when the owner clicks "Publish catalog" in /admin (repository_dispatch)
+#   - by hand, from the Actions tab
 name: Publish site
 
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: '7,37 * * * *' # off the full hour, when GitHub is busiest
+  repository_dispatch:
+    types: [publish-catalog] # sent by Code.gs (adminPublishCatalog_)
   workflow_dispatch:
+    inputs:
+      refresh_posters:
+        description: Prepare every picture again (a picture was replaced inside the same Drive file)
+        type: boolean
+        default: false
+      force:
+        description: Publish even if most posters have disappeared from the sheet
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -18,6 +35,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.check.outputs.publish }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,14 +44,63 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
+      # Before the live catalog is read: a change in the sheet can never fail a
+      # test and block a publish.
       - run: npm test
-      - run: npm run build
-      - uses: actions/upload-pages-artifact@v3
+
+      # The live catalog (or the committed copy if the sheet does not answer).
+      - name: Catalog from the sheet
+        run: npm run catalog
+        env:
+          FORCE_CATALOG: ${{ inputs.force && '1' || '' }}
+
+      # Pictures already prepared. The key is the list of Drive file ids: with
+      # new posters, the latest saved copy is used and only they are prepared.
+      - name: Prepared pictures
+        uses: actions/cache@v4
+        with:
+          path: .cache/posters
+          key: posters-v1-${{ hashFiles('.cache/poster-ids.txt') }}-${{ inputs.refresh_posters && github.run_id || 'std' }}
+          restore-keys: posters-v1-
+      - name: Pictures from Drive
+        run: npm run posters
+        env:
+          REFRESH_POSTERS: ${{ inputs.refresh_posters && '1' || '' }}
+
+      # The 30-minute run stops here when the site already shows this catalog. It
+      # and the "Publish catalog" button also stop when the sheet's catalog could
+      # not be used: the committed copy may be older than what is online. A push
+      # to main is always published, with the committed copy if need be.
+      - name: Anything new?
+        id: check
+        run: |
+          publish=true
+          event="${{ github.event_name }}"
+          if [ "$(cat .cache/catalog-source.txt)" != "live" ]; then
+            if [ "$event" = "schedule" ] || [ "$event" = "repository_dispatch" ]; then
+              publish=false
+              echo "::warning::Nothing was published: the sheet's catalog could not be used (the reason is in the step 'Catalog from the sheet'). The site keeps the posters and prices it had. Click Publish catalog again in a few minutes."
+            else
+              echo "::warning::The sheet's catalog could not be used: this publish carries the saved copy. The next 30-minute run brings the site up to date."
+            fi
+          fi
+          if [ "$event" = "schedule" ]; then
+            live=$(curl -fsSL --max-time 20 "https://postry.store/catalog-version.json?t=$(date +%s)" || true)
+            if [ -n "$live" ] && [ "$live" = "$(cat public/catalog-version.json)" ]; then publish=false; fi
+          fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "publish=$publish"
+
+      - if: steps.check.outputs.publish == 'true'
+        run: npx astro build
+      - if: steps.check.outputs.publish == 'true'
+        uses: actions/upload-pages-artifact@v3
         with:
           path: dist
 
   deploy:
     needs: build
+    if: needs.build.outputs.publish == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

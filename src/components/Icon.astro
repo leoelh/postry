@@ -1,6 +1,6 @@
 ---
 /** Line icon set (1.5px stroke), sized by font-size. */
-type Name = 'bag' | 'menu' | 'close' | 'arrow' | 'plus' | 'minus' | 'upload' | 'alert' | 'instagram' | 'whatsapp' | 'check' | 'cash' | 'truck' | 'pin' | 'frame' | 'eye' | 'chat' | 'heart' | 'search' | 'sun' | 'moon' | 'phone' | 'macro' | 'noflash' | 'expand';
+type Name = 'image' | 'grid' | 'edit' | 'bag' | 'menu' | 'close' | 'arrow' | 'plus' | 'minus' | 'upload' | 'alert' | 'instagram' | 'whatsapp' | 'check' | 'cash' | 'truck' | 'pin' | 'frame' | 'eye' | 'chat' | 'heart' | 'search' | 'sun' | 'moon' | 'phone' | 'macro' | 'noflash' | 'expand';
 interface Props { name: Name; class?: string }
 const { name, class: cls } = Astro.props;
 const paths: Record<Name, string> = {
@@ -23,6 +23,9 @@ const paths: Record<Name, string> = {
   cash: '<rect x="2.5" y="6" width="19" height="12" rx="1.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/>',
   truck: '<path d="M2.5 6.5h11v9h-11Z"/><path d="M13.5 9.5h4l3 3v3h-7"/><circle cx="6.5" cy="17" r="1.7"/><circle cx="17" cy="17" r="1.7"/>',
   pin: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/>',
+  image: '<rect x="3.5" y="5" width="17" height="14" rx="1.5"/><circle cx="8.7" cy="10" r="1.6"/><path d="m4 17 5-4 3.2 2.4L16 11l4.5 4.5"/>',
+  grid: '<rect x="4" y="4" width="6.5" height="7"/><rect x="13.5" y="4" width="6.5" height="7"/><rect x="4" y="13.5" width="6.5" height="7"/><rect x="13.5" y="13.5" width="6.5" height="7"/>',
+  edit: '<path d="M5 19l.8-3.6L16 5.2a1.6 1.6 0 0 1 2.3 0l.5.5a1.6 1.6 0 0 1 0 2.3L8.6 18.2Z"/>',
   frame: '<rect x="4" y="3" width="16" height="18" rx="1"/><rect x="7.5" y="6.5" width="9" height="11"/>',
   chat: '<path d="M4.5 18.5V6.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8Z"/><path d="M8.5 9.5h7M8.5 12.5h4.5"/>',
   heart: '<path d="M12 19.5S4 14.6 4 9.2A4.2 4.2 0 0 1 12 7.4a4.2 4.2 0 0 1 8 1.8c0 5.4-8 10.3-8 10.3Z"/>',

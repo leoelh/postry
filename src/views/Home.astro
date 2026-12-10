@@ -7,9 +7,9 @@ import SplitText from '../components/SplitText.astro';
 import Stories from '../components/Stories.astro';
 import { HIGHLIGHTS } from '../data/reviews.js';
 import { t, href, fill, currency, priceTag, enAttrs } from '../i18n/index.js';
-import ProductSkeleton from '../components/ProductSkeleton.astro';
+import PosterImage from '../components/PosterImage.astro';
 import ProductWindow from '../components/ProductWindow.astro';
-import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
+import { bakedCatalog, favourites, SETTINGS as S } from '../lib/catalog-data.js';
 import { frameCm } from '../lib/frames.js';
 import fs from 'node:fs';
 
@@ -18,10 +18,18 @@ const { lang } = Astro.props;
 const T = t(lang, Astro.locals.dialect);
 const p = (key: string) => priceTag(key, S[key], lang);
 
-// Favourites and style tiles are built in the browser from the Products sheet;
-// the HTML only carries loading placeholders. Favourites are the active posters
-// ticked in the sheet's Featured column (by position), or the first 8 if none are.
+// Favourites and style tiles are in the HTML, from the catalog built into the
+// site; the script redraws them only if the sheet changed. Favourites are the
+// active posters ticked in the sheet's Featured column (by position), or the
+// first 8 if none are.
 const FAVS = 8;
+const { products } = bakedCatalog();
+const favs = favourites(products, FAVS);
+const catNames = lang === 'ar' ? t('en').cat : T.cat;
+const styles = [...new Set(products.map((x) => x.category))].filter(Boolean)
+  .map((c) => ({ c, label: catNames[c] ?? c, product: products.find((x) => x.category === c)! }));
+const STYLE_SIZES = '(min-width: 60rem) 12vw, 30vw';
+const favSizes = '(min-width: 60rem) 14vw, 38vw';
 
 // Pricing ladder tiers, all values from Settings keys.
 const tiers = [
@@ -51,12 +59,12 @@ const example = examples[0];
 // Arabic splits by word; an English title (also on the Arabic page) by letter.
 const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' ').length : [...line1.replace(/ /g, '')].length;
 ---
-<Base lang={lang}>
+<Base lang={lang} preloadImage="/media/hero.webp">
   <!-- ============ HERO: full-screen video loop behind the giant headline ============ -->
   <section class="hero">
     <div class="hero__media" aria-hidden="true">
       <img src="/media/hero.webp" alt="" width="720" height="1280" fetchpriority="high" decoding="async" />
-      <video class="hero__video" muted loop playsinline preload="none" data-hero-video data-src="/media/hero.mp4"></video>
+      <video class="hero__video" muted loop playsinline preload="none" data-hero-video data-src="/media/hero"></video>
     </div>
     <div class="hero__shade" aria-hidden="true"></div>
     <div class="container hero__inner">
@@ -110,14 +118,20 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
         </div>
         <a class="btn btn--outline" href={href(lang, 'catalogue')} data-reveal>{T.featured.link} <Icon name="arrow" /></a>
       </div>
-      <ul class="products" role="list" data-favs data-count={FAVS} aria-busy="true">
-        {Array.from({ length: FAVS }, () => <ProductSkeleton />)}
+      <ul class="products" role="list" data-favs data-count={FAVS}>
+        {favs.map((x) => (
+          <li>
+            <ProductCard lang={lang} product={x} link={`${href(lang, 'catalogue')}?p=${encodeURIComponent(x.id)}`} sizes={favSizes} />
+            <button type="button" class="quick" data-quick-add={x.id} data-added={T.featured.added} data-aria={T.featured.addAria} aria-label={fill(T.featured.addAria, { name: x.name.en || x.name.fr })}>
+              <Icon name="plus" /> <span data-quick-label>{T.featured.add}</span> · A4
+            </button>
+          </li>
+        ))}
       </ul>
-      <p class="visually-hidden" role="status" data-favs-status>{T.catalog.loading}</p>
       <p class="load-fail" data-load-fail hidden>{T.catalog.loadFail} <button type="button" class="link-arrow" data-retry>{T.catalog.retry}</button></p>
       <template id="fav-tpl">
         <li>
-          <ProductCard lang={lang} />
+          <ProductCard lang={lang} sizes={favSizes} />
           <button type="button" class="quick" data-quick-add="" data-added={T.featured.added} data-aria={T.featured.addAria}>
             <Icon name="plus" /> <span data-quick-label>{T.featured.add}</span> · A4
           </button>
@@ -176,12 +190,17 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
         <p class="eyebrow" data-reveal>{T.styles.eyebrow}</p>
         <SplitText as="h2" id="styles-title" text={T.styles.title} lang={lang} />
       </div>
-      <ul class="styles" role="list" data-styles aria-busy="true">
-        {Array.from({ length: 4 }, () => <li class="style style--skel" aria-hidden="true"><span class="style__img"></span><span class="style__bar"></span></li>)}
+      <ul class="styles" role="list" data-styles>
+        {styles.map((x) => (
+          <li><a class="style lift-host" href={`${href(lang, 'catalogue')}?cat=${encodeURIComponent(x.c)}`}>
+            <span class="style__img"><PosterImage product={x.product} alt="" sizes={STYLE_SIZES} width={200} /></span>
+            <span class="style__name">{x.label}</span>
+          </a></li>
+        ))}
       </ul>
       <template id="style-tpl">
         <li><a class="style lift-host" href="">
-          <span class="style__img"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" width="200" height="283" loading="lazy" decoding="async" /></span>
+          <span class="style__img"><PosterImage alt="" sizes={STYLE_SIZES} width={200} /></span>
           <span class="style__name"></span>
         </a></li>
       </template>
@@ -390,15 +409,16 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
 
 <script>
   // Hero video: the owner's apartment clip on every screen. It starts after the
-  // page has loaded (the still image shows until then), plays
+  // page has loaded (the still image shows until then, and stays on a slow or
+  // data-saving connection), plays
   // for everyone (owner's choice), pauses off-screen, and the button stops it.
+  import { whenVideoFits, setVideoSource } from '../lib/video.js';
   const video = document.querySelector<HTMLVideoElement>('[data-hero-video]');
   const btn = document.querySelector<HTMLButtonElement>('[data-hero-pause]');
   if (video && btn) {
     let userPaused = false;
     let visible = true;
     const play = () => { if (!userPaused && visible) video.play().catch(() => {}); };
-    const pick = () => { video.src = video.dataset.src!; play(); };
     video.addEventListener('playing', () => { video.classList.add('is-playing'); btn.hidden = false; });
     btn.addEventListener('click', () => {
       userPaused = !userPaused;
@@ -410,43 +430,31 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
       visible = e.isIntersecting;
       if (visible) play(); else video.pause();
     }).observe(video);
-    const start = () => (window.requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 300)))(pick);
-    if (document.readyState === 'complete') start(); else addEventListener('load', start, { once: true });
+    whenVideoFits(() => { setVideoSource(video); play(); });
   }
 
   // ---------- Favourites + style tiles, from the Products sheet ----------
   import * as cart from '../lib/cart.js';
-  import { state, lang, links, catLabel, findProduct, retryLive, imgAt, productName } from '../lib/store.js';
+  import { state, links, catLabel, findProduct, retryLive, paintPoster, productName, builtIn } from '../lib/store.js';
+  import { favourites } from '../lib/catalog-data.js';
+  import { fillCard } from '../lib/card.js';
   import { fill } from '../lib/format.js';
   import { initTilt } from '../lib/tilt.js';
 
   const favs = document.querySelector<HTMLElement>('[data-favs]')!;
   const favTpl = document.querySelector<HTMLTemplateElement>('#fav-tpl')!;
-  const favStatus = document.querySelector<HTMLElement>('[data-favs-status]')!;
   const failEl = document.querySelector<HTMLElement>('[data-load-fail]')!;
   const stylesSec = document.querySelector<HTMLElement>('[data-styles-section]')!;
   const stylesEl = document.querySelector<HTMLElement>('[data-styles]')!;
   const styleTpl = document.querySelector<HTMLTemplateElement>('#style-tpl')!;
   const nameOf = (p: any) => productName(p);
-  const productLink = (id: string) => `${links.catalog}?p=${encodeURIComponent(id)}`;
-  let shownSig: string | null = null;
+  const sigOf = (list: any[]) => list.map((p) => `${p.id}|${p.image}|${p.category}|${nameOf(p)}|${p.featured}`).join(',');
+  let shownSig = sigOf(builtIn); // what the HTML shows
 
   function renderFavs() {
-    const picked = state.products.filter((p: any) => p.featured);
-    const list = (picked.length ? picked : state.products).slice(0, Number(favs.dataset.count) || 8);
-    favs.replaceChildren(...list.map((p: any, i: number) => {
+    favs.replaceChildren(...favourites(state.products, Number(favs.dataset.count) || 8).map((p: any) => {
       const li = favTpl.content.firstElementChild!.cloneNode(true) as HTMLElement;
-      const a = li.querySelector<HTMLAnchorElement>('.product')!;
-      a.href = productLink(p.id);
-      a.dataset.product = p.id;
-      const img = li.querySelector('img')!;
-      img.src = imgAt(p.image, 700);
-      img.alt = nameOf(p);
-      if (i < 2) img.loading = 'eager';
-      const nameEl = li.querySelector<HTMLElement>('[data-name]')!;
-      nameEl.textContent = nameOf(p);
-      if (lang === 'ar') { nameEl.lang = 'en'; nameEl.dir = 'ltr'; } // English names keep the English look
-      li.querySelector('[data-cat-label]')!.textContent = catLabel(p.category);
+      fillCard(li, p);
       const b = li.querySelector<HTMLButtonElement>('[data-quick-add]')!;
       b.dataset.quickAdd = p.id;
       b.setAttribute('aria-label', fill(b.dataset.aria!, { name: nameOf(p) }));
@@ -461,7 +469,7 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
     stylesEl.replaceChildren(...cats.map((c) => {
       const li = styleTpl.content.firstElementChild!.cloneNode(true) as HTMLElement;
       li.querySelector<HTMLAnchorElement>('a')!.href = `${links.catalog}?cat=${encodeURIComponent(c)}`;
-      li.querySelector('img')!.src = imgAt(state.products.find((p: any) => p.category === c)!.image, 500);
+      paintPoster(li.querySelector('img')!, state.products.find((p: any) => p.category === c)!);
       li.querySelector('.style__name')!.textContent = catLabel(c);
       return li;
     }));
@@ -475,14 +483,11 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
       if (state.failed) stylesSec.hidden = true;
       return;
     }
-    const sig = state.products.map((p: any) => `${p.id}|${p.image}|${p.category}|${nameOf(p)}|${p.featured}`).join(',');
+    const sig = sigOf(state.products);
     if (sig === shownSig) return;
     shownSig = sig;
     failEl.hidden = true;
     favs.hidden = false;
-    favs.removeAttribute('aria-busy');
-    stylesEl.removeAttribute('aria-busy');
-    favStatus.textContent = '';
     renderFavs();
     renderStyles();
   }
@@ -694,10 +699,8 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
   .style { display: grid; gap: var(--s-3); justify-items: center; color: inherit; }
   /* Portrait tile with an A-format frame, like the product cards. */
   .style__img { display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 5; padding: 12% 20%; background: var(--cream-3); border-radius: 6px; }
-  .style__img img { width: 100%; height: auto; aspect-ratio: 1 / 1.414; object-fit: cover; border: 6px solid #141312; box-shadow: var(--shadow-frame); transition: transform var(--dur-ui) var(--ease-out); }
-  @media (hover: hover) and (pointer: fine) { .style:hover .style__img img { transform: translateY(-4px); } }
-  .style--skel .style__img, .style__bar { background: var(--cream-3); }
-  .style__bar { display: block; width: 50%; height: 0.75rem; border-radius: 3px; }
+  .style__img :global(img) { width: 100%; height: auto; aspect-ratio: 1 / 1.414; object-fit: cover; border: 6px solid #141312; box-shadow: var(--shadow-frame); transition: transform var(--dur-ui) var(--ease-out); }
+  @media (hover: hover) and (pointer: fine) { .style:hover .style__img :global(img) { transform: translateY(-4px); } }
   .load-fail[hidden], .products[hidden], [data-styles-section][hidden] { display: none; }
   .load-fail { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; padding: var(--s-5); border: 1px dashed var(--line-strong); border-radius: var(--radius); font-size: var(--fs-sm); }
   .style__name { font-size: var(--fs-xs); font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; }

@@ -1,0 +1,25 @@
+---
+/** Customer messages (real screenshots) and, with `photos`, real pictures of the frames. */
+import Stories from '../Stories.astro';
+import { lpT } from '../../i18n/lp.js';
+interface Props { lang: string; photos?: boolean }
+const { lang, photos = false } = Astro.props;
+const C = lpT(lang).common;
+const shots = [['wall', 736, 1275], ['room', 736, 921], ['closeup', 736, 981]] as const;
+---
+<section class="section tone-plum" aria-labelledby="proof-title">
+  <div class="container">
+    <h2 id="proof-title" class="lpx__h lpp__t">{C.proof}</h2>
+    <Stories lang={lang} />
+    {photos && (<Fragment>
+      <h3 class="lpp__sub">{C.photos}</h3>
+      <ul class="lpx__photos" role="list" tabindex="0" aria-label={C.photos}>
+        {shots.map(([n, w, h], i) => <li><img src={`/photos/${n}.webp`} alt={C.photoAlts[i]} width={w} height={h} loading="lazy" decoding="async" /></li>)}
+      </ul>
+    </Fragment>)}
+  </div>
+</section>
+<style>
+  .lpp__t { margin-block-end: var(--s-5); text-align: center; }
+  .lpp__sub { margin-block-start: var(--s-6); font-size: 1.25rem; }
+</style>

@@ -1,0 +1,201 @@
+---
+/**
+ * Frame of the ad landing pages: header with logo, WhatsApp and cart (no
+ * menu), the page's sections, then FAQ, order form and bottom bar. Orders go
+ * through the same cart, OrderForm and Apps Script checks as the store.
+ *
+ * ?v=a|b picks the headline, ?c= the collection (/lp/fan). They are read in the
+ * browser before the first paint: <template data-pick="v:b c:f1"> blocks stay
+ * inert (their pictures are never downloaded) until LpPick.astro, or
+ * window.postryPick() further down, copies the matching one into the page.
+ */
+import Base from '../../layouts/Base.astro';
+import ProductWindow from '../ProductWindow.astro';
+import OrderForm from '../OrderForm.astro';
+import Icon from '../Icon.astro';
+import LpBar from './LpBar.astro';
+import LpPicker from './LpPicker.astro';
+import LpSlot from './LpSlot.astro';
+import { lpT, rich } from '../../i18n/lp.js';
+import { fill } from '../../i18n/index.js';
+import { SETTINGS as S } from '../../lib/catalog-data.js';
+
+// cards: the page shows poster cards, which open the large view (ProductWindow).
+interface Props { lang: string; lp: 'gift' | 'fan' | 'photo' | 'pack'; faq: string[]; cards?: boolean }
+const { lang, lp, faq, cards = false } = Astro.props;
+const T = lpT(lang);
+const C = T.common;
+const P = T[lp] as any;
+const r = (s: string) => rich(s, S, lang);
+const path = lang === 'ar' ? `/ar/lp-${lp}/` : `/lp/${lp}/`;
+const ui = { bar: C.bar, setShipFree: C.setShipFree, setShip: fill(C.setShip, { fee: '{fee}' }), pick: C.pick, pk: C.pk };
+const advance = Number(S.advance_amount) > 0;
+---
+<Base lang={lang} path={path} title={P.title} description={P.description} landing noindex wa>
+  <div class="lpx" data-lp={lp}>
+    <slot />
+
+    <section class="section section--tight tone-plum tone-alt" aria-labelledby="faq-title">
+      <div class="container lpx__narrow">
+        <h2 id="faq-title" class="lpx__h">{C.faqTitle}</h2>
+        {faq.filter((k) => k !== 'advance' || advance).map((k) => {
+          const it = (C.faq as any)[k];
+          return (
+            <details class="lpx__q">
+              <summary><span set:html={r(it.q)} /><Icon name="plus" /></summary>
+              <p set:html={r(it.a)} />
+            </details>
+          );
+        })}
+      </div>
+    </section>
+
+    <section id="order" class="section tone-plum" aria-labelledby="order-title">
+      <div class="container">
+        <p class="lpx__final">{P.final}</p>
+        <h2 id="order-title" class="lpx__h">{C.orderTitle}</h2>
+        <p class="lpx__lead">{C.orderLead}</p>
+        <div class="lpx__adv">
+          <Icon name="cash" />
+          <div data-lp-adv hidden={!advance}><p class="lpx__adv-t" set:html={r(C.advTitle)} /><p set:html={r(C.advText)} /></div>
+          <div data-lp-cod hidden={advance}><p class="lpx__adv-t">{C.codTitle}</p><p>{C.codText}</p></div>
+        </div>
+        <OrderForm lang={lang} landing />
+      </div>
+    </section>
+  </div>
+  <LpBar lang={lang} cta={P.cta} />
+  {cards && <ProductWindow lang={lang} />}
+  <LpPicker lang={lang} />
+  <template id="lp-slot-tpl"><LpSlot lang={lang} /></template>
+  <script type="application/json" id="lp-ui" set:html={JSON.stringify(ui).replace(/</g, '\\u003c')}></script>
+</Base>
+
+<script src="../../scripts/lp.js"></script>
+
+<style is:global>
+  .lpx .section { padding-block: clamp(2.5rem, 2rem + 3vw, 5rem); }
+  .lpx__h { font-size: var(--fs-lg); line-height: 1.25; text-wrap: balance; }
+  .lpx__lead { margin-block-start: var(--s-2); color: var(--ink); }
+  .lpx__prices { margin-block-start: var(--s-2); font-size: var(--fs-sm); line-height: 1.6; color: var(--ink); }
+  .lpx__prices .price { font-weight: 700; color: var(--ink-deep); }
+  .lpx__narrow { max-width: 48rem; }
+  .lpx__final { font-weight: 700; color: var(--ink-2); }
+  .lpx [hidden] { display: none !important; }
+  .lpx .price { white-space: nowrap; }
+  .lpx [data-frame-cm] { display: inline-block; }
+
+  /* Hero: text and button fit the first screen, also in the in-app browsers of the ad networks. */
+  .lph2 { padding-block: var(--s-4) var(--s-6); background: var(--cream); }
+  .lph2__in { display: grid; gap: var(--s-4); }
+  .lph2__media { position: relative; height: clamp(9.5rem, 31svh, 24rem); overflow: hidden; border-radius: var(--radius); background: var(--cream-2); }
+  .lph2__media > img { width: 100%; height: 100%; object-fit: cover; }
+  .lph2__text { display: grid; gap: var(--s-2); justify-items: start; }
+  .lph2__eye { font-size: var(--fs-xs); font-weight: 700; color: var(--ink-2); }
+  .lph2__h { font-size: clamp(2rem, 1.5rem + 2.6vw, 3.6rem); line-height: 1.08; text-wrap: balance; }
+  .lph2__h .price { color: var(--green); }
+  :lang(ar) .lph2__h { font-size: clamp(1.6rem, 1.2rem + 2vw, 2.8rem); line-height: 1.35; }
+  .lph2__p { font-size: var(--fs-base); line-height: 1.5; color: var(--ink); }
+  .lph2__offer { font-size: var(--fs-sm); font-weight: 700; line-height: 1.5; color: var(--ink-deep); }
+  .lph2__offer .price { color: var(--green); }
+  .lph2__cta { width: 100%; margin-block-start: var(--s-1); }
+  .lph2__adv { font-size: var(--fs-xs); line-height: 1.5; color: var(--ink-2); }
+  @media (min-width: 56rem) {
+    .lph2__in { grid-template-columns: 1fr 1fr; align-items: center; gap: var(--s-7); }
+    .lph2__media { height: min(70svh, 36rem); order: 2; }
+    .lph2__cta { width: auto; min-width: 20rem; }
+  }
+
+  .lpx__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-5) var(--s-3); margin-block-start: var(--s-5); }
+  .tone-alt .lpc__view { background: var(--cream-3); }
+
+  /* The two ways in: own photo, all designs. */
+  .lpo { display: grid; gap: var(--s-2); width: 100%; margin-block-start: var(--s-2); }
+  .lpo--flip > :last-child { order: -1; }
+  .lpo .btn { position: relative; width: 100%; white-space: normal; cursor: pointer; }
+  .lpo .btn .icon, .lpk__photo .icon { transform: none !important; }
+  @media (min-width: 30rem) { .lpo { grid-template-columns: 1fr 1fr; max-width: 40rem; } }
+
+  /* Packs (LpPack.astro). Colours come from the section, so they also work on the dark one. */
+  .lpk { display: grid; align-content: start; gap: var(--s-4); min-width: 0; padding: var(--s-4); background: var(--cream-3); border-radius: 8px; }
+  .lpk__t { font-size: 1.25rem; line-height: 1.3; }
+  .lpk__stage { display: grid; place-items: center; padding: var(--s-5) var(--s-4); border-radius: 6px; background: linear-gradient(180deg, #ebe4d9, #ddd3c4); }
+  .lpk__wall { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); width: 100%; max-width: 26rem; }
+  .lpk__wall[data-n='1'] { grid-template-columns: 1fr; max-width: 12.5rem; }
+  .lpk__wall[data-n='2'], .lpk__wall[data-n='4'] { grid-template-columns: 1fr 1fr; max-width: 19rem; }
+  .lpk__slot { display: grid; min-width: 0; }
+  .lpk__slot.is-big { grid-column: span 2; grid-row: span 2; }
+  .lpk__btn { position: relative; display: grid; align-items: center; width: 100%; aspect-ratio: 3 / 4; transition: transform var(--dur-press) var(--ease-out); }
+  .lpk__slot.is-big .lpk__btn { aspect-ratio: auto; height: 100%; }
+  .lpk__btn:active { transform: scale(0.98); }
+  .lpk__btn > .frame { width: 100%; }
+  .lpk__empty, .lpk__busy { position: absolute; inset: 6%; display: none; }
+  .lpk__slot[data-state='empty'] .lpk__empty { display: grid; place-content: center; justify-items: center; gap: var(--s-1); padding: 4px; border: 1.5px dashed rgb(27 26 23 / 0.4); background: #fbf8f3; color: #163d33; font-size: 0.72rem; font-weight: 800; line-height: 1.3; text-align: center; }
+  .lpk__empty .icon { font-size: 1.7rem; }
+  .lpk__edit { position: absolute; inset-block-end: 7%; left: 50%; display: none; align-items: center; gap: 0.25rem; max-width: 92%; padding: 0.3rem 0.6rem; border-radius: var(--pill); background: rgb(20 19 17 / 0.82); color: #fbf8f3; font-size: 0.7rem; font-weight: 700; line-height: 1.2; white-space: nowrap; transform: translateX(-50%); }
+  .lpk__slot[data-state='on'] .lpk__edit { display: inline-flex; }
+  .lpk__edit .icon { flex: none; }
+  .lpk__wall:not([data-n='1'], [data-n='2']) .lpk__slot:not(.is-big) .lpk__edit .icon { display: none; }
+  .lpk__slot[data-state='busy'] .lpk__busy { display: grid; place-items: center; background: #fbf8f3; }
+  .lpk__busy::after { content: ''; width: 1.6rem; height: 1.6rem; border: 2.5px solid rgb(22 61 51 / 0.25); border-top-color: #163d33; border-radius: 50%; animation: lpk-spin 800ms linear infinite; }
+  @keyframes lpk-spin { to { rotate: 360deg; } }
+  .lpk__themes { display: flex; gap: var(--s-2); margin-inline: calc(-1 * var(--s-4)); padding-inline: var(--s-4); overflow-x: auto; scrollbar-width: none; }
+  .lpk__themes button { flex: none; display: inline-flex; align-items: center; gap: 0.35rem; min-height: 2.6rem; padding-inline: var(--s-4); border: 1.5px solid var(--line-strong); border-radius: var(--pill); font-size: var(--fs-sm); font-weight: 700; color: var(--ink-deep); }
+  .lpk__themes button[aria-pressed='true'] { background: var(--green); border-color: var(--green); color: var(--cream-3); }
+  .lpk__photo { position: relative; width: 100%; cursor: pointer; }
+  .lpk__opts { display: grid; gap: var(--s-2); }
+  .lpk__row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 2.6rem; }
+  .lpk__l { font-size: var(--fs-sm); font-weight: 700; line-height: 1.35; color: var(--ink-deep); }
+  .lpk .seg { flex: none; direction: ltr; }
+  .lpk .seg button { min-width: 2.7rem; height: 2.3rem; }
+  .lpk__n.seg button { min-width: 2.15rem; padding-inline: var(--s-2); font-size: var(--fs-sm); }
+  .lpk__mat { cursor: pointer; }
+  .lpk__mat input { width: 1.5rem; height: 1.5rem; margin-inline-end: 0.4rem; accent-color: var(--green); }
+  .lpk__buy { display: grid; gap: var(--s-3); padding-block-start: var(--s-3); border-block-start: 1px solid var(--line); }
+  .lpk__price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s-3); max-width: none; line-height: 1.5; }
+  .lpk__price b { font-size: 1.6rem; line-height: 1.2; color: var(--accent-ink); }
+  .lpk__price small { font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
+  .lpk__add { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 3.25rem; border-radius: var(--pill); background: var(--green); color: var(--cream-3); font-weight: 800; transition: transform var(--dur-press) var(--ease-out); }
+  .lpk__add:active { transform: scale(0.98); }
+  .lpk__add:disabled { opacity: 0.6; }
+  .lpk { margin-block-start: var(--s-5); }
+  @media (min-width: 56rem) {
+    .lpk:not(.lpk--slim) { grid-template-columns: 1.15fr 1fr; gap: var(--s-4) var(--s-6); padding: var(--s-5); }
+    .lpk:not(.lpk--slim) > .lpk__themes { grid-column: 1 / -1; flex-wrap: wrap; }
+    .lpk:not(.lpk--slim) > .lpk__stage { grid-row: span 4; min-height: 30rem; }
+  }
+  /* Ready packs: swipe through them. */
+  ul.lpks { display: grid; grid-auto-flow: column; grid-auto-columns: min(86%, 22rem); gap: var(--s-4); margin-block-start: var(--s-4); margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: var(--gutter); scrollbar-width: none; }
+  .lpks .lpk { margin: 0; grid-template-rows: auto 1fr; scroll-snap-align: start; }
+  .lpks .lpk__stage { padding: var(--s-4); }
+
+  /* Dark green and gold (the offer page). */
+  .lpx-dark { --bg: #0f2d25; --fg: #f4efe7; --fg-2: #ddd5c9; --cream: #0f2d25; --cream-2: #14382e; --cream-3: #173f34; --green: #e2c68c; --accent: #e2c68c; --accent-ink: #e2c68c; --ink-deep: #f4efe7; --ink: #ddd5c9; --ink-2: #bdb5a7; --line: rgb(244 239 231 / 0.16); --line-strong: rgb(244 239 231 / 0.34); --focus: #e2c68c; background: var(--bg); color: var(--fg-2); }
+  .lpx-dark .lpk__stage { --cream-2: #ebe4d9; --cream-3: #fbf8f3; --ink-deep: #1b1a17; --ink: #2c2a26; --focus: #163d33; }
+  .lpx-dark .btn--solid, .lpx-dark .lpk__add, .lpx-dark button[aria-pressed='true'] { color: #0f2d25 !important; }
+  @media (min-width: 48rem) { .lpx__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (min-width: 64rem) { .lpx__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-6) var(--s-5); } }
+
+  .lpx__photos { display: grid; grid-auto-flow: column; grid-auto-columns: min(62%, 18rem); gap: var(--s-3); margin-block-start: var(--s-5); margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
+  .lpx__photos li { scroll-snap-align: center; }
+  .lpx__photos img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: var(--radius); }
+
+  .lpx__q { border-block-end: 1px solid var(--line); }
+  .lpx__q summary { display: flex; justify-content: space-between; align-items: center; gap: var(--s-3); min-height: 3.25rem; padding-block: var(--s-3); font-weight: 700; cursor: pointer; list-style: none; }
+  .lpx__q summary::-webkit-details-marker { display: none; }
+  .lpx__q summary .icon { flex: none; transition: transform var(--dur-ui) var(--ease-out); }
+  .lpx__q[open] summary .icon { transform: rotate(45deg); }
+  .lpx__q p { padding-block-end: var(--s-4); font-size: var(--fs-sm); color: var(--ink); }
+
+  .lpx__adv { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); margin-block: var(--s-5); padding: var(--s-4); border: 1.5px solid var(--green); border-radius: var(--radius); font-size: var(--fs-sm); }
+  .lpx__adv > .icon { font-size: 1.6rem; color: var(--green); }
+  .lpx__adv-t { font-weight: 800; font-size: var(--fs-base); line-height: 1.45; color: var(--ink-deep); margin-block-end: var(--s-1); }
+
+  /* "Confirm the order · 297 MAD" on one line on a phone. */
+  .lpx .co__submit { gap: var(--s-2); padding-inline: var(--s-3); letter-spacing: 0.04em; }
+
+  /* These pages have no way out to the catalogue. */
+  [data-landing]:has(.lpx) .sv__cta { display: none; }
+  /* Room for the bottom bar. */
+  [data-landing]:has(.lpx) .site-footer { padding-block-end: 7rem; }
+</style>

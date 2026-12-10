@@ -90,7 +90,7 @@ To add a poster:
 - Put the image in the right category sub-folder, from your computer or the Google Drive app on your phone.
 - Name the file with the poster's **French title**, e.g. `Nuit au Sahara.jpg`.
 - Within 10 minutes the script adds a row in **Products**: id, French name, English and Arabic translations, category, image link, position, with **Active unticked**. It also makes the image viewable and sends you a Telegram message.
-- Check the names and the category, then **tick Active**: the poster is on the site within about a minute. Nothing goes on the site until you tick it.
+- Check the names and the category, then **tick Active**: the poster is on the site within about 30 minutes, or in a few minutes with **Publish catalog** (section 13). Nothing goes on the site until you tick it.
 - A picture already in the Products tab is never added twice, whatever its link looks like (`…/view`, `…/view?usp=drivesdk`, `open?id=…`): the script compares the Drive file itself.
 
 Tips:
@@ -357,14 +357,48 @@ Paste the new `Code.gs` and publish a new version (Deploy ▸ Manage deployments
 - **Archive** (owner only): the orders' rows move from Orders to the Archive tab, with *Archived at* and *Archived by*. Undo is offered for 10 seconds. The admin's **Archive** page (owner only) lists them: **Restore** puts them back in Orders as they were; **Delete forever** removes them from the Archive tab. Design files in Drive are never deleted.
 - Don't rename the Archive tab's headers: rows are moved back by matching column names.
 
+## 13. The "Publish catalog" button
+
+The shop's pages are built with the posters and prices already in them, so customers see them at once. GitHub rebuilds the pages **every 30 minutes** if something changed in the sheet. The **Publish catalog** button (admin ▸ **Products**, owner only) asks for it right away. It takes about 3 minutes, longer if many posters are new.
+
+You don't have to wait for small changes: every open page also checks the sheet in the background (at most every 10 minutes per visitor), so a new price or a switched-off poster is corrected without a rebuild. Orders always use the sheet's prices.
+
+Set it up once, about 5 minutes:
+
+### a. Make a GitHub token
+
+1. On **github.com**, signed in to the account that owns `leoelh/postry`: your picture ▸ **Settings** ▸ **Developer settings** ▸ **Personal access tokens** ▸ **Fine-grained tokens** ▸ **Generate new token**.
+2. Name: `postry publish catalog`. Expiration: up to one year. Put a reminder in your calendar: after that date the button stops working (the 30-minute rebuild doesn't).
+3. **Repository access**: **Only select repositories** ▸ `postry`.
+4. **Permissions** ▸ **Repository permissions** ▸ **Contents**: **Read and write**. GitHub asks for this one to start a rebuild. Leave everything else as it is.
+5. **Generate token**, then copy it. GitHub shows it only once.
+
+The token is a password: it can change the site's code. It only goes in the next step, never in a file, a message or a screenshot.
+
+### b. Give it to Apps Script
+
+⚙ **Project Settings** ▸ **Script Properties** ▸ **Add script property**: `GITHUB_TOKEN`, with the token as the value. **Save script properties**.
+
+### c. Publish a new version (same URL)
+
+Paste the latest `Code.gs`, then **Deploy ▸ Manage deployments ▸ ✏️ Edit ▸ Version: New version ▸ Deploy**.
+
+### Good to know
+
+- GitHub runs the 30-minute rebuild when it has room, so it is sometimes late by a few minutes or skipped once.
+- On a public repository, GitHub switches scheduled runs off after **60 days without any commit**. It sends an email first; one click on **Enable workflow** in the repository's **Actions** tab turns them back on. The button keeps working.
+- If the sheet doesn't answer during a rebuild, the 30-minute run and the button **publish nothing**: the site keeps what it had, and the run in the **Actions** tab says why. Click the button again a few minutes later. A code change pushed to `main` is still published, with the catalog saved in the repository (it can be older); the next 30-minute run brings it up to date.
+- Two posters with the **same id**? The run shows a warning with their names. Give each its own id in the sheet: an order only carries the id, so the wrong poster could be printed.
+- Replaced a picture **inside the same Drive file** (Manage versions)? The build can't see that. In **Actions** ▸ **Publish site** ▸ **Run workflow**, tick **Prepare every picture again**. A new file with a new link needs nothing.
+
 ## Day-to-day, in the sheet
 
 | You want to… | Do this |
 | --- | --- |
-| Change a price, the delivery fee or the discount | Edit the **Value** column in **Settings**. The site picks it up within a few minutes. |
+| Change a price, the delivery fee or the discount | Edit the **Value** column in **Settings**. The site picks it up within 10 to 30 minutes, or now with **Publish catalog** (section 13). |
 | Pause orders (holidays) | Set `store_open` to `FALSE`. The site shows a notice and the order button is disabled. |
 | Add a poster | Drop the image in Drive ▸ **Postry products** ▸ category folder, named with the French title (see section 6). Or add a row by hand: `TRUE`, a short id without spaces, the three names, the category, the Drive link of the image and the position. A row without an image link stays hidden. |
-| Hide a poster | Set **Active** to `FALSE`. |
+| Hide a poster | Set **Active** to `FALSE`. For it to go right now, also click **Publish catalog** (section 13). |
 | Choose the home page favourites | Tick **Featured** (up to 8, in Position order). |
 | Follow an order | Use **postry.store/admin** (sections 8 and 9), or change **Status** in the sheet. Open the **Design files** link to see the customer's photos. |
 | Change the WhatsApp texts or the advance | **Messages** tab; `advance_amount` and `advance_payment_info` in **Settings**. |

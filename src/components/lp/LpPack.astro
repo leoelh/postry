@@ -1,0 +1,66 @@
+---
+/**
+ * A pack of framed prints the customer makes their own: tap any frame to change
+ * its picture, choose how many frames, the sizes (A4, A3 or a mix) and a white
+ * margin. The price follows the Settings tab. Behaviour: src/scripts/lp-packs.js.
+ *   main    the page's builder: own photos sent from anywhere on the page land here
+ *   themes  chips that fill the pack from a theme (src/data/lp-posters.js)
+ *   slim    a ready pack in a row of packs: options folded away
+ */
+import LpSlot from './LpSlot.astro';
+import Icon from '../Icon.astro';
+import { lpT, rich } from '../../i18n/lp.js';
+import { fill, money, plural } from '../../i18n/index.js';
+import { COUNTS, mixable, packSizes, packPrice } from '../../lib/lp.js';
+import { SETTINGS as S } from '../../lib/catalog-data.js';
+
+interface Props { lang: string; n?: number; mode?: 'a4' | 'a3' | 'mix'; own?: number; pool?: any[]; title?: string; main?: boolean; slim?: boolean; themes?: { k: string; ids: string[] }[]; counts?: number[]; photoCta?: string }
+const { lang, n = 3, mode = 'a4', own = 0, pool = [], title, main = false, slim = false, themes = [], counts = COUNTS, photoCta } = Astro.props;
+const C = lpT(lang).common, K = C.pk;
+const sizes = packSizes(n, mode);
+const slots = Array.from({ length: n }, (_, i) => (i < own ? null : pool[i - own] ?? null));
+const r = packPrice(sizes, S);
+const left = slots.filter((x) => !x).length;
+const Tag = slim ? 'li' : 'div';
+---
+<Tag class:list={['lpk', { 'lpk--slim': slim }]} data-lp-pack data-n={n} data-mode={mode} data-own={own} data-pool={pool.map((p) => p.id).join(',')} data-main={main || undefined}>
+  {title && <h3 class="lpk__t">{title}</h3>}
+  {themes.length > 0 && (
+    <div class="lpk__themes" role="group" aria-label={K.theme}>
+      <button type="button" data-pk-theme="" aria-pressed="true"><Icon name="image" /> {K.mine}</button>
+      {themes.map((x) => <button type="button" data-pk-theme={x.ids.join(',')} data-k={x.k} aria-pressed="false">{(K.themes as any)[x.k]}</button>)}
+    </div>
+  )}
+  <div class="lpk__stage">
+    <ul class="lpk__wall" role="list" data-wall data-n={n} data-mode={mode}>
+      {slots.map((p, i) => <LpSlot lang={lang} product={p ?? undefined} index={i} big={mode === 'mix' && i === 0} />)}
+    </ul>
+  </div>
+  {photoCta && (
+    <label class="btn btn--solid lpk__photo" data-hero-cta>
+      <input class="visually-hidden" type="file" accept="image/*" multiple data-lp-file />
+      <Icon name="image" /> <span>{photoCta}</span>
+    </label>
+  )}
+  <div class="lpk__opts">
+    <div class="lpk__row">
+      <span class="lpk__l">{K.count}</span>
+      <div class="seg lpk__n" role="group" aria-label={K.count}>
+        {counts.map((c) => <button type="button" class="num" data-pk-n={c} aria-pressed={c === n ? 'true' : 'false'}>{c}</button>)}
+      </div>
+    </div>
+    <div class="lpk__row">
+      <span class="lpk__l">{K.size}</span>
+      <div class="seg" role="group" aria-label={K.size}>
+        <button type="button" data-pk-mode="a4" aria-pressed={mode === 'a4' ? 'true' : 'false'}>A4</button>
+        <button type="button" data-pk-mode="a3" aria-pressed={mode === 'a3' ? 'true' : 'false'}>A3</button>
+        <button type="button" data-pk-mode="mix" aria-pressed={mode === 'mix' ? 'true' : 'false'} hidden={!mixable(n)} title={K.mixHint}>{K.mix}</button>
+      </div>
+    </div>
+    <label class="lpk__row lpk__mat"><span class="lpk__l">{K.mat}</span><input type="checkbox" data-pk-mat /></label>
+  </div>
+  <div class="lpk__buy">
+    <p class="lpk__price"><b class="num" data-pk-total>{money(r.goods, lang)}</b> <small data-pk-note>{[n > 1 ? fill(K.each, { price: money(r.each, lang) }) : '', r.free ? C.setShipFree : ''].filter(Boolean).join(' · ')}{!r.free && <Fragment set:html={`${n > 1 ? ' · ' : ''}${rich(C.setShip, S, lang)}`} />}</small></p>
+    <button type="button" class="lpk__add" data-pk-add><Icon name="bag" /> <span data-l>{left ? plural(K.more, left, lang) : K.add}</span></button>
+  </div>
+</Tag>
