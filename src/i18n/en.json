@@ -97,7 +97,6 @@
   "ladder": {
     "eyebrow": "Pricing",
     "title": "The more you frame, the less you pay.",
-    "lead": "The price of each poster drops with the number of posters in your cart. Mix A4 and A3 freely.",
     "posters": "Posters",
     "tiers": [
       "1 poster",
@@ -109,8 +108,6 @@
     "delivery": "Delivery",
     "free": "Free",
     "extra": "−{pct}% off the total",
-    "exampleLabel": "Example",
-    "exampleNote": "free delivery",
     "best": "Most chosen"
   },
   "featured": {
@@ -159,6 +156,7 @@
     ]
   },
   "how": {
+    "short": ["Name, phone, address.", "By phone or WhatsApp, to confirm.", "In cash, to the courier."],
     "eyebrow": "Ordering",
     "title": "Simple, with no online payment.",
     "steps": [
@@ -778,11 +776,9 @@
     "cta": "Shop the posters"
   },
   "styles": {
-    "eyebrow": "By style",
     "title": "Find your style"
   },
   "sticky": {
-    "cta": "Order · from {price}",
     "wa": "Message us on WhatsApp"
   },
   "win": {
@@ -847,68 +843,24 @@
     "zoomHintMouse": "Double-click to zoom, drag to move"
   },
   "yd": {
+    "short": "Upload it and see it in its frame before you order.",
+    "mini": ["Upload", "Choose the size", "Approve on WhatsApp"],
     "eyebrow": "Your design",
     "title": "Your photo. Printed & framed.",
-    "text": "Send us any image and we print it on premium paper, in a real frame. Upload it, choose the size and orientation, and see it framed before you order.",
-    "c1t": "Drop your design",
-    "c1d": "Already have the image? Upload it and we print it as it is.",
-    "c1m": "A4 frame {a4} cm · A3 frame {a3} cm · from {price}",
-    "c2t": "Vertical or horizontal",
-    "c2d": "Choose how your photo hangs. You see it in its frame before you order.",
-    "c2m": "Preview on WhatsApp before printing",
-    "chips": [
-      "Couple photos",
-      "Family & kids",
-      "Quotes & verses",
-      "Your artwork"
-    ],
     "send": "You send",
     "receive": "You receive",
     "sendAlt": "A photo on a phone",
     "receiveAlt": "The same photo printed and framed",
-    "steps": [
-      {
-        "t": "Upload",
-        "d": "JPG or PNG from your phone, best in high quality."
-      },
-      {
-        "t": "Choose size & orientation",
-        "d": "A4 or A3, vertical or horizontal, see the preview."
-      },
-      {
-        "t": "Approve on WhatsApp",
-        "d": "We send the preview, we print only after your OK."
-      }
-    ],
-    "cta": "Upload my design",
-    "examples": "See examples",
-    "examplesTitle": "Examples",
-    "phSend": "Your photo",
-    "phReceive": "Framed"
+    "cta": "Upload my design"
   },
   "irisHome": {
+    "short": "A phone photo of your eye is all we need. We turn it into a framed artwork.",
     "eyebrow": "Iris · Signature gift",
     "title": "The colours of your eye, framed forever.",
-    "text": "No two irises are alike. Take a close-up photo of your eye with your phone, and we turn it into a unique A5 artwork. Together as a couple or a family? We merge your eyes into one piece.",
     "solo": "Solo · 1 eye",
     "duo": "Duo · two eyes merged",
     "soloAlt": "Iris Solo: one eye turned into an artwork, in a black A5 frame",
     "duoAlt": "Iris Duo: two eyes merged into one artwork",
-    "tip": "Just a phone photo. Close-up of your eye, in daylight, no flash. We turn it into art.",
-    "steps": [
-      {
-        "t": "Photograph your eye",
-        "d": "Phone close-up, near a window: we show you how."
-      },
-      {
-        "t": "Upload one per person",
-        "d": "You, your partner, your kids."
-      },
-      {
-        "t": "Approve, then we print",
-        "d": "Preview on WhatsApp first."
-      }
-    ],
     "cards": {
       "solo": "Solo",
       "duo": "Duo",
@@ -934,5 +886,35 @@
     "home": "Packs you make your own",
     "homeLead": "Tap any picture to replace it with your photo or another design.",
     "all": "Make my pack"
+  },
+  "go": {
+    "title": "What would you like to frame?",
+    "photo": {
+      "t": "My photo",
+      "d": "Printed and framed",
+      "m": "Upload it, see it in its frame"
+    },
+    "posters": {
+      "t": "Posters",
+      "d": "{n} designs",
+      "m": "{n} designs, A4 and A3"
+    },
+    "iris": {
+      "t": "Iris",
+      "d": "Your eye as art",
+      "m": "A photo of your eye, as a work of art"
+    },
+    "packs": {
+      "t": "Packs",
+      "d": "Build your wall",
+      "m": "Several frames, your pictures"
+    }
+  },
+  "tabs": {
+    "home": "Home",
+    "posters": "Posters",
+    "photo": "My photo",
+    "iris": "Iris",
+    "cart": "Cart"
   }
 }

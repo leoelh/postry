@@ -16,7 +16,7 @@ const p = (key: keyof typeof S) => priceTag(key, S[key] as number, lang);
     {items.map((it) => <li><span class="strip__k">{it.k}</span><span class="strip__v" set:html={it.v} />{it.x && <span class="strip__x">{it.x}</span>}</li>)}
   </ol>
 ) : (
-  <ol class="strip" role="list">
+  <ol class="strip strip--four" role="list">
     <li><span class="strip__k">{C.strip.one}</span><span class="strip__v" set:html={p('a4_price_1')} /></li>
     <li><span class="strip__k">{C.strip.two}</span><span class="strip__v" set:html={p('a4_price_2')} /></li>
     <li><span class="strip__k">{C.strip.three}</span><span class="strip__v" set:html={p('a4_price_3plus')} /><span class="strip__x">{C.strip.free}</span></li>
@@ -50,6 +50,16 @@ const p = (key: keyof typeof S) => priceTag(key, S[key] as number, lang);
   :lang(ar) .strip__v { font-family: var(--sans); font-weight: 700; font-size: 1.3rem; }
   .strip__v :global(.cur) { font-family: var(--sans); font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.08em; }
   .strip__x { font-size: var(--fs-xs); font-weight: 600; color: var(--brass); }
+  /* Phones: the four poster prices side by side, so the posters start higher. */
+  @media (max-width: 47.99rem) {
+    .strip--four { grid-template-columns: repeat(4, auto); justify-content: space-between; }
+    .strip--four li { padding: var(--s-3) 0; border: 0 !important; }
+    .strip--four .strip__k { letter-spacing: 0; }
+    .strip--four .strip__v { font-size: 1.35rem; white-space: nowrap; }
+    :lang(ar) .strip--four .strip__v { font-size: 0.95rem; line-height: 1.6; }
+    .strip--four .strip__v :global(.cur) { font-size: 0.625rem; letter-spacing: 0; }
+    .strip--four .strip__x { max-width: 5.5rem; font-size: 0.6875rem; line-height: 1.3; }
+  }
   @media (min-width: 48rem) {
     .strip { grid-template-columns: repeat(4, 1fr); }
     .strip li { padding-inline: var(--s-5); border-inline-start: 1px solid var(--line); border-block-start: 0 !important; }

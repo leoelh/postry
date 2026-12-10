@@ -29,7 +29,7 @@ picture { display: contents; } /* the <img> inside keeps the layout (PosterImage
 /* Home (long): sections below the first screens are laid out when they come near,
    which halves the work before the page answers a tap. Not on the landing
    pages: their buttons scroll to the order form, which needs exact heights. */
-[data-lazy-sections] > section:nth-of-type(n + 3) { content-visibility: auto; contain-intrinsic-size: auto 1100px; }
+[data-lazy-sections] > section:nth-of-type(n + 4) { content-visibility: auto; contain-intrinsic-size: auto 780px; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; background: none; border: 0; padding: 0; }
 a { color: inherit; text-decoration: none; }

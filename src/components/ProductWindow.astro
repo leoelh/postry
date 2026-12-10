@@ -1421,9 +1421,11 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     .pw__count { display: none; }
     .pw__track { max-width: none; }
     .pw__nudge { font-size: var(--fs-xs); }
-    .pw__buy { flex: 1; justify-content: space-between; gap: var(--s-3); }
+    /* A long total ("139 + 35 delivery = 174") takes its own line above the button. */
+    .pw__buy { flex: 1; flex-wrap: wrap; justify-content: space-between; gap: var(--s-2) var(--s-3); }
     .pw__total { min-width: 0; text-align: start; font-size: var(--fs-xs); }
-    .pw__add { min-height: 3rem; padding-inline: var(--s-5); letter-spacing: 0.12em; }
+    .pw__total:empty { display: none; }
+    .pw__add { flex-grow: 1; justify-content: center; min-height: 3rem; padding-inline: var(--s-5); letter-spacing: 0.12em; }
   }
 
   /* ================= Full-screen view ================= */

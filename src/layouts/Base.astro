@@ -6,6 +6,7 @@ import '../styles/global.css';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import CartDrawer from '../components/CartDrawer.astro';
+import TabBar from '../components/TabBar.astro';
 import Pixels from '../components/Pixels.astro';
 import { SETTINGS } from '../lib/catalog-data.js';
 import { LANGS, LANG_META, href, t } from '../i18n/index.js';
@@ -19,6 +20,7 @@ const { lang, slug = '', title, description, headerBg, noindex = false, landing 
 // headlines (owner's choice); the Arabic landing pages have Arabic ones.
 const displayFont = lang === 'ar' && landing ? AR_DISPLAY_FONT : antonLatin;
 const T = t(lang, Astro.locals.dialect);
+const tabs = !landing && !slug.startsWith('commande'); // nothing to wander off to while ordering
 const meta = LANG_META[lang];
 const pageTitle = title ? `${title} · Postry` : T.meta.title;
 const pageDesc = description ?? T.meta.description;
@@ -62,12 +64,13 @@ const pageData = JSON.stringify({
     <script is:inline>document.documentElement.classList.add('js');try{if(localStorage.getItem('postry-theme')==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script>
     <Pixels />
   </head>
-  <body style={headerBg ? `--header-bg:${headerBg}` : undefined} data-landing={landing || undefined}>
+  <body style={headerBg ? `--header-bg:${headerBg}` : undefined} data-landing={landing || undefined} data-tabs={tabs || undefined}>
     <a class="skip-link" href="#main">{T.nav.skip}</a>
     <span class="scroll-sentinel" data-scroll-sentinel aria-hidden="true"></span>
     <Header lang={lang} slug={slug} landing={landing} wa={wa} />
     <main id="main" data-lazy-sections={(slug === '' && !landing) || undefined}><slot /></main>
     <Footer lang={lang} slug={slug} landing={landing} />
+    {tabs && <TabBar lang={lang} slug={slug} />}
     <CartDrawer lang={lang} />
     <script type="application/json" id="postry-data" set:html={pageData}></script>
     <script src="../scripts/site.js"></script>

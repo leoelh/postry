@@ -7,7 +7,7 @@ import SplitText from '../components/SplitText.astro';
 import Stories from '../components/Stories.astro';
 import { HIGHLIGHTS } from '../data/reviews.js';
 import { t, href, fill, currency, priceTag, enAttrs } from '../i18n/index.js';
-import PosterImage from '../components/PosterImage.astro';
+import Choices from '../components/Choices.astro';
 import ProductWindow from '../components/ProductWindow.astro';
 import LpPack from '../components/lp/LpPack.astro';
 import LpPackKit from '../components/lp/LpPackKit.astro';
@@ -15,7 +15,6 @@ import { lpT } from '../i18n/lp.js';
 import { readyPacks } from '../lib/ready-packs.js';
 import { PAGE_PACKS } from '../data/lp-posters.js';
 import { bakedCatalog, favourites, SETTINGS as S } from '../lib/catalog-data.js';
-import { frameCm } from '../lib/frames.js';
 import fs from 'node:fs';
 
 interface Props { lang: string }
@@ -23,7 +22,7 @@ const { lang } = Astro.props;
 const T = t(lang, Astro.locals.dialect);
 const p = (key: string) => priceTag(key, S[key], lang);
 
-// Favourites and style tiles are in the HTML, from the catalog built into the
+// Favourites and style links are in the HTML, from the catalog built into the
 // site; the script redraws them only if the sheet changed. Favourites are the
 // active posters ticked in the sheet's Featured column (by position), or the
 // first 8 if none are.
@@ -33,9 +32,7 @@ const favs = favourites(products, FAVS);
 const packs = readyPacks(PAGE_PACKS.home, products);
 const packNames = lpT(lang).common.pk.packs as Record<string, string>;
 const catNames = lang === 'ar' ? t('en').cat : T.cat;
-const styles = [...new Set(products.map((x) => x.category))].filter(Boolean)
-  .map((c) => ({ c, label: catNames[c] ?? c, product: products.find((x) => x.category === c)! }));
-const STYLE_SIZES = '(min-width: 60rem) 12vw, 30vw';
+const styles = [...new Set(products.map((x) => x.category))].filter(Boolean).map((c) => ({ c, label: catNames[c] ?? c }));
 const favSizes = '(min-width: 60rem) 14vw, 38vw';
 
 // Pricing ladder tiers, all values from Settings keys.
@@ -45,9 +42,10 @@ const tiers = [
   { label: T.ladder.tiers[2], a4: 'a4_price_3plus', a3: 'a3_price_3plus', free: true, extra: false },
   { label: T.ladder.tiers[3], a4: 'a4_price_3plus', a3: 'a3_price_3plus', free: true, extra: true },
 ];
-const exampleTotal = 2 * S.a4_price_3plus + S.a3_price_3plus;
 const wa = `https://wa.me/${S.whatsapp}`;
 const heroIcons = ['cash', 'truck', 'pin'] as const;
+const ydIcons = ['upload', 'frame', 'whatsapp'] as const;
+const howIcons = ['bag', 'phone', 'cash'] as const;
 const kicker = [
   { slug: 'catalogue', label: T.nav.catalog },
   { slug: 'votre-design', label: T.nav.design },
@@ -56,13 +54,11 @@ const kicker = [
 const [line1, line2] = T.hero.giant;
 const Y = T.yd;
 const IH = T.irisHome;
-// Customer examples: every image dropped in public/images/examples/ (read at
-// build time). The first one is the "You send -> You receive" picture.
+// The "You send -> You receive" picture: the first image in public/images/examples/.
 const EX_DIR = 'public/images/examples';
-const examples = (fs.existsSync(EX_DIR) ? fs.readdirSync(EX_DIR) : [])
+const example = (fs.existsSync(EX_DIR) ? fs.readdirSync(EX_DIR) : [])
   .filter((f) => /\.(jpe?g|png|webp|avif)$/i.test(f)).sort()
-  .map((f) => `/images/examples/${encodeURIComponent(f)}`);
-const example = examples[0];
+  .map((f) => `/images/examples/${encodeURIComponent(f)}`)[0];
 // Arabic splits by word; an English title (also on the Arabic page) by letter.
 const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' ').length : [...line1.replace(/ /g, '')].length;
 ---
@@ -105,6 +101,9 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
     </button>
   </section>
 
+  <!-- ============ WHAT WOULD YOU LIKE TO FRAME? the four ways in, on the first screen ============ -->
+  <Choices lang={lang} />
+
   <!-- ============ CUSTOMER PROOF: story highlights ============ -->
   {HIGHLIGHTS.length > 0 && (
     <section class="proof tone-orange" aria-labelledby="reviews-title">
@@ -115,9 +114,51 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
     </section>
   )}
 
+  <!-- ============ YOUR PHOTO, printed & framed ============ -->
+  <section class="section yd tone-plum" aria-labelledby="yd-title">
+    <div class="container yd__grid">
+      <div class="yd__head">
+        <p class="eyebrow yd__eyebrow" data-reveal>{Y.eyebrow}</p>
+        <SplitText as="h2" id="yd-title" text={Y.title} lang={lang} class="yd__title" />
+        <p class="yd__text" data-reveal style="--i:1">{Y.short}</p>
+      </div>
+
+      <!-- You send -> You receive: the same image on a phone, then framed. -->
+      <div class="yd__visual" data-reveal style="--i:1">
+        <figure class="yd__send">
+          <div class="phone">
+            <span class="phone__notch" aria-hidden="true"></span>
+            {example
+              ? <img src={example} alt={Y.sendAlt} width="300" height="560" loading="lazy" decoding="async" />
+              : <span class="yd__ph yd__ph--phone" role="img" aria-label={Y.sendAlt}><Icon name="heart" /></span>}
+          </div>
+          <figcaption>{Y.send}</figcaption>
+        </figure>
+        <span class="yd__arrow" aria-hidden="true"><Icon name="arrow" /></span>
+        <figure class="yd__receive">
+          <div class="yd__frame">
+            <Frame size="a4" ratio="34" mat>
+              {example
+                ? <img src={example} alt={Y.receiveAlt} width="300" height="400" loading="lazy" decoding="async" />
+                : <span class="yd__ph" role="img" aria-label={Y.receiveAlt}><Icon name="heart" /></span>}
+            </Frame>
+          </div>
+          <figcaption>{Y.receive}</figcaption>
+        </figure>
+      </div>
+
+      <div class="yd__do">
+        <ol class="yd__steps" role="list">
+          {Y.mini.map((s, i) => <li><span class="yd__i" aria-hidden="true"><Icon name={ydIcons[i]} /></span>{s}</li>)}
+        </ol>
+        <a class="btn btn--solid yd__cta" href={href(lang, 'votre-design')} data-pw-upload><Icon name="upload" /> {Y.cta}</a>
+      </div>
+    </div>
+  </section>
+
   <!-- ============ FEATURED PRODUCTS ============ -->
   <section class="section tone-orange" aria-labelledby="featured-title">
-    <div class="container">
+    <div class="container row">
       <div class="section-head section-head--row">
         <div class="head-stack">
           <p class="eyebrow" data-reveal>{T.featured.eyebrow}</p>
@@ -125,6 +166,9 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
         </div>
         <a class="btn btn--outline" href={href(lang, 'catalogue')} data-reveal>{T.featured.link} <Icon name="arrow" /></a>
       </div>
+      <ul class="styles" role="list" data-styles aria-label={T.styles.title}>
+        {styles.map((x) => <li><a class="style" href={`${href(lang, 'catalogue')}?cat=${encodeURIComponent(x.c)}`}>{x.label}</a></li>)}
+      </ul>
       <ul class="products" role="list" data-favs data-count={FAVS}>
         {favs.map((x) => (
           <li>
@@ -149,7 +193,7 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
 
   <!-- ============ PACKS (every picture can be changed) ============ -->
   <section class="section tone-plum tone-alt" aria-labelledby="packs-title" data-store-packs>
-    <div class="container">
+    <div class="container row">
       <div class="section-head section-head--row">
         <div class="head-stack">
           <p class="eyebrow" data-reveal>{T.packs.eyebrow}</p>
@@ -164,13 +208,54 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
     </div>
   </section>
 
+  <!-- ============ IRIS: the signature gift ============ -->
+  <section class="ih2" aria-labelledby="ih2-title">
+    <div class="container ih2__grid">
+      <div class="ih2__head">
+        <p class="eyebrow ih2__eyebrow" data-reveal>{IH.eyebrow}</p>
+        <SplitText as="h2" id="ih2-title" text={IH.title} lang={lang} class="ih2__title" />
+        <p class="ih2__text" data-reveal style="--i:1">{IH.short}</p>
+      </div>
+
+      <div class="ih2__visual">
+        <div class="ih2__pieces">
+          <figure class="ih2__main" data-reveal>
+            <span class="ih2__glow" aria-hidden="true"></span>
+            <div class="ih2__frame"><Frame size="a5" mat src="/iris/home-solo.webp" alt={IH.soloAlt} /></div>
+            <figcaption>{IH.solo}</figcaption>
+          </figure>
+          <figure class="ih2__duo" data-reveal style="--i:1">
+            <div class="ih2__frame ih2__frame--land"><Frame size="a5" land mat src="/iris/home-duo.webp" alt={IH.duoAlt} /></div>
+            <figcaption>{IH.duo}</figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <div class="ih2__do">
+        <ul class="ih2__prices" role="list">
+          {([['solo', 'iris_price_1', false], ['duo', 'iris_price_2', true], ['family', 'iris_price_3', false]] as const).map(([k, key, loved], i) => (
+            <li class:list={['ipc', { 'ipc--loved': loved }]} data-reveal style={`--i:${i + 1}`}>
+              {loved && <span class="ipc__badge">{IH.cards.loved}</span>}
+              <span class="ipc__t">{IH.cards[k]}</span>
+              <span class="ipc__d">{IH.cards[`${k}D`]}</span>
+              <span class="ipc__p">{k === 'family' && <small>{IH.cards.from} </small>}<Fragment set:html={p(key)} /></span>
+            </li>
+          ))}
+        </ul>
+        <div class="ih2__cta" data-reveal>
+          <a class="btn ih2__btn" href={`${href(lang, 'iris')}#creer`}>{IH.cta} <Icon name="arrow" /></a>
+          <p class="ih2__small" data-iris-small data-no-adv={IH.smallNoAdv} set:html={fill(IH.small, { advance: p('advance_amount') })} />
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- ============ PRICING LADDER ============ -->
   <section class="section tone-teal" aria-labelledby="ladder-title" data-countup>
     <div class="container">
       <div class="section-head ladder__head">
         <p class="eyebrow" data-reveal>{T.ladder.eyebrow}</p>
         <SplitText as="h2" id="ladder-title" text={T.ladder.title} lang={lang} />
-        <p class="lead" data-reveal style="--i:2">{T.ladder.lead}</p>
       </div>
 
       <div class="ladder">
@@ -198,210 +283,33 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
           </div>
         ))}
       </div>
-
-      <div class="ladder__example" data-reveal>
-        <span class="eyebrow eyebrow--plain">{T.ladder.exampleLabel}</span>
-        <p dir="ltr" class="ladder__math num">2 × A4 + 1 × A3 = {S.a4_price_3plus} + {S.a4_price_3plus} + {S.a3_price_3plus} = <strong>{exampleTotal} MAD</strong></p>
-        <span class="ladder__free">{T.ladder.exampleNote}</span>
-      </div>
     </div>
   </section>
 
-  <!-- ============ SHOP BY STYLE ============ -->
-  <section class="section section--tight tone-plum tone-alt" aria-labelledby="styles-title" data-styles-section>
-    <div class="container">
-      <div class="section-head">
-        <p class="eyebrow" data-reveal>{T.styles.eyebrow}</p>
-        <SplitText as="h2" id="styles-title" text={T.styles.title} lang={lang} />
-      </div>
-      <ul class="styles" role="list" data-styles>
-        {styles.map((x) => (
-          <li><a class="style lift-host" href={`${href(lang, 'catalogue')}?cat=${encodeURIComponent(x.c)}`}>
-            <span class="style__img"><PosterImage product={x.product} alt="" sizes={STYLE_SIZES} width={200} /></span>
-            <span class="style__name">{x.label}</span>
-          </a></li>
-        ))}
-      </ul>
-      <template id="style-tpl">
-        <li><a class="style lift-host" href="">
-          <span class="style__img"><PosterImage alt="" sizes={STYLE_SIZES} width={200} /></span>
-          <span class="style__name"></span>
-        </a></li>
-      </template>
-    </div>
-  </section>
-
-  <!-- ============ YOUR DESIGN: your photo, printed & framed ============ -->
-  <section class="section yd tone-plum" aria-labelledby="yd-title">
-    <div class="container">
-      <div class="yd__grid">
-        <div class="yd__copy">
-          <p class="eyebrow yd__eyebrow" data-reveal>{Y.eyebrow}</p>
-          <SplitText as="h2" id="yd-title" text={Y.title} lang={lang} class="yd__title" />
-          <p class="yd__text" data-reveal style="--i:1">{Y.text}</p>
-          <div class="yd__cards">
-            <article class="ydc" data-reveal style="--i:2">
-              <span class="ydc__icon" aria-hidden="true"><Icon name="upload" /></span>
-              <h3 class="ydc__t">{Y.c1t}</h3>
-              <p class="ydc__d">{Y.c1d}</p>
-              <p class="ydc__m" set:html={fill(Y.c1m, {
-                a4: `<span class="num" data-frame-cm="a4" data-orient="landscape">${frameCm('a4', 'landscape', S)}</span>`,
-                a3: `<span class="num" data-frame-cm="a3" data-orient="landscape">${frameCm('a3', 'landscape', S)}</span>`,
-                price: p('a4_price_3plus'),
-              })} />
-            </article>
-            <article class="ydc ydc--dark" data-reveal style="--i:3">
-              <span class="ydc__icon ydc__icon--orient" aria-hidden="true"><span class="oi oi--tall"></span><span class="oi oi--wide"></span></span>
-              <h3 class="ydc__t">{Y.c2t}</h3>
-              <p class="ydc__d">{Y.c2d}</p>
-              <p class="ydc__m"><Icon name="whatsapp" /> {Y.c2m}</p>
-            </article>
-          </div>
-          <ul class="yd__chips" role="list" data-reveal style="--i:4">
-            {Y.chips.map((c) => <li>{c}</li>)}
-          </ul>
-        </div>
-
-        <!-- You send -> You receive: the same image on a phone, then framed. -->
-        <div class="yd__visual" data-reveal style="--i:1">
-          <figure class="yd__send">
-            <div class="phone">
-              <span class="phone__notch" aria-hidden="true"></span>
-              {example
-                ? <img src={example} alt={Y.sendAlt} width="300" height="560" loading="lazy" decoding="async" />
-                : <span class="yd__ph yd__ph--phone" role="img" aria-label={Y.sendAlt}><Icon name="heart" /></span>}
-            </div>
-            <figcaption>{Y.send}</figcaption>
-          </figure>
-          <span class="yd__arrow" aria-hidden="true"><Icon name="arrow" /></span>
-          <figure class="yd__receive">
-            <div class="yd__frame">
-              <Frame size="a4" ratio="34" mat>
-                {example
-                  ? <img src={example} alt={Y.receiveAlt} width="300" height="400" loading="lazy" decoding="async" />
-                  : <span class="yd__ph" role="img" aria-label={Y.receiveAlt}><Icon name="heart" /></span>}
-              </Frame>
-            </div>
-            <figcaption>{Y.receive}</figcaption>
-          </figure>
-        </div>
-      </div>
-
-      <ol class="yd__steps" role="list">
-        {Y.steps.map((s, i) => (
-          <li data-reveal style={`--i:${i}`}>
-            <span class="yd__n num" aria-hidden="true">0{i + 1}</span>
-            <h3>{s.t}</h3>
-            <p>{s.d}</p>
-          </li>
-        ))}
-      </ol>
-
-      <div class="yd__ctas" data-reveal>
-        <a class="btn btn--solid yd__cta" href={href(lang, 'votre-design')} data-pw-upload><Icon name="upload" /> {Y.cta}</a>
-        {examples.length !== 1 && <button type="button" class="btn btn--outline" data-yd-examples aria-expanded="false" aria-controls="yd-examples">{Y.examples}</button>}
-      </div>
-
-      {/* One picture only: it is already in "You send -> You receive"; no gallery of one. */}
-      {examples.length !== 1 && <div class="yd__examples" id="yd-examples" data-yd-gallery hidden>
-        <p class="yd__ex-title">{Y.examplesTitle}</p>
-        <ul class="yd__ex-list" role="list">
-          {examples.length
-            ? examples.map((src, i) => (
-              <li><Frame size="a4" ratio="34" mat><img src={src} alt="" width="300" height="400" loading="lazy" decoding="async" /></Frame></li>
-            ))
-            : Y.chips.map((c, i) => (
-              <li><Frame size="a4" ratio="34" mat><span class={`yd__ph yd__ph--${i}`} role="img" aria-label={c}><span>{c}</span></span></Frame></li>
-            ))}
-        </ul>
-      </div>}
-    </div>
-  </section>
-
-  <!-- ============ IRIS: the signature gift ============ -->
-  <section class="ih2" aria-labelledby="ih2-title">
-    <div class="container ih2__grid">
-      <div class="ih2__visual">
-        <div class="ih2__pieces">
-          <figure class="ih2__main" data-reveal>
-            <span class="ih2__glow" aria-hidden="true"></span>
-            <div class="ih2__frame"><Frame size="a5" mat src="/iris/home-solo.webp" alt={IH.soloAlt} /></div>
-            <figcaption>{IH.solo}</figcaption>
-          </figure>
-          <figure class="ih2__duo" data-reveal style="--i:1">
-            <div class="ih2__frame ih2__frame--land"><Frame size="a5" land mat src="/iris/home-duo.webp" alt={IH.duoAlt} /></div>
-            <figcaption>{IH.duo}</figcaption>
-          </figure>
-        </div>
-        <p class="ih2__tip" data-reveal style="--i:2"><span class="ih2__tip-icon" aria-hidden="true"><Icon name="phone" /></span><span>{IH.tip}</span></p>
-      </div>
-
-      <div class="ih2__copy">
-        <p class="eyebrow ih2__eyebrow" data-reveal>{IH.eyebrow}</p>
-        <SplitText as="h2" id="ih2-title" text={IH.title} lang={lang} class="ih2__title" />
-        <p class="ih2__text" data-reveal style="--i:1">{IH.text}</p>
-        <ol class="ih2__steps" role="list">
-          {IH.steps.map((s, i) => (
-            <li data-reveal style={`--i:${i + 2}`}><span class="ih2__n num" aria-hidden="true">{i + 1}</span><span><b>{s.t}</b> {s.d}</span></li>
-          ))}
-        </ol>
-        <ul class="ih2__prices" role="list">
-          {([['solo', 'iris_price_1', false], ['duo', 'iris_price_2', true], ['family', 'iris_price_3', false]] as const).map(([k, key, loved], i) => (
-            <li class:list={['ipc', { 'ipc--loved': loved }]} data-reveal style={`--i:${i + 4}`}>
-              {loved && <span class="ipc__badge">{IH.cards.loved}</span>}
-              <span class="ipc__t">{IH.cards[k]}</span>
-              <span class="ipc__d">{IH.cards[`${k}D`]}</span>
-              <span class="ipc__p">{k === 'family' && <small>{IH.cards.from} </small>}<Fragment set:html={p(key)} /></span>
-            </li>
-          ))}
-        </ul>
-        <div class="ih2__cta" data-reveal>
-          <a class="btn ih2__btn" href={`${href(lang, 'iris')}#creer`}>{IH.cta} <Icon name="arrow" /></a>
-          <p class="ih2__small" data-iris-small data-no-adv={IH.smallNoAdv} set:html={fill(IH.small, { advance: p('advance_amount') })} />
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ============ HOW ORDERING WORKS + QUALITY (merged) ============ -->
+  <!-- ============ HOW ORDERING WORKS + QUALITY ============ -->
   <section class="section tone-orange" aria-labelledby="how-title">
-    <div class="container">
-      <div class="section-head">
+    <div class="container how">
+      <div class="section-head how__head">
         <p class="eyebrow" data-reveal>{T.how.eyebrow}</p>
         <SplitText as="h2" id="how-title" text={T.how.title} lang={lang} />
       </div>
       <ol class="steps" role="list">
         {T.how.steps.map((s, i) => (
-          <li class="step" data-reveal style={`--i:${i}`}>
-            <span class="step__num num" aria-hidden="true">0{i + 1}</span>
+          <li data-reveal style={`--i:${i}`}>
+            <span class="steps__i" aria-hidden="true"><Icon name={howIcons[i]} /></span>
             <h3>{s.t}</h3>
-            <p>{s.d}</p>
+            <p>{T.how.short[i]}</p>
           </li>
         ))}
       </ol>
-
-      <div class="quality">
-        <p class="eyebrow" data-reveal>{T.quality.eyebrow}</p>
-        <ul class="quality__list" role="list">
-          {T.quality.items.map((it, i) => (
-            <li data-reveal style={`--i:${i}`}>
-              <h3>{it.t}</h3>
-              <p>{it.d}</p>
-            </li>
-          ))}
-        </ul>
-        <div class="quality__media">
-          <figure class="ph ph--photo ph--tall" data-reveal>
-            <img src="/photos/wall.webp" alt={T.ph.wallAlt} width="736" height="1275" loading="lazy" decoding="async" />
-          </figure>
-          <figure class="ph ph--photo" data-reveal style="--i:1">
-            <img src="/photos/room.webp" alt={T.ph.roomAlt} width="736" height="921" loading="lazy" decoding="async" />
-          </figure>
-          <figure class="ph ph--photo" data-reveal style="--i:2">
-            <img src="/photos/closeup.webp" alt={T.ph.frameAlt} width="736" height="981" loading="lazy" decoding="async" />
-          </figure>
-        </div>
+      <div class="how__media" data-reveal>
+        <img src="/photos/wall.webp" alt={T.ph.wallAlt} width="736" height="1275" loading="lazy" decoding="async" />
+        <img src="/photos/room.webp" alt={T.ph.roomAlt} width="736" height="921" loading="lazy" decoding="async" />
+        <img src="/photos/closeup.webp" alt={T.ph.frameAlt} width="736" height="981" loading="lazy" decoding="async" />
       </div>
+      <ul class="quality" role="list" aria-label={T.quality.eyebrow}>
+        {T.quality.items.map((it) => <li><Icon name="check" /> {it.t}</li>)}
+      </ul>
     </div>
   </section>
 
@@ -426,10 +334,6 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
   </section>
   <ProductWindow lang={lang} />
   <LpPackKit lang={lang} />
-  <div class="sticky" data-sticky aria-hidden="true">
-    <a class="sticky__cta" href={href(lang, 'catalogue')} tabindex="-1"><span set:html={fill(T.sticky.cta, { price: p('a4_price_3plus') })} /> <Icon name="arrow" /></a>
-    <a class="sticky__wa" href={wa} target="_blank" rel="noopener" data-wa-link aria-label={T.sticky.wa} tabindex="-1"><Icon name="whatsapp" /></a>
-  </div>
 </Base>
 
 <script>
@@ -458,9 +362,9 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
     whenVideoFits(() => { setVideoSource(video); play(); });
   }
 
-  // ---------- Favourites + style tiles, from the Products sheet ----------
+  // ---------- Favourites + style links, from the Products sheet ----------
   import * as cart from '../lib/cart.js';
-  import { state, links, catLabel, findProduct, retryLive, paintPoster, productName, builtIn } from '../lib/store.js';
+  import { state, links, catLabel, findProduct, retryLive, productName, builtIn } from '../lib/store.js';
   import { favourites } from '../lib/catalog-data.js';
   import { fillCard } from '../lib/card.js';
   import { fill } from '../lib/format.js';
@@ -469,9 +373,7 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
   const favs = document.querySelector<HTMLElement>('[data-favs]')!;
   const favTpl = document.querySelector<HTMLTemplateElement>('#fav-tpl')!;
   const failEl = document.querySelector<HTMLElement>('[data-load-fail]')!;
-  const stylesSec = document.querySelector<HTMLElement>('[data-styles-section]')!;
   const stylesEl = document.querySelector<HTMLElement>('[data-styles]')!;
-  const styleTpl = document.querySelector<HTMLTemplateElement>('#style-tpl')!;
   const nameOf = (p: any) => productName(p);
   const sigOf = (list: any[]) => list.map((p) => `${p.id}|${p.image}|${p.category}|${nameOf(p)}|${p.featured}`).join(',');
   let shownSig = sigOf(builtIn); // what the HTML shows
@@ -490,12 +392,11 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
 
   function renderStyles() {
     const cats = [...new Set(state.products.map((p: any) => p.category))].filter(Boolean) as string[];
-    stylesSec.hidden = cats.length === 0;
     stylesEl.replaceChildren(...cats.map((c) => {
-      const li = styleTpl.content.firstElementChild!.cloneNode(true) as HTMLElement;
-      li.querySelector<HTMLAnchorElement>('a')!.href = `${links.catalog}?cat=${encodeURIComponent(c)}`;
-      paintPoster(li.querySelector('img')!, state.products.find((p: any) => p.category === c)!);
-      li.querySelector('.style__name')!.textContent = catLabel(c);
+      const li = stylesEl.firstElementChild!.cloneNode(true) as HTMLElement;
+      const a = li.querySelector('a')!;
+      a.href = `${links.catalog}?cat=${encodeURIComponent(c)}`;
+      a.textContent = catLabel(c);
       return li;
     }));
   }
@@ -505,7 +406,6 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
       // Still loading, or the sheet could not be reached.
       failEl.hidden = !state.failed;
       favs.hidden = state.failed;
-      if (state.failed) stylesSec.hidden = true;
       return;
     }
     const sig = sigOf(state.products);
@@ -541,16 +441,6 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
     setTimeout(() => { b.classList.remove('is-done'); label.textContent = base; }, 1600);
   });
 
-  // "See examples": the customer examples open under the buttons.
-  const exBtn = document.querySelector<HTMLButtonElement>('[data-yd-examples]');
-  const exBox = document.querySelector<HTMLElement>('[data-yd-gallery]');
-  exBtn?.addEventListener('click', () => {
-    const open = exBox!.hidden;
-    exBox!.hidden = !open;
-    exBtn.setAttribute('aria-expanded', String(open));
-    if (open) exBox!.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  });
-
   // Iris line "A5 framed · free delivery · 80 MAD advance": no advance in Settings, no mention.
   const irisSmall = document.querySelector<HTMLElement>('[data-iris-small]');
   const syncAdvance = () => {
@@ -558,25 +448,24 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
   };
   syncAdvance();
   document.addEventListener('store:update', syncAdvance);
-
-  // Sticky order bar: on after the hero, off over the footer.
-  const bar = document.querySelector<HTMLElement>('[data-sticky]');
-  const heroEl = document.querySelector('.hero');
-  const footer = document.querySelector('footer');
-  if (bar && heroEl) {
-    let pastHero = false, atFooter = false;
-    const sync = () => {
-      const on = pastHero && !atFooter;
-      bar.classList.toggle('is-on', on);
-      bar.setAttribute('aria-hidden', String(!on));
-      bar.querySelectorAll('a').forEach((a) => (a.tabIndex = on ? 0 : -1));
-    };
-    new IntersectionObserver(([e]) => { pastHero = !e.isIntersecting; sync(); }, { threshold: 0.05 }).observe(heroEl);
-    if (footer) new IntersectionObserver(([e]) => { atFooter = e.isIntersecting; sync(); }).observe(footer);
-  }
 </script>
 
 <style>
+  .hero, .section, .ih2 { --pad: var(--s-9); }
+  /* Phones: each section is about one screen. */
+  @media (max-width: 47.99rem) {
+    .section, .ih2 { --pad: 2.5rem; padding-block: var(--pad); }
+    .section-head { gap: var(--s-3); margin-block-end: var(--s-5); }
+    .head-stack { gap: var(--s-3); }
+    /* "See all" comes after its row, not before. */
+    .row { display: flex; flex-direction: column; }
+    .row .section-head { display: contents; }
+    .row .head-stack { margin-block-end: var(--s-5); }
+    .row .section-head > .btn { order: 2; margin-block-start: var(--s-5); justify-content: center; }
+  }
+  /* The packs' options are on the packs page; here, the frames and the price. */
+  @media (max-width: 59.99rem) { [data-store-packs] :global(.lpk__opts) { display: none; } }
+
   .head-stack { display: grid; gap: var(--s-5); justify-items: start; }
 
   /* =================== HERO =================== */
@@ -666,14 +555,15 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
   .hero__offer { font-size: var(--fs-md); font-weight: 700; color: #fbf8f3; letter-spacing: 0.01em; }
   .hero__offer :global(.num) { font-weight: 800; }
   .hero__cta { min-height: 3.5rem; padding-inline: var(--s-7); background: #fbf8f3; color: #163d33; }
+  /* Phones: a short picture, so the four choices under it are on the first screen. */
   @media (max-width: 63.99rem) {
-    .hero__kicker { display: none; }
-    .hero__inner { padding-block-start: var(--s-6); }
-    .hero__left { width: 100%; }
-    .hero__cta { width: 100%; justify-content: center; }
-    .hero__features { gap: var(--s-3) var(--s-4); }
-    .hero__features li { font-size: 0.625rem; letter-spacing: 0.12em; max-width: 7.5rem; }
-    .hero__features :global(.icon) { font-size: 1.35rem; }
+    .hero { min-height: clamp(10rem, 30svh, 22rem); }
+    .hero__kicker, .hero__rule, .hero__cta, .hero__features { display: none; }
+    .hero__inner { grid-template-rows: 1fr auto; grid-template-areas: 'title' 'left'; padding-block: var(--s-3); }
+    .hero__title { font-size: min(15vw, 8.5svh, 8rem); line-height: 1.08; }
+    :lang(ar) .hero__title { line-height: 1.12; }
+    .hero__left { margin-block-start: var(--s-2); }
+    .hero__offer { font-size: var(--fs-base); }
   }
 
   /* Pause / play: anything that moves on its own for over 5 s must be stoppable. */
@@ -687,6 +577,11 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
   .hero__pause svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .hero__pause .i-play { fill: currentColor; stroke: none; }
   .hero__pause[aria-pressed='false'] .i-play, .hero__pause[aria-pressed='true'] .i-pause { display: none; }
+  /* In the top corner, off the price line. */
+  @media (max-width: 63.99rem) {
+    .hero__pause { inset-block: 0.4rem auto; inset-inline-end: 0.4rem; background: none; border: 0; backdrop-filter: none; }
+    .hero__pause svg { width: 0.9rem; height: 0.9rem; opacity: 0.8; }
+  }
   @media (hover: hover) and (pointer: fine) { .hero__pause:hover { background: rgb(18 15 12 / 0.6); } }
 
   /* =================== PRODUCTS =================== */
@@ -722,79 +617,46 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
   :lang(ar) .tier__badge { letter-spacing: 0; font-size: var(--fs-xs); }
   .tier--pick { background: rgb(22 61 51 / 0.06); border-radius: 6px; padding-inline: var(--s-3); }
 
-  .section--tight { padding-block: var(--s-7); }
-
-
-  /* Shop by style */
-  .styles { display: grid; grid-auto-flow: column; grid-auto-columns: 40%; gap: var(--s-4); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); scroll-padding-inline: var(--gutter); }
-  .styles > li { scroll-snap-align: start; }
-  @media (min-width: 48rem) { .styles { grid-auto-flow: row; grid-template-columns: repeat(4, 1fr); overflow: visible; margin: 0; padding: 0; } }
-  .style { display: grid; gap: var(--s-3); justify-items: center; color: inherit; }
-  /* Portrait tile with an A-format frame, like the product cards. */
-  .style__img { display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 5; padding: 12% 20%; background: var(--cream-3); border-radius: 6px; }
-  .style__img :global(img) { width: 100%; height: auto; aspect-ratio: 1 / 1.414; object-fit: cover; border: 6px solid #141312; box-shadow: var(--shadow-frame); transition: transform var(--dur-ui) var(--ease-out); }
-  @media (hover: hover) and (pointer: fine) { .style:hover .style__img :global(img) { transform: translateY(-4px); } }
-  .load-fail[hidden], .products[hidden], [data-styles-section][hidden] { display: none; }
+  /* Posters by style: small links above the favourites. */
+  .styles { display: flex; gap: var(--s-2); overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); margin-block-end: var(--s-5); }
+  .styles::-webkit-scrollbar { display: none; }
+  .styles > li { flex: none; }
+  .style { display: grid; place-items: center; min-height: 2.75rem; padding-inline: var(--s-4); border: 1px solid var(--line-strong); border-radius: var(--pill); font-size: var(--fs-sm); font-weight: 700; color: var(--ink-deep); transition: border-color var(--dur-hover) ease, transform var(--dur-press) ease; }
+  .style:active { transform: scale(0.97); }
+  @media (hover: hover) and (pointer: fine) { .style:hover { border-color: var(--green); } }
+  @media (min-width: 48rem) { .styles { flex-wrap: wrap; overflow: visible; margin-inline: 0; padding-inline: 0; } }
+  .load-fail[hidden], .products[hidden] { display: none; }
   .load-fail { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; padding: var(--s-5); border: 1px dashed var(--line-strong); border-radius: var(--radius); font-size: var(--fs-sm); }
-  .style__name { font-size: var(--fs-xs); font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; }
-  :lang(ar) .style__name { letter-spacing: 0; font-size: var(--fs-sm); }
-
-
-  /* Sticky order bar (phones), shown once the hero is scrolled past. */
-  .sticky {
-    position: fixed; inset-inline: 0; bottom: 0; z-index: 40;
-    display: flex; gap: var(--s-2); padding: var(--s-3) var(--gutter) calc(var(--s-3) + env(safe-area-inset-bottom));
-    background: color-mix(in srgb, var(--cream) 92%, transparent); backdrop-filter: blur(10px); border-block-start: 1px solid var(--line);
-    transform: translateY(110%); transition: transform 320ms var(--ease-out);
-  }
-  .sticky.is-on { transform: none; }
-  .sticky__cta {
-    flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 3.25rem;
-    font-size: var(--fs-xs); font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase;
-    color: var(--cream-3); background: var(--green); border-radius: var(--pill);
-  }
-  :lang(ar) .sticky__cta { letter-spacing: 0; font-size: var(--fs-sm); }
-  .sticky__cta :global(.num) { font-weight: 800; }
-  .sticky__wa { display: grid; place-items: center; width: 3.25rem; height: 3.25rem; flex: none; font-size: 1.4rem; color: var(--green); border: 1.5px solid var(--green); border-radius: 50%; }
-  @media (min-width: 64rem) { .sticky { display: none; } }
 
   /* =================== YOUR DESIGN =================== */
   .yd { --bronze: #7a5c27; }
   :root[data-theme='dark'] .yd { --bronze: #e2c68c; }
-  .yd__grid { display: grid; gap: var(--s-7); align-items: center; }
-  .yd__copy { display: grid; gap: var(--s-5); justify-items: start; min-width: 0; }
+  .yd__grid, .ih2__grid { display: grid; gap: var(--s-5); }
+  .yd__head, .yd__do { display: grid; gap: var(--s-4); justify-items: start; min-width: 0; }
   .yd__eyebrow { color: var(--bronze); }
   .yd :global(.yd__title) { font-size: var(--fs-xl); line-height: 1.02; color: var(--ink-deep); }
-  .yd__text { max-width: 50ch; color: var(--ink); }
-  .yd__cards { display: grid; gap: var(--s-3); width: 100%; }
-  .ydc {
-    display: grid; gap: var(--s-2); align-content: start; padding: var(--s-5);
-    background: var(--cream-3); border: 1px solid var(--line); border-radius: 12px;
+  .yd__text { max-width: 44ch; color: var(--ink); }
+  .yd__do { gap: var(--s-5); }
+  .yd__steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); width: 100%; }
+  .yd__steps li { display: grid; justify-items: center; align-content: start; gap: var(--s-2); font-size: var(--fs-sm); font-weight: 700; line-height: 1.35; text-align: center; color: var(--ink-deep); }
+  .yd__i, .steps__i { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; font-size: 1.3rem; }
+  .yd__i { border: 1px solid var(--line-strong); background: var(--cream-3); color: var(--bronze); }
+  .yd__cta { width: 100%; justify-content: center; background: var(--ink-deep); }
+  :root[data-theme='dark'] .yd__cta { color: var(--cream); }
+  @media (min-width: 60rem) {
+    .yd__grid, .ih2__grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr; gap: var(--s-6) var(--s-8); }
+    .yd__visual { grid-area: 1 / 2 / -1 / 3; align-self: center; }
+    .yd__head, .ih2__head { grid-row: 2; }
+    .yd__do, .ih2__do { grid-row: 3; }
+    .ih2__visual { grid-area: 1 / 1 / -1 / 2; align-self: center; }
+    .ih2__head, .ih2__do { grid-column: 2; }
+    .yd__cta { width: auto; }
   }
-  .ydc--dark { background: #16140f; border-color: #16140f; color: #cfc7b8; }
-  .ydc__icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; margin-block-end: var(--s-1); font-size: 1.2rem; color: var(--ink-deep); border: 1px solid var(--line-strong); border-radius: 50%; }
-  .ydc--dark .ydc__icon { color: #e2c68c; border-color: rgb(226 198 140 / 0.4); }
-  .ydc__icon--orient { display: flex; justify-content: center; align-items: center; gap: 4px; }
-  .ydc__icon--orient .oi--tall { width: 0.55rem; height: 0.8rem; }
-  .ydc__icon--orient .oi--wide { width: 0.8rem; height: 0.55rem; }
-  .ydc__t { font-family: var(--display); text-transform: var(--display-case); font-size: 1.35rem; line-height: 1.05; color: var(--ink-deep); }
-  :lang(ar) .ydc__t { font-size: 1.1rem; font-weight: 700; line-height: 1.5; }
-  .ydc--dark .ydc__t { color: #fbf8f3; }
-  .ydc__d { font-size: var(--fs-sm); }
-  .ydc__m { margin-block-start: var(--s-2); font-size: var(--fs-xs); font-weight: 800; line-height: 1.6; color: var(--bronze); }
-  .ydc--dark .ydc__m { color: #e2c68c; }
-  .ydc__m :global(.icon) { font-size: 1rem; vertical-align: -0.2em; margin-inline-end: 0.2em; }
-  .yd__chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
-  .yd__chips li {
-    padding: 0.35rem 0.9rem; border: 1px solid var(--line-strong); border-radius: var(--pill);
-    font-size: var(--fs-xs); font-weight: 700; color: var(--ink);
-  }
-  @media (min-width: 40rem) { .yd__cards { grid-template-columns: 1fr 1fr; } }
 
   /* You send -> You receive */
   .yd__visual {
     display: grid; grid-template-columns: minmax(0, 0.85fr) auto minmax(0, 1fr); align-items: center; gap: var(--s-4);
-    padding: var(--s-7) var(--s-5); background: var(--cream-2); border-radius: 16px;
+    padding: var(--s-5); background: var(--cream-2); border-radius: 16px;
   }
   .yd__visual figure { display: grid; gap: var(--s-3); justify-items: center; margin: 0; }
   .yd__visual figcaption { font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: var(--bronze); }
@@ -817,41 +679,12 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
     background: linear-gradient(160deg, #efe6d8, #cdb89a); color: rgb(255 255 255 / 0.9); font-size: 2rem;
   }
   .yd__ph--phone { font-size: 1.6rem; }
-  .yd__ph span { padding: var(--s-2); font-size: var(--fs-xs); font-weight: 800; text-align: center; color: #fff; text-shadow: 0 1px 6px rgb(0 0 0 / 0.25); }
-  .yd__ph--1 { background: linear-gradient(160deg, #e8ecdf, #a7b59a); }
-  .yd__ph--2 { background: linear-gradient(160deg, #2a2621, #6e5d45); }
-  .yd__ph--3 { background: linear-gradient(160deg, #f1ddd2, #c99682); }
-  @media (min-width: 60rem) {
-    .yd__grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: var(--s-8); }
-  }
-
-  .yd__steps { display: grid; gap: var(--s-5); margin-block-start: var(--s-8); }
-  .yd__steps li { display: grid; gap: var(--s-2); align-content: start; padding-block-start: var(--s-4); border-block-start: 2px solid var(--ink-deep); }
-  .yd__n { font-family: 'Anton', Impact, sans-serif; font-size: 1.6rem; line-height: 1; color: var(--bronze); }
-  .yd__steps h3 { font-size: 1.3rem; line-height: 1.1; }
-  :lang(ar) .yd__steps h3 { font-size: 1.05rem; line-height: 1.5; }
-  .yd__steps p { font-size: var(--fs-sm); color: var(--ink); }
-  @media (min-width: 48rem) { .yd__steps { grid-template-columns: repeat(3, 1fr); gap: var(--s-6); } }
-  .yd__ctas { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-block-start: var(--s-7); }
-  .yd__cta { background: var(--ink-deep); }
-  :root[data-theme='dark'] .yd__cta { color: var(--cream); }
-  @media (max-width: 39.99rem) { .yd__ctas .btn { flex: 1 1 100%; justify-content: center; } }
-  .yd__examples { margin-block-start: var(--s-6); padding: var(--s-6); background: var(--cream-2); border-radius: 16px; }
-  .yd__examples[hidden] { display: none; }
-  .yd__ex-title { margin-block-end: var(--s-5); font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: var(--bronze); }
-  :lang(ar) .yd__ex-title { letter-spacing: 0; font-size: var(--fs-xs); }
-  .yd__ex-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-6) var(--s-5); }
-  .yd__ex-list li { padding-inline: 8%; }
-  .yd__ex-list :global(img) { width: 100%; height: 100%; object-fit: cover; }
-  @media (min-width: 48rem) { .yd__ex-list { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-
   /* =================== IRIS (dark) =================== */
   .ih2 {
     --gold: #e2c68c;
-    padding-block: var(--s-9); background: #0f0e0c; color: #cfc7b8;
+    padding-block: var(--pad); background: #0f0e0c; color: #cfc7b8;
     --fg: #fbf8f3; --bg: #0f0e0c; --line: rgb(226 198 140 / 0.18);
   }
-  .ih2__grid { display: grid; gap: var(--s-8); align-items: center; }
   .ih2__visual { display: grid; gap: var(--s-6); justify-items: center; }
   .ih2__pieces { display: flex; align-items: flex-end; justify-content: center; gap: var(--s-5); width: 100%; }
   .ih2__pieces figure { display: grid; gap: var(--s-3); justify-items: center; margin: 0; position: relative; isolation: isolate; }
@@ -868,21 +701,10 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
     animation: ih2-breathe 6s ease-in-out infinite alternate;
   }
   @keyframes ih2-breathe { from { transform: scale(0.92); opacity: 0.75; } to { transform: scale(1.05); opacity: 1; } }
-  .ih2__tip {
-    display: flex; gap: var(--s-4); align-items: center; max-width: 30rem; padding: var(--s-4) var(--s-5);
-    border: 1px solid rgb(226 198 140 / 0.28); border-radius: 12px; background: rgb(255 255 255 / 0.03);
-    font-size: var(--fs-sm); color: #ece5d8;
-  }
-  .ih2__tip-icon { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; color: #16140f; background: var(--gold); font-size: 1.35rem; }
-
-  .ih2__copy { display: grid; gap: var(--s-5); justify-items: start; }
+  .ih2__head, .ih2__do { display: grid; gap: var(--s-4); justify-items: start; min-width: 0; }
   .ih2__eyebrow { color: var(--gold); }
   .ih2 :global(.ih2__title) { font-size: var(--fs-xl); line-height: 1.02; color: #fbf8f3; }
-  .ih2__text { max-width: 52ch; color: #cfc7b8; }
-  .ih2__steps { display: grid; gap: var(--s-3); }
-  .ih2__steps li { display: flex; gap: var(--s-3); align-items: baseline; font-size: var(--fs-sm); }
-  .ih2__steps b { color: #fbf8f3; font-weight: 800; }
-  .ih2__n { flex: none; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border: 1px solid var(--gold); border-radius: 50%; font-size: 0.75rem; font-weight: 800; color: var(--gold); transform: translateY(0.3rem); }
+  .ih2__text { max-width: 44ch; color: #cfc7b8; }
   .ih2__prices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); width: 100%; max-width: 34rem; margin-block-start: var(--s-2); }
   .ipc {
     position: relative; display: grid; gap: 0.15rem; align-content: start; padding: var(--s-4) var(--s-3) var(--s-3);
@@ -905,7 +727,6 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
   .ih2__btn { min-height: 3.4rem; padding-inline: var(--s-7); background: var(--gold); color: #16140f; }
   @media (hover: hover) and (pointer: fine) { .ih2__btn:hover { background: #ecd7a8; } }
   .ih2__small { font-size: var(--fs-xs); color: #a69d8f; }
-  @media (min-width: 60rem) { .ih2__grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-8); } }
   @media (max-width: 39.99rem) {
     .ih2__prices { gap: var(--s-2); }
     .ipc { padding-inline: var(--s-2); }
@@ -954,63 +775,26 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
     .tier__price :global(.cur) { display: inline; font-size: 0.32em; color: var(--ink-2); font-family: var(--sans); font-weight: 700; }
     .tier__delivery { border-block-end: 0; }
   }
-  .ladder__example {
-    display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-2) var(--s-4);
-    margin-block-start: var(--s-7); padding: var(--s-4) var(--s-5);
-    border: 1.5px dashed var(--fg); border-radius: var(--radius);
-    font-size: var(--fs-sm); width: fit-content; max-width: 100%;
+  /* =================== HOW + QUALITY =================== */
+  .how { display: grid; gap: var(--s-5); }
+  .how__head { margin: 0; }
+  .steps { display: grid; border-block-start: 2px solid var(--fg); }
+  .steps li { display: grid; grid-template-columns: auto 1fr; gap: 0 var(--s-4); align-items: center; padding-block: var(--s-3); border-block-end: 1px solid var(--line-strong); }
+  .steps__i { grid-row: span 2; background: var(--fg); color: var(--cream-3); }
+  .steps h3 { align-self: end; font-size: 1.3rem; line-height: 1.15; }
+  :lang(ar) .steps h3 { font-size: 1.1rem; font-weight: 700; line-height: 1.5; }
+  .steps p { align-self: start; font-size: var(--fs-sm); line-height: 1.45; }
+  .how__media { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); }
+  .how__media img { width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 8px; background: var(--cream-2); }
+  .quality { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2) var(--s-4); }
+  .quality li { display: flex; align-items: baseline; gap: var(--s-2); font-size: var(--fs-xs); font-weight: 700; line-height: 1.4; color: var(--ink-deep); }
+  .quality :global(.icon) { flex: none; transform: translateY(0.15em); color: var(--green); }
+  @media (min-width: 60rem) {
+    .how { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr auto; gap: var(--s-6) var(--s-8); }
+    .how__media { grid-area: 1 / 2 / -1 / 3; align-self: center; }
   }
-  .ladder__math { max-width: none; }
-  .ladder__math strong, .ladder__free { color: var(--fg); font-weight: 800; }
-
-  /* =================== STEPS + QUALITY =================== */
-  .steps { display: grid; gap: var(--s-4); }
-  .step {
-    display: grid; gap: var(--s-3); align-content: start;
-    padding: var(--s-5) var(--s-6); border: 2px solid var(--fg); border-radius: var(--radius);
-    transition: background-color 300ms ease, border-radius 400ms var(--ease-out);
-  }
-  .step__num {
-    font-family: 'Anton', Impact, sans-serif; font-size: 4.5rem; line-height: 0.9;
-    color: transparent; -webkit-text-stroke: 2px var(--fg);
-    transition: color 300ms ease;
-  }
-  .step h3 { font-size: clamp(1.5rem, 1.25rem + 1vw, 2rem); }
-  .step h3, .step p { transition: color 300ms ease; }
-  @media (hover: hover) and (pointer: fine) {
-    .step:hover { background: var(--fg); border-radius: 32px; }
-    .step:hover .step__num { color: var(--cream-3); -webkit-text-stroke-color: var(--cream-3); }
-    .step:hover h3, .step:hover p { color: var(--cream-3); }
-  }
-  @media (min-width: 48rem) { .steps { grid-template-columns: repeat(3, 1fr); } }
-
-  .quality { display: grid; gap: var(--s-5); margin-block-start: var(--s-8); }
-  .quality__list { display: grid; gap: var(--s-5); }
-  .quality__list li { display: grid; gap: var(--s-2); padding-block-start: var(--s-4); border-block-start: 2px solid var(--fg); }
-  .quality__list h3 { font-size: 1.35rem; }
-  .quality__list p { font-size: var(--fs-sm); }
-  .quality__media { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s-3); margin-block-start: var(--s-3); }
-  .ph { position: relative; overflow: hidden; border-radius: var(--radius); aspect-ratio: 1; }
-  .ph :global(.room) { aspect-ratio: auto; height: 100%; }
-  .ph--photo { margin: 0; background: var(--cream-2); }
-  .ph--photo img { width: 100%; height: 100%; object-fit: cover; }
-  .ph--tall { grid-row: span 2; aspect-ratio: auto; }
-  .proof { padding-block: var(--s-6) var(--s-2); }
+  .proof { padding-block: var(--s-5) 0; }
   .proof__title { justify-content: center; margin-block-end: var(--s-4); }
-  .ph--pack { display: grid; place-items: center; background: var(--cream-2); }
-  .pack {
-    width: 56%; aspect-ratio: 1 / 1.25; position: relative;
-    background: linear-gradient(135deg, #c9a57a, #b38d61);
-    box-shadow: 0 18px 30px -16px rgb(60 40 20 / 0.5);
-    transform: rotate(-5deg);
-  }
-  .pack::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 44%; width: 12%; background: rgb(255 255 255 / 0.35); }
-  .pack__stamp {
-    position: absolute; bottom: 14%; inset-inline: 0; text-align: center;
-    font-family: 'Anton', Impact, sans-serif; letter-spacing: 0.2em; text-transform: uppercase; font-size: 0.8rem; color: #5a3f26;
-  }
-  @media (max-width: 47.99rem) { .quality__media .ph-label { display: none; } }
-  @media (min-width: 48rem) { .quality__list { grid-template-columns: repeat(4, 1fr); gap: var(--s-6); } }
 
   /* =================== FAQ =================== */
   .faq__grid { display: grid; gap: var(--s-6); }

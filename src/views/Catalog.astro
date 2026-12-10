@@ -36,6 +36,12 @@ const count = products.length;
         <PriceStrip lang={lang} />
       </header>
 
+      <!-- Not a poster? The other two, before the 300 posters rather than after them. -->
+      <nav class="cat__go" aria-label={T.go.title}>
+        <a href={href(lang, 'votre-design')} data-pw-upload><img src="/media/nav-photo.webp" alt="" width="112" height="112" decoding="async" /><span><b>{T.go.photo.t}</b><small>{T.go.photo.d}</small></span></a>
+        <a href={href(lang, 'iris')}><img src="/media/nav-iris.webp" alt="" width="112" height="112" decoding="async" /><span><b>{T.go.iris.t}</b><small>{T.go.iris.d}</small></span></a>
+      </nav>
+
       <label class="search">
         <Icon name="search" />
         <input type="search" data-search placeholder={C.search} aria-label={C.search} enterkeyhint="search" autocomplete="off" />
@@ -255,6 +261,17 @@ const count = products.length;
   @media (min-width: 64rem) {
     .cat__head { grid-template-columns: 1fr minmax(0, 34rem); align-items: end; gap: var(--s-8); }
   }
+
+  .cat__go { display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem; margin-block-end: var(--s-5); }
+  .cat__go a { display: flex; align-items: center; gap: var(--s-3); min-width: 0; padding: 0.5rem; border: 1px solid var(--line); border-radius: 10px; background: var(--cream-3); transition: transform var(--dur-press) var(--ease-out), border-color var(--dur-hover) ease; }
+  .cat__go a:active { transform: scale(0.98); }
+  .cat__go img { flex: none; width: 3rem; height: 3rem; object-fit: cover; border-radius: 6px; }
+  .cat__go span { display: grid; min-width: 0; }
+  .cat__go b { font-size: var(--fs-sm); font-weight: 800; line-height: 1.35; color: var(--ink-deep); }
+  .cat__go small { font-size: 0.6875rem; font-weight: 600; line-height: 1.35; color: var(--ink-2); }
+  @media (hover: hover) and (pointer: fine) { .cat__go a:hover { border-color: var(--brass); } }
+  @media (min-width: 48rem) { .cat__go { grid-template-columns: repeat(2, 17rem); } }
+  @media (max-width: 47.99rem) { .cat { padding-block-start: var(--s-5); } .cat__head { gap: var(--s-4); margin-block-end: var(--s-4); } .cat__intro { gap: var(--s-3); } .cat__lead { display: none; } }
 
   /* Filter bar */
   .search {

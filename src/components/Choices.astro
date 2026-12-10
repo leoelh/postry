@@ -1,0 +1,114 @@
+---
+/**
+ * "What would you like to frame?": the four things the shop sells, as picture
+ * tiles on the first screen of the home page. One tap each: your photo opens
+ * the upload window (ProductWindow), the others their page.
+ */
+import Icon from './Icon.astro';
+import PosterImage from './PosterImage.astro';
+import { t, href, fill } from '../i18n/index.js';
+import { bakedCatalog, favourites } from '../lib/catalog-data.js';
+import { readyPacks } from '../lib/ready-packs.js';
+
+interface Props { lang: string }
+const { lang } = Astro.props;
+const T = t(lang, Astro.locals.dialect);
+const G = T.go;
+const icons = ['cash', 'truck', 'pin'] as const;
+const { products } = bakedCatalog();
+const upright = products.filter((x) => x.orient !== 'landscape');
+const fan = favourites(upright, 3);
+const wall = readyPacks(['football'], upright)[0]?.pool.slice(0, 3) ?? upright.slice(3, 6);
+const n = String(products.length);
+---
+<section class="ways" aria-labelledby="ways-title">
+  <div class="container">
+    <h2 class="ways__h" id="ways-title">{G.title}</h2>
+    <ul class="ways__grid" role="list">
+      <li><a class="way way--photo" href={href(lang, 'votre-design')} data-pw-upload>
+        <span class="way__art" aria-hidden="true">
+          <span class="way__phone"><img src="/media/t-photo.webp" alt="" width="240" height="320" decoding="async" /></span>
+          <Icon name="arrow" class="way__to" />
+          <span class="way__fr way__fr--lg"><img src="/media/t-photo.webp" alt="" width="240" height="320" decoding="async" /></span>
+        </span>
+        <span class="way__t">{G.photo.t}</span><span class="way__d">{G.photo.d}</span>
+      </a></li>
+      <li><a class="way" href={href(lang, 'catalogue')}>
+        <span class="way__art way__art--fan" aria-hidden="true">
+          {fan.map((p) => <span class="way__fr"><PosterImage product={p} alt="" width={120} sizes="5rem" /></span>)}
+        </span>
+        <span class="way__t">{G.posters.t}</span><span class="way__d num">{fill(G.posters.d, { n })}</span>
+      </a></li>
+      <li><a class="way way--iris" href={href(lang, 'iris')}>
+        <span class="way__art" aria-hidden="true"><span class="way__fr way__fr--lg"><img src="/media/t-iris.webp" alt="" width="240" height="320" decoding="async" /></span></span>
+        <span class="way__t">{G.iris.t}</span><span class="way__d">{G.iris.d}</span>
+      </a></li>
+      <li><a class="way way--packs" href={href(lang, 'packs')}>
+        <span class="way__art way__art--wall" aria-hidden="true">
+          {wall.map((p, i) => <span class:list={['way__fr', { 'way__fr--lg': i === 0 }]}><PosterImage product={p} alt="" width={120} sizes="5rem" /></span>)}
+        </span>
+        <span class="way__t">{G.packs.t}</span><span class="way__d">{G.packs.d}</span>
+      </a></li>
+    </ul>
+    <ul class="ways__facts" role="list">
+      {T.hero.features.map((f: string, i: number) => <li><Icon name={icons[i]} /> {f}</li>)}
+    </ul>
+  </div>
+</section>
+
+<style>
+  .ways { padding-block: 0.8rem var(--s-5); background: var(--cream); }
+  .ways__h { margin-block-end: 0.6rem; font-family: var(--sans); font-size: var(--fs-base); font-weight: 800; letter-spacing: 0; text-transform: none; line-height: 1.4; text-align: center; color: var(--ink-deep); }
+  .ways__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.625rem; }
+  .way {
+    --frame-w: 2.7rem;
+    display: grid; grid-template-rows: auto auto 1fr; justify-items: center; height: 100%; padding: 0.7rem var(--s-2) 0.6rem; overflow: hidden;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--cream-3); color: var(--ink-2); text-align: center;
+    transition: transform var(--dur-press) var(--ease-out), border-color var(--dur-hover) ease;
+  }
+  .way:active { transform: scale(0.975); }
+  .way__art { display: flex; align-items: center; justify-content: center; gap: var(--s-2); height: clamp(3.6rem, 9.5svh, 6.5rem); margin-block-end: 0.4rem; }
+  .way__t { font-family: var(--display); font-size: 1.3rem; line-height: 1.15; text-transform: var(--display-case); color: var(--ink-deep); }
+  :lang(ar) .way__t { font-size: 1.05rem; font-weight: 700; line-height: 1.5; }
+  .way__d { font-size: 0.75rem; font-weight: 600; line-height: 1.4; }
+
+  /* Small black frames, like the real ones. */
+  .way__fr { display: block; flex: none; width: var(--frame-w); aspect-ratio: 3 / 4; border: 3px solid #141312; background: #fbf8f3; box-shadow: 0 8px 14px -7px rgb(22 20 15 / 0.65); }
+  .way__fr--lg { height: 100%; width: auto; }
+  .way__art :global(img) { width: 100%; height: 100%; object-fit: cover; }
+  .way__phone { flex: none; height: 78%; aspect-ratio: 9 / 17; padding: 2px; border-radius: 6px; background: #16140f; transform: rotate(-6deg); }
+  .way__phone img { border-radius: 4px; }
+  .way :global(.way__to) { flex: none; font-size: 0.95rem; color: var(--brass); }
+  :global([dir='rtl']) .way :global(.way__to) { transform: scaleX(-1); }
+  .way__art--fan { gap: 0; direction: ltr; }
+  .way__art--fan .way__fr { width: auto; height: 84%; }
+  .way__art--fan .way__fr:nth-child(1) { transform: rotate(-7deg) translate(22%, 4%); }
+  .way__art--fan .way__fr:nth-child(2) { z-index: 1; height: 100%; }
+  .way__art--fan .way__fr:nth-child(3) { transform: rotate(7deg) translate(-22%, 4%); }
+  .way__art--wall { display: grid; grid-template: 1fr 1fr / auto auto; gap: 5px 6px; }
+  .way__art--wall .way__fr { height: 100%; width: auto; min-height: 0; border-width: 2px; }
+  .way__art--wall .way__fr--lg { grid-row: span 2; border-width: 3px; }
+
+  .way--iris { border-color: #0f0e0c; background: radial-gradient(80% 60% at 50% 34%, #3a3020, #0f0e0c 75%); color: #cfc7b8; }
+  .way--iris .way__t { color: #e2c68c; }
+  .way--iris .way__fr { border-color: #000; box-shadow: 0 0 0 1px rgb(226 198 140 / 0.35), 0 10px 18px -8px #000; }
+  .way--packs { border-color: #163d33; background: #163d33; color: #d8d6c8; }
+  .way--packs .way__t { color: #fbf8f3; }
+
+  .ways__facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); margin-block-start: var(--s-3); }
+  .ways__facts li { display: grid; justify-items: center; align-content: start; gap: 0.2rem; font-size: 0.6875rem; font-weight: 700; line-height: 1.35; text-align: center; color: var(--ink-2); }
+  .ways__facts :global(.icon) { font-size: 1.1rem; color: var(--brass); }
+  @media (min-width: 64rem) { .ways__facts { display: none; } }
+
+  @media (hover: hover) and (pointer: fine) { .way:hover { border-color: var(--brass); } }
+  @media (min-width: 64rem) {
+    .ways { padding-block: var(--s-7); }
+    .ways__h { margin-block-end: var(--s-5); font-size: var(--fs-lg); }
+    .ways__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-5); }
+    .way { padding: var(--s-6) var(--s-4) var(--s-5); }
+    .way__art { height: 10rem; margin-block-end: var(--s-5); gap: var(--s-4); }
+    .way__fr { border-width: 5px; }
+    .way__t { font-size: 1.7rem; }
+    .way__d { font-size: var(--fs-sm); }
+  }
+</style>

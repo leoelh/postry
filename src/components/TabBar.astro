@@ -1,0 +1,66 @@
+---
+/**
+ * The phone's bottom menu: home, posters, my photo, Iris, cart. On every shop
+ * page except the checkout (Base.astro). Wide screens have the header menu.
+ */
+import Icon from './Icon.astro';
+import { t, href } from '../i18n/index.js';
+interface Props { lang: string; slug?: string }
+const { lang, slug = '' } = Astro.props;
+const T = t(lang, Astro.locals.dialect);
+const B = T.tabs;
+const tabs = [
+  { slug: '', icon: 'home', label: B.home },
+  { slug: 'catalogue', icon: 'grid', label: B.posters },
+  { slug: 'votre-design', icon: 'photo', label: B.photo, main: true },
+  { slug: 'iris', icon: 'eye', label: B.iris },
+] as const;
+---
+<nav class="tabs" aria-label={T.nav.menu}>
+  {tabs.map((x) => (
+    <a class:list={['tab', { 'tab--main': 'main' in x }]} href={href(lang, x.slug)} aria-current={slug === x.slug ? 'page' : undefined}>
+      <span class="tab__i"><Icon name={x.icon} /></span><span>{x.label}</span>
+    </a>
+  ))}
+  <button type="button" class="tab" data-cart-open aria-haspopup="dialog">
+    <span class="tab__i"><Icon name="bag" /><b class="tab__n num" data-cart-count hidden>0</b></span><span>{B.cart}</span>
+  </button>
+</nav>
+
+<style>
+  .tabs {
+    position: fixed; inset-inline: 0; bottom: 0; z-index: 40;
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 0 var(--s-1) env(safe-area-inset-bottom);
+    background: var(--cream-3); border-block-start: 1px solid var(--line-strong);
+  }
+  .tab {
+    display: grid; justify-items: center; align-content: end; gap: 0.15rem; min-height: 3.6rem; padding-block: 0.4rem 0.45rem;
+    font-size: 0.6875rem; font-weight: 700; line-height: 1.3; color: var(--ink-2); white-space: nowrap;
+    -webkit-touch-callout: none; user-select: none;
+  }
+  .tab__i { position: relative; display: grid; place-items: center; font-size: 1.45rem; transition: transform var(--dur-press) var(--ease-out); }
+  .tab:active .tab__i { transform: scale(0.9); }
+  .tab[aria-current] { color: var(--green); font-weight: 800; }
+  .tab[aria-current] .tab__i::after { content: ''; position: absolute; top: -0.42rem; width: 1.5rem; height: 2px; background: var(--brass); }
+  /* My photo: what most customers come for. */
+  .tab--main { color: var(--green); font-weight: 800; }
+  .tab--main .tab__i { width: 3.1rem; height: 3.1rem; margin-block-start: -1.35rem; border: 3px solid var(--cream-3); border-radius: 50%; background: var(--green); color: var(--cream-3); font-size: 1.4rem; box-shadow: 0 6px 14px -6px rgb(22 61 51 / 0.7); }
+  .tab--main[aria-current] .tab__i::after { content: none; }
+  .tab__n {
+    position: absolute; top: -0.3rem; inset-inline-end: -0.55rem; display: grid; place-items: center; min-width: 1.05rem; height: 1.05rem; padding-inline: 0.22rem;
+    font-family: 'Manrope Variable', system-ui, sans-serif; font-size: 0.625rem; font-weight: 800; line-height: 1; color: var(--cream-3); background: var(--green); border-radius: 999px;
+  }
+  .tab__n[hidden] { display: none; }
+  .tab:focus-visible { outline-offset: -3px; }
+
+  /* Out of the way while typing, and when "Your design" shows its own order bar. */
+  :global(body:has(:is(input:not([type='checkbox'], [type='radio'], [type='file']), textarea, select):focus)) .tabs,
+  :global(html.has-selection) .tabs { display: none; }
+  @media (max-width: 63.99rem) {
+    :global(body[data-tabs]) { padding-block-end: calc(3.6rem + env(safe-area-inset-bottom)); }
+    /* The cart is in this menu: not twice on a small screen. */
+    :global(body[data-tabs] .site-header .cart-btn) { display: none; }
+  }
+  @media (min-width: 64rem) { .tabs { display: none; } }
+</style>
