@@ -48,7 +48,4 @@ const pieces = words.map((w) =>
     animation-delay: calc(var(--i) * 55ms + 80ms);
   }
   @keyframes split-rise { from { transform: translateY(110%); } }
-  @media (prefers-reduced-motion: reduce) {
-    .split--onload :global(.split__i) { animation: none; }
-  }
 </style>

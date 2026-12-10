@@ -679,6 +679,7 @@ const story = [
       transition: opacity 600ms var(--ease-out), transform 600ms var(--ease-out);
     }
     .hero__slide[hidden] { display: none; }
+    @starting-style { .hero__slides > .hero__slide.is-on { opacity: 0; transform: scale(1.05); } } /* a jump down the page: the picture still fades in */
     .hero__slide :global(img) { width: 100%; height: 100%; object-fit: cover; object-position: var(--focus, 50% 50%); }
     .hero__ph { display: grid; place-items: center; height: 100%; background: linear-gradient(160deg, #efe6d8, #cdb89a); color: rgb(255 255 255 / 0.9); font-size: 2rem; }
 
@@ -727,12 +728,8 @@ const story = [
   @media (max-width: 47.99rem) { .hero__pause { top: 1rem; bottom: auto; } }
   @media (hover: hover) and (pointer: fine) { .hero__pause:hover { background: rgb(18 15 12 / 0.7); } }
 
-  /* Reduced motion: pictures and texts change at once, nothing moves. (The video still
-     plays for everyone, the owner's choice; the button stops it.) */
-  @media (prefers-reduced-motion: reduce) {
-    .hero, .hero *, .hero *::after { animation: none !important; transition: none !important; }
-    .hero__slide, .hero__media, :global(.js) .story__step:not(.is-on) .story__text:not(:focus-within) { transform: none; }
-  }
+  /* No reduced-motion version: the owner wants the home page to move for everyone
+     (2026-12-10). It is all fades and moves of a few pixels, and the video has its button. */
 
   /* =================== PRODUCTS =================== */
   /* Phones: a one-thumb swipe row that peeks the next poster. Desktop: 4 × 2 grid. */
@@ -891,7 +888,6 @@ const story = [
     .ih2__btn { width: 100%; justify-content: center; }
     .ih2__cta { width: 100%; justify-items: center; }
   }
-  @media (prefers-reduced-motion: reduce) { .ih2__glow { animation: none; } }
 
   /* =================== PRICING LADDER =================== */
   .ladder__head { max-width: 46rem; }
@@ -978,7 +974,6 @@ const story = [
     transition: block-size 280ms var(--ease-out), content-visibility 280ms allow-discrete;
   }
   .faq__item[open]::details-content { block-size: auto; }
-  @media (prefers-reduced-motion: reduce) { .faq__item::details-content { transition: none; } }
   @media (min-width: 60rem) {
     .faq__grid { grid-template-columns: 2fr 3fr; gap: var(--s-8); align-items: start; }
     .faq__head { position: sticky; top: calc(var(--header-h) + var(--s-6)); }

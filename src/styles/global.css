@@ -193,7 +193,8 @@ html:has(dialog[open]) { overflow: hidden; }
 
 /* ==========================================================================
    Motion. Everything below is marketing-tier motion: it runs once, on scroll,
-   uses transform/opacity only, and is reduced for prefers-reduced-motion.
+   uses transform/opacity only, and plays for everyone,
+   also with prefers-reduced-motion (owner's choice, 2026-12-10).
    ========================================================================== */
 
 /* Fade + rise on scroll. Hidden state needs html.js, so no-JS shows all. */
@@ -220,11 +221,6 @@ html:has(dialog[open]) { overflow: hidden; }
   transition-delay: calc(var(--i, 0) * 45ms);
 }
 .js [data-split].is-in .split__i { transform: none; }
-
-@media (prefers-reduced-motion: reduce) {
-  .js [data-reveal] { transform: none; transition: opacity 400ms ease; transition-delay: 0ms; }
-  .js [data-split] .split__i { transform: none; transition: none; }
-}
 
 /* Ad landing pages in Arabic: poster names and categories are English, so they
    read left to right (keeping "27 - EGT" in order) while staying right-aligned. */
