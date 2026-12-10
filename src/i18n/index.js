@@ -33,6 +33,7 @@ const DARIJA = merge(ar, ary);
 const EN_TITLES = [
   'hero.giant', 'featured.title', 'ladder.title', 'styles.title', 'yd.title', 'irisHome.title',
   'how.title', 'faq.title', 'reviews.eyebrow', 'quality.title',
+  'packs.title', 'packs.ready', 'packs.home',
   'catalog.title', 'catalog.more.title', 'design.title', 'design.tips.title',
   'irisPage.title', 'irisPage.how.title', 'checkout.title', 'thanks.title', 'win.wall',
 ];

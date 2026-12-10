@@ -72,6 +72,7 @@ const count = products.length;
       </div>
       <div class="more__links">
         <a class="btn btn--outline" href={href(lang, 'votre-design')} data-pw-upload>{C.more.link} <Icon name="arrow" /></a>
+        <a class="link-arrow" href={href(lang, 'packs')}>{T.packs.all} <Icon name="arrow" class="arrow" /></a>
         <a class="link-arrow" href={href(lang, 'iris')}>{C.more.iris} <Icon name="arrow" class="arrow" /></a>
       </div>
     </div>
@@ -138,9 +139,9 @@ const count = products.length;
   });
 
   // ---------- Cards ----------
-  // The HTML has the first ones. The rest are added in small batches when the
-  // browser is idle (or at once on a search or a filter), so the page is quick
-  // to show and to answer.
+  // The HTML has the first ones. The rest wait for the visitor's first move, then
+  // are added in small batches when the browser is idle (or at once on a search
+  // or a filter), so the page is quick to show and to answer.
   const tpl = document.querySelector<HTMLTemplateElement>('#card-tpl')!;
   const names = new Map<any, string>(); // by poster object: two rows of the sheet can share an id by mistake
   function namesOf(p: any) {
@@ -238,7 +239,10 @@ const count = products.length;
   waiting = builtIn.slice(inHtml.length);
   if (current) buildAll(); // a ?cat= link needs every card of that category now
   onStore();
-  if (document.readyState === 'complete') buildSoon(); else addEventListener('load', buildSoon, { once: true });
+  const MOVES = ['scroll', 'touchstart', 'pointerdown', 'pointermove', 'wheel', 'keydown'];
+  const firstMove = () => { MOVES.forEach((m) => removeEventListener(m, firstMove)); buildSoon(); };
+  if (scrollY > 0) buildSoon(); // came back to a place further down
+  else MOVES.forEach((m) => addEventListener(m, firstMove, { passive: true }));
 </script>
 
 <style>

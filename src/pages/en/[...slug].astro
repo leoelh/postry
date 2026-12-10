@@ -5,7 +5,7 @@
  * keeping ?p= / ?cat= and #anchors.
  */
 export function getStaticPaths() {
-  const slugs = ['', 'catalogue', 'commande', 'commande/merci', 'conditions', 'confidentialite', 'iris', 'livraison-retours', 'votre-design'];
+  const slugs = ['', 'catalogue', 'commande', 'commande/merci', 'conditions', 'confidentialite', 'iris', 'livraison-retours', 'packs', 'votre-design'];
   return slugs.map((s) => ({ params: { slug: s || undefined }, props: { to: `/${s}` } }));
 }
 const { to } = Astro.props;

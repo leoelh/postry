@@ -104,8 +104,10 @@ export const PACKS = {
   gamer: { n: 3, mode: 'mix', own: 1, group: 'gamer' },
   motivation: { n: 2, mode: 'a3', own: 0, group: 'motivation' },
 };
-// Which packs each page shows, in order.
+// Which packs each page shows, in order. home and shop: the store's home page and its Packs page.
 export const PAGE_PACKS = {
+  home: ['duo', 'football', 'family', 'pink', 'cars', 'anime'],
+  shop: ['duo', 'football', 'family', 'pink', 'cars', 'anime', 'memories', 'series', 'music', 'fanme', 'cats', 'gamer', 'motivation'],
   gift: ['duo', 'family', 'football', 'pink', 'cars', 'anime', 'cats', 'music'],
   fan: ['football', 'fanme', 'anime', 'cars', 'series', 'music', 'gamer', 'motivation'],
   pack: ['football', 'duo', 'pink', 'memories', 'music', 'anime', 'cars', 'series'],

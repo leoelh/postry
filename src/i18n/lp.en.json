@@ -1,0 +1,83 @@
+{
+  "common": {
+    "setShip": "+ {fee} delivery",
+    "setShipFree": "free delivery",
+    "pk": {
+      "title": "Make your own pack",
+      "lead": "Tap a frame: put in your photo or one of our designs. Mix them as you like.",
+      "count": "Number of frames",
+      "size": "Size",
+      "mix": "Mix",
+      "mixHint": "One large A3 and the rest in A4",
+      "mat": "White margin around the image",
+      "theme": "Start from a theme",
+      "mine": "My photos",
+      "slotEmpty": "Photo or design",
+      "change": "Change",
+      "changeA": "Change frame {n}: {name}",
+      "emptyA": "Fill frame {n}",
+      "add": "Add to cart",
+      "added": "Added to cart",
+      "more": {
+        "one": "{n} frame left to fill",
+        "other": "{n} frames left to fill"
+      },
+      "each": "{price} per frame",
+      "disc": "{pct}% discount included",
+      "ready": "Ready packs you can change",
+      "readyLead": "Tap a picture to replace it with yours or with another design.",
+      "themes": {
+        "football": "Football",
+        "couple": "Couple",
+        "anime": "Anime",
+        "f1": "F1",
+        "cars": "Cars",
+        "series": "Series",
+        "music": "Music",
+        "pink": "Pink",
+        "cats": "Cats",
+        "motivation": "Motivation",
+        "art": "Art"
+      },
+      "packs": {
+        "duo": "You two: your photo and 2 posters",
+        "family": "The family in 4 photos",
+        "memories": "The memory wall",
+        "football": "The football trio",
+        "fanme": "You and your team",
+        "pink": "The pink wall",
+        "anime": "The anime wall",
+        "cars": "Three cars, large",
+        "series": "Four cult series",
+        "music": "Nine albums on the wall",
+        "cats": "The cat trio",
+        "gamer": "The gamer's room",
+        "motivation": "Two large reminders"
+      }
+    },
+    "pick": {
+      "open": "See the {n} designs",
+      "short": "Designs",
+      "title": "All designs",
+      "slotTitle": "Frame {n} of {total}: your image",
+      "photo": "My photo",
+      "search": "Messi, cat, Porsche…",
+      "filter": "Category",
+      "all": "All",
+      "none": "Nothing found for “{q}”. Try another word, or use your own image.",
+      "size": "Size to add",
+      "hint": "Tap a poster to add it",
+      "go": "Continue",
+      "close": "Close",
+      "remove": "Empty this frame",
+      "orient": "Photo direction",
+      "v": "Vertical",
+      "h": "Horizontal",
+      "limit": "You can send {max} photos per order. Complete with our designs.",
+      "full": "Every frame is already filled. Add frames, or tap the one to change.",
+      "bad": "“{name}” could not be opened. Try a JPEG or PNG.",
+      "storage": "Your browser could not keep the photo. Try again, or write to us on WhatsApp.",
+      "photoLong": "Use my photo"
+    }
+  }
+}

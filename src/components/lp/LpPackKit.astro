@@ -1,0 +1,17 @@
+---
+/**
+ * What the packs need once per page: the window with every design, the empty
+ * frame that is cloned when a pack grows, and the texts of their scripts.
+ */
+import LpPicker from './LpPicker.astro';
+import LpSlot from './LpSlot.astro';
+import { lpT } from '../../i18n/lp.js';
+import { fill } from '../../i18n/index.js';
+interface Props { lang: string; ui?: Record<string, unknown> }
+const { lang, ui = {} } = Astro.props;
+const C = lpT(lang).common;
+const data = { ...ui, setShipFree: C.setShipFree, setShip: fill(C.setShip, { fee: '{fee}' }), pick: C.pick, pk: C.pk };
+---
+<LpPicker lang={lang} />
+<template id="lp-slot-tpl"><LpSlot lang={lang} /></template>
+<script type="application/json" id="lp-ui" set:html={JSON.stringify(data).replace(/</g, '\\u003c')}></script>

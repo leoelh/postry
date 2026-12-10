@@ -1,0 +1,71 @@
+/* Packs of frames: the ad landing pages, the shop's Packs page and the home page. */
+/* The two ways in: own photo, all designs. */
+.lpo { display: grid; gap: var(--s-2); width: 100%; margin-block-start: var(--s-2); }
+.lpo--flip > :last-child { order: -1; }
+.lpo .btn { position: relative; width: 100%; white-space: normal; cursor: pointer; }
+.lpo .btn .icon, .lpk__photo .icon { transform: none !important; }
+@media (min-width: 30rem) { .lpo { grid-template-columns: 1fr 1fr; max-width: 40rem; } }
+
+/* Packs (LpPack.astro). Colours come from the section, so they also work on the dark one. */
+/* Few grids on purpose: each grid inside a grid is measured again and again, which froze slow phones. */
+.lpk { display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; padding: var(--s-4); background: var(--cream-3); border-radius: 8px; }
+.lpk__t { font-size: 1.25rem; line-height: 1.3; }
+/* The wall is always light, also on a dark page: the frames are black. */
+.lpk__stage { --cream-2: #ebe4d9; --cream-3: #fbf8f3; --ink-deep: #1b1a17; --ink: #2c2a26; --focus: #163d33; display: flex; align-items: center; justify-content: center; padding: var(--s-5) var(--s-4); border-radius: 6px; background: linear-gradient(180deg, #ebe4d9, #ddd3c4); }
+.lpk__wall { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); width: 100%; max-width: 26rem; }
+.lpk__wall[data-n='1'] { grid-template-columns: 1fr; max-width: 12.5rem; }
+.lpk__wall[data-n='2'], .lpk__wall[data-n='4'] { grid-template-columns: 1fr 1fr; max-width: 19rem; }
+.lpk__slot { min-width: 0; }
+.lpk__slot.is-big { grid-column: span 2; grid-row: span 2; }
+.lpk__btn { position: relative; display: flex; align-items: center; width: 100%; aspect-ratio: 3 / 4; transition: transform var(--dur-press) var(--ease-out); }
+.lpk__slot.is-big .lpk__btn { aspect-ratio: auto; height: 100%; }
+.lpk__btn:active { transform: scale(0.98); }
+.lpk__btn > .frame { width: 100%; }
+.lpk__empty, .lpk__busy { position: absolute; inset: 6%; display: none; }
+.lpk__slot[data-state='empty'] .lpk__empty { display: grid; place-content: center; justify-items: center; gap: var(--s-1); padding: 4px; border: 1.5px dashed rgb(27 26 23 / 0.4); background: #fbf8f3; color: #163d33; font-size: 0.72rem; font-weight: 800; line-height: 1.3; text-align: center; }
+.lpk__empty .icon { font-size: 1.7rem; }
+.lpk__edit { position: absolute; inset-block-end: 7%; left: 50%; display: none; align-items: center; gap: 0.25rem; max-width: 92%; padding: 0.3rem 0.6rem; border-radius: var(--pill); background: rgb(20 19 17 / 0.82); color: #fbf8f3; font-size: 0.7rem; font-weight: 700; line-height: 1.2; white-space: nowrap; transform: translateX(-50%); }
+.lpk__slot[data-state='on'] .lpk__edit { display: inline-flex; }
+.lpk__edit .icon { flex: none; }
+.lpk__wall:not([data-n='1'], [data-n='2']) .lpk__slot:not(.is-big) .lpk__edit .icon { display: none; }
+.lpk__slot[data-state='busy'] .lpk__busy { display: grid; place-items: center; background: #fbf8f3; }
+.lpk__busy::after { content: ''; width: 1.6rem; height: 1.6rem; border: 2.5px solid rgb(22 61 51 / 0.25); border-top-color: #163d33; border-radius: 50%; animation: lpk-spin 800ms linear infinite; }
+@keyframes lpk-spin { to { rotate: 360deg; } }
+.lpk__themes { display: flex; gap: var(--s-2); margin-inline: calc(-1 * var(--s-4)); padding-inline: var(--s-4); overflow-x: auto; scrollbar-width: none; }
+.lpk__themes button { flex: none; display: inline-flex; align-items: center; gap: 0.35rem; min-height: 2.6rem; padding-inline: var(--s-4); border: 1.5px solid var(--line-strong); border-radius: var(--pill); font-size: var(--fs-sm); font-weight: 700; color: var(--ink-deep); }
+.lpk__themes button[aria-pressed='true'] { background: var(--green); border-color: var(--green); color: var(--cream-3); }
+.lpk__photo { position: relative; width: 100%; cursor: pointer; }
+.lpk__opts { display: flex; flex-direction: column; gap: var(--s-2); }
+.lpk__row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 2.6rem; }
+.lpk__l { font-size: var(--fs-sm); font-weight: 700; line-height: 1.35; color: var(--ink-deep); }
+.lpk .seg { flex: none; direction: ltr; }
+.lpk .seg button { min-width: 2.7rem; height: 2.3rem; }
+.lpk__n.seg button { min-width: 2.15rem; padding-inline: var(--s-2); font-size: var(--fs-sm); }
+.lpk__mat { cursor: pointer; }
+.lpk__mat input { width: 1.5rem; height: 1.5rem; margin-inline-end: 0.4rem; accent-color: var(--green); }
+.lpk__buy { display: flex; flex-direction: column; gap: var(--s-3); padding-block-start: var(--s-3); border-block-start: 1px solid var(--line); }
+.lpk__price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s-3); max-width: none; line-height: 1.5; }
+.lpk__price b { font-size: 1.6rem; line-height: 1.2; color: var(--accent-ink); }
+.lpk__price small { font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
+.lpk__add { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 3.25rem; border-radius: var(--pill); background: var(--green); color: var(--cream-3); font-weight: 800; transition: transform var(--dur-press) var(--ease-out); }
+.lpk__add:active { transform: scale(0.98); }
+.lpk__add:disabled { opacity: 0.6; }
+.lpk { margin-block-start: var(--s-5); }
+@media (min-width: 56rem) {
+  .lpk:not(.lpk--slim) { display: grid; align-content: start; grid-template-columns: 1.15fr 1fr; gap: var(--s-4) var(--s-6); padding: var(--s-5); }
+  .lpk:not(.lpk--slim) > .lpk__themes { grid-column: 1 / -1; flex-wrap: wrap; }
+  .lpk:not(.lpk--slim) > .lpk__stage { grid-row: span 4; min-height: 30rem; }
+}
+/* Ready packs: swipe through them. */
+ul.lpks { display: flex; gap: var(--s-4); margin-block-start: var(--s-4); margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: var(--gutter); scrollbar-width: none; }
+.lpks .lpk { flex: none; width: min(86%, 22rem); margin: 0; scroll-snap-align: start; }
+.lpks .lpk__opts > :first-child { flex-direction: column; align-items: stretch; gap: var(--s-1); }
+.lpks .lpk__n.seg button { flex: 1; }
+.lpks .lpk__stage { flex: 1 0 auto; padding: var(--s-4); }
+.lpk [hidden] { display: none !important; }
+/* On the Packs page a wide screen shows them all; a phone swipes. */
+@media (min-width: 48rem) {
+  ul.lpks--wrap { flex-wrap: wrap; margin-inline: 0; padding-inline: 0; overflow: visible; gap: var(--s-5); }
+  .lpks--wrap .lpk { width: calc((100% - var(--s-5)) / 2); }
+}
+@media (min-width: 72rem) { .lpks--wrap .lpk { width: calc((100% - 2 * var(--s-5)) / 3); } }

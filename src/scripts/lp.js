@@ -16,6 +16,25 @@ const $$ = (sel, el = root) => [...el.querySelectorAll(sel)];
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const info = window.postryLp;
 
+// ---------- Laying out the page, one section at a time ----------
+// Sections wait off screen (LpShell.astro). Once the page is up they are laid out
+// one by one while the phone has nothing else to do, so every height is exact.
+const waiting = $$(':scope > section:nth-of-type(n + 2)');
+const idle = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 2000 }) : setTimeout(f, 120));
+function settleNext() {
+  const el = waiting.shift();
+  if (!el) return;
+  el.classList.add('is-set');
+  idle(settleNext);
+}
+/** All of them now: before jumping to a place on the page. */
+const settle = () => waiting.splice(0).forEach((el) => el.classList.add('is-set'));
+document.addEventListener('click', (e) => { if (e.target.closest?.('a[href^="#"]')) settle(); }, true);
+const whenUp = () => document.fonts.ready.then(() => idle(settleNext));
+if (location.hash) settle();
+else if (document.readyState === 'complete') whenUp();
+else addEventListener('load', whenUp, { once: true });
+
 // ---------- Adding ----------
 const posters = () => priceCart(cart.read(), state.settings).posterCount;
 const line = (p, size) => ({ type: 'catalog', id: p.id, size, qty: 1, name: p.name, image: p.image, category: p.category, orient: p.orient });
@@ -52,8 +71,10 @@ function checkHero(box) {
 }
 
 // ---------- Every design, in one tap ----------
-const toOrder = () => document.getElementById('order').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' });
-const toBuilder = () => builder?.el.scrollIntoView({ behavior: calm ? 'auto' : 'smooth' });
+const goTo = (el) => { settle(); el?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }); };
+const toOrder = () => goTo(document.getElementById('order'));
+const toBuilder = () => goTo(builder?.el);
+const ownPhotos = (files) => { settle(); photosToBuilder(files); };
 function browse(cat = '') {
   openPicker({
     title: UI.pick.title,
@@ -66,7 +87,7 @@ function browse(cat = '') {
       return [money(priceCart(items, state.settings).total, lang), left ? plural(UI.bar.left, left, lang) : UI.bar.free].join(' · ');
     },
     onPick: (p, size) => addAll([p.id], size),
-    onFiles: photosToBuilder,
+    onFiles: ownPhotos,
     go: () => (cart.read().length ? toOrder() : toBuilder()),
   });
 }
@@ -74,7 +95,7 @@ document.addEventListener('change', (e) => {
   if (!e.target.matches?.('[data-lp-file]')) return;
   const files = [...e.target.files];
   e.target.value = '';
-  photosToBuilder(files);
+  ownPhotos(files);
 });
 
 // ---------- Clicks ----------

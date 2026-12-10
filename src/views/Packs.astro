@@ -1,0 +1,60 @@
+---
+/**
+ * Packs: several frames in one go. The builder first (a theme or your own
+ * photos), then the ready packs (src/data/lp-posters.js, PAGE_PACKS.shop).
+ * Every picture can be changed; prices follow the Settings tab.
+ */
+import Base from '../layouts/Base.astro';
+import PriceStrip from '../components/PriceStrip.astro';
+import SplitText from '../components/SplitText.astro';
+import LpPack from '../components/lp/LpPack.astro';
+import LpPackKit from '../components/lp/LpPackKit.astro';
+import { t } from '../i18n/index.js';
+import { lpT } from '../i18n/lp.js';
+import { bakedCatalog } from '../lib/catalog-data.js';
+import { readyPacks, packThemes } from '../lib/ready-packs.js';
+import { PAGE_PACKS } from '../data/lp-posters.js';
+
+interface Props { lang: string }
+const { lang } = Astro.props;
+const P = t(lang, Astro.locals.dialect).packs;
+const names = lpT(lang).common.pk.packs as Record<string, string>;
+const { products } = bakedCatalog();
+---
+<Base lang={lang} slug="packs" title={P.metaTitle} description={P.lead}>
+  <section class="pks tone-plum">
+    <div class="container">
+      <header class="pks__head">
+        <div class="pks__intro">
+          <p class="eyebrow">{P.eyebrow}</p>
+          <SplitText as="h1" text={P.title} lang={lang} onload class="pks__title" />
+          <p class="pks__lead">{P.lead}</p>
+        </div>
+        <PriceStrip lang={lang} />
+      </header>
+      <LpPack lang={lang} main n={3} mode="mix" themes={packThemes(products)} photoCta={P.photo} />
+    </div>
+  </section>
+
+  <section class="section tone-plum tone-alt" aria-labelledby="ready-title">
+    <div class="container">
+      <SplitText as="h2" id="ready-title" text={P.ready} lang={lang} />
+      <p class="pks__lead">{P.readyLead}</p>
+      <ul class="lpks lpks--wrap" role="list">
+        {readyPacks(PAGE_PACKS.shop, products).map((x) => <LpPack lang={lang} slim title={names[x.k]} n={x.n} mode={x.mode} own={x.own} pool={x.pool} />)}
+      </ul>
+    </div>
+  </section>
+  <LpPackKit lang={lang} />
+</Base>
+
+<script src="../scripts/store-packs.js"></script>
+
+<style>
+  .pks { padding-block: var(--s-6) var(--s-7); }
+  .pks__head { display: grid; gap: var(--s-5); }
+  .pks__intro { display: grid; gap: var(--s-3); justify-items: start; }
+  .pks :global(.pks__title) { font-size: clamp(2.2rem, 1.5rem + 2.8vw, 3.8rem); line-height: 1.08; text-wrap: balance; }
+  .pks__lead { margin-block-start: var(--s-2); max-width: 46ch; }
+  @media (min-width: 64rem) { .pks__head { grid-template-columns: 1fr minmax(0, 34rem); align-items: end; gap: var(--s-8); } }
+</style>

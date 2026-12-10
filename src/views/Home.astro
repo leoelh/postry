@@ -9,6 +9,11 @@ import { HIGHLIGHTS } from '../data/reviews.js';
 import { t, href, fill, currency, priceTag, enAttrs } from '../i18n/index.js';
 import PosterImage from '../components/PosterImage.astro';
 import ProductWindow from '../components/ProductWindow.astro';
+import LpPack from '../components/lp/LpPack.astro';
+import LpPackKit from '../components/lp/LpPackKit.astro';
+import { lpT } from '../i18n/lp.js';
+import { readyPacks } from '../lib/ready-packs.js';
+import { PAGE_PACKS } from '../data/lp-posters.js';
 import { bakedCatalog, favourites, SETTINGS as S } from '../lib/catalog-data.js';
 import { frameCm } from '../lib/frames.js';
 import fs from 'node:fs';
@@ -25,6 +30,8 @@ const p = (key: string) => priceTag(key, S[key], lang);
 const FAVS = 8;
 const { products } = bakedCatalog();
 const favs = favourites(products, FAVS);
+const packs = readyPacks(PAGE_PACKS.home, products);
+const packNames = lpT(lang).common.pk.packs as Record<string, string>;
 const catNames = lang === 'ar' ? t('en').cat : T.cat;
 const styles = [...new Set(products.map((x) => x.category))].filter(Boolean)
   .map((c) => ({ c, label: catNames[c] ?? c, product: products.find((x) => x.category === c)! }));
@@ -137,6 +144,23 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
           </button>
         </li>
       </template>
+    </div>
+  </section>
+
+  <!-- ============ PACKS (every picture can be changed) ============ -->
+  <section class="section tone-plum tone-alt" aria-labelledby="packs-title" data-store-packs>
+    <div class="container">
+      <div class="section-head section-head--row">
+        <div class="head-stack">
+          <p class="eyebrow" data-reveal>{T.packs.eyebrow}</p>
+          <SplitText as="h2" id="packs-title" text={T.packs.home} lang={lang} />
+          <p>{T.packs.homeLead}</p>
+        </div>
+        <a class="btn btn--outline" href={href(lang, 'packs')} data-reveal>{T.packs.all} <Icon name="arrow" /></a>
+      </div>
+      <ul class="lpks" role="list">
+        {packs.map((x) => <LpPack lang={lang} slim title={packNames[x.k]} n={x.n} mode={x.mode} own={x.own} pool={x.pool} />)}
+      </ul>
     </div>
   </section>
 
@@ -401,6 +425,7 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
     </div>
   </section>
   <ProductWindow lang={lang} />
+  <LpPackKit lang={lang} />
   <div class="sticky" data-sticky aria-hidden="true">
     <a class="sticky__cta" href={href(lang, 'catalogue')} tabindex="-1"><span set:html={fill(T.sticky.cta, { price: p('a4_price_3plus') })} /> <Icon name="arrow" /></a>
     <a class="sticky__wa" href={wa} target="_blank" rel="noopener" data-wa-link aria-label={T.sticky.wa} tabindex="-1"><Icon name="whatsapp" /></a>
@@ -494,6 +519,14 @@ const line1Count = lang === 'ar' && !enAttrs(line1, lang).lang ? line1.split(' '
   document.addEventListener('store:update', paintProducts);
   paintProducts();
   document.querySelector('[data-retry]')!.addEventListener('click', () => retryLive());
+
+  // The packs' script is only fetched when the visitor comes near them.
+  const packsEl = document.querySelector('[data-store-packs]');
+  if (packsEl) new IntersectionObserver(([e], io) => {
+    if (!e.isIntersecting) return;
+    io.disconnect();
+    import('../scripts/store-packs.js');
+  }, { rootMargin: '900px 0px' }).observe(packsEl);
 
   // Quick add (A4) from the favourites.
   favs.addEventListener('click', (e) => {

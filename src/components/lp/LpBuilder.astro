@@ -3,13 +3,11 @@
 import LpPack from './LpPack.astro';
 import { lpT } from '../../i18n/lp.js';
 import { bakedCatalog } from '../../lib/catalog-data.js';
-import { postersFor } from '../../lib/lp.js';
-import { THEMES } from '../../data/lp-posters.js';
+import { packThemes } from '../../lib/ready-packs.js';
 interface Props { lang: string; id?: string; n?: number; mode?: 'a4' | 'a3' | 'mix'; title?: string; lead?: string; photoCta?: string; themes?: boolean; class?: string }
 const { lang, id = 'builder', n = 3, mode = 'mix', title, lead, photoCta, themes = true, class: cls = 'tone-plum' } = Astro.props;
 const K = lpT(lang).common.pk;
-const { products } = bakedCatalog();
-const list = themes ? THEMES.map((k) => ({ k, ids: postersFor(k, products, 12).map((p) => p.id) })).filter((x) => x.ids.length >= 3) : [];
+const list = themes ? packThemes(bakedCatalog().products) : [];
 ---
 <section id={id} class:list={['section', cls]} aria-labelledby={`${id}-title`}>
   <div class="container">

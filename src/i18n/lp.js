@@ -3,11 +3,12 @@
 // come from the Settings tab and follow it live (see `rich`).
 import fr from './lp.fr.json';
 import ary from './lp.ary.json';
+import en from './lp.en.json'; // packs only: the store has an English version, the ad pages do not
 import { priceTag } from './index.js';
 import { fill } from '../lib/format.js';
 import { frameCm } from '../lib/frames.js';
 
-export const lpT = (lang) => (lang === 'ar' ? ary : fr);
+export const lpT = (lang) => (lang === 'ar' ? ary : lang === 'en' ? en : fr);
 
 /** The store number as people dial it: 212703530147 -> 0703530147. */
 export const localPhone = (wa) => String(wa ?? '').replace(/^\+?212/, '0');
