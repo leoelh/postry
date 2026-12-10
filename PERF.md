@@ -42,6 +42,25 @@ TBT varied a lot between runs (`/`: 154 to 529 ms before, 369 to 828 ms after), 
 
 An earlier run, before the last LCP fixes and while the computer was busy, gave the new landing pages an LCP of 2.6 to 4.2 s and 460 to 612 KB. The fixes made since have not been measured.
 
+### Second round (10 December): less freezing while loading
+
+The cause of the high TBT is layout, not scripts: the browser worked out the position of far more than the first screen, and again each time a font arrived.
+
+- **Landing pages:** only the first screen is laid out at once; the other sections follow one by one when the phone is free. Packs no longer put five grids inside each other.
+- **Darija pages:** the headline and price lines keep their height while the Arabic font loads, so the buttons no longer move (CLS up to 0.127 before, under 0.05 now).
+- **Catalogue:** the cards after the first 24 wait for the visitor's first touch or scroll.
+
+Live version → this round, median of 3, taken in turns:
+
+| Page | TBT, run 1 | TBT, run 2 | Read it as |
+|---|---|---|---|
+| `/lp/pack/` | 2390 → 1101 ms | - | better |
+| `/ar/lp-gift/` | 2156 → 1659 ms | 2797 → 2780 ms | better at best |
+| `/catalogue/` | (cards not yet changed) | 2689 → 2165 ms | within the noise |
+| `/` | 1110 → 1212 ms | - | no change; 706 → 865 KB, for the new row of packs |
+
+**These figures cannot be compared with the table above.** The computer was 2 to 4 times slower this time (`benchmarkIndex` 320 to 800, against about 1300). Targets for TBT are still not met here. A reliable figure needs PageSpeed Insights on the live site.
+
 ### How it was measured
 
 - Lighthouse 12, its standard phone profile (slow 4G and a slowed-down processor, both simulated). Each number is the median of 3 runs.

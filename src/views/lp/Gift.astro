@@ -35,7 +35,7 @@ const hero = { a: { src: '/photos/wall-hero.webp', h: 800, pos: '50% 40%', alt: 
             <p class="lph2__eye">{P.eyebrow}</p>
             <h1 class="lph2__h">{P[v].h}</h1>
             <p class="lph2__p">{P[v].p}</p>
-            <p class="lph2__offer" set:html={`${r(C.from)} · ${r(C.ship)}`} />
+            <p class="lph2__offer" set:html={`${r(C.from)}<br>${r(C.ship)}`} />
             <LpOpen lang={lang} hero />
             <p class="lph2__adv" data-lp-adv set:html={r(C.advTitle)} />
           </div>

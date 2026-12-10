@@ -93,7 +93,10 @@ const advance = Number(S.advance_amount) > 0;
   .lph2__eye { font-size: var(--fs-xs); font-weight: 700; color: var(--ink-2); }
   .lph2__h { font-size: clamp(2rem, 1.5rem + 2.6vw, 3.6rem); line-height: 1.08; text-wrap: balance; }
   .lph2__h .price { color: var(--green); }
-  :lang(ar) .lph2__h { font-size: clamp(1.6rem, 1.2rem + 2vw, 2.8rem); line-height: 1.35; }
+  /* Two lines kept from the start: until the Arabic font arrives the headline may
+     take one, and the buttons below must not move under a finger. */
+  :lang(ar) .lph2__h { min-height: 2.7em; font-size: clamp(1.6rem, 1.2rem + 2vw, 2.8rem); line-height: 1.35; }
+  :lang(ar) .lph2__media { height: clamp(9rem, 28svh, 24rem); }
   .lph2__p { font-size: var(--fs-base); line-height: 1.5; color: var(--ink); }
   .lph2__offer { font-size: var(--fs-sm); font-weight: 700; line-height: 1.5; color: var(--ink-deep); }
   .lph2__offer .price { color: var(--green); }
@@ -101,7 +104,7 @@ const advance = Number(S.advance_amount) > 0;
   .lph2__adv { font-size: var(--fs-xs); line-height: 1.5; color: var(--ink-2); }
   @media (min-width: 56rem) {
     .lph2__in { grid-template-columns: 1fr 1fr; align-items: center; gap: var(--s-7); }
-    .lph2__media { height: min(70svh, 36rem); order: 2; }
+    :is(.lph2, :lang(ar) .lph2) .lph2__media { height: min(70svh, 36rem); order: 2; }
     .lph2__cta { width: auto; min-width: 20rem; }
   }
 
