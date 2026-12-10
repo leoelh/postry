@@ -1,5 +1,5 @@
 ---
-/** Bottom bar: the live cart total and how far free delivery is. Hidden over the order form. */
+/** Bottom bar: the live cart total, how far free delivery is, and every design one tap away. Hidden over the order form. */
 import Icon from '../Icon.astro';
 import { lpT, rich } from '../../i18n/lp.js';
 import { SETTINGS as S } from '../../lib/catalog-data.js';
@@ -10,6 +10,7 @@ const C = lpT(lang).common;
 <div class="lpb" data-lp-bar aria-hidden="true" inert>
   <div class="lpb__in">
     <p class="lpb__t" data-bar-text aria-live="polite" set:html={rich(C.bar.idle, S, lang)} />
+    <button type="button" class="lpb__all" data-lp-open="" aria-haspopup="dialog"><Icon name="grid" /> <span>{C.pick.short}</span></button>
     <a class="lpb__cta" href="#pick" data-bar-cta data-idle={cta}><span data-bar-label>{cta}</span> <Icon name="arrow" /></a>
   </div>
 </div>
@@ -22,11 +23,13 @@ const C = lpT(lang).common;
     transform: translateY(110%); transition: transform var(--dur-drawer) var(--ease-drawer);
   }
   .lpb.is-on { transform: none; }
-  .lpb__in { display: grid; gap: var(--s-2); max-width: 40rem; margin-inline: auto; }
-  .lpb__t { max-width: none; font-size: var(--fs-sm); font-weight: 700; line-height: 1.4; text-align: center; color: var(--ink-deep); }
+  .lpb__in { display: grid; grid-template-columns: auto 1fr; gap: var(--s-2); max-width: 40rem; margin-inline: auto; }
+  .lpb__all { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 3.1rem; padding-inline: var(--s-4); border: 1.5px solid var(--green); border-radius: var(--pill); color: var(--green); font-size: var(--fs-sm); font-weight: 800; }
+  .lpb__all :global(.icon) { font-size: 1.15rem; transform: none !important; }
+  .lpb__t { grid-column: 1 / -1; max-width: none; font-size: var(--fs-sm); font-weight: 700; line-height: 1.4; text-align: center; color: var(--ink-deep); }
   .lpb__cta {
     display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 3.1rem;
-    border-radius: var(--pill); background: var(--green); color: var(--cream-3); font-size: var(--fs-sm); font-weight: 800;
+    border-radius: var(--pill); background: var(--green); color: var(--cream-3); font-size: var(--fs-sm); font-weight: 800; text-align: center;
   }
   .lpb__cta:active { transform: scale(0.98); }
   :global([dir='rtl']) .lpb__cta :global(.icon) { transform: scaleX(-1); }

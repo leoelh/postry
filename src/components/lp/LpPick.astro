@@ -10,7 +10,7 @@
  *   2. the ordinary one then builds the hero before the first paint.
  */
 import { FAN, FAN_ALIAS } from '../../data/lp-posters.js';
-interface Props { lp: 'gift' | 'fan' }
+interface Props { lp: string }
 const { lp } = Astro.props;
 // Same rules as readParams() in src/lib/lp.js.
 const READ = `
@@ -37,7 +37,7 @@ const preload = `(function () {
   });
 })();`;
 const pick = `(function () {${READ}
-  window.postryLp = ${lp === 'fan' ? '{ lp: "fan", v: v, c: c }' : '{ lp: "gift", v: v }'};
+  window.postryLp = ${lp === 'fan' ? '{ lp: "fan", v: v, c: c }' : `{ lp: ${JSON.stringify(lp)}, v: v }`};
   window.postryPick = function () {
     var box = document.currentScript.parentNode, t = find(box);
     if (t) box.insertBefore(t.content.cloneNode(true), t);

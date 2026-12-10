@@ -53,16 +53,63 @@ export const GROUPS = {
     first: ['Cat Couple – Pink Starry Night', 'More Amore Por Favor', 'Amore', 'Cat Kisses – Pink Starry Night', 'Bonjour Mon Amour', 'Amour – Evil Eye', 'Mon Chéri', 'All You Need Is Love and a Cat'],
     cats: ['Girls', 'Humour'], words: /amore|amour|couple|kisses|all you need is love/i,
   },
-  // Appears by itself once the catalog holds three game posters.
+  // Used with the customer's own photo: two game posters are enough.
   gamer: {
     first: ['Ghost of Tsushima', 'Red Dead Redemption II'],
     cats: ['Pop Culture'], words: /tsushima|red dead|\bgta\b|god of war|elden ring|assassin|minecraft|zelda|fifa/i,
   },
+  // ---- More pack themes ----
+  pink: {
+    first: ['Pink Vinyl', 'Ciao Bella', 'Lucky Me', 'Mon Chéri', 'Pink Starry Night', 'Cherries', 'Pink Leopard', 'Bubblegum Girl', 'More Amore Por Favor', 'Love Yourself First'],
+    cats: ['Girls'],
+  },
+  cats: {
+    first: ['Coffee Cat', 'Starry Night Cat', 'Hypnotic Cat', 'The Creation of Cat', 'Cat and the Moon', 'Tuxedo & Cat', 'Funny Cat'],
+    cats: ['Art', 'Humour', 'Girls'], words: /\bcats?\b/i,
+  },
+  music: {
+    first: ['Stormy – OMEGA', 'Inkonnu', 'Starboy – The Weeknd', 'Take Care – Drake', '27 – EGT', 'DAMN. – Kendrick Lamar', 'The Beatles', 'Thriller – Michael Jackson', 'Travis Scott – Cactus Jack', 'Trône – Booba'],
+    cats: ['Musique'],
+  },
+  art: {
+    first: ['Girl with a Pearl Earring – Geometric', 'Red Shapes', 'Line Faces', 'Hibiscus Flower', 'Reaching Hands', 'The Thinker', 'Capri, Italy', 'Koi Fish – Sun & Moon'],
+    cats: ['Art'],
+  },
 };
 
-// /lp/gift: tabs and gift sets, in order.
+// /lp/gift: tabs, in order.
 export const GIFT_TABS = ['her', 'him', 'couple', 'football', 'cars'];
-export const GIFT_SETS = ['couple', 'gamer', 'football', 'anime'];
+
+// Themes a customer can start a pack from (the builder on every ad page).
+export const THEMES = ['football', 'couple', 'anime', 'f1', 'cars', 'series', 'music', 'pink', 'cats', 'motivation', 'art'];
+
+// Ready packs: every picture can be changed by the customer.
+//   n:     frames (1, 2, 3, 4, 6 or 9)
+//   mode:  'a4', 'a3' or 'mix' (one big A3 and the rest in A4: 3, 6 or 9 frames)
+//   own:   frames left empty for the customer's own photos, first in the pack
+//   group: where the other posters come from (GROUPS); none = all their own photos
+// Names: common.pk.packs in src/i18n/lp.*.json. A pack its group cannot fill is hidden.
+export const PACKS = {
+  duo: { n: 3, mode: 'mix', own: 1, group: 'couple' },
+  family: { n: 4, mode: 'a4', own: 4 },
+  memories: { n: 6, mode: 'mix', own: 6 },
+  football: { n: 3, mode: 'mix', own: 0, group: 'football' },
+  fanme: { n: 4, mode: 'a4', own: 1, group: 'football' },
+  pink: { n: 6, mode: 'a4', own: 0, group: 'pink' },
+  anime: { n: 6, mode: 'mix', own: 0, group: 'anime' },
+  cars: { n: 3, mode: 'a3', own: 0, group: 'cars' },
+  series: { n: 4, mode: 'a4', own: 0, group: 'series' },
+  music: { n: 9, mode: 'a4', own: 0, group: 'music' },
+  cats: { n: 3, mode: 'a4', own: 0, group: 'cats' },
+  gamer: { n: 3, mode: 'mix', own: 1, group: 'gamer' },
+  motivation: { n: 2, mode: 'a3', own: 0, group: 'motivation' },
+};
+// Which packs each page shows, in order.
+export const PAGE_PACKS = {
+  gift: ['duo', 'family', 'football', 'pink', 'cars', 'anime', 'cats', 'music'],
+  fan: ['football', 'fanme', 'anime', 'cars', 'series', 'music', 'gamer', 'motivation'],
+  pack: ['football', 'duo', 'pink', 'memories', 'music', 'anime', 'cars', 'series'],
+};
 // /lp/fan: ?c= values. Other spellings lead to the same collection.
 export const FAN = ['football', 'f1', 'series', 'anime', 'motivation'];
 export const FAN_ALIAS = { foot: 'football', soccer: 'football', formula1: 'f1', serie: 'series', tv: 'series', manga: 'anime', gym: 'motivation' };

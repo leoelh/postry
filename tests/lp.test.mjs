@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { eligible, postersFor, favourites, readParams, nextSwap, bundle, toFree } from '../src/lib/lp.js';
-import { GROUPS, GIFT_TABS, GIFT_SETS, FAN, FAN_ALIAS } from '../src/data/lp-posters.js';
+import { eligible, searchable, postersFor, favourites, readParams, bundle, toFree, COUNTS, packSizes, packPrice, nextCount, fillFrom, resizePack, photoPlaces, searchPosters } from '../src/lib/lp.js';
+import { GROUPS, GIFT_TABS, THEMES, PACKS, PAGE_PACKS, FAN, FAN_ALIAS } from '../src/data/lp-posters.js';
 import { nextSource, sourceLabel } from '../src/lib/source.js';
 import { DEFAULT_SETTINGS as S } from '../src/data/defaults.js';
 
@@ -24,7 +24,7 @@ test('collections: hand-picked first, then the rule, never an avoided or ambiguo
 });
 
 test('every group used by a page exists, and fills from its own list', () => {
-  const used = new Set([...GIFT_TABS, ...GIFT_SETS, ...FAN]);
+  const used = new Set([...GIFT_TABS, ...THEMES, ...FAN, ...Object.values(PACKS).map((p) => p.group).filter(Boolean)]);
   for (const k of [...used, ...Object.values(FAN_ALIAS)]) assert.ok(GROUPS[k], k);
   for (const k of used) {
     const g = GROUPS[k];
@@ -55,12 +55,56 @@ test('?v= and ?c=', () => {
   assert.deepEqual(readParams(''), { v: 'a', c: 'fav' });
 });
 
-test('swap: never a poster already on the wall, and goes round', () => {
-  const pool = ['a', 'b', 'c', 'd', 'e'];
-  assert.equal(nextSwap(pool, ['a', 'b', 'c'], 'a'), 'd');
-  assert.equal(nextSwap(pool, ['d', 'b', 'c'], 'd'), 'e');
-  assert.equal(nextSwap(pool, ['e', 'b', 'c'], 'e'), 'a');
-  assert.equal(nextSwap(['a', 'b', 'c'], ['a', 'b', 'c'], 'a'), 'a');
+test('packs: each one is possible, named in both languages, and own photos stay within the limit', () => {
+  const names = [json('../src/i18n/lp.fr.json'), json('../src/i18n/lp.ary.json')].map((d) => d.common.pk);
+  for (const [k, p] of Object.entries(PACKS)) {
+    assert.ok(COUNTS.includes(p.n), k);
+    assert.ok(p.own <= S.max_uploads && (p.own === p.n || GROUPS[p.group]), k);
+    if (p.mode === 'mix') assert.equal(packSizes(p.n, 'mix')[0], 'a3', k);
+    names.forEach((n) => assert.ok(n.packs[k], k));
+  }
+  for (const k of Object.values(PAGE_PACKS).flat()) assert.ok(PACKS[k], k);
+  for (const k of THEMES) names.forEach((n) => assert.ok(n.themes[k], k));
+});
+
+test('pack sizes and prices come from Settings', () => {
+  assert.deepEqual(packSizes(3, 'mix'), ['a3', 'a4', 'a4']);
+  assert.deepEqual(packSizes(4, 'mix'), ['a4', 'a4', 'a4', 'a4']); // a mix only tiles in threes
+  assert.deepEqual(packSizes(2, 'a3'), ['a3', 'a3']);
+  const p = packPrice(packSizes(6, 'a4'), S); // 594 − 10 %
+  assert.deepEqual([p.goods, p.each, p.free, p.discount], [535, 89, true, 59]);
+  const one = packPrice(['a4'], S);
+  assert.deepEqual([one.goods, one.total, one.delivery, one.free], [139, 174, 35, false]);
+  assert.equal(nextCount(5), 6);
+  assert.equal(nextCount(12), 9);
+});
+
+test('packs: what the customer chose survives a change of size or theme', () => {
+  const u = { u: { name: 'me.jpg' } }, mine = { p: 'x' }, auto = { p: 'a', auto: true };
+  assert.deepEqual(fillFrom([null, mine, null], ['a', 'x', 'b']), [auto, mine, { p: 'b', auto: true }]);
+  assert.deepEqual(fillFrom([null, null], ['a']), [auto, null]); // never the same poster twice
+  assert.deepEqual(resizePack([auto, null, u, mine], 2), [u, mine]);
+  assert.deepEqual(resizePack([u], 3, ['a']), [u, auto, null]);
+  // Photos: empty frames first, then what the page filled in, never a customer's own choice.
+  assert.deepEqual(photoPlaces([auto, mine, null, u], 1), [2]);
+  assert.deepEqual(photoPlaces([auto, mine, null, u], 5), [0, 2]);
+});
+
+test('search: any language, accents and order ignored, categories by their everyday names', () => {
+  const list = [
+    { id: '1', name: { en: 'Messi – Argentina 10', fr: 'Messi', ar: 'ميسي' }, category: 'Sport' },
+    { id: '2', name: { en: 'Coffee Cat', fr: 'Chat café', ar: 'قطة القهوة' }, category: 'Art' },
+    P('3', 'BMW M4', 'Voitures'), P('4', 'Twin', 'Art'), P('4', 'Twin II', 'Art'),
+  ];
+  const ids = (q, c) => searchPosters(list, q, c).map((p) => p.id);
+  assert.deepEqual(ids('argentina messi'), ['1']);
+  assert.deepEqual(ids('ميسي'), ['1']);
+  assert.deepEqual(ids('cafe'), ['2']);
+  assert.deepEqual(ids('foot'), ['1']);
+  assert.deepEqual(ids('voitures'), ['3']);
+  assert.deepEqual(ids('', 'Art'), ['2', '4', '4']);
+  assert.deepEqual(ids('zzz'), []);
+  assert.deepEqual(searchable(list).map((p) => p.id), ['1', '2', '3']);
 });
 
 test('set totals come from Settings', () => {
@@ -109,6 +153,6 @@ test('texts: same keys in French and Darija, no typed prices, no deadline promis
     assert.doesNotMatch(bare, /\d+\s*(MAD|DH|درهم|%)/i, k);
     assert.doesNotMatch(bare, /\b\d{1,2}\s*(h\b|h\d|:\d)|demain|aujourd'hui|le jour même|24\s*h|غدا|غدّا|اليوم|نهار الثاني/i, k);
     assert.doesNotMatch(bare, /marrak|مراكش/i, k);
-    for (const [, name] of v.matchAll(/\{(\w+)\}/g)) assert.match(name, /^(a4_from|a3_from|a4_one|a3_one|advance|fee|iris2|free|n3|cm_a4|cm_a3|wa|name|size|n|total)$/, k);
+    for (const [, name] of v.matchAll(/\{(\w+)\}/g)) assert.match(name, /^(a4_from|a3_from|a4_one|a3_one|advance|fee|iris2|free|n3|cm_a4|cm_a3|wa|name|size|n|total|price|pct|q|max)$/, k);
   }
 });

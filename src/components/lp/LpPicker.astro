@@ -1,0 +1,110 @@
+---
+/**
+ * Every design of the shop in one window: search, categories, and the
+ * customer's own photo first. Opened by any [data-lp-open] button (adds to the
+ * cart) or by a frame of a pack (fills that frame). The tiles are made in the
+ * browser when it opens, so the page itself stays light. src/scripts/lp-picker.js.
+ */
+import Icon from '../Icon.astro';
+import PosterImage from '../PosterImage.astro';
+import { lpT } from '../../i18n/lp.js';
+interface Props { lang: string }
+const { lang } = Astro.props;
+const K = lpT(lang).common.pick;
+---
+<dialog class="lpp" data-lpp aria-labelledby="lpp-title">
+  <div class="lpp__in">
+    <header class="lpp__head">
+      <div class="lpp__top">
+        <h2 id="lpp-title" class="lpp__t" data-lpp-title tabindex="-1" autofocus>{K.title}</h2>
+        <button type="button" class="lpp__x" data-lpp-close aria-label={K.close}><Icon name="close" /></button>
+      </div>
+      <div class="lpp__own" data-lpp-own hidden>
+        <div class="seg" role="group" aria-label={K.orient} data-lpp-orients>
+          <button type="button" data-lpp-orient="portrait"><i class="oi oi--tall"></i> {K.v}</button>
+          <button type="button" data-lpp-orient="landscape"><i class="oi oi--wide"></i> {K.h}</button>
+        </div>
+        <button type="button" class="lpp__rm" data-lpp-remove>{K.remove}</button>
+      </div>
+      <div class="lpp__tools">
+        <label class="lpp__photo">
+          <input class="visually-hidden" type="file" accept="image/*" multiple data-lpp-file />
+          <Icon name="image" /> <span>{K.photo}</span>
+        </label>
+        <label class="lpp__q"><Icon name="search" /><input type="search" data-lpp-q placeholder={K.search} aria-label={K.title} autocomplete="off" enterkeyhint="search" /></label>
+      </div>
+      <div class="lpp__chips" role="group" aria-label={K.filter} data-lpp-chips><button type="button" data-cat="" aria-pressed="true">{K.all}</button></div>
+      <div class="lpp__size" data-lpp-sizes>
+        <span>{K.size}</span>
+        <div class="seg" role="group" aria-label={K.size}>
+          <button type="button" data-lpp-size="a4" aria-pressed="true">A4</button>
+          <button type="button" data-lpp-size="a3" aria-pressed="false">A3</button>
+        </div>
+      </div>
+      <p class="lpp__alert" role="status" data-lpp-alert hidden></p>
+    </header>
+    <div class="lpp__body" data-lpp-body>
+      <ul class="lpp__grid" role="list" data-lpp-grid></ul>
+      <p class="lpp__none" data-lpp-none hidden></p>
+    </div>
+    <footer class="lpp__foot" data-lpp-foot hidden>
+      <p class="lpp__sum" data-lpp-sum aria-live="polite"></p>
+      <button type="button" class="lpp__go" data-lpp-go>{K.go}</button>
+    </footer>
+  </div>
+</dialog>
+<p class="lpp-toast" role="status" data-lp-toast hidden></p>
+<template id="lpp-tile">
+  <li class="lpp__c"><button type="button" class="lpp__tile">
+    <span class="lpp__img"><PosterImage alt="" width={320} sizes="(min-width: 64rem) 9rem, 30vw" /></span>
+    <span class="lpp__n" lang="en" dir="ltr" data-name></span>
+    <b class="lpp__b num" data-n hidden></b>
+  </button></li>
+</template>
+
+<style is:global>
+  .lpp { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; background: none; overflow: hidden; color: var(--ink); }
+  .lpp::backdrop { background: rgb(0 0 0 / 0.5); }
+  .lpp__in { position: absolute; inset: auto 0 0; display: flex; flex-direction: column; height: 94dvh; background: var(--cream); border-radius: 14px 14px 0 0; }
+  .lpp[open] .lpp__in { animation: lpp-up var(--dur-ui) var(--ease-drawer); }
+  @keyframes lpp-up { from { transform: translateY(6%); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .lpp[open] .lpp__in { animation: none; } }
+  @media (min-width: 56rem) { .lpp__in { inset: 0; margin: auto; width: min(64rem, 94vw); height: min(88vh, 60rem); border-radius: 8px; } }
+  .lpp__head { display: grid; gap: var(--s-3); padding: var(--s-3) var(--s-4); border-block-end: 1px solid var(--line); }
+  .lpp__top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+  .lpp__t { font-size: 1.2rem; line-height: 1.3; }
+  .lpp__x { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-inline-end: -0.6rem; font-size: 1.4rem; color: var(--ink-deep); }
+  .lpp__tools { display: grid; grid-template-columns: auto 1fr; gap: var(--s-2); }
+  .lpp__photo { position: relative; display: inline-flex; align-items: center; gap: var(--s-2); min-height: 2.9rem; padding-inline: var(--s-4); border-radius: var(--pill); background: var(--green); color: var(--cream-3); font-size: var(--fs-sm); font-weight: 800; white-space: nowrap; cursor: pointer; }
+  .lpp__photo .icon { font-size: 1.2rem; }
+  :is(.lpp__photo, .lpo label, .lpk__photo, .lpb__photo):focus-within { outline: 2px solid var(--focus); outline-offset: 3px; }
+  .lpp__q { display: flex; align-items: center; gap: var(--s-2); min-width: 0; min-height: 2.9rem; padding-inline: var(--s-3); border: 1.5px solid var(--line-strong); border-radius: var(--pill); background: var(--field); }
+  .lpp__t:focus-visible { outline: none; }
+  .lpp__q:focus-within { border-color: var(--green); }
+  .lpp__q input { width: 100%; min-width: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 1rem; color: var(--ink-deep); }
+  .lpp__chips { display: flex; gap: var(--s-2); margin-inline: calc(-1 * var(--s-4)); padding-inline: var(--s-4); overflow-x: auto; scrollbar-width: none; }
+  .lpp__chips button { flex: none; min-height: 2.4rem; padding-inline: var(--s-3); border: 1px solid var(--line-strong); border-radius: var(--pill); font-size: var(--fs-sm); font-weight: 700; color: var(--ink-deep); }
+  .lpp__chips button[aria-pressed='true'] { background: var(--green); border-color: var(--green); color: var(--cream-3); }
+  .lpp__size, .lpp__own { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); font-size: var(--fs-sm); font-weight: 700; color: var(--ink-deep); }
+  .lpp .seg { direction: ltr; }
+  .lpp .seg button { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-width: 3.4rem; height: 2.2rem; }
+  .lpp [hidden] { display: none !important; }
+  .lpp__rm { min-height: 2.5rem; font-size: var(--fs-sm); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; color: var(--ink-2); }
+  .lpp__alert { max-width: none; padding: var(--s-2) var(--s-3); border-radius: var(--radius); background: var(--cream-2); font-size: var(--fs-sm); font-weight: 700; color: var(--ink-deep); }
+  .lpp__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--s-4); }
+  .lpp__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4) var(--s-3); }
+  @media (min-width: 56rem) { .lpp__grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+  .lpp__tile { position: relative; display: grid; gap: var(--s-1); width: 100%; text-align: center; }
+  .lpp__img { display: grid; place-items: center; aspect-ratio: 3 / 4; overflow: hidden; border-radius: 3px; background: var(--cream-2); }
+  .lpp__img img { width: 100%; height: 100%; object-fit: contain; }
+  .lpp__tile:active .lpp__img { transform: scale(0.97); }
+  .lpp__tile.is-in .lpp__img { outline: 3px solid var(--green); outline-offset: 2px; }
+  .lpp__n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); font-weight: 600; color: var(--ink); }
+  .lpp__b { position: absolute; inset-block-start: 0.35rem; inset-inline-end: 0.35rem; display: grid; place-items: center; min-width: 1.7rem; height: 1.7rem; padding-inline: 0.3rem; border-radius: var(--pill); background: var(--green); color: var(--cream-3); font-size: var(--fs-xs); font-weight: 800; }
+  .lpp__none { padding-block: var(--s-6); text-align: center; font-weight: 600; }
+  .lpp__foot { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4) calc(var(--s-3) + env(safe-area-inset-bottom)); border-block-start: 1px solid var(--line); }
+  .lpp__sum { font-size: var(--fs-sm); font-weight: 700; line-height: 1.4; color: var(--ink-deep); }
+  .lpp__go { min-height: 2.9rem; padding-inline: var(--s-5); border-radius: var(--pill); background: var(--green); color: var(--cream-3); font-size: var(--fs-sm); font-weight: 800; }
+  .lpp-toast { position: fixed; inset-inline: var(--gutter); inset-block-end: 9rem; z-index: 45; width: fit-content; max-width: 28rem; margin-inline: auto; padding: var(--s-3) var(--s-4); border-radius: var(--radius); background: var(--ink-deep); color: var(--cream-3); font-size: var(--fs-sm); font-weight: 700; text-align: center; }
+  .lpp-toast[hidden] { display: none; }
+</style>

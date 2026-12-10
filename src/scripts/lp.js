@@ -1,11 +1,14 @@
-// Behaviour shared by the ad landing pages (/lp/*, /ar/lp-*): adding posters and
-// sets, swaps, tabs, live prices, bottom bar.
+// Behaviour shared by the ad landing pages (/lp/*, /ar/lp-*): adding posters,
+// the ways into the picker, tabs, live prices, bottom bar. The packs are in
+// lp-packs.js, the window with every design in lp-picker.js.
 import * as cart from '../lib/cart.js';
 import { unitPrice, priceCart } from '../lib/pricing.js';
 import { state, lang, findProduct, productName, paintPoster, storeOpen } from '../lib/store.js';
 import { money, fill, plural } from '../lib/format.js';
 import { track } from '../lib/track.js';
-import { bundle, toFree, nextSwap } from '../lib/lp.js';
+import { toFree, searchable, packPrice, packSizes } from '../lib/lp.js';
+import { openPicker, refreshPicker } from './lp-picker.js';
+import { builder, setBuilder, setTheme, photosToBuilder, checkPacks } from './lp-packs.js';
 
 const root = document.querySelector('[data-lp]');
 const UI = JSON.parse(document.getElementById('lp-ui').textContent);
@@ -28,40 +31,6 @@ function addAll(ids, size) {
   return true;
 }
 
-// ---------- Sets ----------
-const poolOf = (set) => set.dataset.lpSet.split(',').filter((id) => id && findProduct(id));
-const slots = (set) => $$('[data-lp-slot]', set);
-const wallOf = (set) => slots(set).map((s) => s.dataset.lpSlot);
-
-function fillSlot(slot, p) {
-  slot.dataset.lpSlot = p.id;
-  const name = productName(p);
-  slot.querySelector('[data-name]').textContent = name;
-  slot.querySelector('.frame').classList.toggle('frame--land', p.orient === 'landscape');
-  paintPoster(slot.querySelector('img'), p);
-  slot.querySelector('[data-lp-view]').setAttribute('aria-label', fill(UI.view, { name }));
-  slot.querySelector('[data-lp-swap]').setAttribute('aria-label', fill(UI.swapA, { name }));
-}
-const sizeOf = (set) => set.querySelector('[data-lp-setsize][aria-pressed="true"]').dataset.lpSetsize;
-function setSize(set, size) {
-  $$('[data-lp-setsize]', set).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lpSetsize === size)));
-  paintSet(set);
-}
-function paintSet(set) {
-  const r = bundle(3, sizeOf(set), state.settings);
-  set.querySelector('[data-set-total]').textContent = money(r.free ? r.total : r.total - r.delivery, lang);
-  set.querySelector('[data-set-ship]').textContent = r.free ? UI.setShipFree : fill(UI.setShip, { fee: money(r.delivery, lang) });
-  const pool = poolOf(set);
-  $$('[data-lp-swap]', set).forEach((b) => (b.hidden = pool.length <= 3));
-}
-/** A poster switched off in the sheet leaves its set; a set that can't hold three is hidden. */
-function checkSet(set) {
-  const pool = poolOf(set);
-  if (pool.length < 3) { set.hidden = true; return; }
-  slots(set).forEach((s) => { if (!findProduct(s.dataset.lpSlot)) fillSlot(s, findProduct(nextSwap(pool, wallOf(set), s.dataset.lpSlot))); });
-  paintSet(set);
-}
-
 // ---------- Hero (fan) ----------
 /** A hero poster switched off in the sheet gives way to the next one of its collection;
  *  with none left its frame is emptied. The frames keep their size: nothing moves. */
@@ -82,33 +51,66 @@ function checkHero(box) {
   box.dataset.lpHero = ids.join(',');
 }
 
+// ---------- Every design, in one tap ----------
+const toOrder = () => document.getElementById('order').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' });
+const toBuilder = () => builder?.el.scrollIntoView({ behavior: calm ? 'auto' : 'smooth' });
+function browse(cat = '') {
+  openPicker({
+    title: UI.pick.title,
+    cat,
+    count: (id) => cart.read().reduce((n, i) => n + (i.type === 'catalog' && String(i.id) === id ? i.qty : 0), 0),
+    sum: () => {
+      const items = cart.read();
+      if (!items.length) return UI.pick.hint;
+      const left = toFree(items, state.settings);
+      return [money(priceCart(items, state.settings).total, lang), left ? plural(UI.bar.left, left, lang) : UI.bar.free].join(' · ');
+    },
+    onPick: (p, size) => addAll([p.id], size),
+    onFiles: photosToBuilder,
+    go: () => (cart.read().length ? toOrder() : toBuilder()),
+  });
+}
+document.addEventListener('change', (e) => {
+  if (!e.target.matches?.('[data-lp-file]')) return;
+  const files = [...e.target.files];
+  e.target.value = '';
+  photosToBuilder(files);
+});
+
 // ---------- Clicks ----------
+document.addEventListener('click', (e) => {
+  const open = e.target.closest('[data-lp-open]');
+  if (open) browse(open.dataset.lpOpen);
+});
 root.addEventListener('click', (e) => {
   const t = e.target.closest('button');
   if (!t) return;
   const card = t.closest('[data-lp-card]');
-  const set = t.closest('[data-lp-set]');
-  const slot = t.closest('[data-lp-slot]');
   if (t.dataset.lpAdd && card) addAll([card.dataset.lpCard], t.dataset.lpAdd);
-  else if (t.hasAttribute('data-lp-view')) document.dispatchEvent(new CustomEvent('pw:open', { detail: { id: (slot ?? card).dataset[slot ? 'lpSlot' : 'lpCard'] } }));
-  else if (t.hasAttribute('data-lp-swap')) {
-    const p = findProduct(nextSwap(poolOf(set), wallOf(set), slot.dataset.lpSlot));
-    if (!p) return;
-    fillSlot(slot, p);
-    if (!calm) slot.querySelector('.frame').animate([{ opacity: 0.3 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
-  } else if (t.dataset.lpSetsize) setSize(set, t.dataset.lpSetsize);
-  else if (t.hasAttribute('data-lp-addset')) {
-    if (!addAll(wallOf(set), sizeOf(set))) return;
-    const l = t.querySelector('[data-l]');
-    t.dataset.label ??= l.innerHTML;
-    l.textContent = t.dataset.done;
-    clearTimeout(t.timer);
-    t.timer = setTimeout(() => (l.innerHTML = t.dataset.label), 1800);
-  } else if (t.hasAttribute('data-lp-more')) {
+  else if (t.hasAttribute('data-lp-view')) document.dispatchEvent(new CustomEvent('pw:open', { detail: { id: card.dataset.lpCard } }));
+  else if (t.dataset.setPack) { // "6 frames", "A family: 4 photos": sets the builder up and goes to it
+    const [n, mode] = t.dataset.setPack.split(':');
+    setBuilder({ n: Number(n), mode: mode || ladderSize });
+    $$('[data-lp-pack-btn]').forEach((b) => b.setAttribute('aria-pressed', String(b === t)));
+    toBuilder();
+  } else if (t.dataset.ladderSize) { ladderSize = t.dataset.ladderSize; paintLadder(); }
+  else if (t.hasAttribute('data-lp-more')) {
     $$('[data-extra]', t.closest('section')).forEach((li) => { if (findProduct(li.dataset.lpCard)) li.hidden = false; li.removeAttribute('data-extra'); });
     t.hidden = true;
   }
 });
+
+// ---------- Price ladder (/lp/pack) ----------
+let ladderSize = 'a4';
+function paintLadder() {
+  $$('[data-ladder-size]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ladderSize === ladderSize)));
+  $$('[data-ladder]').forEach((row) => {
+    const r = packPrice(packSizes(Number(row.dataset.ladder), ladderSize), state.settings);
+    row.querySelector('[data-ld-each]').textContent = money(r.each, lang);
+    row.querySelector('[data-ld-total]').textContent = money(r.goods, lang);
+    row.querySelector('[data-ld-ship]').textContent = r.free ? UI.setShipFree : fill(UI.setShip, { fee: money(r.delivery, lang) });
+  });
+}
 
 // ---------- Tabs (gift) ----------
 const tabs = $$('[role="tab"]');
@@ -187,13 +189,25 @@ new IntersectionObserver(([e]) => { atOrder = e.isIntersecting; paintBar(); }, {
 // ---------- Wiring ----------
 function onStore() {
   $$('[data-lp-card]').forEach((li) => { if (!findProduct(li.dataset.lpCard)) li.hidden = true; });
-  $$('[data-lp-set]').forEach(checkSet);
+  checkPacks();
+  paintLadder();
+  refreshPicker();
+  const total = searchable(state.products).length;
+  document.querySelectorAll('[data-lp-total]').forEach((n) => (n.textContent = String(total)));
   $$('[data-lp-hero]').forEach(checkHero);
   paintFigures();
   paintBar();
 }
 document.addEventListener('store:update', onStore);
-document.addEventListener('cart:change', () => { paintCards(); paintBar(); });
+document.addEventListener('cart:change', () => { paintCards(); paintBar(); refreshPicker(); });
+// The fan page's collection is also the theme its pack starts with.
+if (info.c && info.c !== 'fav' && builder) {
+  const b = builder.el.querySelector(`[data-pk-theme][data-k="${info.c}"]`);
+  if (b) {
+    $$('[data-pk-theme]', builder.el).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    setTheme(builder, b.dataset.pkTheme.split(',').filter(Boolean));
+  }
+}
 onStore();
 paintCards();
 

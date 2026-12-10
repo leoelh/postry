@@ -35,6 +35,8 @@ Targets (phone, 4G): LCP under 2.0 s, CLS under 0.05, TBT under 150 ms, score 90
 | `/lp/fan/?c=football` | not measured | | | | | |
 | `/ar/lp-gift/` | not measured | | | | | |
 | `/ar/lp-fan/?c=football` | not measured | | | | | |
+| `/lp/photo/`, `/ar/lp-photo/` | not measured | | | | | |
+| `/lp/pack/`, `/ar/lp-pack/` | not measured | | | | | |
 
 TBT varied a lot between runs (`/`: 154 to 529 ms before, 369 to 828 ms after), so read it as a direction, not an exact figure. Computer speed (Lighthouse `benchmarkIndex`, median): `/` 1233 before, 1381 after; `/catalogue/` 1277 before, 1367 after.
 

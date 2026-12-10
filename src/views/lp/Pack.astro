@@ -1,0 +1,102 @@
+---
+/**
+ * Ad landing page "The offer": /lp/pack/ (French), /ar/lp-pack/ (Darija).
+ * Strategy: value. The price per frame falls with the number of frames, shown
+ * plainly from the Settings tab; the visitor picks an amount, then fills it
+ * with own photos or designs. Style: dark green and gold, big figures.
+ */
+import LpShell from '../../components/lp/LpShell.astro';
+import LpPick from '../../components/lp/LpPick.astro';
+import LpBuilder from '../../components/lp/LpBuilder.astro';
+import LpPacks from '../../components/lp/LpPacks.astro';
+import LpOpen from '../../components/lp/LpOpen.astro';
+import LpPhotos from '../../components/lp/LpPhotos.astro';
+import Icon from '../../components/Icon.astro';
+import { lpT, rich } from '../../i18n/lp.js';
+import { money } from '../../i18n/index.js';
+import { packPrice, packSizes } from '../../lib/lp.js';
+import { SETTINGS as S } from '../../lib/catalog-data.js';
+
+interface Props { lang: string }
+const { lang } = Astro.props;
+const T = lpT(lang), C = T.common, P = T.pack;
+const r = (s: string) => rich(s, S, lang);
+// Only amounts where the price per frame really drops (from 6 on it stays the same).
+const rows = [1, 2, 3, 6].map((n) => packPrice(packSizes(n, 'a4'), S));
+const trust = ['cash', 'truck', 'frame', 'whatsapp'] as const;
+---
+<LpShell lang={lang} lp="pack" faq={['photo', 'delay', 'advance', 'sizes', 'returns']}>
+  <section class="pkh lpx-dark">
+    <div class="container pkh__in">
+      <div class="pkh__text" data-lp-hero-box>
+        {(['a', 'b'] as const).map((v) => (
+          <template data-pick={`v:${v}`}><h1 class="pkh__h">{P[v].h}</h1><p class="pkh__p">{P[v].p}</p></template>
+        ))}
+        <LpPick lp="pack" />
+      </div>
+      <div class="pkl">
+        <div class="pkl__top"><span>{P.choose}</span>
+          <div class="seg" role="group" aria-label={C.pk.size}><button type="button" data-ladder-size="a4" aria-pressed="true">A4</button><button type="button" data-ladder-size="a3" aria-pressed="false">A3</button></div>
+        </div>
+        <ul role="list" class="pkl__l">
+          {rows.map((x) => (
+            <li><button type="button" data-ladder={x.n} data-set-pack={`${x.n}:`} data-lp-pack-btn data-hero-cta={x.n === 3 ? '' : undefined} aria-pressed="false">
+              <span class="pkl__n"><b class="num">{x.n}</b> <span>{x.n === 1 ? P.frame1 : P.frames}</span></span>
+              <span class="pkl__e"><b class="num" data-ld-each>{money(x.each, lang)}</b> <small>{P.per}</small></span>
+              <span class="pkl__s"><span class="num" data-ld-total>{money(x.goods, lang)}</span> · <span data-ld-ship set:html={x.free ? C.setShipFree : r(C.setShip)} /></span>
+              <Icon name="arrow" />
+            </button></li>
+          ))}
+        </ul>
+      </div>
+      <p class="pkh__adv" data-lp-adv set:html={r(C.advTitle)} />
+    </div>
+  </section>
+
+  <LpBuilder lang={lang} id="pick" class="lpx-dark pkb" n={6} mode="mix" title={P.build} lead={P.buildLead} />
+
+  <ul class="pktrust" role="list">{C.trust.map((x, i) => <li><Icon name={trust[i]} /><span set:html={r(x)} /></li>)}</ul>
+
+  <LpPacks lang={lang} page="pack" class="tone-plum" />
+
+  <section class="section tone-plum tone-alt" aria-labelledby="all-title">
+    <div class="container">
+      <h2 id="all-title" class="lpx__h">{P.all}</h2>
+      <p class="lpx__lead">{P.allLead}</p>
+      <LpOpen lang={lang} first="designs" />
+    </div>
+  </section>
+
+  <LpPhotos lang={lang} photos />
+</LpShell>
+
+<style>
+  .pkh { padding-block: var(--s-5) var(--s-6); }
+  .pkh__in { display: grid; gap: var(--s-5); }
+  .pkh__text { display: grid; gap: var(--s-2); }
+  .pkh__text :global(.pkh__h) { font-size: clamp(2.2rem, 1.5rem + 3.4vw, 4.6rem); line-height: 1.08; color: var(--ink-deep); text-wrap: balance; }
+  :lang(ar) .pkh__text :global(.pkh__h) { font-size: clamp(1.8rem, 1.3rem + 2.4vw, 3.4rem); line-height: 1.35; }
+  .pkh__text :global(.pkh__p) { color: var(--ink); }
+  .pkl__top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); margin-block-end: var(--s-3); font-weight: 700; color: var(--ink-deep); }
+  .pkl__top .seg { direction: ltr; }
+  .pkl__top .seg button { min-width: 3rem; height: 2.2rem; }
+  .pkl__l { display: grid; gap: var(--s-2); }
+  .pkl__l button { display: grid; grid-template-columns: 1fr auto auto; gap: 0 var(--s-3); align-items: center; width: 100%; padding: 0.65rem var(--s-4); border: 1.5px solid var(--line-strong); border-radius: 8px; text-align: start; transition: transform var(--dur-press) var(--ease-out); }
+  .pkl__l button:active { transform: scale(0.985); }
+  .pkl__l button[aria-pressed='true'] { border-color: var(--green); background: var(--cream-3); color: inherit !important; }
+  .pkl__n { font-weight: 700; color: var(--ink-deep); }
+  .pkl__n b { display: inline-block; min-width: 1.6rem; font-size: 1.6rem; line-height: 1.2; }
+  .pkl__e { text-align: end; }
+  .pkl__e b { font-size: 1.3rem; color: var(--green); }
+  .pkl__e small { font-size: var(--fs-xs); color: var(--ink-2); }
+  .pkl__s { grid-column: 1 / 3; grid-row: 2; font-size: var(--fs-sm); color: var(--ink); }
+  .pkl__l :global(.icon) { grid-column: 3; grid-row: 1 / 3; color: var(--green); }
+  :global([dir='rtl']) .pkl__l :global(.icon) { transform: scaleX(-1); }
+  .pkh__adv { font-size: var(--fs-sm); color: var(--ink-2); }
+  @media (min-width: 56rem) { .pkh__in { grid-template-columns: 1fr 1fr; align-items: center; gap: var(--s-5) var(--s-7); } .pkh { padding-block: var(--s-7); } }
+  .pktrust { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2) var(--s-4); padding: var(--s-5) var(--gutter); background: var(--cream-2); font-size: var(--fs-sm); font-weight: 700; }
+  .pktrust li { display: flex; align-items: center; gap: var(--s-2); }
+  .pktrust :global(.icon) { flex: none; font-size: 1.25rem; color: var(--green); }
+  @media (min-width: 56rem) { .pktrust { grid-template-columns: repeat(4, auto); justify-content: center; } }
+  :global(.lpx .pkb.section) { padding-block-start: var(--s-4); }
+</style>

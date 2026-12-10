@@ -8,6 +8,9 @@
 import LpShell from '../../components/lp/LpShell.astro';
 import LpPick from '../../components/lp/LpPick.astro';
 import LpCard from '../../components/lp/LpCard.astro';
+import LpBuilder from '../../components/lp/LpBuilder.astro';
+import LpPacks from '../../components/lp/LpPacks.astro';
+import LpOpen from '../../components/lp/LpOpen.astro';
 import LpPhotos from '../../components/lp/LpPhotos.astro';
 import Frame from '../../components/Frame.astro';
 import PosterImage from '../../components/PosterImage.astro';
@@ -36,7 +39,7 @@ const heroOf = (list: any[], v: 'a' | 'b') => list.filter((p) => p.orient !== 'l
 const heroSizes = { a: '(min-width: 56rem) 392px, calc(27vh - 40px)', b: '(min-width: 56rem) 12rem, 24vw' };
 const trust = ['cash', 'truck', 'frame', 'whatsapp'] as const;
 ---
-<LpShell lang={lang} lp="fan" faq={['delay', 'advance', 'sizes', 'returns']}>
+<LpShell lang={lang} lp="fan" cards faq={['photo', 'delay', 'advance', 'sizes', 'returns']}>
   <section class="lph2">
     <div class="container lph2__in" data-lp-hero-box>
       {groups.flatMap(({ k, t, list }) => (['a', 'b'] as const).map((v) => (
@@ -49,7 +52,7 @@ const trust = ['cash', 'truck', 'frame', 'whatsapp'] as const;
           <div class="lph2__text">
             <h1 class="lph2__h">{(P.c as any)[t][v]}</h1>
             <p class="lph2__offer" set:html={`${r(C.from)}<br>${r(C.ship)}`} />
-            <a class="btn btn--solid lph2__cta" href="#pick" data-hero-cta>{P.cta} <Icon name="arrow" /></a>
+            <LpOpen lang={lang} hero first="designs" />
             <p class="lph2__adv" data-lp-adv set:html={r(C.advTitle)} />
           </div>
         </template>
@@ -70,8 +73,12 @@ const trust = ['cash', 'truck', 'frame', 'whatsapp'] as const;
         </template>
       ))}
       <script is:inline>postryPick()</script>
+      <LpOpen lang={lang} first="designs" />
     </div>
   </section>
+
+  <LpBuilder lang={lang} title={P.build} lead={P.buildLead} />
+  <LpPacks lang={lang} page="fan" />
 
   <ul class="ftrust container" role="list">
     {C.trust.map((x, i) => <li><Icon name={trust[i]} /><span set:html={r(x)} /></li>)}

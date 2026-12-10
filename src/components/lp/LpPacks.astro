@@ -1,0 +1,24 @@
+---
+/** A row of ready packs (src/data/lp-posters.js, PAGE_PACKS); every picture can be changed. */
+import LpPack from './LpPack.astro';
+import { lpT } from '../../i18n/lp.js';
+import { bakedCatalog } from '../../lib/catalog-data.js';
+import { postersFor } from '../../lib/lp.js';
+import { PACKS, PAGE_PACKS } from '../../data/lp-posters.js';
+interface Props { lang: string; page: keyof typeof PAGE_PACKS; class?: string }
+const { lang, page, class: cls = 'tone-plum tone-alt' } = Astro.props;
+const K = lpT(lang).common.pk;
+const { products } = bakedCatalog();
+const packs = PAGE_PACKS[page].map((k) => ({ k, ...(PACKS as any)[k] }))
+  .map((x) => ({ ...x, pool: x.group ? postersFor(x.group, products, 14) : [] }))
+  .filter((x) => x.pool.length >= x.n - x.own);
+---
+<section class:list={['section', cls]} aria-labelledby="packs-title">
+  <div class="container">
+    <h2 id="packs-title" class="lpx__h">{K.ready}</h2>
+    <p class="lpx__lead">{K.readyLead}</p>
+    <ul class="lpks" role="list">
+      {packs.map((x) => <LpPack lang={lang} slim title={(K.packs as any)[x.k]} n={x.n} mode={x.mode} own={x.own} pool={x.pool} />)}
+    </ul>
+  </div>
+</section>
