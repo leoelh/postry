@@ -894,7 +894,9 @@
     "readyLead": "Every picture can be changed for your photo or another design.",
     "home": "Packs you make your own",
     "homeLead": "Tap any picture to replace it with your photo or another design.",
-    "all": "Make my pack"
+    "all": "Make my pack",
+    "prev": "Previous packs",
+    "next": "Next packs"
   },
   "go": {
     "title": "What would you like to frame?",
