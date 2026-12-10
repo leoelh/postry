@@ -61,6 +61,17 @@ Live version → this round, median of 3, taken in turns:
 
 **These figures cannot be compared with the table above.** The computer was 2 to 4 times slower this time (`benchmarkIndex` 320 to 800, against about 1300). Targets for TBT are still not met here. A reliable figure needs PageSpeed Insights on the live site.
 
+### Third round (10 December): sharper hero video, same weight
+
+Home page, old and new in turns, median of 3 (a busy computer, `benchmarkIndex` 730 to 900: compare the two, not with the tables above):
+
+| | Score | FCP | LCP | TBT | CLS | Weight |
+|---|---|---|---|---|---|---|
+| before | 57 | 0.93 s | 3.51 s | 3514 ms | 0.000 | 837 KB |
+| after | 61 | 0.93 s | 2.83 s | 3259 ms | 0.000 | 839 KB |
+
+`hero.webm` is now AV1 (404 KB, as before, but encoded from the raw clip: SSIM 0.973 to 0.988). Browsers without AV1 (iPhones before the 15 Pro) get `hero.mp4`, 2.6 MB, after the page has loaded.
+
 ### How it was measured
 
 - Lighthouse 12, its standard phone profile (slow 4G and a slowed-down processor, both simulated). Each number is the median of 3 runs.

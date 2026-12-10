@@ -17,3 +17,7 @@ print-files/
 
 # Admin screenshots (local only)
 admin-shots/
+
+# Before/after pictures and the owner's raw video (never published)
+polish-shots/
+public/media/source/

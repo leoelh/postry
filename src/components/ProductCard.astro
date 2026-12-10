@@ -51,7 +51,8 @@ const en = lang === 'ar' && product && !landing ? { lang: 'en', dir: 'ltr' as co
   }
   .product__tilt { width: 100%; }
   .product__meta { display: grid; gap: 0.2rem; }
-  .product__name { font-size: clamp(1.25rem, 1.05rem + 0.8vw, 1.65rem); line-height: 1.1; overflow-wrap: anywhere; }
+  /* Two lines kept for every name, so the line under it, the price and the button line up. */
+  .product__name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; min-height: 2.3em; font-size: clamp(1.25rem, 1.05rem + 0.8vw, 1.65rem); line-height: 1.15; overflow-wrap: anywhere; }
   .product__cat { font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); letter-spacing: 0.04em; }
   .product__price { font-size: var(--fs-sm); font-weight: 800; color: var(--accent-ink); }
   .product:focus-visible { outline: none; }

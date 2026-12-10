@@ -1,7 +1,7 @@
 ---
 /**
  * "What would you like to frame?": the four things the shop sells, as picture
- * tiles on the first screen of the home page. One tap each: your photo opens
+ * tiles right after the opening video of the home page. One tap each: your photo opens
  * the upload window (ProductWindow), the others their page.
  */
 import Icon from './Icon.astro';
@@ -12,9 +12,7 @@ import { readyPacks } from '../lib/ready-packs.js';
 
 interface Props { lang: string }
 const { lang } = Astro.props;
-const T = t(lang, Astro.locals.dialect);
-const G = T.go;
-const icons = ['cash', 'truck', 'pin'] as const;
+const G = t(lang, Astro.locals.dialect).go;
 const { products } = bakedCatalog();
 const upright = products.filter((x) => x.orient !== 'landscape');
 const fan = favourites(upright, 3);
@@ -50,9 +48,6 @@ const n = String(products.length);
         <span class="way__t">{G.packs.t}</span><span class="way__d">{G.packs.d}</span>
       </a></li>
     </ul>
-    <ul class="ways__facts" role="list">
-      {T.hero.features.map((f: string, i: number) => <li><Icon name={icons[i]} /> {f}</li>)}
-    </ul>
   </div>
 </section>
 
@@ -62,12 +57,12 @@ const n = String(products.length);
   .ways__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.625rem; }
   .way {
     --frame-w: 2.7rem;
-    display: grid; grid-template-rows: auto auto 1fr; justify-items: center; height: 100%; padding: 0.7rem var(--s-2) 0.6rem; overflow: hidden;
+    display: grid; grid-template: auto auto 1fr / minmax(0, 1fr); justify-items: center; height: 100%; padding: 0.7rem var(--s-2) 0.6rem; overflow: hidden;
     border: 1px solid var(--line); border-radius: 10px; background: var(--cream-3); color: var(--ink-2); text-align: center;
     transition: transform var(--dur-press) var(--ease-out), border-color var(--dur-hover) ease;
   }
   .way:active { transform: scale(0.975); }
-  .way__art { display: flex; align-items: center; justify-content: center; gap: var(--s-2); height: clamp(3.6rem, 9.5svh, 6.5rem); margin-block-end: 0.4rem; }
+  .way__art { display: flex; align-items: center; justify-content: center; gap: var(--s-2); --h: clamp(3.6rem, 21vw, 7.5rem); width: 100%; height: var(--h); margin-block-end: 0.4rem; }
   .way__t { font-family: var(--display); font-size: 1.3rem; line-height: 1.15; text-transform: var(--display-case); color: var(--ink-deep); }
   :lang(ar) .way__t { font-size: 1.05rem; font-weight: 700; line-height: 1.5; }
   .way__d { font-size: 0.75rem; font-weight: 600; line-height: 1.4; }
@@ -81,10 +76,11 @@ const n = String(products.length);
   .way :global(.way__to) { flex: none; font-size: 0.95rem; color: var(--brass); }
   :global([dir='rtl']) .way :global(.way__to) { transform: scaleX(-1); }
   .way__art--fan { gap: 0; direction: ltr; }
-  .way__art--fan .way__fr { width: auto; height: 84%; }
-  .way__art--fan .way__fr:nth-child(1) { transform: rotate(-7deg) translate(22%, 4%); }
+  .way__art--fan .way__fr { width: auto; height: 80%; }
+  /* Side posters tucked under the middle one: the fan is about 1.6 times its height, so it always fits in the tile. */
+  .way__art--fan .way__fr:nth-child(1) { transform: rotate(-6deg); margin-inline-end: calc(var(--h) * -0.2); transform-origin: 100% 100%; }
   .way__art--fan .way__fr:nth-child(2) { z-index: 1; height: 100%; }
-  .way__art--fan .way__fr:nth-child(3) { transform: rotate(7deg) translate(-22%, 4%); }
+  .way__art--fan .way__fr:nth-child(3) { transform: rotate(6deg); margin-inline-start: calc(var(--h) * -0.2); transform-origin: 0 100%; }
   .way__art--wall { display: grid; grid-template: 1fr 1fr / auto auto; gap: 5px 6px; }
   .way__art--wall .way__fr { height: 100%; width: auto; min-height: 0; border-width: 2px; }
   .way__art--wall .way__fr--lg { grid-row: span 2; border-width: 3px; }
@@ -95,18 +91,15 @@ const n = String(products.length);
   .way--packs { border-color: #163d33; background: #163d33; color: #d8d6c8; }
   .way--packs .way__t { color: #fbf8f3; }
 
-  .ways__facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); margin-block-start: var(--s-3); }
-  .ways__facts li { display: grid; justify-items: center; align-content: start; gap: 0.2rem; font-size: 0.6875rem; font-weight: 700; line-height: 1.35; text-align: center; color: var(--ink-2); }
-  .ways__facts :global(.icon) { font-size: 1.1rem; color: var(--brass); }
-  @media (min-width: 64rem) { .ways__facts { display: none; } }
-
   @media (hover: hover) and (pointer: fine) { .way:hover { border-color: var(--brass); } }
   @media (min-width: 64rem) {
     .ways { padding-block: var(--s-7); }
     .ways__h { margin-block-end: var(--s-5); font-size: var(--fs-lg); }
     .ways__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-5); }
     .way { padding: var(--s-6) var(--s-4) var(--s-5); }
-    .way__art { height: 10rem; margin-block-end: var(--s-5); gap: var(--s-4); }
+    .way__art { --h: min(10.5vw, 10rem); margin-block-end: var(--s-5); gap: var(--s-4); }
+    .way__art--fan { gap: 0; }
+    .way__art--wall { gap: 8px 10px; }
     .way__fr { border-width: 5px; }
     .way__t { font-size: 1.7rem; }
     .way__d { font-size: var(--fs-sm); }
