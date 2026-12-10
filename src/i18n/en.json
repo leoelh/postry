@@ -66,7 +66,19 @@
     "pause": "Pause the video",
     "play": "Play the video",
     "offer": "Framed and delivered · from {price}",
-    "cta": "See the posters"
+    "cta": "See the posters",
+    "madeIn": "Printed & framed in Morocco",
+    "text": "{n} posters or your own photo, framed by hand and delivered to your door. From {price}.",
+    "photo": "Frame my photo",
+    "story": {
+      "titles": ["Soft, pink, hers.", "A Ferrari on the wall.", "Send it. We frame it."],
+      "blocks": [
+        { "eyebrow": "For her room", "text": "A whole Girls collection: leopards, cats, quotes and soft colours. Made to hang in threes.", "cta": "Shop Girls" },
+        { "eyebrow": "For the car lover", "text": "F1 and supercar posters in A4 and A3, in the same black frame.", "cta": "Shop cars & F1" },
+        { "eyebrow": "Your own photo", "text": "Upload a photo or send it on WhatsApp. We print it, frame it by hand and bring it to your door.", "cta": "Frame my photo" }
+      ],
+      "labels": ["Postry · framed by hand", "{name} · A4 from {price}", "{name} · A3 from {price}", "Your photo · from {price}"]
+    }
   },
   "ways": {
     "eyebrow": "Three ways to order",
