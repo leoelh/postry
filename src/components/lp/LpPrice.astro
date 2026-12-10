@@ -1,0 +1,17 @@
+---
+/** Price of one choice, worked out from Settings and kept up to date by src/scripts/lp.js. offer: see offerPrice() in src/lib/lp.js. */
+import { lpT, rich } from '../../i18n/lp.js';
+import { money } from '../../i18n/index.js';
+import { offerPrice } from '../../lib/lp.js';
+import { SETTINGS as S } from '../../lib/catalog-data.js';
+interface Props { lang: string; offer: string; label?: string }
+const { lang, offer, label } = Astro.props;
+const C = lpT(lang).common;
+const r = offerPrice(offer, S);
+---
+<span class="lpof" data-offer={offer}>{label && <span>{label}</span>} <b class="num" data-of-price>{money(r.goods, lang)}</b> <small data-of-ship set:html={r.free ? C.setShipFree : rich(C.setShip, S, lang)} /></span>
+<style is:global>
+  .lpof { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s-2); font-size: var(--fs-sm); font-weight: 700; color: var(--ink-deep); }
+  .lpof b { font-size: 1.45rem; line-height: 1.3; color: var(--green); }
+  .lpof small { font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
+</style>

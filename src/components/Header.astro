@@ -4,8 +4,8 @@ import { bakedCatalog } from '../lib/catalog-data.js';
 import Icon from './Icon.astro';
 import { DEFAULT_SETTINGS } from '../data/defaults.js';
 import LangSwitch from './LangSwitch.astro';
-interface Props { lang: string; slug?: string; landing?: boolean; wa?: boolean }
-const { lang, slug = '', landing = false, wa = false } = Astro.props;
+interface Props { lang: string; slug?: string; landing?: boolean; wa?: boolean; langPaths?: Record<string, string> }
+const { lang, slug = '', landing = false, wa = false, langPaths } = Astro.props;
 const T = t(lang, Astro.locals.dialect);
 const links = [
   { slug: 'catalogue', label: T.nav.catalog },
@@ -23,6 +23,7 @@ const menu = ([['votre-design', 'photo'], ['catalogue', 'posters'], ['iris', 'ir
   <div class="container header__inner">
     <span class="wordmark">Postry</span>
     <div class="header__end">
+      {langPaths && <LangSwitch lang={lang} paths={langPaths} class="header__lang header__lang--lp" />}
       {wa && <a class="icon-btn" href={`https://wa.me/${DEFAULT_SETTINGS.whatsapp}`} target="_blank" rel="noopener" data-wa-link aria-label={T.sticky.wa}><Icon name="whatsapp" /></a>}
       <button class="icon-btn cart-btn" type="button" data-cart-open aria-label={T.nav.cart}>
         <Icon name="bag" />
@@ -111,6 +112,9 @@ const menu = ([['votre-design', 'photo'], ['catalogue', 'posters'], ['iris', 'ir
   :global(.header__lang) { gap: 0 !important; }
   :global(.header__lang a) { min-width: 1.9rem !important; height: 1.9rem !important; padding-inline: 0.3rem !important; font-size: 0.65rem !important; }
   :global(.header__lang a[lang='ar']) { font-size: 0.9rem !important; }
+  /* The only links of an ad page's header: as tall as the buttons beside them. */
+  :global(.header__lang--lp a) { min-width: 2.2rem !important; height: 2.75rem !important; font-size: 0.75rem !important; opacity: 0.75 !important; }
+  :global(.header__lang--lp a[aria-current]) { opacity: 1 !important; box-shadow: none; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
   .theme-btn { font-size: 1.25rem; width: 2.4rem; }
   .theme-btn :global(.i-sun) { display: none; }
   :global([data-theme='dark']) .theme-btn :global(.i-sun) { display: block; }

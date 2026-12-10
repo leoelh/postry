@@ -1,17 +1,20 @@
 ---
 import { LANGS, LANG_META, href, t } from '../i18n/index.js';
-interface Props { lang: string; slug?: string; class?: string }
-const { lang, slug = '', class: cls } = Astro.props;
+// paths: the page's own address in each language, for pages outside the /fr, /ar
+// scheme (ad pages). Those links keep the query string (KeepQuery.astro).
+interface Props { lang: string; slug?: string; class?: string; paths?: Record<string, string> }
+const { lang, slug = '', class: cls, paths } = Astro.props;
 ---
 <nav class:list={['lang-switch', cls]} aria-label={t(lang, Astro.locals.dialect).nav.language}>
   {LANGS.map((l) => (
     <a
-      href={href(l, slug)}
+      href={paths?.[l] ?? href(l, slug)}
       hreflang={l}
       lang={l}
       aria-current={l === lang ? 'true' : undefined}
       title={LANG_META[l].name}
       data-lang-link
+      data-keep-query={paths ? '' : undefined}
     >
       <span aria-hidden="true">{LANG_META[l].short}</span>
       <span class="visually-hidden">{LANG_META[l].name}</span>

@@ -63,6 +63,27 @@
       "photo": {
         "q": "Quelle photo je peux envoyer ?",
         "a": "Une photo de votre téléphone suffit, en JPEG ou PNG. Prenez l'originale plutôt qu'une capture d'écran : elle sera plus nette une fois imprimée. Vos images servent uniquement à imprimer votre commande."
+      },
+      "date": {
+        "q": "Est-ce que ça arrive avant la date ?",
+        "a": "La livraison prend 2 à 5 jours, partout au Maroc, une fois la commande confirmée avec vous. Pour être tranquille, commandez au moins une semaine avant et écrivez la date dans le champ Note. Plus vite vous validez le visuel, plus vite nous imprimons."
+      },
+      "quality": {
+        "q": "Quelle qualité de photo faut-il ?",
+        "a": "La photo originale de votre téléphone, en JPEG ou PNG, pas une capture d'écran. Pour un Iris, une photo nette et de près de chaque œil : le guide vous montre comment faire."
+      },
+      "eye": {
+        "q": "Quelle qualité de photo faut-il ?",
+        "a": "Un téléphone suffit. L'iris doit être net, pris de près et éclairé de côté. Si la photo paraît floue sur votre écran, reprenez-la : c'est la netteté qui fait ressortir les couleurs."
+      },
+      "see": {
+        "q": "Je peux le voir avant l'impression ?",
+        "a": "Oui. Nous vous envoyons le visuel sur WhatsApp et nous imprimons seulement quand vous l'avez validé."
+      },
+      "pay": {
+        "q": "Je paie à la porte ?",
+        "a": "Oui, en espèces au livreur. Nous demandons seulement {advance} une fois la commande confirmée sur WhatsApp : cette somme lance l'impression et elle est déduite du total. Vous ne payez jamais sur le site.",
+        "cod": "Oui, en espèces au livreur. Vous ne payez rien en ligne."
       }
     },
     "pk": {
@@ -314,5 +335,149 @@
     "all": "Tout est là, en une fois",
     "allLead": "Cherchez un nom, une équipe, une voiture. Touchez, c'est ajouté.",
     "final": "Votre mur est prêt ?"
+  },
+  "couple": {
+    "title": "Un cadeau encadré pour votre moitié",
+    "description": "Vos deux regards en œuvre d'art, une photo de vous deux ou une affiche d'amour : encadré à la main, livré partout au Maroc, paiement à la livraison.",
+    "eyebrow": "Anniversaire · Mariage · Saint-Valentin",
+    "h": "Votre histoire d'amour, encadrée.",
+    "p": "Un cadeau qui reste au mur, pas un cadeau mangé en un jour.",
+    "heroAlt": "Iris Duo de Postry : deux iris côte à côte dans un cadre noir, tenu à la main",
+    "trust": [
+      "Paiement à la livraison",
+      "Livré en 2 à 5 jours",
+      "Encadré à la main"
+    ],
+    "cta": "Choisir le cadeau",
+    "bar": "Cadeaux encadrés dès {a4_one}",
+    "pick": "Trois façons de le dire",
+    "pickLead": "Chaque cadeau arrive dans son cadre, prêt à accrocher.",
+    "iris": {
+      "t": "Iris Duo",
+      "d": "Vos deux regards dans un seul cadre A5.",
+      "cta": "Créer notre Iris",
+      "alt": "Œuvre Iris Duo : deux iris côte à côte, avec les mots Together forever"
+    },
+    "pack": {
+      "t": "Notre photo + 2 affiches d'amour",
+      "d": "Votre photo en grand A3, deux affiches en A4.",
+      "cta": "Mettre notre photo",
+      "yours": "Votre photo"
+    },
+    "poster": {
+      "t": "Une affiche d'amour",
+      "d": "Vous prenez celle qui le dit le mieux.",
+      "cta": "En choisir une",
+      "alt": "Affiches d'amour encadrées sur un mur, au-dessus d'une plante"
+    },
+    "build": "Votre photo et deux affiches d'amour",
+    "buildLead": "Mettez votre photo dans le cadre vide. Touchez une affiche pour la changer.",
+    "love": "Choisissez votre affiche d'amour",
+    "loveLead": "Touchez A4 ou A3 pour l'ajouter au panier.",
+    "surprise": "Gardez la surprise",
+    "tips": [
+      {
+        "t": "Laissez-nous une note",
+        "d": "Le formulaire de commande, plus bas, a un champ Note. Dites que c'est une surprise et quand nous pouvons vous contacter. La note nous arrive avec la commande."
+      },
+      {
+        "t": "Choisissez qui ouvre la porte",
+        "d": "Donnez votre propre numéro, et une adresse où vous recevez le colis vous-même : votre travail, ou chez un ami."
+      }
+    ],
+    "how": "Comment ça marche",
+    "steps": [
+      {
+        "t": "Vous choisissez",
+        "d": "Un Iris, votre photo avec deux affiches, ou une affiche d'amour."
+      },
+      {
+        "t": "Vous envoyez la photo",
+        "d": "Ajoutez-la ici, ou envoyez-la sur WhatsApp."
+      },
+      {
+        "t": "Vous validez, nous encadrons",
+        "d": "Nous vous envoyons le visuel pour validation, puis nous encadrons et nous livrons."
+      }
+    ],
+    "final": "Vous avez trouvé ?",
+    "orderEmpty": "Choisissez un cadeau plus haut, puis terminez votre commande ici."
+  },
+  "iris": {
+    "title": "Votre œil, encadré comme une œuvre",
+    "description": "Photographiez votre œil avec votre téléphone. Nous en faisons une œuvre unique, encadrée en A5 et livrée partout au Maroc. Paiement à la livraison.",
+    "who": "C'est pour qui ?",
+    "me": {
+      "tab": "Pour moi",
+      "h": "L'œuvre la plus personnelle qui soit : votre œil.",
+      "p": "Photographiez-le avec votre téléphone. Nous en faisons une œuvre unique, encadrée en A5.",
+      "alt": "Gros plan d'un Iris Postry : un iris orange sur fond noir, dans un cadre en bois noir"
+    },
+    "gift": {
+      "tab": "Pour quelqu'un",
+      "h": "Son regard, encadré. Personne d'autre ne peut l'offrir.",
+      "p": "Son œil seul, ou vos deux regards réunis dans un cadre A5.",
+      "alt": "Iris Duo de Postry : deux iris côte à côte dans un cadre noir, tenu à la main",
+      "tip": "Demandez-lui une photo de son œil, ou écrivez-nous : nous pouvons vous aider à l'obtenir sans gâcher la surprise.",
+      "wa": "Demander sur WhatsApp"
+    },
+    "trust": [
+      "Paiement à la livraison",
+      "Livré en 2 à 5 jours",
+      "Encadré à la main"
+    ],
+    "cta": "Créer mon Iris",
+    "bar": "Iris dès {iris1}",
+    "barFree": "Iris dès {iris1} · livraison offerte",
+    "eyes": "Combien d'yeux ?",
+    "eyesLead": "Touchez un nombre, puis ajoutez une photo par œil.",
+    "n": [
+      {
+        "t": "1 œil",
+        "d": "Seul dans son cadre"
+      },
+      {
+        "t": "2 yeux",
+        "d": "Deux regards réunis"
+      },
+      {
+        "t": "3 yeux",
+        "d": "Trois dans un cadre"
+      },
+      {
+        "t": "4 yeux ou plus",
+        "d": "Jusqu'à 6. +{iris_extra} par œil au-delà de 4"
+      }
+    ],
+    "style": "Deux façons de réunir les yeux",
+    "styleLead": "Vous choisissez à la dernière étape, avec l'aperçu sous les yeux.",
+    "merge": {
+      "t": "Fusion",
+      "d": "Les iris se superposent et se mélangent."
+    },
+    "side": {
+      "t": "Côte à côte",
+      "d": "Chaque iris garde son cercle."
+    },
+    "names": "Prénoms et date si vous voulez : imprimés en petit sous les yeux.",
+    "photo": "Comment prendre la photo",
+    "photoAlt": "Les 3 étapes en images : lumière de côté, téléphone près de l'œil, photo nette de l'iris",
+    "shoot": [
+      {
+        "t": "Lumière de côté",
+        "d": "Une lampe ou la torche d'un 2e téléphone à côté de l'œil, jamais en face. Sans flash."
+      },
+      {
+        "t": "Téléphone tout près",
+        "d": "Aussi près que la mise au point le permet, jusqu'à ce que l'iris remplisse l'image."
+      },
+      {
+        "t": "Mise au point nette",
+        "d": "Touchez l'iris sur l'écran, ne bougez plus, puis prenez la photo."
+      }
+    ],
+    "approve": "Vous validez avant l'impression",
+    "final": "Prêt à voir votre œil encadré ?",
+    "orderEmpty": "Créez votre Iris plus haut, puis terminez votre commande ici."
   }
 }

@@ -1,6 +1,6 @@
 ---
-// Ad landing page for Iris, in Arabic (the ads' language).
-import Iris from '../../views/Iris.astro';
-Astro.locals.dialect = 'msa'; // this ad page stays in standard Arabic
+// Ad landing page "iris", in Moroccan Darija. Text: src/i18n/lp.ary.json.
+import View from '../../views/lp/Iris.astro';
+Astro.locals.dialect = 'darija';
 ---
-<Iris lang="ar" landing />
+<View lang="ar" />

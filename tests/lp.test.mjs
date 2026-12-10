@@ -1,10 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { eligible, searchable, postersFor, favourites, readParams, bundle, toFree, COUNTS, packSizes, packPrice, nextCount, fillFrom, resizePack, photoPlaces, searchPosters } from '../src/lib/lp.js';
+import { eligible, searchable, postersFor, favourites, readParams, bundle, toFree, COUNTS, packSizes, packPrice, nextCount, fillFrom, resizePack, photoPlaces, searchPosters, offerPrice } from '../src/lib/lp.js';
 import { readyPacks, packThemes } from '../src/lib/ready-packs.js';
 import { GROUPS, GIFT_TABS, THEMES, PACKS, PAGE_PACKS, FAN, FAN_ALIAS } from '../src/data/lp-posters.js';
 import { nextSource, sourceLabel } from '../src/lib/source.js';
+import { withQuery } from '../src/lib/keep-query.js';
+import { lpName, track } from '../src/lib/track.js';
 import { DEFAULT_SETTINGS as S } from '../src/data/defaults.js';
 
 const json = (f) => JSON.parse(fs.readFileSync(new URL(f, import.meta.url), 'utf8'));
@@ -169,6 +171,51 @@ test('texts: same keys in French and Darija, no typed prices, no deadline promis
     assert.doesNotMatch(bare, /\d+\s*(MAD|DH|درهم|%)/i, k);
     assert.doesNotMatch(bare, /\b\d{1,2}\s*(h\b|h\d|:\d)|demain|aujourd'hui|le jour même|24\s*h|غدا|غدّا|اليوم|نهار الثاني/i, k);
     assert.doesNotMatch(bare, /marrak|مراكش/i, k);
-    for (const [, name] of v.matchAll(/\{(\w+)\}/g)) assert.match(name, /^(a4_from|a3_from|a4_one|a3_one|advance|fee|iris2|free|n3|cm_a4|cm_a3|wa|name|size|n|total|price|pct|q|max)$/, k);
+    for (const [, name] of v.matchAll(/\{(\w+)\}/g)) assert.match(name, /^(a4_from|a3_from|a4_one|a3_one|advance|fee|iris2|free|n3|cm_a4|cm_a3|wa|name|size|n|total|price|pct|q|max|iris1|iris_extra)$/, k);
   }
+});
+
+test('couple and iris: the same texts in English, French and Darija, no typed prices, no deadline promise, no city', () => {
+  const flat = (o, at = '') => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' ? flat(v, `${at}${k}.`) : [[at + k, v]]));
+  const [en, fr, ary] = ['en', 'fr', 'ary'].map((l) => { const { common, couple, iris } = json(`../src/i18n/lp.${l}.json`); return { common, couple, iris }; });
+  const keys = (o) => flat(o).map(([k]) => k).filter((k) => !/\.(one|two|few|many|other)$/.test(k)).sort();
+  assert.deepEqual(keys(en), keys(fr));
+  assert.deepEqual(keys(ary), keys(fr));
+  for (const [k, v] of flat(en)) {
+    const bare = v.replace(/\{\w+\}/g, '');
+    assert.doesNotMatch(bare, /\d+\s*(MAD|DH|%)/i, k);
+    assert.doesNotMatch(bare, /tomorrow|same day|today|24\s*h|marrak/i, k);
+  }
+});
+
+test('gift cards: prices and delivery come from Settings', () => {
+  assert.deepEqual(offerPrice('poster:a4', S), { goods: S.a4_price_1, delivery: S.delivery_fee, free: false });
+  assert.equal(offerPrice('iris:2', S).goods, S.iris_price_2);
+  assert.equal(offerPrice('iris:2', { ...S, iris_free_delivery: 'TRUE' }).free, true);
+  assert.equal(offerPrice('iris:2', { ...S, iris_free_delivery: 'FALSE' }).delivery, S.delivery_fee);
+  assert.equal(offerPrice('pack:3:mix', S).goods, packPrice(packSizes(3, 'mix'), S).goods);
+  assert.equal(offerPrice('iris:2', { ...S, iris_price_2: 300 }).goods, 300);
+});
+
+test('language switch: the query string is kept exactly as it is', () => {
+  const ad = '?utm_source=ig&utm_campaign=St%20Valentin%2F1&fbclid=AbC-1_2';
+  assert.equal(withQuery('/lp/couple/', ad), `/lp/couple/${ad}`);
+  assert.equal(withQuery('/lp/couple/', ''), '/lp/couple/');
+  assert.equal(withQuery('/lp/iris/?f=duo#creer', ad), `/lp/iris/?f=duo&${ad.slice(1)}#creer`);
+  assert.equal(withQuery('/lp/iris/?f=duo', '?f=family&v=b'), '/lp/iris/?f=duo&v=b');
+});
+
+test('events carry the language, and the page name on the couple and iris pages', () => {
+  assert.equal(lpName({ lp: 'couple' }), 'lp_couple');
+  assert.equal(lpName({ lp: 'iris', v: 'b' }), 'lp_iris');
+  assert.equal(lpName({ lp: 'fan', v: 'a', c: 'football' }), 'lp-fan-football');
+  const sent = [];
+  const page = (lang, lp) => Object.assign(globalThis, { window: { fbq: (...a) => sent.push(a[2]) }, document: { documentElement: { lang } }, postryLp: lp });
+  try {
+    page('ar', { lp: 'couple' });
+    track('AddToCart', { value: 139 });
+    page('fr', { lp: 'fan' });
+    track('AddToCart', { value: 99 });
+    assert.deepEqual(sent, [{ currency: 'MAD', lang: 'ar', content_name: 'lp_couple', value: 139 }, { currency: 'MAD', lang: 'fr', value: 99 }]);
+  } finally { for (const k of ['window', 'document', 'postryLp']) delete globalThis[k]; }
 });
