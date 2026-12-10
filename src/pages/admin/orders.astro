@@ -4,6 +4,7 @@
 // /admin/orders/?view=print  the print queue
 // /admin/orders/?view=team   the team (owner)
 // /admin/orders/?view=archive archived orders: restore or delete for good (owner)
+// /admin/orders/?view=products publish the catalog on the shop (owner)
 // Logic: src/scripts/admin.js. Styles: src/styles/admin.css.
 import Admin from '../../layouts/Admin.astro';
 
@@ -12,6 +13,7 @@ const icon = {
   print: '<path d="M7 9V4h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="7" rx="1"/>',
   dashboard: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   archive: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>',
+  products: '<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M7 17l3.5-4.5 2.5 3 1.5-2L17 17M15 8h.01"/>',
   cash: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
   download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   customers: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
@@ -56,6 +58,9 @@ const KEYS = ['New', 'No answer', 'Awaiting advance', 'Confirmed', 'Printing', '
         <a class="side__link" href="/admin/orders/?view=customers" data-nav data-tab="customers">
           <Fragment set:html={svg('customers', 20)} /><span class="side__label" data-short="Clients">Customers</span>
         </a>
+        <a class="side__link side__link--wide" href="/admin/orders/?view=products" data-nav data-tab="products" data-owner hidden>
+          <Fragment set:html={svg('products', 20)} /><span class="side__label">Products</span>
+        </a>
         <a class="side__link side__link--wide" href="/admin/orders/?view=archive" data-nav data-tab="archive" data-owner hidden>
           <Fragment set:html={svg('archive', 20)} /><span class="side__label">Archive</span>
         </a>
@@ -79,6 +84,7 @@ const KEYS = ['New', 'No answer', 'Awaiting advance', 'Confirmed', 'Printing', '
     <header class="mtop">
       <a class="logo" href="/admin/orders/" data-nav>Postry <span class="logo__tag">Admin</span></a>
       <div class="mtop__end">
+        <a class="iconbtn" href="/admin/orders/?view=products" data-nav data-tab="products" data-owner hidden aria-label="Products" title="Products"><Fragment set:html={svg('products')} /></a>
         <a class="iconbtn" href="/admin/orders/?view=archive" data-nav data-tab="archive" data-owner hidden aria-label="Archive" title="Archive"><Fragment set:html={svg('archive')} /></a>
         <button class="iconbtn" type="button" role="switch" aria-checked="true" aria-label="Dark mode" data-theme-toggle><Fragment set:html={svg('moon')} /></button>
         <button class="iconbtn" type="button" data-signout aria-label="Sign out"><span class="avatar avatar--sm" data-avatar aria-hidden="true"></span></button>
@@ -182,6 +188,8 @@ const KEYS = ['New', 'No answer', 'Awaiting advance', 'Confirmed', 'Printing', '
       <!-- Team (owner) -->
       <section data-view="team" hidden></section>
       <section data-view="archive" hidden></section>
+      <!-- Products (owner): publish the catalog on the shop -->
+      <section data-view="products" hidden></section>
     </main>
 
     <!-- Selected orders -->

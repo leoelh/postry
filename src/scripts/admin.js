@@ -17,6 +17,7 @@ import {
 import { initLive, liveLoaded, stopLive, liveConnected, liveSocketId, liveTyping } from './admin-live.js';
 import { renderDashboard, bindDashboard, renderCustomers, bindCustomers } from './admin-views.js';
 import { renderArchive, bindArchive, forgetArchive } from './admin-archive.js';
+import { renderProducts, bindProducts } from './admin-products.js';
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -208,6 +209,10 @@ const PROBLEMS = {
   'owner-only': 'Only the owner can do that.',
   'not-found': 'Not found in the sheet.',
   invalid: 'That value is not allowed.',
+  'publish-not-set': 'The GitHub token is not set up yet. See apps-script/DEPLOY.md, section 13.',
+  'publish-token': 'GitHub refused the token: it has expired or lacks access. Make a new one (apps-script/DEPLOY.md, section 13).',
+  'publish-recent': 'Already requested less than a minute ago. It is on its way.',
+  'publish-failed': 'GitHub did not answer. Try again in a minute; the shop also updates by itself every 30 minutes.',
   'unknown-action': 'Apps Script still runs the old code: publish a new version (Deploy ▸ Manage deployments).',
   'unknown-op': 'Apps Script still runs the old code: publish a new version (Deploy ▸ Manage deployments).',
   'no-endpoint': 'The site has no Apps Script address (src/config.js).',
@@ -346,6 +351,7 @@ function currentView() {
   const v = new URLSearchParams(location.search).get('view');
   if (v === 'team' && state.user?.role === 'owner') return 'team';
   if (v === 'archive' && state.user?.role === 'owner') return 'archive';
+  if (v === 'products' && state.user?.role === 'owner') return 'products';
   if (v === 'print') return 'print';
   if (v === 'dashboard') return 'dashboard';
   if (v === 'customers') return 'customers';
@@ -358,7 +364,7 @@ function route() {
   const view = currentView();
   $$('[data-view]').forEach((v) => (v.hidden = v.dataset.view !== view));
   $$('[data-tab]').forEach((a) => (a.dataset.tab === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
-  document.title = `${id || { team: 'Team', print: 'Print queue', list: 'Orders', dashboard: 'Dashboard', customers: 'Customers', archive: 'Archive' }[view]} · Postry admin`;
+  document.title = `${id || { team: 'Team', print: 'Print queue', list: 'Orders', dashboard: 'Dashboard', customers: 'Customers', archive: 'Archive', products: 'Products' }[view]} · Postry admin`;
   renderAll();
   if (id) openPanel(id, { push: false });
   else if (panel.open) closePanel({ fromHistory: true });
@@ -388,6 +394,9 @@ bindCustomers($('[data-view="customers"]'), { rerender: () => renderAll(), openO
 // Archive (owner, src/scripts/admin-archive.js): archived orders, restore or delete for good.
 const archiveCtx = () => ({ state, esc, mad, svg, when, call, toast, problem, rerender: () => { if (currentView() === 'archive') renderAll(); }, reloadOrders: () => load({ quiet: true }) });
 bindArchive($('[data-view="archive"]'), archiveCtx);
+// Products (owner, src/scripts/admin-products.js): publish the catalog on the shop.
+const productsCtx = () => ({ state, esc, call, problem, rerender: () => { if (currentView() === 'products') renderAll(); } });
+bindProducts($('[data-view="products"]'), productsCtx);
 
 /** Redraws whatever is on screen (list or pipeline, print queue, panel, bars). */
 function renderAll() {
@@ -398,6 +407,7 @@ function renderAll() {
   else if (view === 'dashboard') renderDashboard($('[data-view="dashboard"]'), viewCtx());
   else if (view === 'customers') renderCustomers($('[data-view="customers"]'), viewCtx());
   else if (view === 'archive') renderArchive($('[data-view="archive"]'), archiveCtx());
+  else if (view === 'products') renderProducts($('[data-view="products"]'), productsCtx());
   else renderTeam();
   renderNavCounts();
   if (panel.open) refreshPanel(find(panelFor));

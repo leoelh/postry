@@ -1,0 +1,82 @@
+{
+  "common": {
+    "from": "{a4_from} l'affiche A4, à partir de {n3}",
+    "one": "1 affiche : {a4_one} en A4, {a3_one} en A3, plus {fee} de livraison.",
+    "three": "Dès {n3} affiches : {a4_from} l'A4, {a3_from} l'A3.",
+    "ship": "Livraison offerte dès {free} affiches",
+    "sizes": "Taille",
+    "addA": "Ajouter {name} en {size}",
+    "view": "Voir {name} en grand",
+    "addSet": "Ajouter les {n3}",
+    "setAdded": "Ajoutées au panier",
+    "setShipFree": "livraison offerte",
+    "setShip": "+ {fee} de livraison",
+    "swap": "Changer",
+    "swapA": "Changer {name} pour une autre affiche",
+    "more": "Voir les {n} affiches",
+    "proof": "De vrais clients, de vrais messages",
+    "photos": "Les vrais cadres",
+    "photoAlts": ["Affiches Postry encadrées sur un mur, au-dessus d'une plante", "Affiche Postry encadrée, posée sur un lit", "Affiche Postry encadrée, tenue à la main"],
+    "orderTitle": "Votre commande",
+    "orderLead": "Nom, téléphone, adresse. Aucune carte bancaire.",
+    "advTitle": "{advance} pour confirmer, le reste à la livraison",
+    "advText": "Nous vous écrivons sur WhatsApp pour valider la commande. Vous envoyez {advance}, nous lançons l'impression, et cette somme est déduite du total à payer au livreur.",
+    "codTitle": "Vous payez à la livraison",
+    "codText": "Nous vous appelons pour confirmer la commande avant l'envoi.",
+    "faqTitle": "Avant de commander",
+    "trust": ["Paiement à la livraison", "Partout au Maroc", "Vrais cadres", "WhatsApp {wa}"],
+    "bar": {
+      "idle": "Livraison offerte dès {free} affiches",
+      "count": { "one": "{n} article", "other": "{n} articles" },
+      "left": { "one": "encore {n} pour la livraison offerte", "other": "encore {n} pour la livraison offerte" },
+      "free": "livraison offerte",
+      "go": "Commander · {total}"
+    },
+    "faq": {
+      "delay": { "q": "En combien de temps je reçois ma commande ?", "a": "En 2 à 5 jours, partout au Maroc. Nous confirmons chaque commande par téléphone ou WhatsApp avant l'envoi. La livraison coûte {fee}, elle est offerte dès {free} affiches." },
+      "advance": { "q": "Pourquoi une avance de {advance} ?", "a": "Elle confirme votre commande et lance l'impression. Vous l'envoyez après notre message WhatsApp, jamais sur le site. Elle est déduite du total : vous payez le reste en espèces au livreur." },
+      "sizes": { "q": "Quelle taille font les cadres ?", "a": "Cadre A4 : {cm_a4} cm. Cadre A3 : {cm_a3} cm. Ce sont les dimensions extérieures, cadre compris." },
+      "returns": { "q": "Et si ça ne va pas ?", "a": "Cadre abîmé ou erreur : écrivez-nous sur WhatsApp dans les 7 jours après la réception, avec des photos, nous remplaçons ou remboursons. Une affiche du catalogue peut aussi être retournée sous 7 jours dans son état d'origine, frais de retour à votre charge. Les créations avec vos photos et les Iris ne sont pas reprises, sauf défaut de fabrication." }
+    }
+  },
+  "gift": {
+    "title": "Un cadeau encadré, prêt à accrocher",
+    "description": "Une affiche encadrée à offrir : couple, ami, frère, maman. Livraison partout au Maroc, paiement à la livraison.",
+    "eyebrow": "Anniversaire · Aïd · Pour le plaisir",
+    "a": { "h": "Un cadeau qui reste au mur, pas dans un tiroir.", "p": "Une affiche qui parle de cette personne, déjà dans son cadre." },
+    "b": { "h": "Offrez-lui sa passion, encadrée.", "p": "Son club, sa voiture, sa série, ou une photo de vous deux." },
+    "cta": "Choisir le cadeau",
+    "heroAlt": "Affiche Postry encadrée tenue à la main",
+    "who": "C'est pour qui ?",
+    "whoLead": "Touchez A4 ou A3 pour ajouter au panier.",
+    "tabs": { "her": "Elle", "him": "Lui", "couple": "Un couple", "football": "Fan de foot", "cars": "Fan de voitures" },
+    "own": "Ou un cadeau que personne d'autre n'aura",
+    "ownPhoto": { "t": "Sa photo, encadrée", "d": "Un voyage, une photo de famille, vous deux. Même cadre et même prix que les affiches.", "cta": "Envoyer une photo" },
+    "ownIris": { "t": "Iris : vos yeux en œuvre d'art", "d": "Vous photographiez vos deux regards au téléphone, nous en faisons une seule œuvre. À deux : {iris2}, livraison offerte.", "cta": "Créer un Iris" },
+    "how": "Comment ça marche",
+    "steps": [
+      { "t": "Vous choisissez", "d": "Une affiche du catalogue, votre photo ou un Iris." },
+      { "t": "Nous imprimons et encadrons", "d": "Dès que la commande est confirmée avec vous sur WhatsApp." },
+      { "t": "Livré, puis payé", "d": "Vous réglez le reste en espèces au livreur." }
+    ],
+    "sets": "Trois affiches, un seul cadeau",
+    "setsLead": "Dès {free} affiches, la livraison est offerte. Remplacez celles que vous voulez.",
+    "setNames": { "couple": "Pour un couple", "gamer": "Pour une chambre de gamer", "football": "Pour un fan de foot", "anime": "Pour un fan d'anime" },
+    "final": "Quelqu'un vous vient en tête ?"
+  },
+  "fan": {
+    "title": "Affiches encadrées pour les vrais fans",
+    "description": "Foot, F1, séries, anime : votre passion encadrée. Livraison partout au Maroc, paiement à la livraison.",
+    "cta": "Choisir mes affiches",
+    "grid": "Touchez A4 ou A3 pour ajouter",
+    "c": {
+      "fav": { "name": "Nos coups de cœur", "a": "Votre mur, votre style.", "b": "Vous choisissez, on encadre." },
+      "football": { "name": "La collection foot", "a": "Votre mur, votre club.", "b": "Le match se termine. Le mur reste." },
+      "f1": { "name": "La collection F1", "a": "Votre mur, votre écurie.", "b": "La pole position est au-dessus du bureau." },
+      "series": { "name": "La collection séries", "a": "Votre série mérite un mur.", "b": "Dernier épisode vu. Et maintenant ?" },
+      "anime": { "name": "La collection anime", "a": "Votre anime, dans un vrai cadre.", "b": "Du manga au mur." },
+      "motivation": { "name": "La collection motivation", "a": "Le rappel que vous verrez chaque matin.", "b": "La discipline, bien en vue." }
+    },
+    "final": "Prêt à commander ?"
+  }
+}

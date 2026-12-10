@@ -9,14 +9,13 @@
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
 import ProductCard from '../components/ProductCard.astro';
-import ProductSkeleton from '../components/ProductSkeleton.astro';
 import Stories from '../components/Stories.astro';
 import DesignUpload from '../components/DesignUpload.astro';
 import OrderForm from '../components/OrderForm.astro';
 import LandingBar from '../components/LandingBar.astro';
 import { HIGHLIGHTS } from '../data/reviews.js';
 import { t, fill, priceTag } from '../i18n/index.js';
-import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
+import { bakedCatalog, SETTINGS as S } from '../lib/catalog-data.js';
 import { frameCm } from '../lib/frames.js';
 
 // slug: where this copy lives (lp = Arabic, darija = Darija), for the canonical link.
@@ -25,13 +24,20 @@ const { lang, slug = 'lp' } = Astro.props;
 const T = t(lang, Astro.locals.dialect);
 const L = T.lp;
 const heroIcons = ['cash', 'truck', 'pin'] as const;
+// The first posters and the categories are in the HTML (from the catalog built
+// into the site); the script takes over for filters, "more" and sheet changes.
+const STEP = 12;
+const { products } = bakedCatalog();
+const first = products.slice(0, STEP);
+const catNames = t('en').cat; // English on landing pages
+const categories = [...new Set(products.map((x) => x.category))].filter(Boolean);
 ---
-<Base lang={lang} slug={slug} title={L.title} description={L.description} landing noindex>
+<Base lang={lang} slug={slug} title={L.title} description={L.description} landing noindex preloadImage="/media/hero.webp">
   <!-- ============ HERO: the ad's promise, one button ============ -->
   <section class="lph">
     <div class="lph__media" aria-hidden="true">
       <img src="/media/hero.webp" alt="" width="720" height="1280" fetchpriority="high" decoding="async" />
-      <video muted loop playsinline preload="none" data-lp-video data-src="/media/hero.mp4"></video>
+      <video muted loop playsinline preload="none" data-lp-video data-src="/media/hero"></video>
     </div>
     <div class="lph__shade" aria-hidden="true"></div>
     <div class="container lph__inner">
@@ -76,18 +82,26 @@ const heroIcons = ['cash', 'truck', 'pin'] as const;
         </div>
         <div class="chips" role="group" aria-label={T.catalog.filter} data-lp-chips>
           <button type="button" class="chip" data-cat="" aria-pressed="true">{T.catalog.all}</button>
+          {categories.map((c) => <button type="button" class="chip" data-cat={c} aria-pressed="false">{catNames[c] ?? c}</button>)}
         </div>
       </div>
 
-      <ul class="lp-grid" role="list" data-lp-grid aria-busy="true" data-more-step="12">
-        {Array.from({ length: 6 }, () => <ProductSkeleton />)}
+      <ul class="lp-grid" role="list" data-lp-grid data-more-step={STEP}>
+        {first.map((x) => (
+          <li class="lp-card">
+            <ProductCard lang={lang} product={x} link={null} landing />
+            <button type="button" class="lp-add" data-lp-add={x.id} data-label={L.add} data-in={L.inCart} data-aria={L.addAria} aria-label={fill(L.addAria, { name: x.name.en || x.name.fr })}>
+              <Icon name="plus" /> <span data-lp-add-label>{L.add} · A4</span>
+            </button>
+          </li>
+        ))}
       </ul>
       <p class="lp-fail" data-lp-fail hidden>{T.catalog.loadFail} <button type="button" class="link-arrow" data-lp-retry>{T.catalog.retry}</button></p>
-      <div class="lp-more"><button type="button" class="btn btn--outline" data-lp-more hidden>{L.more}</button></div>
+      <div class="lp-more"><button type="button" class="btn btn--outline" data-lp-more hidden={products.length <= STEP}>{L.more}</button></div>
 
       <template id="lp-card-tpl">
         <li class="lp-card">
-          <ProductCard lang={lang} />
+          <ProductCard lang={lang} landing />
           <button type="button" class="lp-add" data-lp-add="" data-label={L.add} data-in={L.inCart} data-aria={L.addAria}>
             <Icon name="plus" /> <span data-lp-add-label>{L.add}</span>
           </button>
@@ -154,7 +168,9 @@ const heroIcons = ['cash', 'truck', 'pin'] as const;
 <script>
   import * as cart from '../lib/cart.js';
   import { unitPrice } from '../lib/pricing.js';
-  import { state, catLabel, findProduct, retryLive, productName } from '../lib/store.js';
+  import { state, catLabel, findProduct, retryLive, productName, builtIn } from '../lib/store.js';
+  import { cardSig, fillCard } from '../lib/card.js';
+  import { whenVideoFits, setVideoSource } from '../lib/video.js';
   import { fill } from '../lib/format.js';
   import { track } from '../lib/track.js';
   import { initTilt } from '../lib/tilt.js';
@@ -173,8 +189,7 @@ const heroIcons = ['cash', 'truck', 'pin'] as const;
       if (userPaused) video.pause(); else play();
     });
     new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) play(); else video.pause(); }).observe(video);
-    const start = () => { video.src = video.dataset.src!; play(); };
-    if (document.readyState === 'complete') setTimeout(start, 200); else addEventListener('load', () => setTimeout(start, 200), { once: true });
+    whenVideoFits(() => { setVideoSource(video); play(); });
   }
 
   // ---------- Poster picker ----------
@@ -212,23 +227,16 @@ const heroIcons = ['cash', 'truck', 'pin'] as const;
     chips.querySelectorAll<HTMLElement>('.chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cat === current)));
   }
 
-  let gridSig = '';
+  let gridSig = `|${STEP}|` + cardSig(builtIn.slice(0, STEP)); // what the HTML shows
   function renderGrid() {
     const list = state.products.filter((p: any) => !current || p.category === current);
     // Only rebuild when what's shown changes (a rebuild mid-tap would lose the tap).
-    const sig = `${current}|${shown}|` + list.slice(0, shown).map((p: any) => `${p.id}|${p.image}|${nameOf(p)}`).join(',');
+    const sig = `${current}|${shown}|` + cardSig(list.slice(0, shown));
     if (sig === gridSig) return paintButtons();
     gridSig = sig;
-    grid.replaceChildren(...list.slice(0, shown).map((p: any, i: number) => {
+    grid.replaceChildren(...list.slice(0, shown).map((p: any) => {
       const li = tpl.content.firstElementChild!.cloneNode(true) as HTMLElement;
-      const a = li.querySelector<HTMLAnchorElement>('.product')!;
-      a.removeAttribute('href'); // stays on the page: the button below adds it
-      const img = li.querySelector('img')!;
-      img.src = p.image;
-      img.alt = nameOf(p);
-      if (i < 4) img.loading = 'eager';
-      li.querySelector('[data-name]')!.textContent = nameOf(p);
-      li.querySelector('[data-cat-label]')!.textContent = catLabel(p.category);
+      fillCard(li, p, { plain: true }); // no link: the button below adds it
       const b = li.querySelector<HTMLButtonElement>('[data-lp-add]')!;
       b.dataset.lpAdd = p.id;
       b.setAttribute('aria-label', fill(b.dataset.aria!, { name: nameOf(p) }));
@@ -247,7 +255,6 @@ const heroIcons = ['cash', 'truck', 'pin'] as const;
     }
     failEl.hidden = true;
     grid.hidden = false;
-    grid.removeAttribute('aria-busy');
     renderChips();
     renderGrid();
   }

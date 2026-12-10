@@ -1,0 +1,50 @@
+---
+/** A framed poster on an ad landing page: tap it for the large view, tap A4 or A3 to add it. */
+import Frame from '../Frame.astro';
+import PosterImage from '../PosterImage.astro';
+import Icon from '../Icon.astro';
+import { lpT } from '../../i18n/lp.js';
+import { fill } from '../../i18n/index.js';
+
+interface Props { lang: string; product: any; eager?: boolean; hidden?: boolean }
+const { lang, product, eager = false, hidden = false } = Astro.props;
+const C = lpT(lang).common;
+const name = product.name.en || product.name.fr;
+---
+<li class="lpc" data-lp-card={product.id} data-extra={hidden || undefined} hidden={hidden}>
+  <button type="button" class="lpc__view" data-lp-view aria-label={fill(C.view, { name })}>
+    <Frame ratio="34" land={product.orient === 'landscape'}><PosterImage product={product} alt="" eager={eager} sizes="(min-width: 64rem) 18vw, (min-width: 48rem) 26vw, 40vw" /></Frame>
+  </button>
+  <p class="lpc__name" lang="en" dir="ltr">{name}</p>
+  <div class="lpc__adds">
+    {(['a4', 'a3'] as const).map((s) => (
+      <button type="button" class="lpc__add" data-lp-add={s} aria-label={fill(C.addA, { name, size: s.toUpperCase() })}>
+        <Icon name="plus" /><span>{s.toUpperCase()}</span><b class="num" data-n hidden></b>
+      </button>
+    ))}
+  </div>
+</li>
+
+<style>
+  .lpc { display: grid; align-content: start; gap: var(--s-2); min-width: 0; }
+  .lpc[hidden] { display: none; }
+  .lpc__view {
+    display: grid; place-items: center; aspect-ratio: 1; padding: 8%;
+    background: var(--cream-3); border-radius: var(--radius);
+  }
+  .lpc__view :global(.frame) { width: 70%; }
+  .lpc__view :global(.frame--land) { width: 92%; }
+  .lpc__name { font-size: var(--fs-sm); font-weight: 700; line-height: 1.35; color: var(--ink-deep); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lpc__adds { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
+  .lpc__add {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.3rem; min-height: 2.75rem;
+    border: 1.5px solid var(--green); border-radius: var(--pill); color: var(--green);
+    font-size: var(--fs-sm); font-weight: 800; direction: ltr;
+    transition: background-color var(--dur-hover) ease, color var(--dur-hover) ease, transform var(--dur-press) var(--ease-out);
+  }
+  .lpc__add:active { transform: scale(0.96); }
+  .lpc__add.is-in { background: var(--green); color: var(--cream-3); }
+  .lpc__add :global(.icon) { font-size: 0.95rem; }
+  .lpc__add b::before { content: '×'; margin-inline-end: 1px; }
+  .lpc__add b[hidden] { display: none; }
+</style>

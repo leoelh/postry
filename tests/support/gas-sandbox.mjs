@@ -62,7 +62,7 @@ function fakeSheet(rows, name = '') {
 }
 
 export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
-  const sent = { mail: [], telegram: [], tokeninfo: [], pusher: [] };
+  const sent = { mail: [], telegram: [], tokeninfo: [], pusher: [], github: [] };
   // Pusher REST calls fail on demand: fail.pusher = 'throw' (network error) or an HTTP code.
   const fail = { pusher: opts.pusherFails || '' };
   const sheets = {
@@ -213,6 +213,11 @@ export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
           if (fail.pusher === 'throw') throw new Error('Address unavailable: ' + u.host);
           const code = Number(fail.pusher) || 200;
           return { getResponseCode: () => code, getContentText: () => (code === 200 ? '{}' : 'error') };
+        }
+        if (url.startsWith('https://api.github.com/')) {
+          sent.github.push({ url, options: o, body: JSON.parse(o.payload) });
+          if (fail.github === 'throw') throw new Error('Address unavailable: api.github.com');
+          return { getResponseCode: () => Number(fail.github) || 204, getContentText: () => '' };
         }
         const method = url.split('/').pop();
         const body = JSON.parse(o.payload);

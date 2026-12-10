@@ -1,0 +1,94 @@
+---
+/**
+ * Ad landing page "Fan": /lp/fan/ (French), /ar/lp-fan/ (Darija).
+ * ?c=football|f1|series|anime|motivation picks the collection; without it, the
+ * owner's featured posters. The collections are <template>s: only the chosen
+ * one becomes part of the page (see LpShell).
+ */
+import LpShell from '../../components/lp/LpShell.astro';
+import LpPick from '../../components/lp/LpPick.astro';
+import LpCard from '../../components/lp/LpCard.astro';
+import LpPhotos from '../../components/lp/LpPhotos.astro';
+import Frame from '../../components/Frame.astro';
+import PosterImage from '../../components/PosterImage.astro';
+import Icon from '../../components/Icon.astro';
+import { lpT, rich } from '../../i18n/lp.js';
+import { fill } from '../../i18n/index.js';
+import { bakedCatalog, SETTINGS as S } from '../../lib/catalog-data.js';
+import { postersFor, favourites } from '../../lib/lp.js';
+import { FAN } from '../../data/lp-posters.js';
+
+interface Props { lang: string }
+const { lang } = Astro.props;
+const T = lpT(lang), C = T.common, P = T.fan;
+const r = (s: string) => rich(s, S, lang);
+const { products } = bakedCatalog();
+const FIRST = 6;
+const favs = favourites(products, 24);
+const groups = ['fav', ...FAN].map((k) => {
+  const own = k === 'fav' ? favs : postersFor(k, products, 24);
+  // An emptied collection falls back to the favourites, under the favourites' own title.
+  return own.length >= 3 ? { k, t: k, list: own } : { k, t: 'fav', list: favs.length >= 3 ? favs : postersFor('series', products, 24) };
+});
+// The hero frames are upright, so upright posters only (src/scripts/lp.js keeps to the same rule).
+const heroOf = (list: any[], v: 'a' | 'b') => list.filter((p) => p.orient !== 'landscape').slice(0, v === 'a' ? 1 : 3);
+// The width of the print in the hero (.fh below): follows the height of the picture box.
+const heroSizes = { a: '(min-width: 56rem) 392px, calc(27vh - 40px)', b: '(min-width: 56rem) 12rem, 24vw' };
+const trust = ['cash', 'truck', 'frame', 'whatsapp'] as const;
+---
+<LpShell lang={lang} lp="fan" faq={['delay', 'advance', 'sizes', 'returns']}>
+  <section class="lph2">
+    <div class="container lph2__in" data-lp-hero-box>
+      {groups.flatMap(({ k, t, list }) => (['a', 'b'] as const).map((v) => (
+        <template data-pick={`v:${v} c:${k}`}>
+          <div class:list={['lph2__media', 'fh', { 'fh--3': v === 'b' }]} data-lp-hero={heroOf(list, v).map((p) => p.id).join(',')}>
+            {heroOf(list, v).map((p) => (
+              <Frame ratio="34"><PosterImage product={p} alt={p.name.en} eager sizes={heroSizes[v]} /></Frame>
+            ))}
+          </div>
+          <div class="lph2__text">
+            <h1 class="lph2__h">{(P.c as any)[t][v]}</h1>
+            <p class="lph2__offer" set:html={`${r(C.from)}<br>${r(C.ship)}`} />
+            <a class="btn btn--solid lph2__cta" href="#pick" data-hero-cta>{P.cta} <Icon name="arrow" /></a>
+            <p class="lph2__adv" data-lp-adv set:html={r(C.advTitle)} />
+          </div>
+        </template>
+      )))}
+      <LpPick lp="fan" />
+    </div>
+  </section>
+
+  <section id="pick" class="section tone-plum tone-alt" aria-labelledby="pick-title" data-lp-pick>
+    <div class="container">
+      {groups.map(({ k, t, list }) => (
+        <template data-pick={`c:${k}`}>
+          <h2 id="pick-title" class="lpx__h">{(P.c as any)[t].name}</h2>
+          <p class="lpx__lead">{P.grid}</p>
+          <p class="lpx__prices" set:html={`${r(C.one)}<br>${r(C.three)}`} />
+          <ul class="lpx__grid" role="list">{list.map((p, i) => <LpCard lang={lang} product={p} hidden={i >= FIRST} />)}</ul>
+          {list.length > FIRST && <button type="button" class="btn btn--outline fmore" data-lp-more>{fill(C.more, { n: list.length })}</button>}
+        </template>
+      ))}
+      <script is:inline>postryPick()</script>
+    </div>
+  </section>
+
+  <ul class="ftrust container" role="list">
+    {C.trust.map((x, i) => <li><Icon name={trust[i]} /><span set:html={r(x)} /></li>)}
+  </ul>
+
+  <LpPhotos lang={lang} />
+</LpShell>
+
+<style>
+  .fh { display: flex; justify-content: center; align-items: center; gap: 3%; padding: var(--s-4); }
+  .fh :global(.frame) { height: 100%; aspect-ratio: 3 / 4; padding: 0.5rem; }
+  .fh :global(.frame__mat), .fh :global(.frame__art) { height: 100%; aspect-ratio: auto; }
+  .fh--3 :global(.frame) { height: auto; width: 31%; padding: 0.35rem; }
+  .fh--3 :global(.frame:nth-child(2)) { translate: 0 -5%; }
+  .fmore { display: flex; width: min(100%, 22rem); margin: var(--s-5) auto 0; }
+  .ftrust { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2) var(--s-4); padding-block: var(--s-5) 0; font-size: var(--fs-sm); font-weight: 700; }
+  .ftrust li { display: flex; align-items: center; gap: var(--s-2); }
+  .ftrust :global(.icon) { flex: none; font-size: 1.25rem; color: var(--green); }
+  @media (min-width: 56rem) { .ftrust { grid-template-columns: repeat(4, auto); justify-content: center; } }
+</style>

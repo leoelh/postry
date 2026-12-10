@@ -6,7 +6,7 @@
 import Frame from './Frame.astro';
 import Icon from './Icon.astro';
 import { t, fill } from '../i18n/index.js';
-import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
+import { SETTINGS as S } from '../lib/catalog-data.js';
 import { frameCm } from '../lib/frames.js';
 
 interface Props { lang: string }
@@ -107,7 +107,6 @@ const C = T.cart;
   import { unitPrice } from '../lib/pricing.js';
   import { state, lang, storeOpen } from '../lib/store.js';
   import { money, amount, fill, plural } from '../lib/format.js';
-  import { prepareImage } from '../lib/images.js';
   import { putFile, deleteFile, cleanup, newId } from '../lib/uploads.js';
   import { track } from '../lib/track.js';
   import { frameCm } from '../lib/frames.js';
@@ -210,6 +209,7 @@ const C = T.cart;
       list.append(el);
       paint();
       try {
+        const { prepareImage } = await import('../lib/images.js'); // only when someone uploads
         const out = await prepareImage(file, { max: 3500, quality: 0.9 });
         await putFile(s.id, out.blob).catch(() => { throw new Error('storage'); });
         // Wider than tall: starts horizontal (the customer can turn it).

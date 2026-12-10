@@ -5,26 +5,33 @@ import ProductCard from '../components/ProductCard.astro';
 import Icon from '../components/Icon.astro';
 import SplitText from '../components/SplitText.astro';
 import PriceStrip from '../components/PriceStrip.astro';
-import ProductSkeleton from '../components/ProductSkeleton.astro';
 import { t, href, fill, priceTag, enAttrs } from '../i18n/index.js';
-import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
+import { plural } from '../lib/format.js';
+import { bakedCatalog, SETTINGS as S } from '../lib/catalog-data.js';
 
 interface Props { lang: string }
 const { lang } = Astro.props;
 const T = t(lang, Astro.locals.dialect);
 const C = T.catalog;
 const p = (key: keyof typeof S) => priceTag(key, S[key] as number, lang);
-// Products come only from the Products sheet (active rows, by position), built
-// in the browser; the HTML carries loading placeholders, never an old list.
+// The first posters are in the HTML (from the catalog built into the site); the
+// script adds the rest once the page is up, and follows the sheet if it changed.
+const FIRST = 24;
+const EAGER = 2; // a phone's first row
+const { products } = bakedCatalog();
+const first = products.slice(0, FIRST);
+const catNames = lang === 'ar' ? t('en').cat : T.cat;
+const categories = [...new Set(products.map((x) => x.category))].filter(Boolean);
+const count = products.length;
 ---
 <Base lang={lang} slug="catalogue" title={C.title} description={C.lead}>
   <section class="cat tone-plum">
     <div class="container">
       <header class="cat__head">
         <div class="cat__intro">
-          <p class="eyebrow" data-reveal>{C.eyebrow}</p>
-          <SplitText as="h1" text={C.title} lang={lang} class="cat__title" />
-          <p class="cat__lead" data-reveal style="--i:1">{C.lead}</p>
+          <p class="eyebrow">{C.eyebrow}</p>
+          <SplitText as="h1" text={C.title} lang={lang} onload class="cat__title" />
+          <p class="cat__lead">{C.lead}</p>
         </div>
         <PriceStrip lang={lang} />
       </header>
@@ -36,17 +43,22 @@ const p = (key: keyof typeof S) => priceTag(key, S[key] as number, lang);
       <div class="cat__bar">
         <div class="chips" role="group" aria-label={C.filter} data-chips>
           <button type="button" class="chip" data-cat="" aria-pressed="true">{C.all}</button>
+          {categories.map((c) => <button type="button" class="chip" data-cat={c} aria-pressed="false">{catNames[c] ?? c}</button>)}
         </div>
-        <p class="cat__count" data-count aria-live="polite">{C.loading}</p>
+        <p class="cat__count" data-count aria-live="polite">{count ? plural(C.count, count, lang) : C.loading}</p>
       </div>
 
-      <ul class="grid" role="list" data-grid aria-busy="true">
-        {Array.from({ length: 8 }, () => <ProductSkeleton />)}
+      <ul class="grid" role="list" data-grid>
+        {first.map((x, i) => (
+          <li class="grid__item" data-id={x.id} data-cat={x.category}>
+            <ProductCard lang={lang} level={2} product={x} link={`${href(lang, 'catalogue')}?p=${encodeURIComponent(x.id)}`} eager={i < EAGER} />
+          </li>
+        ))}
       </ul>
       <p class="cat__empty" data-empty hidden>{C.empty}</p>
       <p class="cat__empty" data-load-fail hidden>{C.loadFail} <button type="button" class="link-arrow" data-retry>{C.retry}</button></p>
 
-      <!-- Clone source for cards when live products arrive from the sheet. -->
+      <!-- Clone source for the cards the HTML does not carry. -->
       <template id="card-tpl"><li class="grid__item"><ProductCard lang={lang} level={2} /></li></template>
     </div>
   </section>
@@ -69,7 +81,8 @@ const p = (key: keyof typeof S) => priceTag(key, S[key] as number, lang);
 </Base>
 
 <script>
-  import { state, T, lang, links, catLabel, retryLive, imgAt, productName } from '../lib/store.js';
+  import { state, T, lang, catLabel, retryLive, builtIn } from '../lib/store.js';
+  import { cardSig, fillCard } from '../lib/card.js';
   import { plural } from '../lib/format.js';
   import { initTilt } from '../lib/tilt.js';
 
@@ -93,15 +106,20 @@ const p = (key: keyof typeof S) => priceTag(key, S[key] as number, lang);
   const norm = (s: string) => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
   const searchEl = document.querySelector<HTMLInputElement>('[data-search]')!;
   let query = '';
-  searchEl.addEventListener('input', () => { query = norm(searchEl.value); applyFilter(current); });
+  searchEl.addEventListener('input', () => { buildAll(); query = norm(searchEl.value); applyFilter(current); });
 
   function applyFilter(cat: string) {
     current = cat;
     let shown = 0;
-    grid.querySelectorAll<HTMLElement>('.grid__item').forEach((li) => {
-      const on = (!cat || li.dataset.cat === cat) && (!query || (li.dataset.names ?? '').includes(query));
-      li.hidden = !on;
-      if (on) shown++;
+    const visible = new Set<string>();
+    for (const p of state.products as any[]) {
+      if ((cat && p.category !== cat) || (query && !namesOf(p).includes(query))) continue;
+      visible.add(cardSig([p]));
+      shown++;
+    }
+    cards.forEach((li, key) => {
+      const on = visible.has(key);
+      if (li.hidden === on) li.hidden = !on;
     });
     chipsBox.querySelectorAll<HTMLElement>('.chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cat === cat)));
     countEl.textContent = plural(C.count, shown, lang);
@@ -111,6 +129,7 @@ const p = (key: keyof typeof S) => priceTag(key, S[key] as number, lang);
     const chip = (e.target as Element).closest<HTMLElement>('.chip');
     if (!chip || chip.dataset.cat === current) return;
     const cat = chip.dataset.cat ?? '';
+    buildAll();
     setParam('cat', cat || null);
     // Cards glide to their new places (View Transitions), where supported.
     const run = () => applyFilter(cat);
@@ -118,64 +137,94 @@ const p = (key: keyof typeof S) => priceTag(key, S[key] as number, lang);
     else run();
   });
 
-  // ---------- Live products from the sheet ----------
+  // ---------- Cards ----------
+  // The HTML has the first ones. The rest are added in small batches when the
+  // browser is idle (or at once on a search or a filter), so the page is quick
+  // to show and to answer.
   const tpl = document.querySelector<HTMLTemplateElement>('#card-tpl')!;
-  function fillCard(li: HTMLElement, prod: any) {
-    const name = productName(prod);
-    li.dataset.cat = prod.category;
-    li.dataset.id = prod.id;
-    li.dataset.names = norm([prod.name?.fr, prod.name?.en, prod.name?.ar, prod.id].filter(Boolean).join(' '));
-    li.style.setProperty('view-transition-name', `p-${CSS.escape(prod.id)}`);
-    const a = li.querySelector<HTMLAnchorElement>('.product')!;
-    a.href = `${links.catalog}?p=${encodeURIComponent(prod.id)}`;
-    a.dataset.product = prod.id;
-    const img = li.querySelector('img')!;
-    img.src = imgAt(prod.image, 700);
-    img.alt = name;
-    const nameEl = li.querySelector<HTMLElement>('[data-name]')!;
-    nameEl.textContent = name;
-    if (lang === 'ar') { nameEl.lang = 'en'; nameEl.dir = 'ltr'; } // English names keep the English look
-    li.querySelector('[data-cat-label]')!.textContent = catLabel(prod.category);
+  const names = new Map<any, string>(); // by poster object: two rows of the sheet can share an id by mistake
+  function namesOf(p: any) {
+    let n = names.get(p);
+    if (n === undefined) names.set(p, (n = norm([p.name?.fr, p.name?.en, p.name?.ar, p.id].filter(Boolean).join(' '))));
+    return n;
   }
-  const sig = (list: any[]) => list.map((p) => `${p.id}|${p.image}|${p.category}|${productName(p)}`).join(',');
-  let builtSig: string | null = null; // nothing built yet: the HTML only has placeholders
+  const BATCH = 12;
+  const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 50));
+  let waiting: any[] = [];
+  let cards = new Map<string, HTMLElement>(); // what a card shows (cardSig) -> the card
+  let glide = 0;
+  const setGlide = (li: HTMLElement) => li.style.setProperty('view-transition-name', `p-${++glide}`);
+  const makeCard = (p: any) => {
+    const li = tpl.content.firstElementChild!.cloneNode(true) as HTMLElement;
+    li.dataset.id = p.id;
+    li.dataset.cat = p.category;
+    fillCard(li, p);
+    setGlide(li);
+    cards.set(cardSig([p]), li);
+    return li;
+  };
+  // The cards already in the HTML: the first posters, in the same order.
+  const inHtml = grid.querySelectorAll<HTMLElement>('.grid__item');
+  inHtml.forEach((li, i) => {
+    cards.set(cardSig([builtIn[i]]), li);
+    setGlide(li);
+  });
+
+  function addCards(n: number) {
+    const part = waiting.splice(0, n);
+    if (!part.length) return;
+    grid.append(...part.map((p) => {
+      const li = makeCard(p);
+      li.hidden = Boolean(current) && p.category !== current;
+      return li;
+    }));
+    initTilt(grid);
+  }
+  function buildAll() { addCards(waiting.length); }
+  function buildSoon() {
+    if (waiting.length) idle(() => { addCards(BATCH); buildSoon(); });
+  }
+
+  let shownSig = cardSig(builtIn);
+  let shownCats = [...chipsBox.querySelectorAll<HTMLElement>('.chip')].map((b) => b.dataset.cat).filter(Boolean).join('|');
   function renderGrid() {
-    const next = sig(state.products);
-    if (next === builtSig) return;
-    builtSig = next;
-    grid.removeAttribute('aria-busy');
-    grid.replaceChildren(
-      ...state.products.map((prod) => {
-        const li = tpl.content.firstElementChild!.cloneNode(true) as HTMLElement;
-        fillCard(li, prod);
-        return li;
-      }),
-    );
-    const cats = [...new Set(state.products.map((p) => p.category))].filter(Boolean);
-    chipsBox.replaceChildren(
-      chipsBox.querySelector('[data-cat=""]')!,
-      ...cats.map((c) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = chipsBox.querySelector('.chip')!.className;
-        // Keep Astro's scoped-style attribute so the chip keeps its look.
-        for (const at of chipsBox.querySelector('.chip')!.getAttributeNames()) if (at.startsWith('data-astro')) b.setAttribute(at, '');
+    const next = cardSig(state.products);
+    if (next !== shownSig) {
+      // The sheet changed: keep the cards that are the same, make the others.
+      shownSig = next;
+      waiting = [];
+      names.clear();
+      const old = cards;
+      cards = new Map();
+      grid.replaceChildren(...state.products.map((p: any) => {
+        const had = old.get(cardSig([p]));
+        if (!had) return makeCard(p);
+        cards.set(cardSig([p]), had);
+        return had;
+      }));
+      initTilt(grid);
+    }
+    const cats = [...new Set(state.products.map((p: any) => p.category))].filter(Boolean) as string[];
+    if (cats.join('|') !== shownCats) {
+      shownCats = cats.join('|');
+      const all = chipsBox.querySelector<HTMLElement>('[data-cat=""]')!;
+      chipsBox.replaceChildren(all, ...cats.map((c) => {
+        const b = all.cloneNode(false) as HTMLElement; // keeps Astro's scoped-style attribute
         b.dataset.cat = c;
         b.textContent = catLabel(c);
         return b;
-      }),
-    );
+      }));
+    }
+    // A ?cat= link to a category that is gone shows everything.
     if (current && !cats.includes(current)) current = '';
     applyFilter(current);
-    initTilt(grid);
   }
   const failEl = document.querySelector<HTMLElement>('[data-load-fail]')!;
   function onStore() {
     if (!state.ready) {
       failEl.hidden = !state.failed;
       grid.hidden = state.failed;
-      if (state.failed) countEl.textContent = '';
-      else countEl.textContent = C.loading;
+      countEl.textContent = state.failed ? '' : C.loading;
       return;
     }
     failEl.hidden = true;
@@ -186,8 +235,10 @@ const p = (key: keyof typeof S) => priceTag(key, S[key] as number, lang);
   document.querySelector('[data-retry]')!.addEventListener('click', () => retryLive());
 
   // ---------- Start ----------
-  // The category from ?cat= is kept until the sheet's categories are known.
+  waiting = builtIn.slice(inHtml.length);
+  if (current) buildAll(); // a ?cat= link needs every card of that category now
   onStore();
+  if (document.readyState === 'complete') buildSoon(); else addEventListener('load', buildSoon, { once: true });
 </script>
 
 <style>
@@ -233,6 +284,7 @@ const p = (key: keyof typeof S) => priceTag(key, S[key] as number, lang);
   /* Grid */
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-7) var(--s-4); }
   .grid__item[hidden] { display: none; }
+  .grid__item:nth-child(n + 7) { content-visibility: auto; contain-intrinsic-size: auto 20rem; } /* laid out when near */
   @media (min-width: 48rem) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-7) var(--s-5); } }
   @media (min-width: 72rem) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-8) var(--s-6); } }
   .grid[hidden], .cat__empty[hidden] { display: none; }

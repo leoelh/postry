@@ -1,13 +1,15 @@
 // Browser-side shop data: settings, products and the current language's strings.
-// The page embeds build-time settings (#postry-data) but no products: the
-// product list comes only from the live Google Sheet (active rows, by position).
-// Until it arrives state.ready is false and pages show a loading state; if it
-// cannot be loaded state.failed is true. Every change fires "store:update".
+// The catalog built into the site (src/data/catalog.json) is there at once
+// (state.ready). The live Google Sheet is asked in the background, at most every
+// 10 minutes, and state.live says its answer is in. If something changed (a
+// poster switched off, a new price), "store:update" fires and the page follows.
+// state.failed only matters when there is no built-in catalog at all.
 import { apiUrl } from './api.js';
 import { amount, money, fill } from './format.js';
 import { keepCatalog } from './cart.js';
-import { DEFAULT_PRODUCTS } from '../data/defaults.js';
-import { toOrient, frameCm } from './frames.js';
+import { frameCm } from './frames.js';
+import { bakedCatalog, normalizeProducts, posterUrl, posterSources } from './catalog-data.js';
+import { LIVE_KEY, readLive, validCatalog, sameCatalog } from './swr.js';
 
 const el = document.getElementById('postry-data');
 const DATA = el ? JSON.parse(el.textContent) : { lang: 'en', settings: {}, products: [], t: {}, links: {} };
@@ -15,19 +17,33 @@ const DATA = el ? JSON.parse(el.textContent) : { lang: 'en', settings: {}, produ
 export const lang = DATA.lang;
 export const T = DATA.t;
 export const links = DATA.links;
+const baked = bakedCatalog();
+/** The posters the HTML was built with. */
+export const builtIn = baked.products;
 export const state = {
-  settings: DATA.settings,
-  products: [],
-  live: false,
-  ready: false,  // products have arrived from the sheet
-  failed: false, // the sheet could not be reached
+  settings: { ...baked.settings, ...DATA.settings },
+  products: baked.products,
+  live: false,   // the sheet itself has answered (now, or less than 10 minutes ago)
+  ready: baked.products.length > 0,
+  failed: false, // no built-in catalog, and the sheet could not be reached
 };
 
 const yes = (v) => v === true || String(v).trim().toUpperCase() === 'TRUE';
 export const storeOpen = () => state.settings.store_open === undefined || yes(state.settings.store_open);
 export const findProduct = (id) => state.products.find((p) => p.id === id);
-/** A Drive picture at a given width (the sheet's links come at 1600 px); other images as they are. */
-export const imgAt = (src, w) => (src && /googleusercontent\.com/.test(src) ? src.replace(/=w\d+$/, `=w${w}`) : src);
+/** A poster's picture at about a given width (our own file, or Google's copy); other images as they are. */
+export const imgAt = (src, w) => posterUrl(src, w);
+
+/** Put a poster into an <img>, and into the AVIF/WebP sources of its <picture> if it has one. */
+export function paintPoster(img, p) {
+  const s = posterSources(p);
+  img.closest('picture')?.querySelectorAll('source').forEach((el) => {
+    if (s) el.srcset = el.type === 'image/avif' ? s.avif : s.webp;
+    else el.removeAttribute('srcset');
+  });
+  const src = s?.fallback ?? posterUrl(p, 640);
+  if (img.getAttribute('src') !== src) img.src = src;
+}
 
 // On the ad landing pages, poster names and categories are always in English,
 // whatever the page language (the owner's choice for every landing page).
@@ -39,35 +55,19 @@ export const catLabel = (c) => (CAT && CAT[c]) || c;
 export const nameIn = (name) => name?.en || name?.fr || '';
 export const productName = (p) => nameIn(p?.name) || p?.id || '';
 
-// The starter posters have image files in /public/art, used when their sheet row
-// has no image link; any other product is left out until it has one.
-const BUILT_IN_ART = new Set(DEFAULT_PRODUCTS.map((p) => p.id));
-
-/** Products from the sheet: active only, with an image, sorted. */
-function normalizeProducts(list) {
-  return (Array.isArray(list) ? list : [])
-    .filter((p) => p && p.id && p.active !== false && String(p.active).toUpperCase() !== 'FALSE')
-    .filter((p) => p.image || BUILT_IN_ART.has(String(p.id)))
-    .map((p) => ({
-      id: String(p.id),
-      name: typeof p.name === 'object' ? p.name : { fr: p.name, en: p.name, ar: p.name },
-      category: p.category || '',
-      image: p.image || `/art/${p.id}.webp`,
-      position: Number(p.position) || 999,
-      featured: yes(p.featured), // ticked in the sheet's Featured column
-      orient: toOrient(p.orientation), // the sheet's Orientation column (Vertical by default)
-    }))
-    .sort((a, b) => a.position - b.position);
+/** Current prices from Settings in every <... data-price="a4_price_1"> under root. */
+export function paintPrices(root = document) {
+  root.querySelectorAll('[data-price]').forEach((n) => {
+    const v = state.settings[n.dataset.price];
+    const num = n.querySelector('.num');
+    if (num && v !== undefined && v !== '') num.textContent = amount(v, lang);
+  });
 }
 
 /** Refresh visible prices and links from the current settings. */
 export function hydrate(root = document) {
   const s = state.settings;
-  root.querySelectorAll('[data-price]').forEach((n) => {
-    const v = s[n.dataset.price];
-    const num = n.querySelector('.num');
-    if (num && v !== undefined && v !== '') num.textContent = amount(v, lang);
-  });
+  paintPrices(root);
   // Frame sizes in cm (Settings a4_frame_cm / a3_frame_cm): <span data-frame-cm="a4" data-orient="landscape">.
   root.querySelectorAll('[data-frame-cm]').forEach((n) => {
     n.textContent = frameCm(n.dataset.frameCm, n.dataset.orient, s);
@@ -86,41 +86,40 @@ export function hydrate(root = document) {
   });
 }
 
-const CACHE_KEY = 'postry-live';
-// Same as the Apps Script's own catalog cache, so a product switched off in the
-// sheet disappears within about two minutes at most.
-const CACHE_MS = 60 * 1000;
-
 const changed = () => document.dispatchEvent(new CustomEvent('store:update'));
 
+/** The sheet's answer (fresh, or less than 10 minutes old) becomes what the page shows. */
 function apply(data) {
-  if (data.settings && typeof data.settings === 'object') state.settings = { ...state.settings, ...data.settings };
-  state.products = normalizeProducts(data.products);
-  state.live = true;
-  state.ready = true;
-  state.failed = false;
-  // Posters switched off or deleted in the sheet leave the cart too.
-  keepCatalog(new Set(state.products.map((p) => p.id)));
-  hydrate();
+  const settings = data.settings && typeof data.settings === 'object' ? { ...state.settings, ...data.settings } : state.settings;
+  const products = normalizeProducts(data.products);
+  const same = state.ready && sameCatalog(settings, state.settings) && sameCatalog(products, state.products);
+  if (!same) Object.assign(state, { settings, products });
+  Object.assign(state, { live: true, ready: true, failed: false });
+  // Posters switched off or deleted in the sheet leave the cart too. Only the
+  // sheet's answer decides this: the built-in catalog may not know a new poster yet.
+  keepCatalog(new Set(products.map((p) => p.id)));
+  if (!same) hydrate();
   changed();
 }
 
-/** Load the live catalog (shared by the tab's pages for a minute). */
-export async function loadLive() {
+/** Check the sheet in the background. The page already shows the built-in catalog. */
+export async function loadLive({ force = false } = {}) {
   const url = apiUrl();
-  if (!url) { state.failed = true; return changed(); }
-  try {
-    const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null');
-    if (cached && Date.now() - cached.at < CACHE_MS) return apply(cached.data);
-  } catch {}
+  if (!url) { state.failed = !state.ready; return changed(); }
+  if (!force) {
+    let text = null;
+    try { text = localStorage.getItem(LIVE_KEY); } catch {}
+    const saved = readLive(text);
+    if (saved.data) return apply(saved.data);
+  }
   try {
     const res = await fetch(`${url}?action=catalog`, { redirect: 'follow' });
     const data = await res.json();
-    if (!data || data.ok === false || !Array.isArray(data.products)) throw new Error('catalog');
-    try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), data })); } catch {}
+    if (!validCatalog(data)) throw new Error('catalog');
+    try { localStorage.setItem(LIVE_KEY, JSON.stringify({ at: Date.now(), data })); } catch {}
     apply(data);
   } catch {
-    state.failed = true;
+    state.failed = !state.ready;
     changed();
   }
 }
@@ -129,5 +128,5 @@ export async function loadLive() {
 export function retryLive() {
   state.failed = false;
   changed();
-  return loadLive();
+  return loadLive({ force: true });
 }

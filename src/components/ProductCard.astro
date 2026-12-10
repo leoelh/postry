@@ -1,37 +1,42 @@
 ---
 /**
  * A catalog poster card (home favourites and the catalogue grid).
- * Rendered without `product` it becomes the blank the catalogue clones
- * in the browser when live products arrive from the sheet.
+ * Rendered without `product` it becomes the blank that the pages clone in the
+ * browser (fillCard in src/lib/card.js).
  */
 import Frame from './Frame.astro';
+import PosterImage from './PosterImage.astro';
 import { t, fill, priceTag } from '../i18n/index.js';
-import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
+import { SETTINGS as S } from '../lib/catalog-data.js';
 
-interface Product { id: string; name: Record<string, string>; category: string; image: string }
+interface Product { id: string; name: Record<string, string>; category: string; image: string; orient?: string }
 interface Props {
   lang: string;
   product?: Product;
-  link?: string;
+  link?: string | null; // null: no link (landing pages)
   level?: 2 | 3;
   ph?: boolean;     // show the "photo to come" placeholder label
   eager?: boolean;
+  sizes?: string;   // how wide the picture is shown (default: the catalogue grid)
+  landing?: boolean; // ad landing page: English categories
 }
-const { lang, product, link = '#', level = 3, ph = false, eager = false } = Astro.props;
+const { lang, product, link = '#', level = 3, ph = false, eager = false, landing = false,
+  sizes = '(min-width: 72rem) 14vw, (min-width: 48rem) 18vw, 27vw' } = Astro.props;
 const T = t(lang, Astro.locals.dialect);
 const H = level === 2 ? 'h2' : 'h3';
-// The blank card (cloned in the browser) gets its picture from the sheet.
-const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 const name = product?.name.en || product?.name.fr || ''; // poster names stay in English
-const cat = product ? (T.cat[product.category] ?? product.category) : '';
+// Categories are in English on the Arabic pages and the landing pages (owner's choice).
+const cats = landing || lang === 'ar' ? t('en').cat : T.cat;
+const cat = product ? (cats[product.category] ?? product.category) : '';
+const en = lang === 'ar' && product && !landing ? { lang: 'en', dir: 'ltr' as const } : {}; // English names keep the English look
 ---
 <a class="product lift-host" href={link} data-product={product?.id}>
   <div class="product__tile">
-    <div class="product__tilt" data-tilt><Frame src={product?.image ?? BLANK} alt={name} size="a4" eager={eager} /></div>
+    <div class="product__tilt" data-tilt><Frame size="a4"><PosterImage product={product} alt={name} sizes={sizes} eager={eager} width={300} /></Frame></div>
     {ph && <span class="ph-label">{T.ph.photo}</span>}
   </div>
   <div class="product__meta">
-    <H class="product__name" data-name>{name}</H>
+    <H class="product__name" data-name {...en}>{name}</H>
     <p class="product__cat"><span data-cat-label>{cat}</span> · A4 · A3</p>
     <p class="product__price" set:html={fill(T.featured.from, { price: priceTag('a4_price_3plus', S.a4_price_3plus, lang) })} />
   </div>

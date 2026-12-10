@@ -1,9 +1,10 @@
 ---
 import { t, href } from '../i18n/index.js';
 import Icon from './Icon.astro';
+import { DEFAULT_SETTINGS } from '../data/defaults.js';
 import LangSwitch from './LangSwitch.astro';
-interface Props { lang: string; slug?: string; landing?: boolean }
-const { lang, slug = '', landing = false } = Astro.props;
+interface Props { lang: string; slug?: string; landing?: boolean; wa?: boolean }
+const { lang, slug = '', landing = false, wa = false } = Astro.props;
 const T = t(lang, Astro.locals.dialect);
 const links = [
   { slug: 'catalogue', label: T.nav.catalog },
@@ -16,6 +17,7 @@ const links = [
   <div class="container header__inner">
     <span class="wordmark">Postry</span>
     <div class="header__end">
+      {wa && <a class="icon-btn" href={`https://wa.me/${DEFAULT_SETTINGS.whatsapp}`} target="_blank" rel="noopener" data-wa-link aria-label={T.sticky.wa}><Icon name="whatsapp" /></a>}
       <button class="icon-btn cart-btn" type="button" data-cart-open aria-label={T.nav.cart}>
         <Icon name="bag" />
         <span class="cart-count num" data-cart-count hidden>0</span>

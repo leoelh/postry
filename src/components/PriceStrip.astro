@@ -4,7 +4,7 @@
  * Default: the A4 poster tiers. Pass `items` for another ladder (Iris).
  */
 import { t, fill, priceTag } from '../i18n/index.js';
-import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
+import { SETTINGS as S } from '../lib/catalog-data.js';
 interface Item { k: string; v: string; x?: string }
 interface Props { lang: string; items?: Item[] }
 const { lang, items } = Astro.props;
@@ -12,11 +12,11 @@ const C = t(lang, Astro.locals.dialect).catalog;
 const p = (key: keyof typeof S) => priceTag(key, S[key] as number, lang);
 ---
 {items ? (
-  <ol class="strip" role="list" data-reveal style="--i:2">
+  <ol class="strip" role="list">
     {items.map((it) => <li><span class="strip__k">{it.k}</span><span class="strip__v" set:html={it.v} />{it.x && <span class="strip__x">{it.x}</span>}</li>)}
   </ol>
 ) : (
-  <ol class="strip" role="list" data-reveal style="--i:2">
+  <ol class="strip" role="list">
     <li><span class="strip__k">{C.strip.one}</span><span class="strip__v" set:html={p('a4_price_1')} /></li>
     <li><span class="strip__k">{C.strip.two}</span><span class="strip__v" set:html={p('a4_price_2')} /></li>
     <li><span class="strip__k">{C.strip.three}</span><span class="strip__v" set:html={p('a4_price_3plus')} /><span class="strip__x">{C.strip.free}</span></li>

@@ -1,0 +1,49 @@
+---
+/**
+ * Put right after the hero's <template data-pick="v:a c:f1"> blocks: shows the
+ * one that ?v= and ?c= ask for, and defines window.postryPick() for the other
+ * places on the page. Templates are inert, so nothing else is ever downloaded.
+ *
+ * Two scripts, because an ordinary inline script waits for the stylesheets:
+ *   1. `module async` does not wait: it preloads the hero picture at once
+ *      (the largest thing on the first screen, so it decides the LCP).
+ *   2. the ordinary one then builds the hero before the first paint.
+ */
+import { FAN, FAN_ALIAS } from '../../data/lp-posters.js';
+interface Props { lp: 'gift' | 'fan' }
+const { lp } = Astro.props;
+// Same rules as readParams() in src/lib/lp.js.
+const READ = `
+  var fan = ${JSON.stringify(FAN)}, alias = ${JSON.stringify(FAN_ALIAS)};
+  var q = new URLSearchParams(location.search);
+  var v = (q.get('v') || '').toLowerCase() === 'b' ? 'b' : 'a';
+  var c = (q.get('c') || '').trim().toLowerCase();
+  c = Object.prototype.hasOwnProperty.call(alias, c) ? alias[c] : c;
+  c = fan.indexOf(c) < 0 ? 'fav' : c;
+  function find(box) {
+    return [].slice.call(box.querySelectorAll('template[data-pick]')).filter(function (t) {
+      return t.getAttribute('data-pick').split(' ').every(function (k) { return k === 'v:' + v || k === 'c:' + c; });
+    })[0];
+  }`;
+const preload = `(function () {
+  if (window.postryPick) return;${READ}
+  var t = find(document.querySelector('[data-lp-hero-box]'));
+  if (t) t.content.querySelectorAll('img').forEach(function (img) {
+    var s = img.parentNode.querySelector('source[type="image/avif"]'), l = document.createElement('link');
+    l.rel = 'preload'; l.as = 'image'; l.fetchPriority = 'high';
+    if (s && s.getAttribute('srcset')) { l.type = 'image/avif'; l.imageSizes = s.getAttribute('sizes'); l.imageSrcset = s.getAttribute('srcset'); }
+    else l.href = img.getAttribute('src');
+    document.head.appendChild(l);
+  });
+})();`;
+const pick = `(function () {${READ}
+  window.postryLp = ${lp === 'fan' ? '{ lp: "fan", v: v, c: c }' : '{ lp: "gift", v: v }'};
+  window.postryPick = function () {
+    var box = document.currentScript.parentNode, t = find(box);
+    if (t) box.insertBefore(t.content.cloneNode(true), t);
+  };
+  window.postryPick();
+})();`;
+---
+<script is:inline type="module" async set:html={preload}></script>
+<script is:inline set:html={pick}></script>

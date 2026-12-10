@@ -986,6 +986,7 @@ function admin_(body) {
   if (op === 'fileChunk') return adminFileChunk_(user, body);
   if (op === 'buildZip') return adminBuildZip_(user, body);
   if (op === 'zipChunk') return adminZipChunk_(user, body);
+  if (op === 'publishCatalog') return adminPublishCatalog_(user);
   if (op === 'team') {
     ownerOnly_(user);
     return { ok: true, team: readTeam_(), sheetUrl: SpreadsheetApp.getActive().getUrl() };
@@ -995,6 +996,41 @@ function admin_(body) {
 
 function ownerOnly_(user) {
   if (user.role !== 'owner') fail_('owner-only');
+}
+
+// ---------------------------------------------------------------- publish the catalog
+// The shop's pages are built with the posters and prices in them, so they show
+// at once. GitHub rebuilds them every 30 minutes; the owner's "Publish catalog"
+// button asks for it now. The GitHub token lives in Script Properties
+// (GITHUB_TOKEN): it is never sent to the page, put in an error or logged.
+
+const GITHUB_REPO = 'leoelh/postry';
+const PUBLISH_EVENT = 'publish-catalog'; // the same name as in .github/workflows/deploy.yml
+const PUBLISH_PAUSE = 60; // seconds between two requests
+
+function adminPublishCatalog_(user) {
+  ownerOnly_(user);
+  const token = String(PropertiesService.getScriptProperties().getProperty('GITHUB_TOKEN') || '').trim();
+  if (!token) fail_('publish-not-set');
+  const cache = CacheService.getScriptCache();
+  if (cache.get('publishCatalog')) fail_('publish-recent');
+  cache.remove(CATALOG_KEY); // the build must read the sheet, not a copy made a minute ago
+  let code = 0;
+  try {
+    code = UrlFetchApp.fetch('https://api.github.com/repos/' + GITHUB_REPO + '/dispatches', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true, followRedirects: false,
+      headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+      payload: JSON.stringify({ event_type: PUBLISH_EVENT }),
+    }).getResponseCode();
+  } catch (err) {
+    console.warn('Publish catalog: GitHub could not be reached.');
+  }
+  if (code !== 204) {
+    console.warn('Publish catalog: GitHub answered HTTP ' + code);
+    fail_(code === 401 || code === 403 || code === 404 ? 'publish-token' : 'publish-failed');
+  }
+  try { cache.put('publishCatalog', '1', PUBLISH_PAUSE); } catch (err) { /* only a pause between clicks */ }
+  return { ok: true };
 }
 
 /** The signed-in team member, or an error: 'auth' (bad/expired token), 'forbidden' (not on the team). */

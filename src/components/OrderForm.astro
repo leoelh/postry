@@ -3,7 +3,7 @@ import Frame from './Frame.astro';
 import Icon from './Icon.astro';
 import { t, href, fill } from '../i18n/index.js';
 import { CITIES } from '../data/cities.js';
-import { DEFAULT_SETTINGS } from '../data/defaults.js';
+import { SETTINGS as DEFAULT_SETTINGS } from '../lib/catalog-data.js';
 import { money } from '../lib/format.js';
 
 /**
@@ -139,7 +139,7 @@ const pageT = {
 <script>
   import * as cart from '../lib/cart.js';
   import { priceCart } from '../lib/pricing.js';
-  import { state, lang, links, findProduct, catLabel, storeOpen, nameIn } from '../lib/store.js';
+  import { state, lang, links, findProduct, catLabel, storeOpen, nameIn, imgAt } from '../lib/store.js';
   import { money, fill, plural } from '../lib/format.js';
   import { sizeLine } from '../lib/frames.js';
   import { getFile, cleanup } from '../lib/uploads.js';
@@ -194,7 +194,7 @@ const pageT = {
         $('[data-total]', li).textContent = money(l.total, lang);
         $('[data-qty]', li).textContent = l.qty > 1 ? String(l.qty) : '';
         const img = $('[data-img]', li);
-        img.src = p?.image ?? l.image ?? '';
+        img.src = imgAt(p?.image ?? l.image ?? '', 640);
         if (l.fit === 'contain') img.style.objectFit = 'contain';
         $('.frame', li).classList.toggle('frame--land', l.orient === 'landscape');
         $('.frame', li).classList.toggle('frame--mat', Boolean(l.mat));

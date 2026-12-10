@@ -7,7 +7,7 @@ import PriceStrip from '../components/PriceStrip.astro';
 import OrderForm from '../components/OrderForm.astro';
 import LandingBar from '../components/LandingBar.astro';
 import { t, fill, priceTag, money, enAttrs } from '../i18n/index.js';
-import { DEFAULT_SETTINGS as S } from '../data/defaults.js';
+import { SETTINGS as S } from '../lib/catalog-data.js';
 
 // landing: the ad landing page (/ar/lp-iris, /ar/darija-iris): no menu, and
 // the order form on the page right after the builder.
@@ -34,9 +34,9 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
   <section class="ih tone-violet">
     <div class="container ih__inner">
       <div class="ih__intro">
-        <p class="eyebrow" data-reveal>{landing ? L.iris.eyebrow : I.eyebrow}</p>
-        <SplitText as="h1" text={landing ? L.iris.title : I.title} lang={lang} class="ih__title" />
-        <p class="ih__lead" data-reveal style="--i:1">{landing ? L.iris.lead : I.lead}</p>
+        <p class="eyebrow">{landing ? L.iris.eyebrow : I.eyebrow}</p>
+        <SplitText as="h1" text={landing ? L.iris.title : I.title} lang={lang} onload class="ih__title" />
+        <p class="ih__lead">{landing ? L.iris.lead : I.lead}</p>
         {landing && (
           <Fragment>
             <a class="btn btn--solid ih__cta" href="#creer">{L.iris.cta} <Icon name="arrow" /></a>
@@ -50,7 +50,7 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
     </div>
     <div class="container">
       <ul class="shots" role="list" aria-label={I.shotsTitle}>
-        <li data-reveal><img src="/iris/frame-hand.webp" alt={I.shots[0]} width="1000" height="800" decoding="async" fetchpriority="high" /></li>
+        <li><img src="/iris/frame-hand.webp" alt={I.shots[0]} width="1000" height="800" decoding="async" fetchpriority="high" /></li>
         <li data-reveal style="--i:1"><img src="/iris/together.webp" alt={I.shots[1]} width="1000" height="667" loading="lazy" decoding="async" /></li>
       </ul>
     </div>
@@ -129,7 +129,7 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
                   <figure class="tuto">
                     <div class="tuto__screen">
                       <img src="/media/iris-tuto.webp" alt="" width="720" height="976" loading="lazy" decoding="async" />
-                      <video muted loop playsinline preload="none" data-tuto data-src="/media/iris-tuto.mp4" aria-label={I.guide.video}></video>
+                      <video muted loop playsinline preload="none" data-tuto data-src="/media/iris-tuto" aria-label={I.guide.video}></video>
                       <button type="button" class="tuto__btn" data-tuto-btn aria-pressed="false" aria-label={I.guide.videoPause} data-label-pause={I.guide.videoPause} data-label-play={I.guide.videoPlay} hidden>
                         <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg>
                         <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
@@ -246,7 +246,7 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
   import { irisPrice } from '../lib/pricing.js';
   import { state, lang, storeOpen } from '../lib/store.js';
   import { money, fill, plural } from '../lib/format.js';
-  import { prepareImage } from '../lib/images.js';
+  import { videoFits, setVideoSource } from '../lib/video.js';
   import { putFile, deleteFile, cleanup, newId } from '../lib/uploads.js';
   import { layoutEyes, textY, cropCss, clampCrop, renderThumb, MAX_EYES } from '../lib/iris.js';
   import { track } from '../lib/track.js';
@@ -397,6 +397,7 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
     paintAll();
     try {
       // Iris files keep more detail: 4000 px at JPEG 0.95.
+      const { prepareImage } = await import('../lib/images.js'); // only when someone uploads
       const out = await prepareImage(file, { max: 4000, quality: 0.95, thumb: 900 });
       await putFile(id, out.blob).catch(() => { throw new Error('storage'); });
       if (st.eyes[i]?.id !== id) return deleteFile(id); // replaced or removed meanwhile
@@ -605,24 +606,30 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
   }
   setCount();
   // Photo tutorial: silent loop that plays while it is on screen (for everyone,
-  // the owner's choice); the button pauses it for good.
+  // the owner's choice); the button pauses it for good. On a slow or data-saving
+  // connection it waits for a tap on that button.
   {
     const tuto = document.querySelector<HTMLVideoElement>('[data-tuto]');
     const tbtn = document.querySelector<HTMLButtonElement>('[data-tuto-btn]');
     if (tuto && tbtn) {
-      let stopped = false;
+      let stopped = !videoFits();
+      const showState = () => {
+        tbtn.setAttribute('aria-pressed', String(stopped));
+        tbtn.setAttribute('aria-label', stopped ? tbtn.dataset.labelPlay! : tbtn.dataset.labelPause!);
+      };
+      const playTuto = () => {
+        if (!tuto.getAttribute('src')) setVideoSource(tuto);
+        tuto.play().catch(() => {});
+      };
+      if (stopped) { showState(); tbtn.hidden = false; }
       tuto.addEventListener('playing', () => { tuto.classList.add('is-playing'); tbtn.hidden = false; });
       new IntersectionObserver(([e]) => {
-        if (e.isIntersecting && !stopped) {
-          if (!tuto.getAttribute('src')) tuto.src = tuto.dataset.src!;
-          tuto.play().catch(() => {});
-        } else tuto.pause();
+        if (e.isIntersecting && !stopped) playTuto(); else tuto.pause();
       }, { threshold: 0.4 }).observe(tuto);
       tbtn.addEventListener('click', () => {
         stopped = !stopped;
-        tbtn.setAttribute('aria-pressed', String(stopped));
-        tbtn.setAttribute('aria-label', stopped ? tbtn.dataset.labelPlay! : tbtn.dataset.labelPause!);
-        if (stopped) tuto.pause(); else tuto.play().catch(() => {});
+        showState();
+        if (stopped) tuto.pause(); else playTuto();
       });
     }
   }

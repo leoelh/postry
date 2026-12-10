@@ -15,9 +15,9 @@ const D = T.design;
     <div class="container">
       <header class="dz__head">
         <div class="dz__intro">
-          <p class="eyebrow" data-reveal>{D.eyebrow}</p>
-          <SplitText as="h1" text={D.title} lang={lang} class="dz__title" />
-          <p class="dz__lead" data-reveal style="--i:1">{D.lead}</p>
+          <p class="eyebrow">{D.eyebrow}</p>
+          <SplitText as="h1" text={D.title} lang={lang} onload class="dz__title" />
+          <p class="dz__lead">{D.lead}</p>
         </div>
         <PriceStrip lang={lang} />
       </header>
