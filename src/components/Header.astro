@@ -1,5 +1,6 @@
 ---
-import { t, href } from '../i18n/index.js';
+import { t, href, fill } from '../i18n/index.js';
+import { bakedCatalog } from '../lib/catalog-data.js';
 import Icon from './Icon.astro';
 import { DEFAULT_SETTINGS } from '../data/defaults.js';
 import LangSwitch from './LangSwitch.astro';
@@ -12,6 +13,10 @@ const links = [
   { slug: 'votre-design', label: T.nav.design },
   { slug: 'iris', label: T.nav.iris },
 ];
+// The phone's menu: a picture and one line for each.
+const n = String(bakedCatalog().products.length);
+const menu = ([['votre-design', 'photo'], ['catalogue', 'posters'], ['iris', 'iris'], ['packs', 'packs']] as const)
+  .map(([to, k]) => ({ slug: to, img: `/media/nav-${k}.webp`, t: T.go[k].t, d: fill(T.go[k].m, { n }) }));
 ---
 <header class="site-header" data-header>
   {landing ? (
@@ -55,8 +60,17 @@ const links = [
 
   <div id="mobile-nav" class="mnav" data-menu>
     <nav class="container mnav__inner" aria-label={T.nav.menu}>
-      {links.map((l, i) => <a class="mnav__link" href={href(lang, l.slug)} style={`--i:${i}`}>{l.label}</a>)}
-      <a class="mnav__link" href={`${href(lang)}#faq`} style="--i:4">{T.nav.faq}</a>
+      {menu.map((l, i) => (
+        <a class="mnav__row" href={href(lang, l.slug)} style={`--i:${i}`} aria-current={slug === l.slug ? 'page' : undefined}>
+          <img src={l.img} alt="" width="112" height="112" loading="lazy" decoding="async" />
+          <span><b>{l.t}</b><small>{l.d}</small></span>
+          <Icon name="arrow" />
+        </a>
+      ))}
+      <div class="mnav__more">
+        <a href={`${href(lang)}#faq`}>{T.nav.faq}</a>
+        <a href={`https://wa.me/${DEFAULT_SETTINGS.whatsapp}`} target="_blank" rel="noopener" data-wa-link><Icon name="whatsapp" /> WhatsApp</a>
+      </div>
       <LangSwitch lang={lang} slug={slug} class="mnav__lang" />
     </nav>
   </div>
@@ -135,18 +149,26 @@ const links = [
   }
   .mnav.is-open { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
   .mnav__inner { display: grid; padding-block: var(--s-4) var(--s-6); }
-  .mnav__link {
-    padding-block: var(--s-3);
-    font-family: var(--display); text-transform: var(--display-case);
-    font-size: 2.6rem; line-height: 1; color: var(--plum);
-    border-block-end: 1px solid var(--line-strong);
-    transform: translateY(10px); opacity: 0;
-    transition: transform 400ms var(--ease-out), opacity 400ms var(--ease-out);
+  .mnav__row {
+    display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--s-4);
+    padding-block: var(--s-3); border-block-end: 1px solid var(--line); color: var(--ink-2);
+    transform: translateY(8px); opacity: 0;
+    transition: transform 320ms var(--ease-out), opacity 320ms var(--ease-out);
   }
-  :lang(ar) .mnav__link { font-size: 1.8rem; font-weight: 800; line-height: 1.5; }
-  .mnav.is-open .mnav__link { transform: none; opacity: 1; transition-delay: calc(var(--i) * 40ms); }
+  .mnav__row img { width: 3.5rem; height: 3.5rem; object-fit: cover; border-radius: 8px; background: var(--cream-2); }
+  .mnav__row span { display: grid; gap: 0.15rem; }
+  .mnav__row b { font-family: var(--display); font-size: 1.5rem; font-weight: 400; line-height: 1.1; text-transform: var(--display-case); color: var(--ink-deep); }
+  :lang(ar) .mnav__row b { font-size: 1.15rem; font-weight: 700; line-height: 1.5; }
+  .mnav__row small { font-size: var(--fs-sm); line-height: 1.4; }
+  .mnav__row > :global(.icon) { font-size: 1.2rem; color: var(--brass); }
+  :global([dir='rtl']) .mnav__row > :global(.icon) { transform: scaleX(-1); }
+  .mnav__row[aria-current] b { color: var(--green); }
+  .mnav.is-open .mnav__row { transform: none; opacity: 1; transition-delay: calc(var(--i) * 35ms); }
+  .mnav__more { display: flex; gap: var(--s-6); padding-block: var(--s-4) 0; font-weight: 700; color: var(--ink-deep); }
+  .mnav__more a { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 2.75rem; }
+  .mnav__more :global(.icon) { font-size: 1.25rem; }
   :global(.mnav__lang) { margin-block-start: var(--s-5); }
-  @media (prefers-reduced-motion: reduce) { .mnav, .mnav__link { transform: none !important; } }
+  @media (prefers-reduced-motion: reduce) { .mnav, .mnav__row { transform: none !important; } }
 
   @media (min-width: 64rem) {
     :root { --header-h: 5rem; }

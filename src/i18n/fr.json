@@ -97,7 +97,6 @@
   "ladder": {
     "eyebrow": "Tarifs",
     "title": "Plus vous encadrez, moins vous payez.",
-    "lead": "Le prix de chaque affiche baisse selon le nombre d'affiches dans votre panier. Mélangez librement A4 et A3.",
     "posters": "Affiches",
     "tiers": [
       "1 affiche",
@@ -109,8 +108,6 @@
     "delivery": "Livraison",
     "free": "Offerte",
     "extra": "−{pct} % sur le total",
-    "exampleLabel": "Exemple",
-    "exampleNote": "livraison offerte",
     "best": "Le plus choisi"
   },
   "featured": {
@@ -159,6 +156,7 @@
     ]
   },
   "how": {
+    "short": ["Nom, téléphone, adresse.", "Par téléphone ou WhatsApp, pour confirmer.", "En espèces, au livreur."],
     "eyebrow": "Commander",
     "title": "Simple, sans paiement en ligne.",
     "steps": [
@@ -781,11 +779,9 @@
     "cta": "Voir les affiches"
   },
   "styles": {
-    "eyebrow": "Par style",
     "title": "Trouvez votre style"
   },
   "sticky": {
-    "cta": "Commander · dès {price}",
     "wa": "Nous écrire sur WhatsApp"
   },
   "win": {
@@ -850,68 +846,24 @@
     "zoomHintMouse": "Double-cliquez pour zoomer, glissez pour déplacer"
   },
   "yd": {
+    "short": "Importez-la et voyez-la dans son cadre avant de commander.",
+    "mini": ["Importez", "Choisissez la taille", "Validez sur WhatsApp"],
     "eyebrow": "Votre design",
     "title": "Votre photo. Imprimée & encadrée.",
-    "text": "Envoyez-nous n'importe quelle image : nous l'imprimons sur papier premium, dans un vrai cadre. Importez-la, choisissez la taille et l'orientation, et voyez-la encadrée avant de commander.",
-    "c1t": "Déposez votre design",
-    "c1d": "Vous avez déjà l'image ? Importez-la, nous l'imprimons telle quelle.",
-    "c1m": "Cadre A4 {a4} cm · Cadre A3 {a3} cm · dès {price}",
-    "c2t": "Vertical ou horizontal",
-    "c2d": "Choisissez comment votre photo sera accrochée. Vous la voyez dans son cadre avant de commander.",
-    "c2m": "Aperçu sur WhatsApp avant l'impression",
-    "chips": [
-      "Photos de couple",
-      "Famille & enfants",
-      "Citations & versets",
-      "Vos créations"
-    ],
     "send": "Vous envoyez",
     "receive": "Vous recevez",
     "sendAlt": "Une photo sur un téléphone",
     "receiveAlt": "La même photo imprimée et encadrée",
-    "steps": [
-      {
-        "t": "Importez",
-        "d": "JPG ou PNG depuis votre téléphone, de préférence en haute qualité."
-      },
-      {
-        "t": "Taille & orientation",
-        "d": "A4 ou A3, vertical ou horizontal, voyez l'aperçu."
-      },
-      {
-        "t": "Validez sur WhatsApp",
-        "d": "Nous vous envoyons l'aperçu, nous imprimons seulement après votre accord."
-      }
-    ],
-    "cta": "Importer mon design",
-    "examples": "Voir des exemples",
-    "examplesTitle": "Exemples",
-    "phSend": "Votre photo",
-    "phReceive": "Encadrée"
+    "cta": "Importer mon design"
   },
   "irisHome": {
+    "short": "Une photo de votre œil au téléphone suffit. Nous en faisons une œuvre encadrée.",
     "eyebrow": "Iris · Le cadeau signature",
     "title": "Les couleurs de votre œil, encadrées pour toujours.",
-    "text": "Il n'existe pas deux iris identiques. Prenez votre œil en photo de près avec votre téléphone, nous en faisons une œuvre unique en A5. En couple ou en famille ? Nous réunissons vos yeux dans une seule pièce.",
     "solo": "Solo · 1 œil",
     "duo": "Duo · deux yeux réunis",
     "soloAlt": "Iris Solo : un œil devenu œuvre, dans un cadre A5 noir",
     "duoAlt": "Iris Duo : deux yeux réunis dans une seule œuvre",
-    "tip": "Une simple photo au téléphone. Votre œil en gros plan, à la lumière du jour, sans flash. Nous en faisons de l'art.",
-    "steps": [
-      {
-        "t": "Photographiez votre œil",
-        "d": "En gros plan, près d'une fenêtre : on vous montre comment."
-      },
-      {
-        "t": "Une photo par personne",
-        "d": "Vous, votre partenaire, vos enfants."
-      },
-      {
-        "t": "Validez, puis on imprime",
-        "d": "Aperçu sur WhatsApp d'abord."
-      }
-    ],
     "cards": {
       "solo": "Solo",
       "duo": "Duo",
@@ -937,5 +889,35 @@
     "home": "Des packs à votre goût",
     "homeLead": "Touchez une image pour la remplacer par votre photo ou par un autre design.",
     "all": "Composer mon pack"
+  },
+  "go": {
+    "title": "Que voulez-vous encadrer ?",
+    "photo": {
+      "t": "Ma photo",
+      "d": "Imprimée et encadrée",
+      "m": "Importez-la, voyez-la dans son cadre"
+    },
+    "posters": {
+      "t": "Affiches",
+      "d": "{n} designs",
+      "m": "{n} designs, A4 et A3"
+    },
+    "iris": {
+      "t": "Iris",
+      "d": "Votre œil en tableau",
+      "m": "La photo de votre œil, en œuvre d'art"
+    },
+    "packs": {
+      "t": "Packs",
+      "d": "Composez votre mur",
+      "m": "Plusieurs cadres, vos images"
+    }
+  },
+  "tabs": {
+    "home": "Accueil",
+    "posters": "Affiches",
+    "photo": "Ma photo",
+    "iris": "Iris",
+    "cart": "Panier"
   }
 }
