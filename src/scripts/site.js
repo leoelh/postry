@@ -6,8 +6,6 @@ import { loadLive } from '../lib/store.js';
 import { posterRescue } from '../lib/catalog-data.js';
 import { captureSource } from '../lib/source.js';
 
-const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-
 // ---- Scroll reveal (marketing sections only; runs once per element) ----
 // "?reveal=off" shows everything at once (handy for full-page screenshots).
 const revealOff = new URLSearchParams(location.search).get('reveal') === 'off';
@@ -36,7 +34,7 @@ if ('IntersectionObserver' in window && !revealOff) {
 
 // ---- Prices count up once when the pricing section appears ----
 function countUp(section) {
-  if (reduceMotion || revealOff) return;
+  if (revealOff) return;
   const nums = section.querySelectorAll('.tier__price .num');
   const start = performance.now();
   const DURATION = 1100;
@@ -88,7 +86,7 @@ const paintBadge = (bump) => {
   badges.forEach((el) => {
     el.textContent = String(n);
     el.hidden = n === 0;
-    if (bump && !reduceMotion && n > 0) {
+    if (bump && n > 0) {
       el.animate(
         [{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }],
         { duration: 320, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' },

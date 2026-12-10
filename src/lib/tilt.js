@@ -1,11 +1,10 @@
 // Pointer tilt on framed posters (mouse only, never on touch).
 // The frame leans toward the cursor; values are eased each frame so the
 // motion stays smooth and can be interrupted at any point.
-const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const finePointer = matchMedia('(hover: hover) and (pointer: fine)').matches;
 
 export function initTilt(root = document) {
-  if (!finePointer || reduceMotion) return;
+  if (!finePointer) return;
   root.querySelectorAll('[data-tilt]:not([data-tilt-on])').forEach((el) => {
     el.setAttribute('data-tilt-on', '');
     const host = el.closest('.lift-host, .hero__stage, .iris__visual') || el;
