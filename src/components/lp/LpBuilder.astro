@@ -4,8 +4,8 @@ import LpPack from './LpPack.astro';
 import { lpT } from '../../i18n/lp.js';
 import { bakedCatalog } from '../../lib/catalog-data.js';
 import { packThemes } from '../../lib/ready-packs.js';
-interface Props { lang: string; id?: string; n?: number; mode?: 'a4' | 'a3' | 'mix'; title?: string; lead?: string; photoCta?: string; themes?: boolean; class?: string }
-const { lang, id = 'builder', n = 3, mode = 'mix', title, lead, photoCta, themes = true, class: cls = 'tone-plum' } = Astro.props;
+interface Props { lang: string; id?: string; n?: number; mode?: 'a4' | 'a3' | 'mix'; title?: string; lead?: string; photoCta?: string; themes?: boolean; own?: number; pool?: any[]; class?: string }
+const { lang, id = 'builder', n = 3, mode = 'mix', title, lead, photoCta, themes = true, own, pool, class: cls = 'tone-plum' } = Astro.props;
 const K = lpT(lang).common.pk;
 const list = themes ? packThemes(bakedCatalog().products) : [];
 ---
@@ -13,6 +13,6 @@ const list = themes ? packThemes(bakedCatalog().products) : [];
   <div class="container">
     <h2 id={`${id}-title`} class="lpx__h">{title ?? K.title}</h2>
     <p class="lpx__lead">{lead ?? K.lead}</p>
-    <LpPack lang={lang} main n={n} mode={mode} themes={list} photoCta={photoCta} />
+    <LpPack lang={lang} main n={n} mode={mode} themes={list} own={own} pool={pool} photoCta={photoCta} />
   </div>
 </section>

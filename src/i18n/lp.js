@@ -1,14 +1,17 @@
-// Text of the ad landing pages (/lp/*, /ar/lp-*): lp.fr.json and
-// lp.ary.json (Darija). Amounts are never typed there: {a4_from}, {advance}…
+// Text of the ad landing pages (/lp/*, /ar/lp-*, /lp/en/*): lp.fr.json,
+// lp.ary.json (Darija) and lp.en.json. Amounts are never typed there: {a4_from}, {advance}…
 // come from the Settings tab and follow it live (see `rich`).
 import fr from './lp.fr.json';
 import ary from './lp.ary.json';
-import en from './lp.en.json'; // packs only: the store has an English version, the ad pages do not
+import en from './lp.en.json'; // the packs of the store, and the couple and iris ad pages
 import { priceTag } from './index.js';
 import { fill } from '../lib/format.js';
 import { frameCm } from '../lib/frames.js';
 
 export const lpT = (lang) => (lang === 'ar' ? ary : lang === 'en' ? en : fr);
+
+/** Address of an ad page: /lp/couple/, /lp/en/couple/, /ar/lp-couple/. */
+export const lpPath = (lang, lp) => (lang === 'ar' ? `/ar/lp-${lp}/` : lang === 'en' ? `/lp/en/${lp}/` : `/lp/${lp}/`);
 
 /** The store number as people dial it: 212703530147 -> 0703530147. */
 export const localPhone = (wa) => String(wa ?? '').replace(/^\+?212/, '0');
@@ -24,6 +27,8 @@ export function rich(str, s, lang, extra = {}) {
     a3_from: priceTag('a3_price_3plus', s.a3_price_3plus, lang),
     advance: priceTag('advance_amount', s.advance_amount, lang),
     fee: priceTag('delivery_fee', s.delivery_fee, lang),
+    iris1: priceTag('iris_price_1', s.iris_price_1, lang),
+    iris_extra: priceTag('iris_extra_eye', s.iris_extra_eye, lang),
     iris2: priceTag('iris_price_2', s.iris_price_2, lang),
     free: set('free_delivery_from'),
     n3: '<span class="num">3</span>', // the last price step (src/lib/pricing.js, tierKey)

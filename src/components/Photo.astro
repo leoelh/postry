@@ -1,0 +1,11 @@
+---
+/** A photo made by scripts/photo.mjs: AVIF, then WebP, in the width the screen needs. name: /iris/hero-hand */
+interface Props { name: string; widths: number[]; width: number; height: number; alt: string; sizes: string; eager?: boolean }
+const { name, widths, width, height, alt, sizes, eager = false } = Astro.props;
+const set = (ext: string) => widths.map((w) => `${name}-${w}.${ext} ${w}w`).join(', ');
+---
+<picture>
+  <source type="image/avif" srcset={set('avif')} sizes={sizes} />
+  <source type="image/webp" srcset={set('webp')} sizes={sizes} />
+  <img src={`${name}-${widths.at(-1)}.webp`} alt={alt} width={width} height={height} loading={eager ? 'eager' : 'lazy'} fetchpriority={eager ? 'high' : undefined} decoding="async" />
+</picture>

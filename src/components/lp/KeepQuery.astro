@@ -1,0 +1,20 @@
+---
+/**
+ * Links marked data-keep-query carry the page's query string with them, so an ad
+ * visit is still counted after a change of language or page. Written into the
+ * page: it works from the first second, before the other scripts arrive.
+ */
+import { withQuery } from '../../lib/keep-query.js';
+const code = `(function () {
+  var withQuery = ${withQuery.toString()};
+  function keep() {
+    document.querySelectorAll('a[data-keep-query]').forEach(function (a) {
+      a.dataset.to = a.dataset.to || a.getAttribute('href');
+      a.setAttribute('href', withQuery(a.dataset.to, location.search));
+    });
+  }
+  ['pointerdown', 'click', 'focusin'].forEach(function (e) { document.addEventListener(e, keep, true); });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', keep); else keep();
+})();`;
+---
+<script is:inline set:html={code}></script>

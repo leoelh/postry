@@ -41,6 +41,7 @@
 .lpk .seg { flex: none; direction: ltr; }
 .lpk .seg button { min-width: 2.7rem; height: 2.3rem; }
 .lpk__n.seg button { min-width: 2.15rem; padding-inline: var(--s-2); font-size: var(--fs-sm); }
+@media (max-width: 22rem) { .lpk__row { flex-wrap: wrap; } }
 .lpk__mat { cursor: pointer; }
 .lpk__mat input { width: 1.5rem; height: 1.5rem; margin-inline-end: 0.4rem; accent-color: var(--green); }
 .lpk__buy { display: flex; flex-direction: column; gap: var(--s-3); padding-block-start: var(--s-3); border-block-start: 1px solid var(--line); }

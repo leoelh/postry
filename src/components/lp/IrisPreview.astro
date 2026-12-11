@@ -1,0 +1,22 @@
+---
+/** A still Iris piece in its frame: the same places as the builder's live preview and the print (layoutEyes). */
+import Frame from '../Frame.astro';
+import { layoutEyes, textY } from '../../lib/iris.js';
+interface Props { layout: 'merge' | 'side'; text?: string; samples?: number[] }
+const { layout, text = '', samples = [2, 5] } = Astro.props;
+const n = samples.length;
+const spots = layoutEyes(n, layout, Boolean(text));
+---
+<Frame size="a5" dark>
+  <div class:list={['ipv', `ipv--${layout}`]} aria-hidden="true">
+    {spots.map((s, i) => <img src={`/iris/sample-${samples[i]}.webp`} alt="" width="360" height="360" loading="lazy" decoding="async" style={`--x:${s.x};--y:${s.y};--d:${s.r * 2}`} />)}
+    {text && <p style={`--ty:${textY(n, layout)}`}>{text}</p>}
+  </div>
+</Frame>
+<style>
+  .ipv { position: relative; width: 100%; height: 100%; overflow: hidden; container-type: size; background: #000; }
+  .ipv img { position: absolute; left: calc(var(--x) * 1cqw); top: calc(var(--y) * 1cqw); width: calc(var(--d) * 1cqw); height: auto; aspect-ratio: 1; border-radius: 50%; translate: -50% -50%; }
+  .ipv--merge img { mix-blend-mode: screen; }
+  .ipv p { position: absolute; inset-inline: 0; top: calc(var(--ty) * 1cqw); translate: 0 -100%; font-family: Georgia, 'Times New Roman', serif; font-size: 3.6cqw; letter-spacing: 0.2em; text-transform: uppercase; text-align: center; white-space: nowrap; color: #d9d2c5; }
+  :lang(ar) .ipv p { letter-spacing: 0; font-family: var(--sans); font-size: 4.4cqw; }
+</style>

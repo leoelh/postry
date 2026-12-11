@@ -5,8 +5,9 @@ import * as cart from '../lib/cart.js';
 import { unitPrice, priceCart } from '../lib/pricing.js';
 import { state, lang, findProduct, productName, paintPoster, storeOpen } from '../lib/store.js';
 import { money, fill, plural } from '../lib/format.js';
-import { track } from '../lib/track.js';
-import { toFree, searchable, packPrice, packSizes } from '../lib/lp.js';
+import { track, lpName } from '../lib/track.js';
+import { toFree, searchable, packPrice, packSizes, offerPrice } from '../lib/lp.js';
+import { withQuery } from '../lib/keep-query.js';
 import { openPicker, refreshPicker } from './lp-picker.js';
 import { builder, setBuilder, setTheme, photosToBuilder, checkPacks } from './lp-packs.js';
 
@@ -114,12 +115,22 @@ root.addEventListener('click', (e) => {
     setBuilder({ n: Number(n), mode: mode || ladderSize });
     $$('[data-lp-pack-btn]').forEach((b) => b.setAttribute('aria-pressed', String(b === t)));
     toBuilder();
+  } else if (t.dataset.eyes) { // "2 eyes": sets the Iris builder up and goes to its photos (4 or more: to the exact number)
+    const n = Number(t.dataset.eyes);
+    settle();
+    document.dispatchEvent(new CustomEvent('iris:set', { detail: n < 4 ? { eyes: n, step: 2 } : { eyes: Math.max(n, irisEyes()), step: 1 } }));
   } else if (t.dataset.ladderSize) { ladderSize = t.dataset.ladderSize; paintLadder(); }
   else if (t.hasAttribute('data-lp-more')) {
     $$('[data-extra]', t.closest('section')).forEach((li) => { if (findProduct(li.dataset.lpCard)) li.hidden = false; li.removeAttribute('data-extra'); });
     t.hidden = true;
   }
 });
+
+// ---------- Number of eyes (iris) ----------
+const irisEyes = () => Number(document.getElementById('creer')?.dataset.eyes) || 1;
+const paintEyes = () => $$('button[data-eyes]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.eyes) === Math.min(4, irisEyes()))));
+document.addEventListener('iris:eyes', paintEyes);
+paintEyes();
 
 // ---------- Price ladder (/lp/pack) ----------
 let ladderSize = 'a4';
@@ -143,6 +154,10 @@ function showTab(tab, focus) {
     document.getElementById(b.getAttribute('aria-controls')).hidden = !on;
   });
   if (focus) tab.focus();
+  // Tabs that are the page's ?v= (iris): the address follows, so a change of language keeps the tab.
+  if (tab.dataset.v) {
+    history.replaceState(history.state, '', withQuery(`?v=${tab.dataset.v}`, location.search) + location.hash);
+  }
 }
 tabs.forEach((b, i) => {
   b.addEventListener('click', () => showTab(b));
@@ -165,6 +180,15 @@ function paintFigures() {
   $$('[data-lp-cod]').forEach((n) => (n.hidden = adv));
 }
 
+// Prices on the gift cards (LpPrice.astro).
+function paintOffers() {
+  $$('[data-offer]').forEach((el) => {
+    const r = offerPrice(el.dataset.offer, state.settings);
+    el.querySelector('[data-of-price]').textContent = money(r.goods, lang);
+    el.querySelector('[data-of-ship]').textContent = r.free ? UI.setShipFree : fill(UI.setShip, { fee: money(r.delivery, lang) });
+  });
+}
+
 const inCart = () => cart.read().filter((i) => i.type === 'catalog').reduce((m, i) => m.set(`${i.id}:${i.size}`, (m.get(`${i.id}:${i.size}`) || 0) + i.qty), new Map());
 function paintCards() {
   const n = inCart();
@@ -184,7 +208,7 @@ const bar = document.querySelector('[data-lp-bar]');
 const barText = bar.querySelector('[data-bar-text]');
 const idleHtml = barText.innerHTML;
 const cta = bar.querySelector('[data-bar-cta]');
-let atHero = true, atOrder = false;
+let atHero = true, atOrder = false, atWork = false;
 function paintBar() {
   const items = cart.read();
   if (!items.length) {
@@ -198,13 +222,24 @@ function paintBar() {
     cta.href = '#order';
     bar.querySelector('[data-bar-label]').textContent = fill(UI.bar.go, { total: money(r.total, lang) });
   }
-  const on = !atOrder && (!atHero || items.length > 0);
+  const on = !atOrder && (items.length > 0 || (!atHero && !atWork));
   bar.classList.toggle('is-on', on);
   bar.setAttribute('aria-hidden', String(!on));
   bar.inert = !on;
 }
-const heroCta = root.querySelector('[data-hero-cta]');
-if (heroCta) new IntersectionObserver(([e]) => { atHero = e.isIntersecting; paintBar(); }).observe(heroCta);
+const heroCtas = $$('[data-hero-cta]');
+if (heroCtas.length) {
+  const seen = new Set();
+  const io = new IntersectionObserver((list) => {
+    list.forEach((e) => seen[e.isIntersecting ? 'add' : 'delete'](e.target));
+    atHero = seen.size > 0;
+    paintBar();
+  });
+  heroCtas.forEach((b) => io.observe(b)); // one per tab on the iris page
+}
+// Someone busy in the Iris builder does not need a button that leads back to it.
+const work = root.querySelector('[data-bar-off]');
+if (work) new IntersectionObserver(([e]) => { atWork = e.isIntersecting; paintBar(); }, { rootMargin: '-30% 0px' }).observe(work);
 new IntersectionObserver(([e]) => { atOrder = e.isIntersecting; paintBar(); }, { rootMargin: '0px 0px -25% 0px' }).observe(document.getElementById('order'));
 
 // ---------- Wiring ----------
@@ -212,6 +247,7 @@ function onStore() {
   $$('[data-lp-card]').forEach((li) => { if (!findProduct(li.dataset.lpCard)) li.hidden = true; });
   checkPacks();
   paintLadder();
+  paintOffers();
   refreshPicker();
   const total = searchable(state.products).length;
   document.querySelectorAll('[data-lp-total]').forEach((n) => (n.textContent = String(total)));
@@ -233,7 +269,7 @@ onStore();
 paintCards();
 
 // ---------- Ad pixels ----------
-track('ViewContent', { content_name: ['lp', info.lp, info.c].filter(Boolean).join('-'), content_category: `v=${info.v}`, content_type: 'product_group' });
+track('ViewContent', { content_name: lpName(info), ...(info.v ? { content_category: `v=${info.v}` } : {}), content_type: 'product_group' });
 // Checkout starts when the form is touched with something in the cart (counted once per page: src/lib/track.js).
 document.querySelector('[data-form]').addEventListener('focusin', () => {
   const items = cart.read();

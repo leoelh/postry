@@ -8,14 +8,16 @@ import Footer from '../components/Footer.astro';
 import CartDrawer from '../components/CartDrawer.astro';
 import TabBar from '../components/TabBar.astro';
 import Pixels from '../components/Pixels.astro';
+import KeepQuery from '../components/lp/KeepQuery.astro';
 import { SETTINGS } from '../lib/catalog-data.js';
 import { LANGS, LANG_META, href, t } from '../i18n/index.js';
 
 // landing: ad landing page, with no menu or links away (header shows the logo
 // and cart only, footer only the legal links) and the order form on the page.
+// langPaths: the page's address in each language, for an ad page with a language switch.
 // preloadImage: the picture that fills the first screen (the largest thing shown).
-interface Props { lang: string; slug?: string; title?: string; description?: string; headerBg?: string; noindex?: boolean; landing?: boolean; path?: string; wa?: boolean; preloadImage?: string }
-const { lang, slug = '', title, description, headerBg, noindex = false, landing = false, path, wa = false, preloadImage } = Astro.props;
+interface Props { lang: string; slug?: string; title?: string; description?: string; headerBg?: string; noindex?: boolean; landing?: boolean; path?: string; wa?: boolean; preloadImage?: string; langPaths?: Record<string, string> }
+const { lang, slug = '', title, description, headerBg, noindex = false, landing = false, path, wa = false, preloadImage, langPaths } = Astro.props;
 // One font is preloaded: the headline's. The Arabic shop pages have English
 // headlines (owner's choice); the Arabic landing pages have Arabic ones.
 const displayFont = lang === 'ar' && landing ? AR_DISPLAY_FONT : antonLatin;
@@ -67,7 +69,8 @@ const pageData = JSON.stringify({
   <body style={headerBg ? `--header-bg:${headerBg}` : undefined} data-landing={landing || undefined} data-tabs={tabs || undefined}>
     <a class="skip-link" href="#main">{T.nav.skip}</a>
     <span class="scroll-sentinel" data-scroll-sentinel aria-hidden="true"></span>
-    <Header lang={lang} slug={slug} landing={landing} wa={wa} />
+    <Header lang={lang} slug={slug} landing={landing} wa={wa} langPaths={langPaths} />
+    {langPaths && <KeepQuery />}
     <main id="main" data-lazy-sections={(slug === '' && !landing) || undefined}><slot /></main>
     <Footer lang={lang} slug={slug} landing={landing} />
     {tabs && <TabBar lang={lang} slug={slug} />}

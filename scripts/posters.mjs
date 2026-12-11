@@ -13,15 +13,12 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 import { WIDTHS, driveIdOf } from '../src/lib/posters.js';
+import { ENC } from './encode.mjs';
 
 const CACHE = '.cache/posters';
 const OUT = 'public/p';
 const MANIFEST = 'src/data/posters.json';
 const RECIPE = 'v1'; // change it to convert every picture again
-const ENC = {
-  avif: (s) => s.avif({ quality: 50, effort: 4 }),
-  webp: (s) => s.webp({ quality: 72, effort: 5 }),
-};
 const JOBS = Math.max(2, os.availableParallelism() - 1);
 sharp.concurrency(1); // the jobs already share the processor between them
 const refresh = process.env.REFRESH_POSTERS === '1';

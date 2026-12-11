@@ -11,10 +11,10 @@ import { money } from '../lib/format.js';
  * the checkout page and the ad landing pages. It reads the cart, sends the
  * order, uploads the customer's photos, then opens the thank-you page.
  * landing: the form stays visible with an empty cart and points back to the
- * poster picker; there is no separate checkout step.
+ * poster picker (emptyText says so); there is no separate checkout step.
  */
-interface Props { lang: string; landing?: boolean }
-const { lang, landing = false } = Astro.props;
+interface Props { lang: string; landing?: boolean; emptyText?: string }
+const { lang, landing = false, emptyText } = Astro.props;
 const T = t(lang, Astro.locals.dialect);
 const C = T.checkout;
 const cities = [...CITIES].sort((a, b) => (lang === 'ar' ? a.ar.localeCompare(b.ar, 'ar') : a.fr.localeCompare(b.fr, 'fr')));
@@ -33,7 +33,6 @@ const pageT = {
   total: T.cart.total,
   each: T.cart.each,
   catalogClosed: T.catalog.closed,
-  lpEmpty: T.lp?.orderEmpty ?? '',
 };
 ---
 <form class="co__grid" data-form novalidate data-landing={landing || undefined}>
@@ -97,7 +96,7 @@ const pageT = {
         <h2 class="sumcard__title">{C.summary}</h2>
         <button type="button" class="sumcard__edit" data-cart-open>{C.edit}</button>
       </div>
-      {landing && <p class="olines__empty" data-lp-empty>{T.lp?.orderEmpty}</p>}
+      {landing && <p class="olines__empty" data-lp-empty>{emptyText ?? T.lp?.orderEmpty}</p>}
       <ul class="olines" role="list" data-lines></ul>
       <dl class="sum">
         <div><dt>{T.cart.subtotal}</dt><dd class="num" data-sum="subtotal"></dd></div>

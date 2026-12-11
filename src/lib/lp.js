@@ -51,6 +51,17 @@ export function packPrice(sizes, s) {
   return { n: sizes.length, goods, each: Math.round(goods / Math.max(1, sizes.length)), total: r.total, delivery: r.delivery, free: r.freeDelivery, discount: r.discount };
 }
 
+/**
+ * Price of one choice on a gift card, from Settings: 'iris:2' (eyes),
+ * 'pack:3:mix' (frames, sizes) or 'poster:a4'.
+ */
+export function offerPrice(spec, s) {
+  const [kind, a, b] = spec.split(':');
+  const poster = (size) => ({ type: 'catalog', size, qty: 1 });
+  const r = priceCart(kind === 'iris' ? [{ type: 'iris', eyes: Number(a), qty: 1 }] : kind === 'pack' ? packSizes(Number(a), b).map(poster) : [poster(a)], s);
+  return { goods: r.total - r.delivery, delivery: r.delivery, free: r.freeDelivery };
+}
+
 // A slot is null (empty), { p: posterId, auto } or { u: upload }. `auto`: put there
 // by the page, not chosen by the customer, so their photo may take its place.
 const ids = (slots) => new Set(slots.map((x) => x?.p).filter(Boolean));

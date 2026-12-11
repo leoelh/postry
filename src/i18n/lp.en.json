@@ -1,7 +1,91 @@
 {
   "common": {
-    "setShip": "+ {fee} delivery",
+    "from": "{a4_from} per A4 poster when you take {n3}",
+    "one": "1 poster: {a4_one} in A4, {a3_one} in A3, plus {fee} delivery.",
+    "three": "From {n3} posters: A4 for {a4_from}, A3 for {a3_from} each.",
+    "ship": "Free delivery from {free} posters",
+    "sizes": "Size",
+    "addA": "Add {name} in {size}",
+    "view": "See {name} larger",
     "setShipFree": "free delivery",
+    "setShip": "+ {fee} delivery",
+    "more": "See all {n} posters",
+    "proof": "Real customers, real messages",
+    "photos": "The real frames",
+    "photoAlts": [
+      "Framed Postry posters on a wall, above a plant",
+      "Framed Postry poster lying on a bed",
+      "Framed Postry poster held in one hand"
+    ],
+    "orderTitle": "Your order",
+    "orderLead": "Name, phone, address. No bank card.",
+    "advTitle": "{advance} to confirm, the rest on delivery",
+    "advText": "We write to you on WhatsApp to confirm the order. You send {advance}, we start printing, and that amount comes off the total you pay the courier.",
+    "codTitle": "You pay on delivery",
+    "codText": "We call you to confirm the order before we ship it.",
+    "faqTitle": "Before you order",
+    "trust": [
+      "Cash on delivery",
+      "All over Morocco",
+      "Real frames",
+      "WhatsApp {wa}"
+    ],
+    "bar": {
+      "idle": "Free delivery from {free} posters",
+      "count": {
+        "one": "{n} item",
+        "other": "{n} items"
+      },
+      "left": {
+        "one": "{n} more for free delivery",
+        "other": "{n} more for free delivery"
+      },
+      "free": "free delivery",
+      "go": "Order · {total}"
+    },
+    "faq": {
+      "delay": {
+        "q": "How long does my order take?",
+        "a": "2 to 5 days, anywhere in Morocco. We confirm every order by phone or WhatsApp before shipping. Delivery costs {fee}, and it is free from {free} posters."
+      },
+      "advance": {
+        "q": "Why an advance of {advance}?",
+        "a": "It confirms your order and starts the printing. You send it after our WhatsApp message, never on the website. It comes off the total: you pay the rest in cash to the courier."
+      },
+      "sizes": {
+        "q": "How big are the frames?",
+        "a": "A4 frame: {cm_a4} cm. A3 frame: {cm_a3} cm. These are the outside measurements, frame included."
+      },
+      "returns": {
+        "q": "What if something is wrong?",
+        "a": "Damaged frame or a mistake: write to us on WhatsApp within 7 days of receiving it, with photos, and we replace it or refund you. A poster from the catalogue can also be returned within 7 days in its original condition, at your cost. Pieces made with your photos and Iris pieces cannot be returned, unless they have a manufacturing defect."
+      },
+      "photo": {
+        "q": "Which photo can I send?",
+        "a": "A photo from your phone is enough, as a JPEG or PNG. Choose the original rather than a screenshot: it prints sharper. We only use your images to print your order."
+      },
+      "date": {
+        "q": "Will it arrive before the date?",
+        "a": "Delivery takes 2 to 5 days, anywhere in Morocco, once the order is confirmed with you. To be safe, order at least a week ahead and write the date in the Note field. The sooner you approve the design, the sooner we print."
+      },
+      "quality": {
+        "q": "What photo quality do you need?",
+        "a": "The original photo from your phone, as a JPEG or PNG, not a screenshot. For an Iris, a sharp close-up of each eye: the guide shows you how."
+      },
+      "eye": {
+        "q": "What photo quality do you need?",
+        "a": "A phone is enough. The iris must be sharp, close, and lit from the side. If it looks blurry on your screen, take it again: it is the sharpness that brings out the colours."
+      },
+      "see": {
+        "q": "Can I see it before you print it?",
+        "a": "Yes. We send you the design on WhatsApp, and we only print once you approve it."
+      },
+      "pay": {
+        "q": "Do I pay at the door?",
+        "a": "Yes, in cash to the courier. We only ask for {advance} once the order is confirmed on WhatsApp: it starts the printing and comes off the total. You never pay on the website.",
+        "cod": "Yes, in cash to the courier. You pay nothing online."
+      }
+    },
     "pk": {
       "title": "Make your own pack",
       "lead": "Tap a frame: put in your photo or one of our designs. Mix them as you like.",
@@ -79,5 +163,149 @@
       "storage": "Your browser could not keep the photo. Try again, or write to us on WhatsApp.",
       "photoLong": "Use my photo"
     }
+  },
+  "couple": {
+    "title": "A framed gift for your other half",
+    "description": "Your two eyes as art, a photo of you both or a love poster: framed by hand, delivered across Morocco, cash on delivery.",
+    "eyebrow": "Birthday · Anniversary · Valentine's Day",
+    "h": "Your love story, framed.",
+    "p": "A gift that stays on the wall, not one that's eaten in a day.",
+    "heroAlt": "Iris Duo by Postry: two irises side by side in a black frame, held in one hand",
+    "trust": [
+      "Cash on delivery",
+      "Delivered in 2–5 days",
+      "Framed by hand"
+    ],
+    "cta": "Choose the gift",
+    "bar": "Framed gifts from {a4_one}",
+    "pick": "Three ways to say it",
+    "pickLead": "Each one arrives in its frame, ready to hang.",
+    "iris": {
+      "t": "Iris Duo",
+      "d": "Your two eyes in one A5 frame.",
+      "cta": "Create our Iris",
+      "alt": "Iris Duo artwork: two irises side by side, with the words Together forever"
+    },
+    "pack": {
+      "t": "Our photo + 2 love posters",
+      "d": "Your photo in large A3, two posters in A4.",
+      "cta": "Add our photo",
+      "yours": "Your photo"
+    },
+    "poster": {
+      "t": "A love poster",
+      "d": "You pick the one that says it best.",
+      "cta": "Pick one",
+      "alt": "Framed love posters on a wall, above a plant"
+    },
+    "build": "Your photo and two love posters",
+    "buildLead": "Put your photo in the empty frame. Tap a poster to change it.",
+    "love": "Pick your love poster",
+    "loveLead": "Tap A4 or A3 to add it to your cart.",
+    "surprise": "Make it a surprise",
+    "tips": [
+      {
+        "t": "Write us a note",
+        "d": "The order form below has a Note field. Say it's a surprise, and when we can contact you. The note reaches us with your order."
+      },
+      {
+        "t": "Choose who opens the door",
+        "d": "Give your own phone number, and an address where you receive it yourself: your work, or a friend's place."
+      }
+    ],
+    "how": "How it works",
+    "steps": [
+      {
+        "t": "You choose",
+        "d": "An Iris, your photo with two posters, or a love poster."
+      },
+      {
+        "t": "You send the photo",
+        "d": "Upload it here, or send it to us on WhatsApp."
+      },
+      {
+        "t": "You approve, we frame",
+        "d": "We send you the design for approval, then we frame it and deliver it."
+      }
+    ],
+    "final": "Found the one?",
+    "orderEmpty": "Choose a gift above, then finish your order here."
+  },
+  "iris": {
+    "title": "Your eye, framed as art",
+    "description": "Photograph your eye with your phone. We turn it into a one-of-a-kind piece, framed in A5 and delivered across Morocco. Cash on delivery.",
+    "who": "Who is it for?",
+    "me": {
+      "tab": "For me",
+      "h": "The most personal art there is: your eye.",
+      "p": "Photograph it with your phone. We turn it into a one-of-a-kind piece, framed in A5.",
+      "alt": "Close-up of an Iris by Postry: an orange iris on black, in a black wooden frame"
+    },
+    "gift": {
+      "tab": "For someone",
+      "h": "Their eye, framed. Nobody else can give it.",
+      "p": "Their eye alone, or yours and theirs together in one A5 frame.",
+      "alt": "Iris Duo by Postry: two irises side by side in a black frame, held in one hand",
+      "tip": "Ask them for an eye photo, or write to us: we can help you get it without spoiling the surprise.",
+      "wa": "Ask on WhatsApp"
+    },
+    "trust": [
+      "Cash on delivery",
+      "Delivered in 2–5 days",
+      "Framed by hand"
+    ],
+    "cta": "Create my Iris",
+    "bar": "Iris from {iris1}",
+    "barFree": "Iris from {iris1} · free delivery",
+    "eyes": "How many eyes?",
+    "eyesLead": "Tap a number, then add one photo per eye.",
+    "n": [
+      {
+        "t": "1 eye",
+        "d": "On its own"
+      },
+      {
+        "t": "2 eyes",
+        "d": "Two gazes together"
+      },
+      {
+        "t": "3 eyes",
+        "d": "Three in one frame"
+      },
+      {
+        "t": "4 eyes or more",
+        "d": "Up to 6. +{iris_extra} per eye beyond 4"
+      }
+    ],
+    "style": "Two ways to bring eyes together",
+    "styleLead": "You choose at the last step of the builder and see it live.",
+    "merge": {
+      "t": "Merged",
+      "d": "The irises overlap and blend."
+    },
+    "side": {
+      "t": "Side by side",
+      "d": "Each iris keeps its own circle."
+    },
+    "names": "Names and a date, if you like: printed small under the eyes.",
+    "photo": "How to take the photo",
+    "photoAlt": "The 3 steps in pictures: light from the side, phone close to the eye, a sharp photo of the iris",
+    "shoot": [
+      {
+        "t": "Light from the side",
+        "d": "A lamp or a second phone's torch beside the eye, never straight into it. No flash."
+      },
+      {
+        "t": "Phone close",
+        "d": "As close as it can focus, until the iris fills the picture."
+      },
+      {
+        "t": "Sharp focus",
+        "d": "Tap the iris on the screen, hold still, then shoot."
+      }
+    ],
+    "approve": "You approve it before we print",
+    "final": "Ready to see your eye framed?",
+    "orderEmpty": "Create your Iris above, then finish your order here."
   }
 }
