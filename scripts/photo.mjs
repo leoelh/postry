@@ -1,9 +1,9 @@
 // One photo -> AVIF and WebP at several widths, compressed like the posters, for
 // components/Photo.astro. Run by hand when a photo changes; the results are committed.
 //   node scripts/photo.mjs <photo> <public/where/name> <widths> [left,top,width,height]
-// The two hero photos of the couple and iris ad pages were made with:
+// The hero pictures of the couple and iris ad pages were made with:
 //   node scripts/photo.mjs incoming/iris/photo_2026-12-06_23-08-37.jpg public/iris/hero-hand 480,800,1200
-//   node scripts/photo.mjs incoming/iris/photo_2026-12-06_23-08-37.jpg public/iris/hero-close 480,700 170,180,700,620
+//   node scripts/photo.mjs public/iris/home-solo.webp public/iris/hero-solo 320,480,780 30,1,780,1103
 import sharp from 'sharp';
 import { ENC } from './encode.mjs';
 

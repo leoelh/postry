@@ -10,6 +10,7 @@ import LpPhotos from '../../components/lp/LpPhotos.astro';
 import LpPrice from '../../components/lp/LpPrice.astro';
 import IrisPreview from '../../components/lp/IrisPreview.astro';
 import IrisBuilder from '../../components/IrisBuilder.astro';
+import Frame from '../../components/Frame.astro';
 import Photo from '../../components/Photo.astro';
 import Icon from '../../components/Icon.astro';
 import { lpT, rich } from '../../i18n/lp.js';
@@ -22,7 +23,8 @@ const T = lpT(lang), C = T.common, P = T.iris;
 const I = t(lang, Astro.locals.dialect).irisPage; // the store's own words, where it already has them
 const r = (s: string) => rich(s, S, lang);
 const photos = {
-  me: { name: '/iris/hero-close', widths: [480, 700], width: 700, height: 620 },
+  // One eye, whole, in its frame: the only photo of a framed piece is a couple's.
+  me: { name: '/iris/hero-solo', widths: [320, 480, 780], width: 780, height: 1103 },
   gift: { name: '/iris/hero-hand', widths: [480, 800, 1200], width: 1200, height: 960 },
 };
 const free = String(S.iris_free_delivery).toUpperCase() === 'TRUE';
@@ -41,7 +43,9 @@ const sample = [I.style.namesPh, I.style.datePh].join(' · ');
       {(['me', 'gift'] as const).map((k, i) => (
         <div role="tabpanel" id={`panel-${k}`} aria-labelledby={`tab-${k}`} hidden={i > 0}>
           <div class="lph2__in">
-            <div class="lph2__media"><Photo {...photos[k]} alt={P[k].alt} sizes="(min-width: 80rem) 38rem, (min-width: 56rem) 46vw, 92vw" eager={i === 0} /></div>
+            {k === 'me'
+              ? <div class="lph2__media ilh__solo"><Frame size="a5" dark><Photo {...photos.me} alt={P.me.alt} sizes="(min-width: 56rem) 23rem, 54vw" eager /></Frame></div>
+              : <div class="lph2__media"><Photo {...photos.gift} alt={P.gift.alt} sizes="(min-width: 80rem) 38rem, (min-width: 56rem) 46vw, 92vw" /></div>}
             <div class="lph2__text">
               <h1 class="lph2__h">{P[k].h}</h1>
               <p class="lph2__p">{P[k].p}</p>
@@ -132,11 +136,13 @@ const sample = [I.style.namesPh, I.style.datePh].join(' · ');
   .ilh__tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; max-width: 26rem; margin: 0 auto var(--s-4); padding: 3px; border: 1px solid var(--line-strong); border-radius: var(--pill); }
   .ilh__tabs button { min-height: 2.75rem; padding-inline: var(--s-3); border-radius: var(--pill); font-size: var(--fs-sm); font-weight: 800; color: var(--ink-deep); transition: background-color var(--dur-hover) ease, color var(--dur-hover) ease; }
   .ilh__tabs button[aria-selected='true'] { background: var(--green); color: var(--cream-3); }
-  /* Phones: closer on the eye. The photo hangs from the line above its words (its last
-     fifth), so they are left out whole and the eye stays in view at any height. */
-  @media (max-width: 55.99rem) {
-    #panel-me :global(.lph2__media) { background: #0d0c0b; }
-    #panel-me :global(.lph2__media img) { position: absolute; left: 0; bottom: 0; width: 125%; max-width: none; height: auto; transform: translateY(20%); }
+  /* The framed eye, whole: its width follows the height of the box (A5 and its frame: 1 to 1.38). */
+  .ilh__solo.lph2__media { --h: clamp(9.5rem, 31svh, 24rem); display: grid; place-items: center; height: var(--h); background: linear-gradient(180deg, #ebe4d9, #ddd3c4); }
+  .ilh__solo > :global(.frame) { width: calc((var(--h) - 1.75rem) / 1.38); }
+  @media (min-height: 44rem) { .ilh__solo.lph2__media { --h: clamp(9.5rem, 38svh, 26rem); } }
+  @media (min-width: 56rem) {
+    .ilh__solo.lph2__media { --h: min(70svh, 36rem); }
+    .ilh__solo > :global(.frame) { width: calc((var(--h) - 5rem) / 1.38); }
   }
   .ilh__tip { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); margin-block-start: var(--s-2); padding: var(--s-3) var(--s-4); border-radius: var(--radius); background: var(--cream-2); font-size: var(--fs-sm); line-height: 1.5; color: var(--ink); }
   .ilh__tip > :global(.icon) { margin-block-start: 0.2rem; font-size: 1.25rem; color: var(--green); }
