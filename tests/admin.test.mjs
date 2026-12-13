@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   intlPhone, waLink, telLink, dateRange, matches, filterOrders, countByStatus, ownerTotals,
   headStats, parseItems, itemsShort, renderTemplate, templateFor, remainingOf, rangeIds, printQueue, STATUSES, PIPELINE,
+  driveFileId, driveOpenUrl, driveDownloadUrl, lineFiles, orderFiles,
 } from '../src/lib/admin.js';
 
 const base = { id: 'PST-261207-A7K2', name: 'Salma Bennani', phone: '0612345678', city: 'Rabat', address: 'Agdal, rue 12', total: 353, courier: 'Ameex', tracking: '', lang: 'fr', status: 'New', date: '2026-12-07T10:00:00.000Z', flags: [], test: false,
@@ -158,4 +159,34 @@ test('owner totals (kept for reports)', () => {
     { ...base, status: 'Returned', total: 174, cost: 70, profit: 104 },
   ]);
   assert.equal(t.profit, 238 - 70);
+});
+
+test('print files: Drive ids from /d/<id>/ and ?id=<id> links, links built from the id alone', () => {
+  const id = '1AbC_def-GHIjklMNOpqrSTUvwxYZ0123';
+  assert.equal(driveFileId(`https://drive.google.com/file/d/${id}/view?usp=drivesdk`), id);
+  assert.equal(driveFileId(`https://drive.google.com/open?id=${id}`), id);
+  assert.equal(driveFileId(`https://drive.google.com/uc?export=download&id=${id}`), id);
+  assert.equal(driveFileId(`https://lh3.googleusercontent.com/d/${id}=w400`), id);
+  assert.equal(driveFileId(''), '');
+  assert.equal(driveFileId('https://example.com/poster.jpg'), '');
+  assert.equal(driveFileId(undefined), '');
+  assert.equal(driveOpenUrl(id), `https://drive.google.com/file/d/${id}/view`);
+  assert.equal(driveDownloadUrl(id), `https://drive.google.com/uc?export=download&id=${id}`);
+});
+
+test('print files: per line, and every file of an order once for Download all', () => {
+  const a = '1AAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+  const b = '1BBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
+  const c = '1CCCCCCCCCCCCCCCCCCCCCCCCCCCCC';
+  const cat = { type: 'catalog', name: 'Majorelle', image: `https://drive.google.com/file/d/${a}/view` };
+  assert.deepEqual(lineFiles(cat), [{ id: a, label: '' }]);
+  assert.deepEqual(lineFiles({ type: 'catalog', name: 'Old', image: '' }), [], 'old orders: no file linked');
+  const iris = { type: 'iris', name: 'Iris Duo' };
+  assert.equal(lineFiles(iris, null), null, 'not known yet');
+  assert.deepEqual(lineFiles(iris, [{ id: b }, { id: c }]), [{ id: b, label: 'Eye 1' }, { id: c, label: 'Eye 2' }]);
+  assert.deepEqual(lineFiles({ type: 'design', name: 'Custom design' }, [{ id: b }]), [{ id: b, label: '' }]);
+  assert.deepEqual(lineFiles({ type: 'design' }, [{ name: 'x.jpg' }, { id: 'javascript:alert(1)' }]), [], 'no id, no button');
+  const lines = [cat, { ...cat }, iris];
+  assert.deepEqual(orderFiles(lines, (i) => (i === 2 ? [{ id: b }, { id: c }] : null)), [a, b, c], 'the same picture twice downloads once');
+  assert.deepEqual(orderFiles(lines), [a], 'uploads not known yet are left out');
 });

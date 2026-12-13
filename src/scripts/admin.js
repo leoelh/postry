@@ -13,6 +13,7 @@ import { DEFAULT_PRODUCTS } from '../data/defaults.js';
 import {
   STATUSES, PIPELINE, PIPELINE_SIDE, TONE, telLink, waLink, renderTemplate, templateFor, advanceOf, remainingOf,
   dateRange, filterOrders, countByStatus, headStats, itemsShort, needsAction, when, rangeIds, printQueue, mergeOrders, courierCsv,
+  lineFiles, orderFiles, isUploadLine, driveOpenUrl, driveDownloadUrl,
 } from '../lib/admin.js';
 import { initLive, liveLoaded, stopLive, liveConnected, liveSocketId, liveTyping } from './admin-live.js';
 import { renderDashboard, bindDashboard, renderCustomers, bindCustomers } from './admin-views.js';
@@ -54,6 +55,8 @@ const ICON = {
   restore: '<path d="M4 12a8 8 0 1 0 2.3-5.7L4 8.6"/><path d="M4 4v4.6h4.6"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
   cash: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
+  external: '<path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
 };
 const svg = (name, size = 18) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name]}</svg>`;
@@ -62,7 +65,7 @@ const store = (k, fallback) => { try { return JSON.parse(localStorage.getItem(k)
 const state = {
   user: null, orders: null, statuses: STATUSES, costsSet: false, sheetUrl: '', loadedAt: 0, team: null,
   messages: {}, advance: { amount: 80, info: '' },
-  shown: PAGE, loading: false, panelPushed: false, lastRowId: '', confirmMerge: null, downloading: false,
+  shown: PAGE, loading: false, panelPushed: false, lastRowId: '', confirmMerge: null, downloading: false, popupsBlocked: '',
   layout: store(LAYOUT_KEY, 'table') === 'pipeline' ? 'pipeline' : 'table',
   side: store(SIDE_KEY, { Returned: false, Cancelled: false }), // expanded narrow columns
   f: { status: 'all', city: '', date: '', from: '', to: '', q: '', hideTests: true },
@@ -1270,6 +1273,7 @@ function openPanel(id, { push = true } = {}) {
   renderPanel(o);
   if (!panel.open) panel.showModal();
   $('[data-close]', panel).focus();
+  loadUploads(o);
 }
 
 /** Closes the panel, after asking if there are unsaved edits. */
@@ -1302,8 +1306,9 @@ panel.addEventListener('click', (e) => {
   if (wa) return onWhatsApp(o, wa.dataset.wa);
   if (e.target.closest('[data-adv]')) return advanceReceived(o);
   if (e.target.closest('[data-adv-undo]')) return saveFields(o, { advancePaid: false }, 'Advance unticked');
-  const dl = e.target.closest('[data-dl]');
-  if (dl) return downloadLine(o, Number(dl.dataset.dl), dl);
+  const cp = e.target.closest('[data-copy]');
+  if (cp) return copyName(cp);
+  if (e.target.closest('[data-dl-all]')) return downloadAll(o);
   if (e.target.closest('[data-test]')) return saveFields(o, { test: !o.test }, o.test ? 'No longer a test order' : 'Marked as test');
   const nd = e.target.closest('[data-notdup]');
   if (nd) return notDuplicate(o, nd.dataset.notdup);
@@ -1386,11 +1391,7 @@ function renderPanel(o) {
 
     <section class="sec">
       <h3 class="sec__t">Items</h3>
-      <ul class="items" role="list">
-        ${lines.map((l, i) => `<li class="item">${thumb(l)}<span class="item__main"><span class="item__name" dir="auto" title="${esc(l.name)}">${esc(l.name)}</span><span class="sub">${esc([l.size, l.cm && `${l.cm} cm`, l.orient, l.mat && 'white margin', `× ${l.qty}`].filter(Boolean).join(' · '))}${l.from ? ` · from ${esc(l.from)}` : ''}</span></span><span class="num strong">${mad(l.total)}</span>
-          <button class="act" type="button" data-dl="${i}" aria-label="Download ${esc(l.name)} ${esc(l.size)}" title="Download the full-quality file">${svg('download', 16)}</button></li>`).join('')}
-        ${!lines.length && o.items ? `<li class="pre">${esc(o.items)}</li>` : ''}
-      </ul>
+      <div data-items>${itemsHtml(o)}</div>
       <dl class="sums">
         ${extras.map((x) => { const [k, ...v] = x.split(':'); return `<div><dt>${esc(k)}</dt><dd class="num">${esc(v.join(':').trim())}</dd></div>`; }).join('')}
         <div class="sums__total"><dt>Total</dt><dd class="num">${mad(o.total)}</dd></div>
@@ -1577,24 +1578,109 @@ function saveBlob(blob, name) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
 }
 
-async function downloadLine(o, index, button) {
-  if (state.downloading) return toast('A download is already running.');
-  state.downloading = true;
-  button?.classList.add('is-busy');
-  try {
-    const { files } = await call('itemFiles', { id: o.id, index });
-    if (!files.length) { toast('No file found for this item (not uploaded yet, or no picture in Products).', { danger: true }); return; }
-    for (let k = 0; k < files.length; k++) {
-      const { blob, name } = await fetchChunks('fileChunk', { id: o.id, index, file: k }, (p) => toast(`Downloading ${files[k].name}… ${Math.round(p * 100)}%`, { ms: 60000 }));
-      saveBlob(blob, name);
-    }
-    toast(files.length > 1 ? `${files.length} files downloaded` : `${files[0].name} downloaded`);
-  } catch (err) {
-    if (err.code !== 'forbidden') toast(`Download failed. ${problem(err)}`, { danger: true });
-  } finally {
-    state.downloading = false;
-    button?.classList.remove('is-busy');
+// ---------------------------------------------------------------- print files (order panel)
+// Each item links straight to its file in Drive: a catalog poster to its
+// product picture (the line's image link), an upload (custom design, Iris) to
+// the customer's file, whose id comes from op itemFiles when the panel opens.
+// Links are built from the Drive file id alone.
+
+/** `${order}|${index}|${pos}` -> { files:[{id,name}] } | { loading:true } | { error:true }, for this session. */
+const uploads = new Map();
+const uploadKey = (o, i) => `${o.id}|${i}|${o.lines[i].pos ?? ''}|${o.lines[i].from ?? ''}`;
+const uploadsOf = (o) => (i) => uploads.get(uploadKey(o, i))?.files ?? null;
+
+/** Asks for the uploads of the order's design and Iris lines (once each), then redraws the items. */
+function loadUploads(o) {
+  (o.lines || []).forEach((l, i) => {
+    if (!isUploadLine(l)) return;
+    const key = uploadKey(o, i);
+    if (uploads.has(key) && !uploads.get(key).error) return;
+    uploads.set(key, { loading: true });
+    call('itemFiles', { id: o.id, index: i })
+      .then(({ files }) => uploads.set(key, { files: (files || []).filter((f) => f.id), listed: (files || []).length }))
+      .catch(() => uploads.set(key, { error: true }))
+      .finally(() => redrawItems(o));
+  });
+}
+
+/** Redraws the Items list of the open panel only (the rest keeps focus, scroll and typing). */
+function redrawItems(o) {
+  if (!panel.open || panelFor !== o.id) return;
+  const box = $('[data-items]', panel);
+  if (box) box.innerHTML = itemsHtml(find(o.id) || o);
+}
+
+function fileButtons(o, l, i) {
+  const got = uploads.get(isUploadLine(l) ? uploadKey(o, i) : '');
+  const files = lineFiles(l, isUploadLine(l) ? got?.files ?? null : undefined);
+  if (files === null) {
+    return got?.error
+      ? `<span class="ifile__none">Could not list the files.</span>${o.files ? `<a class="btn btn--ghost btn--sm" href="${esc(o.files)}" target="_blank" rel="noopener noreferrer">${svg('drive', 15)}Open folder</a>` : ''}`
+      : '<span class="ifile__none">Finding the files…</span>';
   }
+  if (!files.length) {
+    // An older Apps Script lists the uploads without their id: the order folder still has them.
+    if (got?.listed && o.files) return `<a class="btn btn--ghost btn--sm" href="${esc(o.files)}" target="_blank" rel="noopener noreferrer">${svg('drive', 15)}Open folder</a>`;
+    return '<span class="ifile__none">No file linked</span>';
+  }
+  const what = `${l.name} ${l.size}`.trim();
+  return files.map((f) => `<span class="ifile">${f.label ? `<span class="ifile__n">${esc(f.label)}</span>` : ''}` +
+    `<a class="btn btn--ghost btn--sm" href="${esc(driveOpenUrl(f.id))}" target="_blank" rel="noopener noreferrer" aria-label="Open file: ${esc(what)} ${esc(f.label)}">${svg('external', 15)}Open file</a>` +
+    `<a class="btn btn--ghost btn--sm" href="${esc(driveDownloadUrl(f.id))}" target="_blank" rel="noopener noreferrer" aria-label="Download: ${esc(what)} ${esc(f.label)}">${svg('download', 15)}Download</a></span>`).join('');
+}
+
+/** The Items list of the order panel: one line per item, its files under it, Download all for 2+ files. */
+function itemsHtml(o) {
+  const lines = o.lines || [];
+  const all = orderFiles(lines, uploadsOf(o));
+  const blocked = state.popupsBlocked === o.id;
+  // Copy name: the poster's name for a catalog item; for an upload, the order id (its Drive folder is named after it).
+  const copyText = (l) => (isUploadLine(l) ? o.id : l.name);
+  return `<ul class="items" role="list">
+    ${lines.map((l, i) => `<li class="item item--file">
+      <div class="item__row">${thumb(l)}<span class="item__main"><span class="item__name" dir="auto" title="${esc(l.name)}">${esc(l.name)}</span><span class="sub">${esc([l.size, l.cm && `${l.cm} cm`, l.orient, l.mat && 'white margin', `× ${l.qty}`].filter(Boolean).join(' · '))}${l.from ? ` · from ${esc(l.from)}` : ''}</span></span><span class="num strong">${mad(l.total)}</span>
+        <button class="act act--sm" type="button" data-copy="${esc(copyText(l))}" aria-label="Copy name: ${esc(copyText(l))}" title="Copy “${esc(copyText(l))}” to search Drive">${svg('copy', 15)}</button></div>
+      <div class="item__files">${fileButtons(o, l, i)}</div>
+    </li>`).join('')}
+    ${!lines.length && o.items ? `<li class="pre">${esc(o.items)}</li>` : ''}
+  </ul>
+  ${all.length > 1 ? `<div class="files-all">
+    <button class="btn btn--ghost btn--sm" type="button" data-dl-all>${svg('download', 15)}<span>Download all (${all.length} files)</span></button>
+    ${blocked ? '<p class="files-all__msg" role="alert">Your browser blocked the downloads. Allow pop-ups for this site (icon at the end of the address bar), then tap Download all again.</p>' : ''}
+  </div>` : ''}`;
+}
+
+/** Opens each file's download link, one after the other. Pop-up blockers often let only the first through. */
+function downloadAll(o) {
+  const ids = orderFiles(o.lines, uploadsOf(o));
+  let blocked = false;
+  ids.forEach((id) => {
+    // No "noopener" here: with it open() returns null even when the tab opened, and a block could not be seen.
+    const w = window.open(driveDownloadUrl(id), '_blank');
+    if (w) w.opener = null;
+    else blocked = true;
+  });
+  state.popupsBlocked = blocked ? o.id : '';
+  redrawItems(o);
+  if (!blocked) toast(`${ids.length} downloads started`);
+}
+
+async function copyName(button) {
+  const text = button.dataset.copy;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const t = Object.assign(document.createElement('textarea'), { value: text });
+    t.setAttribute('readonly', '');
+    t.style.cssText = 'position:fixed;opacity:0';
+    (panel.open ? panel : document.body).appendChild(t);
+    t.select();
+    document.execCommand('copy');
+    t.remove();
+  }
+  button.innerHTML = svg('check', 15);
+  setTimeout(() => (button.innerHTML = svg('copy', 15)), 1400);
+  toast(`Copied: ${text}`);
 }
 
 // ---------------------------------------------------------------- print queue

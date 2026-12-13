@@ -878,7 +878,7 @@ function normalizePhone_(raw) {
 //   op 'advanceReceived' { id, amount? }         -> { order }   (and moves it to Confirmed)
 //   op 'notDuplicate' { id, of }                 -> { orders }
 //   op 'merge' { id, into }  (owner)             -> { orders }
-//   op 'itemFiles' { id, index }                 -> { files:[{name, size}] }
+//   op 'itemFiles' { id, index }                 -> { files:[{name, size, id}] }
 //   op 'fileChunk' { id, index, file, offset }   -> { name, size, data(base64), next }
 //   op 'buildZip' { ids, size? }                 -> { parts:[{zipId, name, size}], missing }
 //   op 'zipChunk' { zipId, offset }              -> { name, size, data(base64), next }
@@ -1179,6 +1179,8 @@ function orderFromRow_(r, cols, costs, ctx) {
       pos: d.pos, type: d.type, name: d.name, size: d.size, qty: d.qty, total: d.total, label: d.label,
       orient: d.orient || '', cm: d.cm || '', mat: d.mat === true,
       thumb: d.type === 'catalog' && image ? imageUrl_(image).replace(/=w\d+$/, '=w400') : '',
+      // The print file in Drive (Open file / Download in the order panel).
+      image: d.type === 'catalog' ? image : '',
       from: d.from || '',
     };
   });
@@ -1985,7 +1987,8 @@ function orderLineFiles_(id, index) {
 
 function adminItemFiles_(user, body) {
   const files = orderLineFiles_(cleanId_(body.id), body.index);
-  return { ok: true, files: files.map((f) => ({ name: f.name, size: f.file.getSize() })) };
+  // id: the Drive file, for Open file / Download in the order panel (the uploads have no link in the sheet).
+  return { ok: true, files: files.map((f) => ({ name: f.name, size: f.file.getSize(), id: f.file.getId() })) };
 }
 
 const CHUNK = 5 * 1024 * 1024; // bytes per answer (about 7 MB once in base64)

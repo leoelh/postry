@@ -1314,9 +1314,30 @@ body.has-bulk > .toast { bottom: 6rem; }
 .adv span { color: var(--text); flex: 1; min-width: 0; }
 .adv .linkbtn { padding: var(--s1); font-size: 0.8125rem; }
 
-/* Items: download */
+/* Items: each poster's print file in Drive (Open file / Download), Copy name, Download all */
 .item .act { flex: none; }
 .act.is-busy svg { animation: pulse 900ms ease-in-out infinite; }
+.item--file { display: grid; gap: var(--s2); }
+.item__row { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
+.item__row > .num { flex: none; }
+/* Under the name, lined up with it (thumb 2.75rem + gap); full width on narrow phones. */
+.item__files { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); min-width: 0; padding-inline-start: calc(2.75rem + var(--s3)); }
+.ifile { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s2); min-width: 0; }
+.ifile__n { font-size: 0.75rem; font-weight: 600; color: var(--muted); min-width: 2.75rem; }
+.ifile__none { font-size: 0.8125rem; color: var(--muted); }
+.item__files .btn svg { flex: none; }
+.files-all { display: grid; gap: var(--s2); justify-items: start; margin-top: var(--s3); }
+.files-all__msg {
+  font-size: 0.8125rem; color: var(--text); padding: var(--s2) var(--s3); border-radius: var(--r);
+  background: color-mix(in srgb, var(--danger) 10%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--card));
+}
+@media (max-width: 26rem) {
+  .item__files { padding-inline-start: 0; }
+  .ifile { width: 100%; }
+  .ifile .btn { flex: 1 1 0; min-width: 0; padding-inline: var(--s2); }
+  .files-all, .files-all .btn { justify-items: stretch; width: 100%; }
+}
 
 /* ---------- Print queue ---------- */
 .pq__groups { display: grid; gap: var(--s4); }

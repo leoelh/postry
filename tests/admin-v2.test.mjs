@@ -166,6 +166,19 @@ test('downloads: each line gives its files, named PST-…_SIZE_Name, in base64 c
   assert.equal(admin('ghost', 'itemFiles', { id: res.id, index: 0 }).error, 'forbidden');
 });
 
+test('order panel files: catalog lines carry their Drive link, itemFiles gives each upload its file id', () => {
+  const { env, admin } = withFiles();
+  const res = env.post({ action: 'order', token: 'f2', lang: 'fr', customer, items: [
+    A3('majorelle', 1), { type: 'design', size: 'a4', qty: 1, fileName: 'Vacances.jpg' },
+  ] });
+  env.post({ action: 'upload', id: res.id, key: res.uploadKey, name: '02-design-A4-Vacances.jpg', data: Buffer.from('MY-HOLIDAY').toString('base64'), mime: 'image/jpeg' });
+  const o = admin('staff', 'orders').orders.find((x) => x.id === res.id);
+  assert.match(o.lines[0].image, /^https:\/\/drive\.google\.com\/file\/d\/[\w-]{20,}\//);
+  assert.equal(o.lines[1].image, '', 'uploads have no link in the sheet');
+  const [file] = admin('staff', 'itemFiles', { id: res.id, index: 1 }).files;
+  assert.equal(Buffer.from(env.files.get(file.id).data).toString(), 'MY-HOLIDAY');
+});
+
 test('print zips: only Confirmed orders with the advance paid, copies per quantity, private chunks, 7-day clean-up', () => {
   const { env, admin, order } = withFiles();
   const ready = order({ ...customer }, [A3('majorelle', 2)]).id;

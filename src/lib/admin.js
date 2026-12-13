@@ -244,6 +244,56 @@ export function parseItems(text) {
   return { lines, extras };
 }
 
+// ---------------------------------------------------------------- print files in Drive
+
+/**
+ * The Drive file id in a link to it: …/file/d/<id>/view, open?id=<id>,
+ * uc?export=download&id=<id>, lh3.googleusercontent.com/d/<id>=w400. '' if none.
+ * Same rule as driveId_ in apps-script/Code.gs.
+ */
+export function driveFileId(link) {
+  const s = String(link ?? '');
+  const m = s.match(/\/d\/([\w-]{20,})/) || s.match(/[?&]id=([\w-]{20,})/);
+  return m ? m[1] : '';
+}
+
+/** Built from the id only, so a link never carries anything but the file id. */
+export const driveOpenUrl = (id) => `https://drive.google.com/file/d/${encodeURIComponent(id)}/view`;
+export const driveDownloadUrl = (id) => `https://drive.google.com/uc?export=download&id=${encodeURIComponent(id)}`;
+
+/** Lines whose files are the customer's uploads (in the order's Drive folder), not a product picture. */
+export const isUploadLine = (l) => l?.type === 'design' || l?.type === 'iris';
+
+/**
+ * The print files of one order line: [{ id, label }] ('' label when there is
+ * one file; "Eye 1"… for an Iris, "File 1"… for several uploads).
+ * Catalog: the line's image link. Uploads: the files the server listed for
+ * the line ([{ id }], from op itemFiles), or null while not known yet.
+ * Returns null when the files are not known yet, [] when there are none.
+ */
+export function lineFiles(line, uploads) {
+  if (!isUploadLine(line)) {
+    const id = driveFileId(line?.image);
+    return id ? [{ id, label: '' }] : [];
+  }
+  if (!Array.isArray(uploads)) return null;
+  const ids = uploads.map((f) => (/^[\w-]{10,}$/.test(f?.id ?? '') ? f.id : '')).filter(Boolean);
+  const word = line.type === 'iris' ? 'Eye' : 'File';
+  return ids.map((id, k) => ({ id, label: ids.length > 1 ? `${word} ${k + 1}` : '' }));
+}
+
+/** Every file of an order, once each, in line order (for Download all). */
+export function orderFiles(lines, uploadsOf = () => null) {
+  const seen = new Set();
+  const out = [];
+  (lines || []).forEach((l, i) => (lineFiles(l, uploadsOf(i)) || []).forEach((f) => {
+    if (seen.has(f.id)) return;
+    seen.add(f.id);
+    out.push(f.id);
+  }));
+  return out;
+}
+
 /** "2 × A4, 1 × Iris Duo" for the table. */
 export function itemsShort(text) {
   const counts = new Map();
