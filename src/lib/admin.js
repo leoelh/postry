@@ -136,6 +136,7 @@ export function filterOrders(orders, { status = 'all', city = '', range = [null,
     else {
       if (o.test && hideTests) return false;
       if (status === 'toconfirm') { if (!TO_CONFIRM.includes(o.status)) return false; }
+      else if (status === 'ready') { if (!readyToShip(o)) return false; } // Confirmed, not sent to Ameex yet
       else if (status !== 'all' && o.status !== status) return false;
     }
     if (city && o.city !== city) return false;
@@ -150,7 +151,7 @@ export function filterOrders(orders, { status = 'all', city = '', range = [null,
 
 /** Counts for the status pills. Marked Test orders count under Test, and elsewhere only when shown. */
 export function countByStatus(orders, { hideTests = true } = {}) {
-  const out = { all: 0, toconfirm: 0, flagged: 0, test: 0 };
+  const out = { all: 0, toconfirm: 0, ready: 0, flagged: 0, test: 0 };
   STATUSES.forEach((s) => (out[s] = 0));
   orders.forEach((o) => {
     if (o.test) out.test++;
@@ -159,6 +160,7 @@ export function countByStatus(orders, { hideTests = true } = {}) {
     out.all++;
     out[o.status] = (out[o.status] ?? 0) + 1;
     if (TO_CONFIRM.includes(o.status)) out.toconfirm++;
+    if (readyToShip(o)) out.ready++;
   });
   return out;
 }
@@ -330,6 +332,127 @@ export function checkCod(raw, { confirmZero = false } = {}) {
   if (n === 0 && !confirmZero) return { ok: false, value: 0, error: 'zero' };
   return { ok: true, value: Math.round(n * 100) / 100, error: '' };
 }
+
+// ---------------------------------------------------------------- Ameex workflow
+// Ready to ship, the bulk review table, Needs attention, Cash from Ameex and
+// the daily pickup sheet. Test orders (sandbox parcels) are left out of all
+// but the bulk table, where they show as a problem.
+
+/** Ready to ship: Confirmed, not sent to Ameex yet (no Tracking). */
+export const readyToShip = (o) => canSendToAmeex(o);
+
+/** Ameex statuses where the delivery is stuck: the customer needs a call. NO_ANSWER also covers NO_ANSWER_SMS, NO_ANSWER_TEAM… */
+export const AMEEX_TROUBLE = ['NO_ANSWER', 'POSTPONED', 'UNREACHABLE', 'VOICEMAIL', 'WRONG_NUMBER', 'REFUSE', 'OUT_OF_AREA', 'RESEND_NEW_CITY'];
+export function ameexTrouble(code) {
+  const c = String(code ?? '').trim().toUpperCase();
+  return !!c && AMEEX_TROUBLE.some((t) => c === t || c.startsWith(`${t}_`));
+}
+
+const FINISHED = ['Delivered', 'Returned', 'Cancelled'];
+
+/** When the parcel went to Ameex: its "yyyy-mm-dd hh:mm · Sent to Ameex" line in the Status log (local time), or null. */
+export function ameexSentAt(o) {
+  const all = [...String(o?.log ?? '').matchAll(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}) · Sent to Ameex/gm)];
+  const m = all[all.length - 1];
+  return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : null;
+}
+
+const DAY = 86400000;
+
+/**
+ * Needs attention: Ameex parcels whose courier status is a delivery problem,
+ * not finished on our side. Oldest sent first. -> [{ order, sentAt, days }]
+ */
+export function needsAttention(orders, now = new Date()) {
+  return (orders || [])
+    .filter((o) => !o.test && hasAmeexParcel(o) && !FINISHED.includes(o.status) && ameexTrouble(o.courierCode))
+    .map((o) => {
+      const sentAt = ameexSentAt(o) || (o.date ? new Date(o.date) : null);
+      return { order: o, sentAt, days: sentAt ? Math.max(0, Math.floor((now - sentAt) / DAY)) : null };
+    })
+    .sort((a, b) => (a.sentAt?.getTime() ?? 0) - (b.sentAt?.getTime() ?? 0));
+}
+
+/** The COD of a parcel: what was sent to Ameex, else what it should be. */
+export const parcelCod = (o) => (o?.codAmount === null || o?.codAmount === undefined || o?.codAmount === '' ? codFor(o) : Number(o.codAmount) || 0);
+
+/**
+ * Owner: cash from Ameex. owed = Delivered parcels Ameex has not paid yet
+ * (oldest delivery first); paid = parcels Ameex marked paid this month.
+ * -> { owed: { total, list }, paid: { total, list } }, list = [{ order, amount }]
+ */
+export function cashFromAmeex(orders, now = new Date()) {
+  const m0 = new Date(now.getFullYear(), now.getMonth(), 1);
+  const m1 = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  const live = (orders || []).filter((o) => !o.test && hasAmeexParcel(o));
+  const row = (o) => ({ order: o, amount: parcelCod(o) });
+  const sum = (list) => list.reduce((n, x) => n + x.amount, 0);
+  const owed = live.filter((o) => o.status === 'Delivered' && !paidByAmeex(o))
+    .sort((a, b) => new Date(a.statusAt || a.date) - new Date(b.statusAt || b.date)).map(row);
+  const paid = live.filter((o) => {
+    if (!paidByAmeex(o)) return false;
+    const t = new Date(o.courierAt || o.statusAt || o.date);
+    return t >= m0 && t < m1;
+  }).sort((a, b) => new Date(b.courierAt) - new Date(a.courierAt)).map(row);
+  return { owed: { total: sum(owed), list: owed }, paid: { total: sum(paid), list: paid } };
+}
+
+const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+
+/** The pickup sheet: the Ameex parcels sent that day (tests left out), in the order they were sent. */
+export function pickupList(orders, day = new Date()) {
+  const list = (orders || [])
+    .map((o) => ({ order: o, at: !o.test && hasAmeexParcel(o) ? ameexSentAt(o) : null }))
+    .filter((x) => x.at && sameDay(x.at, day))
+    .sort((a, b) => a.at - b.at)
+    .map((x) => ({ ...x, code: x.order.tracking, cod: parcelCod(x.order) }));
+  return { list, count: list.length, cod: list.reduce((n, x) => n + x.cod, 0) };
+}
+
+/** The server's phone rule: "+212 6 12…", "06…" (Arabic digits too) -> "0612345678", or '' if not a Moroccan mobile/landline. */
+export function ameexPhone(raw) {
+  const s = String(raw ?? '')
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x6f0))
+    .replace(/[\s.\-()/]/g, '');
+  return /^(\+?212|0)[5-7]\d{8}$/.test(s) ? `0${s.replace(/^(\+?212|0)/, '')}` : '';
+}
+
+/** Problems that stop a row of the bulk table from being sent. 'cod-zero' and 'test' only untick it. */
+export const BULK_BLOCKING = ['not-found', 'sent', 'not-confirmed', 'receiver', 'city', 'phone', 'cod', 'cod-negative'];
+
+/**
+ * What is wrong with a row of the bulk table, as edited: the server's fixed
+ * problems (not-found, sent, not-confirmed), then the fields.
+ */
+export function bulkProblems(row) {
+  const fixed = (row.problems || []).filter((p) => ['not-found', 'sent', 'not-confirmed'].includes(p));
+  if (fixed.length) return fixed;
+  const out = [];
+  if (String(row.receiver ?? '').trim().length < 2) out.push('receiver');
+  if (!String(row.cityId ?? '').trim()) out.push('city');
+  if (!ameexPhone(row.phone)) out.push('phone');
+  const c = checkCod(row.cod);
+  if (c.error === 'zero') out.push('cod-zero');
+  else if (c.error === 'negative') out.push('cod-negative');
+  else if (!c.ok) out.push('cod');
+  if (row.test) out.push('test');
+  return out;
+}
+export const bulkBlocked = (row) => bulkProblems(row).some((p) => BULK_BLOCKING.includes(p));
+
+/** "3 posters A4 + 1 Iris Duo": the parcel's product text, as the server builds it for Ameex. */
+export function ameexProductText(o) {
+  const n = new Map();
+  (o?.lines || []).forEach((l) => {
+    const key = l.type === 'iris' ? String(l.name || 'Iris') : `poster ${String(l.size || 'A4').toUpperCase()}`;
+    n.set(key, (n.get(key) ?? 0) + Math.max(1, Number(l.qty) || 1));
+  });
+  return [...n].map(([k, q]) => (k.startsWith('poster ') ? `${q} poster${q > 1 ? 's' : ''} ${k.slice(7)}` : `${q} ${k}`)).join(' + ') || itemsShort(o?.items);
+}
+
+/** [a, b, c, d, e] in groups of n. */
+export const chunk = (list, n) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
 
 /** A courier colour safe for a style attribute ("#27ae60", "rgb(…)", "green"); '' otherwise. */
 export function safeColor(v) {
