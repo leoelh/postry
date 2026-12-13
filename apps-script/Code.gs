@@ -48,6 +48,15 @@ function doGet(e) {
 }
 
 function doPost(e) {
+  // Ameex status webhook: form-encoded, with ?k=<AMEEX_WEBHOOK_TOKEN> in the URL.
+  if (e && e.parameter && e.parameter.k !== undefined) {
+    try {
+      return json_(ameexWebhook_(e));
+    } catch (err) {
+      console.error('Ameex webhook: ' + (err && err.code ? err.code : err));
+      return json_({ ok: false, error: 'server' });
+    }
+  }
   let body;
   try {
     body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
@@ -61,7 +70,9 @@ function doPost(e) {
     return json_({ ok: false, error: 'unknown-action' });
   } catch (err) {
     console.error(err && err.stack ? err.stack : err);
-    return json_({ ok: false, error: err && err.code ? err.code : 'server' });
+    const out = { ok: false, error: err && err.code ? err.code : 'server' };
+    if (err && err.detail) out.message = String(err.detail).slice(0, 300); // e.g. what Ameex refused
+    return json_(out);
   }
 }
 
@@ -897,6 +908,8 @@ const ROLES = ['owner', 'staff'];
 const ADMIN_HEADERS = [
   'Language', 'Status updated at', 'Updated by', 'Courier', 'Tracking', 'Admin notes', 'Test', 'Status log',
   'Flags', 'Items data', 'Advance paid', 'Advance amount', 'Advance date', 'WhatsApp sent',
+  // Ameex (setupAmeex): what the parcel asks the customer to pay, and the courier's own status.
+  'COD amount', 'Courier status', 'Courier status code', 'Courier color', 'Courier updated at',
 ];
 // Settings rows setupAdmin() adds when missing: [key, value, what it does].
 const SETTINGS_ADD = [
@@ -950,6 +963,8 @@ const ORDER_COLS = {
   test: ['test', -1], log: ['status log', -1],
   flags: ['flags', -1], itemsData: ['items data', -1], advPaid: ['advance paid', -1],
   advAmount: ['advance amount', -1], advDate: ['advance date', -1], waSent: ['whatsapp sent', -1],
+  cod: ['cod amount', -1], cStatus: ['courier status', -1], cCode: ['courier status code', -1],
+  cColor: ['courier color', -1], cAt: ['courier updated at', -1],
 };
 
 const headerKey_ = (h) => String(h).trim().toLowerCase().replace(/\s*\(.*\)\s*$/, '').replace(/\s+/g, ' ');
@@ -987,6 +1002,10 @@ function admin_(body) {
   if (op === 'buildZip') return adminBuildZip_(user, body);
   if (op === 'zipChunk') return adminZipChunk_(user, body);
   if (op === 'publishCatalog') return adminPublishCatalog_(user);
+  // Ameex: the summary to check, sending the parcel, its status now.
+  if (op === 'ameexPrepare') return adminAmeexPrepare_(user, body);
+  if (op === 'ameexSend') return liveUpdated_(user, body, adminAmeexSend_(user, body));
+  if (op === 'ameexRefresh') return liveUpdated_(user, body, adminAmeexRefresh_(user, body));
   if (op === 'team') {
     ownerOnly_(user);
     return { ok: true, team: readTeam_(), sheetUrl: SpreadsheetApp.getActive().getUrl() };
@@ -1170,6 +1189,12 @@ function orderFromRow_(r, cols, costs, ctx) {
     advanceAmount: Number(get('advAmount')) || 0,
     advanceDate: isoOf_(get('advDate')),
     waSent: isoOf_(get('waSent')),
+    // Ameex: the COD amount sent with the parcel (null: none sent), and its status there.
+    codAmount: str('cod') === '' ? null : Number(get('cod')) || 0,
+    courierStatus: str('cStatus'),
+    courierCode: str('cCode'),
+    courierColor: cssColor_(str('cColor')),
+    courierAt: isoOf_(get('cAt')),
   };
   const products = ctx && ctx.products;
   o.lines = itemsOf_(r, cols, products).map((d) => {
@@ -2252,6 +2277,875 @@ function adminPusherAuth_(user, body) {
   return { ok: true, auth: pusherAuthSig_(socketId, channel, c.key, c.secret) };
 }
 
+// ---------------------------------------------------------------- AMEEX (courier)
+// Parcels go to Ameex from the admin, and their status comes back on its own.
+//
+//   op ameexPrepare { id }  -> the summary to check (receiver, phone, city, address,
+//                              product, comment, COD) and Ameex's cities
+//   op ameexSend { id, receiver, phone, cityId, address, product, comment, cod, confirmZero? }
+//                           -> { order }: the parcel code goes in Tracking, Courier = Ameex,
+//                              the amount in "COD amount", a line in the Status log
+//   op ameexRefresh { id }  -> { order }: Ameex's status now
+//   Webhook (doPost with ?k=AMEEX_WEBHOOK_TOKEN): a signal only. The posted status
+//   is never trusted (Apps Script cannot read Ameex's signature header): the
+//   parcel's real status is fetched from Ameex, then saved.
+//   ameexSync (every 30 min): MassTracking of every Ameex parcel not finished yet.
+//
+// Keys live in Script Properties only (never sent to the page, logged or in the repo):
+//   AMEEX_API_ID, AMEEX_API_KEY   the account's keys (a key starting with test_ = sandbox)
+//   AMEEX_MODE                    sandbox (the default) or live
+//   AMEEX_WEBHOOK_TOKEN           the k= of the webhook URL (16+ characters)
+//   AMEEX_TEST_API_ID / AMEEX_TEST_API_KEY   once live: the sandbox keys for orders marked Test
+// Orders marked Test always go to the sandbox. A live key is never used in
+// sandbox mode, and a test_ key never sends a real parcel.
+//
+// Our order Status only changes through the "Ameex statuses" tab (Ameex code ->
+// our status), only forward (Confirmed → Printing → Shipped → Delivered / Returned),
+// and never on a Cancelled order.
+
+const AMEEX_BASE = 'https://api.ameex.app/customer';
+const AMEEX_CITIES = 'Ameex cities';
+const AMEEX_STATUSES = 'Ameex statuses';
+const AMEEX_CHECK = 'Ameex check';
+const AMEEX_BATCH = 100; // codes per MassTracking call (Ameex's maximum)
+const AMEEX_PER_MIN = 50; // Ameex allows 60 calls a minute: keep a margin
+const DONE_STATUSES = ['Delivered', 'Returned', 'Cancelled'];
+const AMEEX_KEYS = ['cod', 'cStatus', 'cCode', 'cColor', 'cAt'];
+// How far an order is along; Ameex only ever moves it further.
+const COURIER_RANK = { New: 0, 'No answer': 0, 'Awaiting advance': 0, Confirmed: 1, Printing: 2, Shipped: 3, Delivered: 4, Returned: 4 };
+
+// Same list as src/data/cities.js (tests/ameex.test.mjs checks they agree).
+const SITE_CITIES = [
+  ['Agadir', 'أكادير'], ['Ait Melloul', 'أيت ملول'], ['Al Hoceïma', 'الحسيمة'], ['Azrou', 'أزرو'], ['Béni Mellal', 'بني ملال'],
+  ['Benslimane', 'بنسليمان'], ['Berkane', 'بركان'], ['Berrechid', 'برشيد'], ['Bouskoura', 'بوسكورة'], ['Casablanca', 'الدار البيضاء'],
+  ['Chefchaouen', 'شفشاون'], ['Dakhla', 'الداخلة'], ['Dar Bouazza', 'دار بوعزة'], ['El Jadida', 'الجديدة'], ['Errachidia', 'الرشيدية'],
+  ['Essaouira', 'الصويرة'], ['Fès', 'فاس'], ['Fnideq', 'الفنيدق'], ['Fquih Ben Salah', 'الفقيه بن صالح'], ['Guelmim', 'كلميم'],
+  ['Ifrane', 'إفران'], ['Inezgane', 'إنزكان'], ['Kénitra', 'القنيطرة'], ['Khémisset', 'الخميسات'], ['Khénifra', 'خنيفرة'],
+  ['Khouribga', 'خريبكة'], ['Ksar El Kébir', 'القصر الكبير'], ['Laâyoune', 'العيون'], ['Larache', 'العرائش'], ['Martil', 'مرتيل'],
+  ['Marrakech', 'مراكش'], ['Meknès', 'مكناس'], ['Mohammedia', 'المحمدية'], ['Nador', 'الناظور'], ['Ouarzazate', 'ورزازات'],
+  ['Oujda', 'وجدة'], ['Rabat', 'الرباط'], ['Safi', 'آسفي'], ['Saïdia', 'السعيدية'], ['Salé', 'سلا'],
+  ['Settat', 'سطات'], ['Sidi Kacem', 'سيدي قاسم'], ['Sidi Slimane', 'سيدي سليمان'], ['Skhirat', 'الصخيرات'], ['Tanger', 'طنجة'],
+  ['Taroudant', 'تارودانت'], ['Taza', 'تازة'], ['Témara', 'تمارة'], ['Tétouan', 'تطوان'], ['Tiznit', 'تيزنيت'],
+  ['Youssoufia', 'اليوسفية'],
+];
+
+// Other spellings of the same city, written as cityKey_ gives them.
+const CITY_ALIASES = {
+  casa: 'casablanca', darelbeida: 'casablanca', darbeida: 'casablanca', fez: 'fes', tangier: 'tanger', tanja: 'tanger',
+  marakesh: 'marakech', marakch: 'marakech', aiun: 'layune', aaiun: 'layune', layun: 'layune', tetuan: 'tetuan', tetwan: 'tetuan',
+  sala: 'sale', sla: 'sale', jadida: 'jadida', hoceima: 'hoceima', husaima: 'hoceima', ksarkebir: 'ksarelkebir', ksarlkbir: 'ksarelkebir',
+  fkihbensaleh: 'fquihbensalah', fkihbensalah: 'fquihbensalah', fquihbensaleh: 'fquihbensalah', asfi: 'safi', mogador: 'esauira',
+  gulimine: 'guelmim', gulmim: 'guelmim', chauen: 'chefchauen', chefchauen: 'chefchauen', mohamedia: 'mohamedia',
+  benimelal: 'benimelal', kenitra: 'kenitra', benslimane: 'benslimane', berechid: 'berechid',
+};
+
+/** "Al Hoceïma", "el hoceima", "الحسيمة" -> the same key: case, accents, articles, spaces, ou/u and double letters ignored. */
+function cityKey_(v) {
+  let k = String(v === undefined || v === null ? '' : v).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  k = k.replace(/[ً-ٰٟـ]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+  k = k.replace(/[^a-z0-9ء-ي]+/g, ' ').trim();
+  k = k.replace(/^(el|al|ad|ar|as|at|ed|er|es|ez) /, '').replace(/^ال/, '');
+  k = k.replace(/ /g, '').replace(/ou/g, 'u').replace(/(.)\1+/g, '$1');
+  return CITY_ALIASES[k] || k;
+}
+
+function ameexMode_() {
+  return String(PropertiesService.getScriptProperties().getProperty('AMEEX_MODE') || '').trim().toLowerCase() === 'live' ? 'live' : 'sandbox';
+}
+
+/** The keys for a sandbox or a live call. Keys that don't fit the mode are refused. */
+function ameexKeys_(sandbox) {
+  const p = PropertiesService.getScriptProperties();
+  const get = (k) => String(p.getProperty(k) || '').trim();
+  const live = ameexMode_() === 'live';
+  let id;
+  let key;
+  if (sandbox) {
+    id = get('AMEEX_TEST_API_ID');
+    key = get('AMEEX_TEST_API_KEY');
+    if (!key && !live) { id = get('AMEEX_API_ID'); key = get('AMEEX_API_KEY'); }
+    if (!id || !key) fail_('ameex-not-set');
+    if (key.indexOf('test_') !== 0) fail_('ameex-key-mode'); // never a real parcel for a test
+  } else {
+    if (!live) fail_('ameex-key-mode');
+    id = get('AMEEX_API_ID');
+    key = get('AMEEX_API_KEY');
+    if (!id || !key) fail_('ameex-not-set');
+    if (key.indexOf('test_') === 0) fail_('ameex-key-mode');
+  }
+  return { id, key };
+}
+
+/** A parcel or order goes to the sandbox: marked Test, a sandbox code, or the sandbox mode. */
+const ameexSandbox_ = (test, code) => test || /^SBX-/i.test(String(code || '')) || ameexMode_() !== 'live';
+const isAmeex_ = (courier) => /^\s*ameex\s*$/i.test(String(courier || ''));
+
+let AMEEX_CALLS = 0; // this execution
+
+/**
+ * One call to Ameex. form: sent form-encoded. Returns { code, data }. Throws
+ * ameex-auth (keys refused), ameex-busy (rate limit), ameex-down (no answer).
+ * Ameex's refusals (4xx with a message) come back as they are: see ameexError_.
+ */
+function ameexFetch_(method, path, form, sandbox) {
+  const k = ameexKeys_(sandbox);
+  AMEEX_CALLS += 1;
+  if (AMEEX_CALLS > 1 && AMEEX_CALLS % AMEEX_PER_MIN === 1) Utilities.sleep(60000); // 60 calls a minute at most
+  const opts = {
+    method, muteHttpExceptions: true, followRedirects: true,
+    headers: { 'C-Api-Id': k.id, 'C-Api-Key': k.key, Accept: 'application/json' },
+  };
+  if (form) opts.payload = form;
+  const where = path.replace(/\/ParcelCode\/.*$/, '/ParcelCode/…');
+  let res;
+  try {
+    res = UrlFetchApp.fetch(AMEEX_BASE + path, opts);
+  } catch (err) {
+    console.warn('Ameex ' + where + ': not reached');
+    fail_('ameex-down');
+  }
+  const code = res.getResponseCode();
+  let data = null;
+  try { data = JSON.parse(res.getContentText() || 'null'); } catch (err) { /* not JSON */ }
+  if ((data && data.login === 'error') || code === 401 || code === 403) fail_('ameex-auth');
+  if (code === 429) fail_('ameex-busy');
+  if (code >= 500 || data === null) {
+    console.warn('Ameex ' + where + ': HTTP ' + code);
+    fail_('ameex-down');
+  }
+  return { code, data };
+}
+
+/** Ameex's refusal message, or null when the call worked. */
+function ameexError_(res) {
+  const d = res.data;
+  const flag = (v) => /^(error|fail|failed|ko|false)$/i.test(String(v));
+  const bad = res.code >= 400 || (d && typeof d === 'object' && !Array.isArray(d) &&
+    (flag(d.api) || flag(d.status) || d.success === false || d.error === true || (typeof d.error === 'string' && d.error)));
+  if (!bad) return null;
+  const pickMsg = (o) => (o && typeof o === 'object' ? pick_(o, ['message', 'msg', 'error', 'errors', 'detail']) : '');
+  let m = pickMsg(d) || pickMsg(d && d.data);
+  if (m && typeof m === 'object') m = JSON.stringify(m);
+  return String(m || 'HTTP ' + res.code).slice(0, 300);
+}
+
+function ameexFail_(message) {
+  const err = new Error('ameex-refused');
+  err.code = 'ameex-refused';
+  err.detail = message;
+  throw err;
+}
+
+// ---------------------------------------------------------------- Ameex answers
+// Ameex's answers are read by key name, whatever their nesting, so a field
+// moved or renamed in their API needs no change here.
+
+function lowKeys_(o) {
+  const out = {};
+  Object.keys(o || {}).forEach((k) => (out[k.toLowerCase()] = o[k]));
+  return out;
+}
+
+/** The first non-empty value among these keys (any case). */
+function pick_(o, names) {
+  const l = lowKeys_(o);
+  for (let i = 0; i < names.length; i++) {
+    const v = l[names[i]];
+    if (v !== undefined && v !== null && v !== '') return v;
+  }
+  return '';
+}
+
+/** The list in an answer: itself, its data/list/…, or an object's entries ({ "12": "Rabat" } -> [{ _key, _value }]). */
+function listOf_(data, depth) {
+  if (Array.isArray(data)) return data;
+  if (!data || typeof data !== 'object' || (depth || 0) > 3) return [];
+  const l = lowKeys_(data);
+  const keys = ['data', 'list', 'result', 'results', 'items', 'cities', 'villes', 'statuts', 'statuses', 'parcels'];
+  for (let i = 0; i < keys.length; i++) {
+    if (l[keys[i]] && typeof l[keys[i]] === 'object') return listOf_(l[keys[i]], (depth || 0) + 1);
+  }
+  return Object.keys(data)
+    .filter((k) => !/^(api|status|success|message|msg|code|count|total)$/i.test(k))
+    .map((k) => (data[k] && typeof data[k] === 'object' ? Object.assign({ _key: k }, data[k]) : { _key: k, _value: data[k] }));
+}
+
+/** Cities answer -> [{ id, name }]. */
+function ameexCityList_(data) {
+  return listOf_(data).map((c) => (c && typeof c === 'object'
+    ? { id: String(pick_(c, ['id', 'city_id', 'ville_id', 'city', '_key'])).trim(), name: String(pick_(c, ['name', 'ville', 'nom', 'city_name', 'ville_name', 'label', 'title', '_value'])).trim() }
+    : { id: '', name: '' }))
+    .filter((c) => c.id && c.name && typeof c.name === 'string');
+}
+
+/** Statuses answer -> [{ code, name, color }]. */
+function ameexStatusList_(data) {
+  return listOf_(data).map((s) => {
+    if (!s || typeof s !== 'object') return null;
+    const code = String(pick_(s, ['code', 'statut', 'status', 'key', 'slug', 'id', '_key'])).trim();
+    const name = String(pick_(s, ['name', 'label', 'statut_name', 'status_name', 'nom', 'title', 'text', '_value'])).trim();
+    return code ? { code, name: name || code, color: cssColor_(pick_(s, ['color', 'colour', 'statut_color', 'status_color', 'bg', 'background'])) } : null;
+  }).filter(Boolean);
+}
+
+const NOT_A_STATUS = /^(success|ok|error|fail|failed|ko|true|false|\d{3})$/i;
+const CODE_FIELDS = ['code', 'parcel_code', 'parcel-code', 'parcelcode', 'code_parcel', 'tracking', 'tracking_number', 'barcode'];
+
+/** The part of an answer about one parcel (MassTracking may key it by code). */
+function aboutCode_(data, code) {
+  const want = String(code || '').toUpperCase();
+  const seen = [data];
+  for (let i = 0; i < seen.length && i < 2000; i++) {
+    const o = seen[i];
+    if (!o || typeof o !== 'object') continue;
+    const keys = Object.keys(o);
+    for (let j = 0; j < keys.length; j++) {
+      if (keys[j].toUpperCase() === want && o[keys[j]] && typeof o[keys[j]] === 'object') return o[keys[j]];
+      seen.push(o[keys[j]]);
+    }
+  }
+  return data;
+}
+
+/**
+ * A parcel's status in a Tracking / MassTracking / Add answer: the first
+ * object (nearest the top) with a status and, when it says one, this code.
+ * -> { code, status, name, color } or null.
+ */
+function ameexParcelInfo_(data, code) {
+  const want = String(code || '').toUpperCase();
+  const queue = [aboutCode_(data, code)];
+  for (let i = 0; i < queue.length && i < 2000; i++) {
+    const o = queue[i];
+    if (!o || typeof o !== 'object') continue;
+    if (!Array.isArray(o)) {
+      let st = pick_(o, ['statut', 'status', 'parcel_statut', 'statut_code', 'status_code', 'last_statut']);
+      let name = pick_(o, ['statut_name', 'status_name', 'statut_label', 'status_label', 'statut_text']);
+      let color = pick_(o, ['statut_color', 'status_color', 'color']);
+      if (st && typeof st === 'object' && !Array.isArray(st)) { // { statut: { code, name, color } }
+        name = name || pick_(st, ['name', 'label', 'nom']);
+        color = color || pick_(st, ['color', 'colour']);
+        st = pick_(st, ['code', 'key', 'slug', 'id']);
+      }
+      const c = String(pick_(o, CODE_FIELDS) || '').toUpperCase();
+      if (st !== '' && typeof st !== 'object' && !NOT_A_STATUS.test(String(st)) && (!want || !c || c === want)) {
+        return { code: c || want, status: String(st).trim(), name: String(name || '').trim(), color: cssColor_(color) };
+      }
+    }
+    Object.keys(o).forEach((k) => queue.push(o[k]));
+  }
+  return null;
+}
+
+/** The new parcel's code in an Add answer ('' if none). */
+function ameexNewCode_(data) {
+  const queue = [data];
+  for (let i = 0; i < queue.length && i < 2000; i++) {
+    const o = queue[i];
+    if (!o || typeof o !== 'object') continue;
+    if (!Array.isArray(o)) {
+      const c = String(pick_(o, CODE_FIELDS) || '').trim();
+      if (/^[A-Za-z0-9][\w-]{3,40}$/.test(c) && !NOT_A_STATUS.test(c)) return c;
+    }
+    Object.keys(o).forEach((k) => queue.push(o[k]));
+  }
+  return '';
+}
+
+/** "#2ecc71", "rgb(…)", "green" -> itself; anything else -> '' (it goes into a style attribute). */
+function cssColor_(v) {
+  const s = String(v === undefined || v === null ? '' : v).trim();
+  if (/^#?[0-9a-f]{3}([0-9a-f]{3})?([0-9a-f]{2})?$/i.test(s)) return s.charAt(0) === '#' ? s : '#' + s;
+  if (/^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*(0|1|0?\.\d+)\s*)?\)$/i.test(s)) return s;
+  if (/^[a-z]{3,20}$/i.test(s)) return s.toLowerCase();
+  return '';
+}
+
+// ---------------------------------------------------------------- cities
+
+/**
+ * The Ameex cities tab: A Our city | B Ameex id | C Ameex name, then (E, F)
+ * every Ameex city. An empty B is a city to fill in: type its Ameex id, or
+ * its name in C. -> { byId, all, ours: { cityKey: { id, name } } }
+ */
+function ameexCities_() {
+  const sheet = SpreadsheetApp.getActive().getSheetByName(AMEEX_CITIES);
+  if (!sheet) fail_('ameex-not-set-up');
+  const rows = sheet.getDataRange().getValues().slice(1);
+  const all = [];
+  const byId = {};
+  const byKey = {};
+  rows.forEach((r) => {
+    const id = String(r[4] === undefined ? '' : r[4]).trim();
+    const name = String(r[5] === undefined ? '' : r[5]).trim();
+    if (!id || !name || byId[id]) return;
+    const c = { id, name };
+    all.push(c);
+    byId[id] = c;
+    if (!byKey[cityKey_(name)]) byKey[cityKey_(name)] = c;
+  });
+  const ours = {};
+  rows.forEach((r) => {
+    const our = String(r[0] || '').trim();
+    if (!our) return;
+    const id = String(r[1] === undefined ? '' : r[1]).trim();
+    const c = byId[id] || byKey[cityKey_(r[2])];
+    if (c) ours[cityKey_(our)] = c;
+  });
+  return { byId, byKey, all, ours };
+}
+
+/** An order's city -> the Ameex city, or null: the tab first, then the same name in Ameex's list. */
+function ameexCityFor_(city, idx) {
+  const k = cityKey_(city);
+  if (!k) return null;
+  if (idx.ours[k]) return idx.ours[k];
+  if (idx.byKey[k]) return idx.byKey[k];
+  const site = SITE_CITIES.filter((c) => cityKey_(c[0]) === k || cityKey_(c[1]) === k)[0];
+  if (site) return idx.ours[cityKey_(site[0])] || idx.byKey[cityKey_(site[0])] || idx.byKey[cityKey_(site[1])] || null;
+  return null;
+}
+
+/** Our cities (the site's list, then the other cities typed in orders) matched to Ameex's: [[our, id, name]]. */
+function matchCities_(ameex, extra) {
+  const byKey = {};
+  ameex.forEach((c) => { const k = cityKey_(c.name); if (k && !byKey[k]) byKey[k] = c; });
+  const seen = {};
+  const out = [];
+  SITE_CITIES.concat((extra || []).map((n) => [n, ''])).forEach(([fr, ar]) => {
+    const k = cityKey_(fr);
+    if (!k || seen[k]) return;
+    seen[k] = true;
+    const c = byKey[k] || (ar ? byKey[cityKey_(ar)] : null);
+    out.push([fr, c ? c.id : '', c ? c.name : '']);
+  });
+  return out;
+}
+
+/** Fetches Ameex's cities and (re)writes the tab. Ids filled in by hand are kept. Returns the unmatched cities. */
+function ameexSetupCities_() {
+  const res = ameexFetch_('get', '/Delivery/Cities', null, ameexMode_() !== 'live');
+  const err = ameexError_(res);
+  if (err !== null) ameexFail_(err);
+  const ameex = ameexCityList_(res.data);
+  if (!ameex.length) fail_('ameex-no-cities');
+  const ss = SpreadsheetApp.getActive();
+  const sheet = ss.getSheetByName(AMEEX_CITIES) || ss.insertSheet(AMEEX_CITIES);
+  const before = {};
+  sheet.getDataRange().getValues().slice(1).forEach((r) => {
+    const our = String(r[0] || '').trim();
+    if (our && (String(r[1]).trim() || String(r[2]).trim())) before[cityKey_(our)] = [String(r[1]).trim(), String(r[2]).trim()];
+  });
+  const orders = ordersSheet_();
+  const cols = orderCols_(orders);
+  const typed = orders.getLastRow() > 1 ? orders.getRange(2, cols.city + 1, orders.getLastRow() - 1, 1).getValues().map((r) => String(r[0]).trim()).filter(Boolean) : [];
+  const rows = matchCities_(ameex, typed).map(([our, id, name]) => {
+    const kept = before[cityKey_(our)];
+    return kept && !id ? [our, kept[0], kept[1]] : [our, id, name];
+  });
+  rows.sort((a, b) => (!!a[1] === !!b[1] ? 0 : a[1] ? 1 : -1)); // the ones to fill in first
+  const height = Math.max(rows.length, ameex.length) + 1;
+  const grid = [];
+  for (let i = 0; i < height; i++) {
+    const a = i === 0 ? ['Our city', 'Ameex id', 'Ameex name'] : rows[i - 1] || ['', '', ''];
+    const b = i === 0 ? ['All Ameex cities: id', 'name'] : ameex[i - 1] ? [ameex[i - 1].id, ameex[i - 1].name] : ['', ''];
+    grid.push([a[0], a[1], a[2], '', b[0], b[1]]);
+  }
+  if (sheet.getLastRow() > 0) sheet.getRange(1, 1, Math.max(sheet.getLastRow(), 1), 6).setValues(
+    Array.from({ length: Math.max(sheet.getLastRow(), 1) }, () => ['', '', '', '', '', '']));
+  sheet.getRange(1, 2, height, 1).setNumberFormat('@');
+  sheet.getRange(1, 5, height, 1).setNumberFormat('@');
+  sheet.getRange(1, 1, height, 6).setValues(grid);
+  sheet.getRange(1, 1, 1, 6).setFontWeight('bold');
+  sheet.setFrozenRows(1);
+  return rows.filter((r) => !r[1] && !r[2]).map((r) => r[0]);
+}
+
+// ---------------------------------------------------------------- statuses
+
+/** Suggested mapping, from Ameex's own name/code. Only a suggestion: the owner approves the tab. */
+function suggestStatus_(code, name) {
+  const t = (String(code) + ' ' + String(name)).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  if (/(retour|return|refus|rejet)/.test(t)) return 'Returned';
+  if (/(annul|cancel|non livr|not deliver|echec|fail|injoignable|unreach|report|postpon|pas de reponse|no answer)/.test(t)) return '';
+  if (/(livre|deliver)/.test(t)) return 'Delivered';
+  if (/(ramass|pick|expedi|transit|distribution|en cours|ship|sorti|en route|recu|received)/.test(t)) return 'Shipped';
+  return '';
+}
+
+/** The Ameex statuses tab -> { CODE: { name, color, ours } }. */
+function ameexStatusMap_() {
+  const sheet = SpreadsheetApp.getActive().getSheetByName(AMEEX_STATUSES);
+  const out = {};
+  if (!sheet) return out;
+  sheet.getDataRange().getValues().slice(1).forEach((r) => {
+    const code = String(r[0] === undefined ? '' : r[0]).trim();
+    if (!code) return;
+    const ours = String(r[3] || '').trim();
+    out[code.toUpperCase()] = { name: String(r[1] || '').trim(), color: cssColor_(r[2]), ours: STATUSES.indexOf(ours) >= 0 ? ours : '' };
+  });
+  return out;
+}
+
+/** Fetches Ameex's statuses and writes the tab. Mappings already chosen are kept. Returns the rows. */
+function ameexSetupStatuses_() {
+  const res = ameexFetch_('get', '/Delivery/Parcels/Statuts', null, ameexMode_() !== 'live');
+  const err = ameexError_(res);
+  if (err !== null) ameexFail_(err);
+  const list = ameexStatusList_(res.data);
+  if (!list.length) fail_('ameex-no-statuses');
+  const ss = SpreadsheetApp.getActive();
+  const sheet = ss.getSheetByName(AMEEX_STATUSES) || ss.insertSheet(AMEEX_STATUSES);
+  const before = {};
+  sheet.getDataRange().getValues().slice(1).forEach((r) => {
+    const code = String(r[0] === undefined ? '' : r[0]).trim().toUpperCase();
+    if (code) before[code] = String(r[3] || '').trim();
+  });
+  const rows = list.map((s) => [s.code, s.name, s.color,
+    Object.prototype.hasOwnProperty.call(before, s.code.toUpperCase()) ? before[s.code.toUpperCase()] : suggestStatus_(s.code, s.name)]);
+  const old = sheet.getLastRow();
+  if (old > 0) sheet.getRange(1, 1, old, 4).setValues(Array.from({ length: old }, () => ['', '', '', '']));
+  sheet.getRange(1, 1, 1, 4).setValues([['Ameex code', 'Ameex name', 'Colour', 'Our status (empty = no change)']]).setFontWeight('bold');
+  sheet.getRange(2, 1, rows.length, 1).setNumberFormat('@');
+  sheet.getRange(2, 1, rows.length, 4).setValues(rows);
+  sheet.getRange(2, 4, Math.max(rows.length, 1), 1).setDataValidation(
+    SpreadsheetApp.newDataValidation().requireValueInList(STATUSES, true).setAllowInvalid(false).build());
+  sheet.setFrozenRows(1);
+  return rows;
+}
+
+/**
+ * Ameex may move an order from `was` to `next`: only forward, never a
+ * Cancelled one. Cancelled itself (if the tab maps a status to it): only
+ * before Delivered / Returned.
+ */
+function courierMove_(was, next) {
+  if (!next || was === next || was === 'Cancelled') return false;
+  if (next === 'Cancelled') return was !== 'Delivered' && was !== 'Returned';
+  const a = COURIER_RANK[was];
+  const b = COURIER_RANK[next];
+  if (b === undefined) return false;
+  return a === undefined || b > a;
+}
+
+/**
+ * Saves a parcel's status in an order's row values. Returns the keys changed
+ * (Courier status…, and Status with its log line when the tab maps it).
+ */
+function ameexApply_(r, cols, info, map, now) {
+  const code = String(info.status || '').trim();
+  const m = map[code.toUpperCase()] || {};
+  const name = info.name || m.name || code;
+  const color = cssColor_(info.color) || m.color || '';
+  const keys = [];
+  if (String(r[cols.cCode]).trim() !== code || String(r[cols.cStatus]).trim() !== name) {
+    r[cols.cCode] = code;
+    r[cols.cStatus] = name;
+    r[cols.cAt] = now;
+    keys.push('cCode', 'cStatus', 'cAt');
+  }
+  if (String(r[cols.cColor]).trim() !== color) { r[cols.cColor] = color; keys.push('cColor'); }
+  if (m.ours && courierMove_(String(r[cols.status]).trim(), m.ours) && stampStatus_(r, cols, m.ours, 'Ameex', now)) {
+    keys.push.apply(keys, STATUS_KEYS);
+  }
+  return keys;
+}
+
+// ---------------------------------------------------------------- send a parcel
+
+/** "3 posters A4 + 1 poster A3 + 1 Iris Duo" for the parcel's product field. */
+function ameexProduct_(lines) {
+  const order = [];
+  const n = {};
+  (lines || []).forEach((d) => {
+    const key = d.type === 'iris' ? String(d.name || 'Iris') : 'poster ' + String(d.size || 'A4').toUpperCase();
+    if (!(key in n)) { n[key] = 0; order.push(key); }
+    n[key] += Math.max(1, Number(d.qty) || 1);
+  });
+  return order.map((k) => (k.indexOf('poster ') === 0 ? n[k] + ' poster' + (n[k] > 1 ? 's' : '') + ' ' + k.slice(7) : n[k] + ' ' + k))
+    .join(' + ').slice(0, 120);
+}
+
+/** COD: the total, minus the advance when it is paid. */
+function codDefault_(r, cols) {
+  const total = Number(r[cols.total]) || 0;
+  const adv = cols.advPaid >= 0 && yes(r[cols.advPaid]) ? Number(r[cols.advAmount]) || 0 : 0;
+  return Math.max(0, total - adv);
+}
+
+/** The customer's note without our own lines (Language, Check). */
+function customerNote_(notes) {
+  return String(notes || '').split('\n').map((l) => l.trim()).filter((l) => l && !/^(Language|Check):/.test(l)).join(' ').replace(/^'/, '').slice(0, 300);
+}
+
+function adminAmeexPrepare_(user, body) {
+  const id = cleanId_(body.id);
+  const idx = ameexCities_(); // first: before setupAmeex, "run setupAmeex" is the answer
+  const sheet = ordersSheet_();
+  const cols = orderCols_(sheet);
+  if (AMEEX_KEYS.concat(['tracking', 'courier', 'test']).some((k) => cols[k] < 0)) fail_('ameex-not-set-up');
+  const row = rowsById_(sheet, cols)[id];
+  if (!row) fail_('not-found');
+  const r = sheet.getRange(row, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const city = ameexCityFor_(r[cols.city], idx);
+  const test = yes(r[cols.test]);
+  return {
+    ok: true,
+    mode: ameexSandbox_(test, '') ? 'sandbox' : 'live',
+    receiver: String(r[cols.name] || '').trim().replace(/^'/, ''),
+    phone: normalizePhone_(phoneOf_(r[cols.phone])) || phoneOf_(r[cols.phone]),
+    address: String(r[cols.address] || '').trim().replace(/^'/, ''),
+    city: String(r[cols.city] || '').trim().replace(/^'/, ''),
+    cityId: city ? city.id : '',
+    product: ameexProduct_(itemsOf_(r, cols, productsIndex_())),
+    comment: customerNote_(r[cols.notes]),
+    orderNum: id,
+    cod: codDefault_(r, cols),
+    cities: idx.all.slice().sort((a, b) => a.name.localeCompare(b.name)),
+  };
+}
+
+/** Checks the summary sent by the page. -> the fields for Ameex's Add. */
+function ameexFields_(body, idx) {
+  const receiver = text_(body.receiver, 80);
+  const phone = normalizePhone_(body.phone);
+  const address = text_(body.address, 300);
+  const cityId = text_(body.cityId, 20);
+  const raw = String(body.cod === undefined || body.cod === null ? '' : body.cod).trim().replace(',', '.');
+  const cod = Number(raw);
+  if (receiver.length < 2 || address.length < 3) fail_('invalid');
+  if (!phone) fail_('ameex-phone');
+  if (!cityId || !idx.byId[cityId]) fail_('ameex-city');
+  if (!raw || !isFinite(cod) || cod > 100000) fail_('ameex-cod');
+  if (cod < 0) fail_('ameex-cod-negative');
+  if (cod === 0 && body.confirmZero !== true) fail_('ameex-cod-zero');
+  return {
+    type: 'SIMPLE', receiver, phone, city: cityId, cod: String(Math.round(cod * 100) / 100), address,
+    product: text_(body.product, 120), comment: text_(body.comment, 300),
+  };
+}
+
+/**
+ * Sends one order to Ameex, under the lock: refused if Tracking already has a
+ * code (or one was sent in the last 6 hours), or if the order isn't Confirmed.
+ * by: who sent it (for the Status log). -> { order row values, code, sandbox }
+ */
+function ameexSendOrder_(id, body, by) {
+  const idx = ameexCities_();
+  const f = ameexFields_(body, idx);
+  const cache = CacheService.getScriptCache();
+  return withOrders_((t) => {
+    needCols_(t.cols, AMEEX_KEYS.concat(['tracking', 'courier', 'test', 'log']));
+    const o = orderRow_(t, id);
+    if (String(o.r[t.cols.tracking] || '').trim()) fail_('ameex-already');
+    const lost = cache.get('ameexSent:' + id);
+    if (lost) {
+      // Ameex took it but the sheet missed the code: write it now, never send twice.
+      o.r[t.cols.tracking] = lost;
+      o.r[t.cols.courier] = DEFAULT_COURIER;
+      o.save(['tracking', 'courier']);
+      SpreadsheetApp.flush();
+      fail_('ameex-already');
+    }
+    if (String(o.r[t.cols.status]).trim() !== 'Confirmed') fail_('ameex-not-confirmed');
+    const sandbox = ameexSandbox_(yes(o.r[t.cols.test]), '');
+    f.order_num = id;
+    const res = ameexFetch_('post', '/Delivery/Parcels/Action/Type/Add', f, sandbox);
+    const err = ameexError_(res);
+    if (err !== null) ameexFail_(err);
+    const code = ameexNewCode_(res.data);
+    if (!code) {
+      console.warn('Ameex Add: no parcel code in the answer (keys: ' + Object.keys(res.data || {}).join(', ') + ')');
+      fail_('ameex-no-code');
+    }
+    // Remembered first: should the sheet fail now, a second click still can't send it twice.
+    try { cache.put('ameexSent:' + id, code, 21600); } catch (e) { /* the Tracking cell is the main guard */ }
+    const now = new Date();
+    o.r[t.cols.tracking] = code;
+    o.r[t.cols.courier] = DEFAULT_COURIER;
+    o.r[t.cols.cod] = Number(f.cod);
+    const line = Utilities.formatDate(now, TZ, 'yyyy-MM-dd HH:mm') + ' · Sent to Ameex' + (sandbox ? ' (sandbox)' : '') +
+      ': ' + code + ' · COD ' + f.cod + ' DH · ' + by;
+    const log = String(o.r[t.cols.log] || '').trim();
+    o.r[t.cols.log] = log ? log + '\n' + line : line;
+    const keys = ['tracking', 'courier', 'cod', 'log'];
+    const info = ameexParcelInfo_(res.data, code);
+    if (info) keys.push.apply(keys, ameexApply_(o.r, t.cols, info, ameexStatusMap_(), now));
+    o.save(keys.filter((k, i) => keys.indexOf(k) === i));
+    SpreadsheetApp.flush();
+    return { r: o.r, cols: t.cols, code, sandbox, raw: res.data };
+  });
+}
+
+function adminAmeexSend_(user, body) {
+  const id = cleanId_(body.id);
+  const sent = ameexSendOrder_(id, body, user.email);
+  return { ok: true, code: sent.code, sandbox: sent.sandbox, order: shape_(sent.r, sent.cols, user) };
+}
+
+// ---------------------------------------------------------------- status updates
+
+/** Fetches one parcel's status. -> info or null. */
+function ameexTrack_(code, sandbox) {
+  const res = ameexFetch_('get', '/Delivery/Parcels/Tracking/ParcelCode/' + encodeURIComponent(code), null, sandbox);
+  const err = ameexError_(res);
+  if (err !== null) ameexFail_(err);
+  return ameexParcelInfo_(res.data, code);
+}
+
+/** The row of the order whose Tracking is this code. -> { id, test, code } or null. */
+function orderByParcel_(code) {
+  const sheet = ordersSheet_();
+  const cols = orderCols_(sheet);
+  if (cols.tracking < 0 || sheet.getLastRow() < 2) return null;
+  const want = String(code).trim().toUpperCase();
+  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getValues();
+  for (let i = 0; i < rows.length; i++) {
+    if (String(rows[i][cols.tracking]).trim().toUpperCase() === want && isAmeex_(rows[i][cols.courier])) {
+      return { id: String(rows[i][cols.id]).trim(), test: cols.test >= 0 && yes(rows[i][cols.test]), code: String(rows[i][cols.tracking]).trim() };
+    }
+  }
+  return null;
+}
+
+/** Saves fresh statuses ({ code: info }) in the orders with those parcels. -> the ids that changed. */
+function ameexSave_(infos) {
+  const codes = Object.keys(infos);
+  if (!codes.length) return [];
+  const map = ameexStatusMap_();
+  return withOrders_((t) => {
+    needCols_(t.cols, AMEEX_KEYS.concat(STATUS_KEYS, ['tracking']));
+    const changed = [];
+    const now = new Date();
+    const byCode = {};
+    codes.forEach((c) => (byCode[c.toUpperCase()] = infos[c]));
+    const last = t.sheet.getLastRow();
+    const tracking = last > 1 ? t.sheet.getRange(2, t.cols.tracking + 1, last - 1, 1).getValues() : [];
+    Object.keys(t.rows).forEach((id) => {
+      const cell = tracking[t.rows[id] - 2];
+      const code = String(cell ? cell[0] : '').trim().toUpperCase();
+      if (!code || !byCode[code]) return;
+      const o = orderRow_(t, id);
+      if (!isAmeex_(o.r[t.cols.courier])) return;
+      const keys = ameexApply_(o.r, t.cols, byCode[code], map, now);
+      if (keys.length) { o.save(keys); changed.push(id); }
+    });
+    if (changed.length) SpreadsheetApp.flush();
+    return changed;
+  });
+}
+
+/** Tells the open admin pages that these orders' parcels moved (payload: the order id only). */
+function liveCourier_(ids) {
+  ids.slice(0, 50).forEach((id) => pusherPublish_('order.courier', { id }));
+}
+
+function adminAmeexRefresh_(user, body) {
+  const id = cleanId_(body.id);
+  const sheet = ordersSheet_();
+  const cols = orderCols_(sheet);
+  needCols_(cols, AMEEX_KEYS.concat(['tracking', 'courier']));
+  const row = rowsById_(sheet, cols)[id];
+  if (!row) fail_('not-found');
+  const r = sheet.getRange(row, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const code = String(r[cols.tracking] || '').trim();
+  if (!code || !isAmeex_(r[cols.courier])) fail_('ameex-no-parcel');
+  const info = ameexTrack_(code, ameexSandbox_(cols.test >= 0 && yes(r[cols.test]), code));
+  if (!info) fail_('ameex-no-status');
+  const infos = {};
+  infos[code] = info;
+  ameexSave_(infos);
+  const at = rowsById_(sheet, cols)[id]; // found again: the row may have moved meanwhile
+  return { ok: true, order: shape_(sheet.getRange(at, 1, 1, sheet.getLastColumn()).getValues()[0], cols, user) };
+}
+
+/** Same text, compared in constant time. */
+function sameText_(a, b) {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
+/**
+ * Ameex's webhook (doPost with ?k=). A wrong or missing k: refused, nothing
+ * read. The posted STATUT is not trusted: the parcel's status is fetched from
+ * Ameex and saved. Sandbox events (SANDBOX=1) are ignored once live.
+ */
+function ameexWebhook_(e) {
+  const p = e.parameter || {};
+  const want = String(PropertiesService.getScriptProperties().getProperty('AMEEX_WEBHOOK_TOKEN') || '').trim();
+  if (want.length < 16 || !sameText_(String(p.k || ''), want)) return { ok: false, error: 'forbidden' };
+  let code = String(p.CODE || p.code || '').trim();
+  if (!code && e.postData && /json/i.test(String(e.postData.type || ''))) {
+    try { code = String(pick_(JSON.parse(e.postData.contents || '{}'), ['code']) || '').trim(); } catch (err) { /* no code */ }
+  }
+  const sandboxEvent = /^(1|true)$/i.test(String(p.SANDBOX || p.sandbox || ''));
+  if (sandboxEvent && ameexMode_() === 'live') return { ok: true, ignored: 'sandbox' };
+  if (!/^[\w-]{3,40}$/.test(code)) return { ok: true, ignored: 'no-code' };
+  const o = orderByParcel_(code);
+  if (!o) return { ok: true, ignored: 'unknown-parcel' };
+  const info = ameexTrack_(o.code, ameexSandbox_(o.test, o.code));
+  if (!info) return { ok: true, ignored: 'no-status' };
+  const infos = {};
+  infos[o.code] = info;
+  const changed = ameexSave_(infos);
+  liveCourier_(changed);
+  return { ok: true, updated: changed.length };
+}
+
+/**
+ * Every 30 minutes (trigger made by setupAmeex): the status of every Ameex
+ * parcel whose order isn't Delivered, Returned or Cancelled, 100 codes a call.
+ * Catches the webhooks that never came. Returns how many orders changed.
+ */
+function ameexSync() {
+  const sheet = ordersSheet_();
+  const cols = orderCols_(sheet);
+  if (cols.tracking < 0 || AMEEX_KEYS.some((k) => cols[k] < 0) || sheet.getLastRow() < 2) return 0;
+  const want = { sandbox: [], live: [] };
+  sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getValues().forEach((r) => {
+    const code = String(r[cols.tracking] || '').trim();
+    if (!code || !isAmeex_(r[cols.courier]) || DONE_STATUSES.indexOf(String(r[cols.status]).trim()) >= 0) return;
+    const list = want[ameexSandbox_(cols.test >= 0 && yes(r[cols.test]), code) ? 'sandbox' : 'live'];
+    if (list.indexOf(code) < 0) list.push(code);
+  });
+  const infos = {};
+  ['live', 'sandbox'].forEach((mode) => {
+    const codes = want[mode];
+    for (let i = 0; i < codes.length; i += AMEEX_BATCH) {
+      const batch = codes.slice(i, i + AMEEX_BATCH);
+      try {
+        const res = ameexFetch_('post', '/Delivery/Parcels/MassTracking', { codes: batch.join(',') }, mode === 'sandbox');
+        const err = ameexError_(res);
+        if (err !== null) { console.warn('Ameex sync (' + mode + '): refused: ' + err); break; }
+        batch.forEach((c) => { const info = ameexParcelInfo_(res.data, c); if (info) infos[c] = info; });
+      } catch (err) {
+        console.warn('Ameex sync (' + mode + '): ' + (err.code || err));
+        break; // keys missing or Ameex down: the next run tries again
+      }
+    }
+  });
+  const changed = ameexSave_(infos);
+  liveCourier_(changed);
+  return changed.length;
+}
+
+// ---------------------------------------------------------------- run from the editor
+
+/**
+ * Run once (Run ▸ setupAmeex), after adding the Script Properties. Safe to run again.
+ * - Orders: adds COD amount, Courier status, Courier status code, Courier color, Courier updated at.
+ * - Ameex cities tab: our cities matched to Ameex's (fill in the empty ones).
+ * - Ameex statuses tab: Ameex's statuses and the status each one gives our order.
+ * - A trigger checks the parcels every 30 minutes.
+ */
+function setupAmeex() {
+  const orders = ordersSheet_();
+  addAdminHeaders_(orders);
+  const cols = orderCols_(orders);
+  const rows = Math.max(orders.getMaxRows() - 1, 1);
+  orders.getRange(2, cols.cAt + 1, rows, 1).setNumberFormat('dd/MM/yyyy HH:mm');
+  orders.getRange(2, cols.tracking + 1, rows, 1).setNumberFormat('@');
+  const unmatched = ameexSetupCities_();
+  const statuses = ameexSetupStatuses_();
+  ScriptApp.getProjectTriggers()
+    .filter((t) => t.getHandlerFunction() === 'ameexSync')
+    .forEach((t) => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('ameexSync').timeBased().everyMinutes(30).create();
+  const token = String(PropertiesService.getScriptProperties().getProperty('AMEEX_WEBHOOK_TOKEN') || '').trim();
+  console.log('Ameex ready (' + ameexMode_() + '). Statuses: ' + statuses.length +
+    ' | Cities to fill in (tab "' + AMEEX_CITIES + '"): ' + (unmatched.length ? unmatched.join(', ') : 'none') +
+    (token.length >= 16 ? '' : ' | AMEEX_WEBHOOK_TOKEN is missing or shorter than 16 characters: the webhook refuses everything until it is set'));
+}
+
+/**
+ * Sandbox check (Run ▸ ameexSandboxCheck), sandbox mode only. Writes what
+ * happened in the "Ameex check" tab: the keys' mode, Ameex's statuses and
+ * cities, 3 parcels on 3 new Test orders (advance paid, no advance, edited
+ * amount), whether Ameex takes a COD of 0, and each parcel's status. Ameex's
+ * answers are copied there as they came (they never hold the keys).
+ */
+function ameexSandboxCheck() {
+  if (ameexMode_() !== 'sandbox') throw new Error('AMEEX_MODE is live: the check only runs in sandbox.');
+  const ss = SpreadsheetApp.getActive();
+  const tab = ss.getSheetByName(AMEEX_CHECK) || ss.insertSheet(AMEEX_CHECK);
+  const out = [['Step', 'Result', 'Details']];
+  const note = (step, result, details) => out.push([step, result, String(details === undefined ? '' : details).slice(0, 4000)]);
+  const raw = (v) => JSON.stringify(v).slice(0, 4000);
+  const run = (step, fn) => {
+    try { return fn(); } catch (err) { note(step, 'FAILED', (err.code || err.message || err) + (err.detail ? ': ' + err.detail : '')); return null; }
+  };
+  try {
+    run('Keys', () => { ameexKeys_(true); note('Keys', 'OK', 'sandbox keys found (test_ key)'); });
+    run('Statuses', () => {
+      const res = ameexFetch_('get', '/Delivery/Parcels/Statuts', null, true);
+      note('Statuses', ameexError_(res) === null ? ameexStatusList_(res.data).length + ' read' : 'REFUSED', raw(res.data));
+    });
+    run('Cities', () => {
+      const res = ameexFetch_('get', '/Delivery/Cities', null, true);
+      note('Cities', ameexCityList_(res.data).length + ' read', raw(res.data).slice(0, 800));
+    });
+    run('Setup', () => { setupAmeex(); note('Setup', 'OK', 'tabs "' + AMEEX_CITIES + '" and "' + AMEEX_STATUSES + '" written, 30-min trigger on'); });
+    const cases = [
+      { label: '1 advance paid', advance: 80, cod: null },
+      { label: '2 no advance', advance: 0, cod: null },
+      { label: '3 edited amount', advance: 80, cod: 150 },
+      { label: '4 COD 0', advance: 0, cod: 0 },
+    ];
+    const codes = [];
+    cases.forEach((c, i) => run('Parcel ' + c.label, () => {
+      const id = ameexTestOrder_(c.label, c.advance);
+      const prep = adminAmeexPrepare_({ role: 'owner' }, { id });
+      if (!prep.cityId) prep.cityId = (prep.cities[0] || {}).id;
+      const body = Object.assign({}, prep, { cod: c.cod === null ? prep.cod : c.cod, confirmZero: c.cod === 0 });
+      const sent = ameexSendOrder_(id, body, 'ameexSandboxCheck');
+      codes.push(sent.code);
+      note('Parcel ' + c.label, 'OK ' + sent.code, 'order ' + id + ' · COD sent ' + body.cod + ' DH (default was ' + prep.cod + ')' + (i === 0 ? ' · answer: ' + raw(sent.raw) : ''));
+    }));
+    if (codes.length) {
+      run('Tracking', () => {
+        const res = ameexFetch_('get', '/Delivery/Parcels/Tracking/ParcelCode/' + encodeURIComponent(codes[0]), null, true);
+        const info = ameexParcelInfo_(res.data, codes[0]);
+        note('Tracking ' + codes[0], info ? info.status + ' · ' + info.name + ' · ' + info.color : 'NO STATUS FOUND', raw(res.data));
+      });
+      run('MassTracking', () => {
+        const res = ameexFetch_('post', '/Delivery/Parcels/MassTracking', { codes: codes.join(',') }, true);
+        note('MassTracking', codes.map((c) => { const i = ameexParcelInfo_(res.data, c); return c + ': ' + (i ? i.status : '?'); }).join(' | '), raw(res.data));
+      });
+      run('Sync', () => note('Sync', ameexSync() + ' orders updated', ''));
+    }
+  } finally {
+    tab.getRange(1, 1, Math.max(tab.getLastRow(), 1), 3).setValues(Array.from({ length: Math.max(tab.getLastRow(), 1) }, () => ['', '', '']));
+    tab.getRange(1, 1, out.length, 3).setValues(out);
+    tab.getRange(1, 1, 1, 3).setFontWeight('bold');
+    tab.getRange(2, 3, out.length, 1).setWrap(true);
+    console.log(out.map((r) => r[0] + ': ' + r[1]).join('\n'));
+  }
+}
+
+/** A Confirmed order marked Test, for the sandbox check. Returns its id. */
+function ameexTestOrder_(label, advance) {
+  return withOrders_((t) => {
+    const id = newOrderId_(t.sheet);
+    const width = t.sheet.getLastColumn();
+    const r = Array.from({ length: width }, () => '');
+    const set = (k, v) => { if (t.cols[k] >= 0 && t.cols[k] < width) r[t.cols[k]] = v; };
+    const now = new Date();
+    set('id', id); set('date', now); set('name', 'Test Ameex ' + label); set('phone', '0600000000');
+    set('city', 'Casablanca'); set('address', 'Adresse de test, sandbox Ameex'); set('qty', 3); set('total', 300);
+    set('items', '3 × Test poster · A4 = 300 MAD\nDelivery: free'); set('status', 'Confirmed'); set('notes', 'Sandbox check');
+    set('test', true); set('courier', DEFAULT_COURIER);
+    set('itemsData', JSON.stringify([{ pos: 1, type: 'catalog', name: 'Test poster', size: 'A4', qty: 3, unit: 100, total: 300 }]));
+    set('advPaid', advance > 0); set('advAmount', advance > 0 ? advance : ''); set('advDate', advance > 0 ? now : '');
+    const row = t.sheet.getLastRow() + 1;
+    t.sheet.getRange(row, t.cols.phone + 1).setNumberFormat('@');
+    t.sheet.getRange(row, 1, 1, width).setValues([r]);
+    SpreadsheetApp.flush();
+    return id;
+  });
+}
+
 // ---------------------------------------------------------------- PRICING
 // Exact copy of src/lib/pricing.js (priceCart and helpers). Keep both in step:
 // tests/apps-script.test.mjs fails if they ever disagree.
@@ -2426,14 +3320,7 @@ function setupAdmin() {
   const ss = SpreadsheetApp.getActive();
   const orders = ss.getSheetByName(ORDERS);
 
-  const head = orders.getRange(1, 1, 1, orders.getLastColumn()).getValues()[0].map(headerKey_);
-  ADMIN_HEADERS.forEach((h) => {
-    if (head.indexOf(headerKey_(h)) >= 0) return;
-    const col = head.length + 1;
-    if (col > orders.getMaxColumns()) orders.insertColumnsAfter(orders.getMaxColumns(), 1);
-    orders.getRange(1, col).setValue(h).setFontWeight('bold');
-    head.push(headerKey_(h));
-  });
+  addAdminHeaders_(orders);
 
   const cols = orderCols_(orders);
   const rows = Math.max(orders.getMaxRows() - 1, 1);
@@ -2446,6 +3333,7 @@ function setupAdmin() {
   orders.getRange(2, cols.log + 1, rows, 1).setWrap(true);
   orders.getRange(2, cols.advDate + 1, rows, 1).setNumberFormat('dd/MM/yyyy HH:mm');
   orders.getRange(2, cols.waSent + 1, rows, 1).setNumberFormat('dd/MM/yyyy HH:mm');
+  orders.getRange(2, cols.cAt + 1, rows, 1).setNumberFormat('dd/MM/yyyy HH:mm');
 
   // Past orders: Courier = Ameex and Language from Notes, where still empty.
   const n = orders.getLastRow() - 1;
@@ -2496,6 +3384,18 @@ function setupAdmin() {
 
   console.log('Admin ready. Team: ' + readTeam_().map((m) => m.email + ' (' + m.role + (m.active ? '' : ', inactive') + ')').join(', ') +
     ' | Possible duplicates flagged: ' + dups + (readSettings_().advance_payment_info ? '' : ' | advance_payment_info is empty: messages say the transfer details come in a next message'));
+}
+
+/** Adds the missing admin columns after the last one (ADMIN_HEADERS order). Safe to run again. */
+function addAdminHeaders_(orders) {
+  const head = orders.getRange(1, 1, 1, orders.getLastColumn()).getValues()[0].map(headerKey_);
+  ADMIN_HEADERS.forEach((h) => {
+    if (head.indexOf(headerKey_(h)) >= 0) return;
+    const col = head.length + 1;
+    if (col > orders.getMaxColumns()) orders.insertColumnsAfter(orders.getMaxColumns(), 1);
+    orders.getRange(1, col).setValue(h).setFontWeight('bold');
+    head.push(headerKey_(h));
+  });
 }
 
 /**

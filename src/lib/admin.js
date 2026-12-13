@@ -294,6 +294,49 @@ export function orderFiles(lines, uploadsOf = () => null) {
   return out;
 }
 
+// ---------------------------------------------------------------- Ameex (courier)
+
+/** What an Ameex parcel should ask the customer to pay: the total, minus the advance once it is paid. */
+export const codFor = (o) => Math.max(0, (Number(o?.total) || 0) - (o?.advancePaid ? Number(o.advanceAmount) || 0 : 0));
+
+/** The order has an Ameex parcel (a code in Tracking, Courier Ameex). */
+export const hasAmeexParcel = (o) => !!String(o?.tracking ?? '').trim() && /^\s*ameex\s*$/i.test(String(o?.courier ?? ''));
+
+/** "Send to Ameex" is offered: a Confirmed order without a parcel yet. */
+export const canSendToAmeex = (o) => o?.status === 'Confirmed' && !String(o?.tracking ?? '').trim();
+
+/**
+ * The parcel's COD no longer fits the order (the advance or the total changed
+ * after it was sent): the amount Ameex still has. null when it fits.
+ */
+export function codMismatch(o) {
+  if (!hasAmeexParcel(o) || o.codAmount === null || o.codAmount === undefined || o.codAmount === '') return null;
+  const sent = Number(o.codAmount);
+  return Number.isFinite(sent) && Math.abs(codFor(o) - sent) >= 0.01 ? sent : null;
+}
+
+/**
+ * The COD typed in the send form ("150", "150,5"). -> { ok, value, error }:
+ * error 'empty' | 'nan' | 'negative' | 'zero' (0 is allowed once confirmed).
+ */
+export function checkCod(raw, { confirmZero = false } = {}) {
+  const s = String(raw ?? '').trim().replace(/\s/g, '').replace(',', '.');
+  if (!s) return { ok: false, value: null, error: 'empty' };
+  const n = Number(s);
+  if (!Number.isFinite(n) || n > 100000) return { ok: false, value: null, error: 'nan' };
+  if (n < 0) return { ok: false, value: n, error: 'negative' };
+  if (n === 0 && !confirmZero) return { ok: false, value: 0, error: 'zero' };
+  return { ok: true, value: Math.round(n * 100) / 100, error: '' };
+}
+
+/** A courier colour safe for a style attribute ("#27ae60", "rgb(…)", "green"); '' otherwise. */
+export function safeColor(v) {
+  const s = String(v ?? '').trim();
+  if (/^#[0-9a-f]{3}([0-9a-f]{3})?([0-9a-f]{2})?$/i.test(s)) return s;
+  if (/^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*(0|1|0?\.\d+)\s*)?\)$/i.test(s)) return s;
+  return /^[a-z]{3,20}$/i.test(s) ? s.toLowerCase() : '';
+}
+
 /** "2 × A4, 1 × Iris Duo" for the table. */
 export function itemsShort(text) {
   const counts = new Map();

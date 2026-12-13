@@ -391,6 +391,47 @@ Paste the latest `Code.gs`, then **Deploy ▸ Manage deployments ▸ ✏️ Edit
 - Two posters with the **same id**? The run shows a warning with their names. Give each its own id in the sheet: an order only carries the id, so the wrong poster could be printed.
 - Replaced a picture **inside the same Drive file** (Manage versions)? The build can't see that. In **Actions** ▸ **Publish site** ▸ **Run workflow**, tick **Prepare every picture again**. A new file with a new link needs nothing.
 
+## 14. Ameex: send parcels from the admin, statuses come back on their own
+
+Every call to Ameex goes from Apps Script. The keys stay in Script Properties: never in the site, the repo or the logs.
+
+### a. Give the keys to Apps Script
+
+⚙ **Project Settings** ▸ **Script Properties** ▸ **Add script property**:
+
+| Property | Value |
+| --- | --- |
+| `AMEEX_API_ID` | your Ameex API id |
+| `AMEEX_API_KEY` | your Ameex API key. Start with the **test** key (it starts with `test_`): parcels go to the sandbox |
+| `AMEEX_MODE` | `sandbox` (change to `live` only once the sandbox check is approved) |
+| `AMEEX_WEBHOOK_TOKEN` | a long random text (16 characters or more). It is the `k=` of the webhook URL |
+
+Once live, add `AMEEX_TEST_API_ID` and `AMEEX_TEST_API_KEY` (the test keys) too: orders marked **Test** always go to the sandbox, and are refused without them. A `test_` key in live mode, or a live key in sandbox mode, is refused.
+
+### b. Paste the code, run setupAmeex, publish
+
+1. Paste the latest `Code.gs`, choose **setupAmeex** in the function list, click **Run**. It adds the Orders columns (COD amount, Courier status…), the **Ameex cities** and **Ameex statuses** tabs, and a check of every parcel every 30 minutes.
+2. **Deploy ▸ Manage deployments ▸ ✏️ Edit ▸ Version: New version ▸ Deploy** (same URL).
+
+### c. Fill in the two tabs
+
+- **Ameex cities**: our cities matched to Ameex's. The empty ones are at the top: type the Ameex id (the list of all Ameex cities is in columns E–F). An order whose city has no match still goes: the send dialog asks for the city.
+- **Ameex statuses**: column D is what each Ameex status does to our order. Empty = only the Courier status changes. Ameex never moves an order backwards, and never touches a Cancelled one.
+
+### d. The webhook in Ameex
+
+In Ameex ▸ webhook settings, paste: `<the web app URL ending in /exec>?k=<AMEEX_WEBHOOK_TOKEN>`. Without the right `k`, a call is refused. The status it posts is never trusted: Apps Script asks Ameex for the parcel's real status, then saves it. If Ameex marks the deliveries as failed (Apps Script answers with a redirect), statuses still arrive with the 30-minute check.
+
+### e. Check in the sandbox
+
+Run **ameexSandboxCheck** (sandbox mode only). It writes what happened in the **Ameex check** tab: the statuses and cities Ameex sent, 3 test parcels on 3 new orders marked Test (advance paid, no advance, edited amount), whether Ameex accepts a COD of 0, and the status of each parcel.
+
+### Good to know
+
+- **Send to Ameex** shows on **Confirmed** orders. COD = the total, minus the advance once it is paid. You can change it; a negative amount is refused, 0 asks for a second yes.
+- A parcel is never sent twice: refused when **Tracking** already has a code.
+- If the advance or the total changes after the parcel is sent, the order shows "Ameex still has X DH — update it in Ameex." Change it in Ameex: the admin doesn't.
+
 ## Day-to-day, in the sheet
 
 | You want to… | Do this |

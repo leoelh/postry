@@ -14,6 +14,7 @@ import {
   STATUSES, PIPELINE, PIPELINE_SIDE, TONE, telLink, waLink, renderTemplate, templateFor, advanceOf, remainingOf,
   dateRange, filterOrders, countByStatus, headStats, itemsShort, needsAction, when, rangeIds, printQueue, mergeOrders, courierCsv,
   lineFiles, orderFiles, isUploadLine, driveOpenUrl, driveDownloadUrl,
+  codFor, codMismatch, checkCod, canSendToAmeex, hasAmeexParcel, safeColor,
 } from '../lib/admin.js';
 import { initLive, liveLoaded, stopLive, liveConnected, liveSocketId, liveTyping } from './admin-live.js';
 import { renderDashboard, bindDashboard, renderCustomers, bindCustomers } from './admin-views.js';
@@ -57,6 +58,9 @@ const ICON = {
   cash: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
   external: '<path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+  truck: '<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/>',
+  refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>',
+  alert: '<path d="M12 4 2.5 20h19zM12 10v4M12 17h.01"/>',
 };
 const svg = (name, size = 18) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name]}</svg>`;
@@ -66,6 +70,7 @@ const state = {
   user: null, orders: null, statuses: STATUSES, costsSet: false, sheetUrl: '', loadedAt: 0, team: null,
   messages: {}, advance: { amount: 80, info: '' },
   shown: PAGE, loading: false, panelPushed: false, lastRowId: '', confirmMerge: null, downloading: false, popupsBlocked: '',
+  amx: null, // the Ameex summary being checked in the panel
   layout: store(LAYOUT_KEY, 'table') === 'pipeline' ? 'pipeline' : 'table',
   side: store(SIDE_KEY, { Returned: false, Cancelled: false }), // expanded narrow columns
   f: { status: 'all', city: '', date: '', from: '', to: '', q: '', hideTests: true },
@@ -219,10 +224,28 @@ const PROBLEMS = {
   'unknown-action': 'Apps Script still runs the old code: publish a new version (Deploy ▸ Manage deployments).',
   'unknown-op': 'Apps Script still runs the old code: publish a new version (Deploy ▸ Manage deployments).',
   'no-endpoint': 'The site has no Apps Script address (src/config.js).',
+  'ameex-not-set': 'Ameex is not connected yet: its keys are missing in Apps Script (Script Properties).',
+  'ameex-not-set-up': 'Run setupAmeex once in Apps Script: it makes the Ameex cities tab.',
+  'ameex-key-mode': 'The Ameex keys do not match AMEEX_MODE (a test_ key is for the sandbox, the other one for live).',
+  'ameex-auth': 'Ameex refused the keys. Check AMEEX_API_ID and AMEEX_API_KEY in Apps Script.',
+  'ameex-busy': 'Ameex is busy (too many requests). Try again in a minute.',
+  'ameex-down': 'Ameex did not answer. Try again in a moment.',
+  'ameex-already': 'This order already has a parcel (Tracking is filled in). Nothing was sent.',
+  'ameex-not-confirmed': 'Only Confirmed orders go to Ameex.',
+  'ameex-phone': 'The phone must be a Moroccan number: 06…, 07… or 05….',
+  'ameex-city': 'Choose the Ameex city.',
+  'ameex-cod': 'The COD amount must be a number.',
+  'ameex-cod-negative': 'The COD amount can’t be negative.',
+  'ameex-cod-zero': 'Tick the box to send with nothing to collect (0 DH).',
+  'ameex-no-code': 'Ameex answered without a parcel code. Check in Ameex before sending again.',
+  'ameex-no-parcel': 'This order has no Ameex parcel.',
+  'ameex-no-status': 'Ameex has no status for this parcel yet.',
+  'ameex-refused': 'Ameex refused the parcel.',
   network: 'No connection to the sheet. Check the internet and try again.',
   timeout: 'The sheet took too long to answer. Try again.',
 };
-const problem = (err) => PROBLEMS[err?.code || err?.message] || `Something went wrong (${err?.code || err?.message || 'error'}).`;
+const problem = (err) => (err?.code === 'ameex-refused' && err.detail ? `Ameex refused it: ${err.detail}` : null) ||
+  PROBLEMS[err?.code || err?.message] || `Something went wrong (${err?.code || err?.message || 'error'}).`;
 
 async function call(op, extra = {}, { write = false, again = false, timeout = 40000 } = {}) {
   const idToken = await token();
@@ -1281,6 +1304,7 @@ function closePanel({ fromHistory = false } = {}) {
   if (!fromHistory && dirty() && !confirm('Close without saving your changes to this order?')) return;
   panelFor = '';
   state.confirmMerge = null;
+  state.amx = null;
   parkToast();
   if (panel.open) panel.close();
   if (!fromHistory) {
@@ -1317,6 +1341,9 @@ panel.addEventListener('click', (e) => {
   if (e.target.closest('[data-merge-no]')) { state.confirmMerge = null; return refreshPanel(o); }
   if (e.target.closest('[data-merge-yes]')) return merge(o, state.confirmMerge.into);
   if (e.target.closest('[data-cancel-order]')) return setStatuses([o.id], 'Cancelled');
+  if (e.target.closest('[data-amx-open]')) return openAmeex(o);
+  if (e.target.closest('[data-amx-cancel]')) { state.amx = null; refreshPanel(o); return $('[data-amx-open]', panel)?.focus(); }
+  if (e.target.closest('[data-amx-refresh]')) return refreshAmeex(o);
   const next = e.target.closest('[data-next]');
   if (next) return setStatuses([o.id], next.dataset.next);
 });
@@ -1429,6 +1456,8 @@ function renderPanel(o) {
       </details>
     </section>
 
+    ${ameexHtml(o)}
+
     <section class="sec">
       <h3 class="sec__t">Delivery and notes</h3>
       <form class="form" data-save novalidate>
@@ -1465,6 +1494,7 @@ function renderPanel(o) {
     e.preventDefault();
     if (dirty()) saveFields(o, formValues(form), 'Saved');
   });
+  bindAmeexForm(o);
 }
 
 function formValues(form) {
@@ -1489,6 +1519,9 @@ function refreshPanel(o) {
   const top = body ? body.scrollTop : 0;
   const focusSet = document.activeElement?.dataset?.set;
   const moreOpen = $('.wa-more', panel)?.open;
+  const amxForm = $('[data-amx-form]', panel);
+  const amxFocus = amxForm && amxForm.contains(document.activeElement) ? document.activeElement.name : '';
+  const amxZero = !!amxForm?.confirmZero?.checked;
   renderPanel(o);
   $('.p-body', panel).scrollTop = top;
   if (moreOpen) $('.wa-more', panel).open = true;
@@ -1498,6 +1531,12 @@ function refreshPanel(o) {
     $('[data-save-btn]', f).disabled = false;
   }
   if (focusSet) $(`[data-set="${CSS.escape(focusSet)}"]`, panel)?.focus();
+  const f2 = $('[data-amx-form]', panel);
+  if (f2) {
+    f2.confirmZero.checked = amxZero;
+    syncAmeexForm(f2);
+    if (amxFocus && f2[amxFocus]) f2[amxFocus].focus();
+  }
 }
 
 async function saveFields(o, fields, done) {
@@ -1543,6 +1582,187 @@ async function merge(o, into) {
     state.confirmMerge = null;
     refreshPanel(o);
     if (err.code !== 'forbidden') toast(`Not merged. ${problem(err)}`, { danger: true });
+  }
+}
+
+// ---------------------------------------------------------------- Ameex (courier)
+// "Send to Ameex" on a Confirmed order opens a summary to check and edit
+// (op ameexPrepare), then sends it (op ameexSend). The keys never come here:
+// every call to Ameex goes through Apps Script. state.amx holds the summary
+// being edited, so a redraw of the panel keeps what was typed.
+
+const AMX_FIELDS = ['receiver', 'phone', 'cityId', 'address', 'product', 'comment', 'cod'];
+const COD_NOTE = {
+  empty: 'Type the amount the courier collects.',
+  nan: 'The amount must be a number.',
+  negative: 'The amount can’t be negative.',
+  zero: 'Nothing to collect: tick the box below to send it like this.',
+};
+
+function ameexHtml(o) {
+  if (hasAmeexParcel(o)) {
+    const color = safeColor(o.courierColor);
+    const still = codMismatch(o);
+    return `<section class="sec" data-amx aria-labelledby="amx-t">
+      <h3 class="sec__t" id="amx-t">Ameex <span class="sec__hint">courier</span></h3>
+      <div class="amx__top">
+        <span class="amx__code num" title="Parcel code">${esc(o.tracking)}</span>
+        ${o.courierStatus ? `<span class="cbadge"${color ? ` style="--c:${color}"` : ''}><i aria-hidden="true"></i>${esc(o.courierStatus)}</span>` : '<span class="cbadge cbadge--none">Waiting for Ameex</span>'}
+      </div>
+      <dl class="kv">
+        <div><dt>Last update</dt><dd>${o.courierAt ? esc(when(o.courierAt)) : '—'}</dd></div>
+        <div><dt>COD sent</dt><dd class="num">${o.codAmount === null || o.codAmount === undefined ? '—' : mad(o.codAmount)}</dd></div>
+      </dl>
+      ${still !== null ? `<p class="amx__warn" role="alert">${svg('alert', 16)}<span>Ameex still has ${fmt.format(still)} DH — update it in Ameex. <span class="sub">This order now comes to ${fmt.format(codFor(o))} DH to collect.</span></span></p>` : ''}
+      <button class="btn btn--ghost btn--sm" type="button" data-amx-refresh>${svg('refresh', 15)}Refresh</button>
+    </section>`;
+  }
+  if (!canSendToAmeex(o)) return '';
+  const a = state.amx && state.amx.id === o.id ? state.amx : null;
+  if (!a) {
+    return `<section class="sec" data-amx aria-labelledby="amx-t">
+      <h3 class="sec__t" id="amx-t">Ameex <span class="sec__hint">courier</span></h3>
+      <button class="btn btn--gold btn--block" type="button" data-amx-open>${svg('truck', 16)}Send to Ameex</button>
+    </section>`;
+  }
+  if (a.loading || a.error) {
+    return `<section class="sec" data-amx aria-labelledby="amx-t" aria-busy="${!!a.loading}">
+      <h3 class="sec__t" id="amx-t">Ameex <span class="sec__hint">courier</span></h3>
+      ${a.loading ? '<p class="sub">Getting the summary…</p>' : `<p class="amx__err" role="alert">${esc(a.error)}</p>
+        <div class="confirm__acts"><button class="btn btn--gold btn--sm" type="button" data-amx-open>Try again</button><button class="btn btn--ghost btn--sm" type="button" data-amx-cancel>Close</button></div>`}
+    </section>`;
+  }
+  const d = a.data;
+  const matched = a.cities.find((c) => c.id === a.matchedId);
+  const options = a.cities.map((c) => `<option value="${esc(c.id)}"${c.id === d.cityId ? ' selected' : ''}>${esc(c.name)}</option>`).join('');
+  const adv = o.advancePaid ? Number(o.advanceAmount) || 0 : 0;
+  return `<section class="sec sec--amx" data-amx aria-labelledby="amx-t">
+    <h3 class="sec__t" id="amx-t">Send to Ameex <span class="amx__mode amx__mode--${a.mode}">${a.mode === 'live' ? 'Live: a real parcel' : 'Sandbox: a test parcel'}</span></h3>
+    <form class="form" data-amx-form novalidate>
+      <div class="duo">
+        <label class="lbl"><span>Receiver</span><input class="input" name="receiver" value="${esc(d.receiver)}" autocomplete="off" dir="auto" required /></label>
+        <label class="lbl"><span>Phone</span><input class="input num" name="phone" value="${esc(d.phone)}" inputmode="tel" autocomplete="off" required /></label>
+      </div>
+      <label class="lbl"><span>City at Ameex <small>${matched ? `matched to “${esc(a.city)}”` : `no match for “${esc(a.city)}”: choose it`}</small></span>
+        <select class="input" name="cityId" required${matched ? '' : ' data-amx-nomatch'}><option value="">Choose the city…</option>${options}</select></label>
+      <label class="lbl"><span>Address</span><textarea class="input amx__addr" name="address" rows="2" dir="auto" required>${esc(d.address)}</textarea></label>
+      <div class="duo">
+        <label class="lbl"><span>Product</span><input class="input" name="product" value="${esc(d.product)}" autocomplete="off" /></label>
+        <div class="lbl"><span>Order number</span><span class="amx__ro num">${esc(a.orderNum)}</span></div>
+      </div>
+      <label class="lbl"><span>Comment <small>for the courier</small></span><input class="input" name="comment" value="${esc(d.comment)}" autocomplete="off" dir="auto" /></label>
+      <div class="amx__cod">
+        <label class="lbl"><span>COD amount <small>DH, collected on delivery</small></span><input class="input num" name="cod" value="${esc(d.cod)}" inputmode="decimal" autocomplete="off" required aria-describedby="amx-cod-note" /></label>
+        <p class="sub" id="amx-cod-note" data-amx-codnote>${adv ? `Total ${fmt.format(o.total)} − advance ${fmt.format(adv)} = ${fmt.format(codFor(o))} DH` : `Total ${fmt.format(o.total)} DH, no advance paid`}</p>
+      </div>
+      <label class="check amx__zero" data-amx-zero hidden><input type="checkbox" name="confirmZero" /><span>Yes, send it with nothing to collect (0 DH)</span></label>
+      <p class="amx__err" data-amx-err role="alert"></p>
+      <div class="confirm__acts">
+        <button class="btn btn--gold" type="submit" data-amx-send>${svg('truck', 16)}Send to Ameex</button>
+        <button class="btn btn--ghost" type="button" data-amx-cancel>Cancel</button>
+      </div>
+    </form>
+  </section>`;
+}
+
+/** The COD note, the 0 DH box and the Send button follow what is typed. */
+function syncAmeexForm(form) {
+  const a = state.amx;
+  if (!form || !a?.data) return;
+  const zeroBox = form.confirmZero;
+  const c = checkCod(form.cod.value, { confirmZero: zeroBox.checked });
+  $('[data-amx-zero]', form).hidden = !(c.error === 'zero' || (c.ok && c.value === 0));
+  const note = $('[data-amx-codnote]', form);
+  const o = find(a.id);
+  const adv = o?.advancePaid ? Number(o.advanceAmount) || 0 : 0;
+  const base = o ? (adv ? `Total ${fmt.format(o.total)} − advance ${fmt.format(adv)} = ${fmt.format(codFor(o))} DH` : `Total ${fmt.format(o.total)} DH, no advance paid`) : '';
+  const changed = c.ok && o && c.value !== codFor(o) ? ` · you changed it to ${fmt.format(c.value)} DH` : '';
+  note.textContent = c.ok ? base + changed : COD_NOTE[c.error];
+  note.classList.toggle('amx__bad', !c.ok && c.error !== 'zero');
+  form.cod.setAttribute('aria-invalid', String(!c.ok && c.error !== 'zero'));
+  $('[data-amx-send]', form).disabled = !c.ok || !form.cityId.value || !!a.sending;
+}
+
+function bindAmeexForm(o) {
+  const form = $('[data-amx-form]', panel);
+  if (!form) return;
+  syncAmeexForm(form);
+  form.addEventListener('input', (e) => {
+    const name = e.target.name;
+    if (AMX_FIELDS.includes(name)) state.amx.data[name] = e.target.value;
+    $('[data-amx-err]', form).textContent = '';
+    syncAmeexForm(form);
+  });
+  form.addEventListener('change', () => syncAmeexForm(form));
+  form.addEventListener('submit', (e) => { e.preventDefault(); sendAmeex(o, form); });
+}
+
+async function openAmeex(o) {
+  state.amx = { id: o.id, loading: true };
+  refreshPanel(o);
+  try {
+    const r = await call('ameexPrepare', { id: o.id });
+    if (state.amx?.id !== o.id) return; // closed meanwhile
+    state.amx = {
+      id: o.id, mode: r.mode, city: r.city, orderNum: r.orderNum, cities: r.cities || [], matchedId: r.cityId,
+      data: { receiver: r.receiver, phone: r.phone, cityId: r.cityId, address: r.address, product: r.product, comment: r.comment, cod: String(r.cod) },
+    };
+    refreshPanel(o);
+    const form = $('[data-amx-form]', panel);
+    (form?.querySelector('[data-amx-nomatch]') || form?.receiver)?.focus();
+  } catch (err) {
+    if (err.code === 'forbidden') return;
+    if (state.amx?.id === o.id) { state.amx = { id: o.id, error: problem(err) }; refreshPanel(o); }
+  }
+}
+
+async function sendAmeex(o, form) {
+  const a = state.amx;
+  if (!a?.data || a.sending) return;
+  const c = checkCod(form.cod.value, { confirmZero: form.confirmZero.checked });
+  const err = $('[data-amx-err]', form);
+  if (!c.ok) { err.textContent = PROBLEMS[c.error === 'negative' ? 'ameex-cod-negative' : c.error === 'zero' ? 'ameex-cod-zero' : 'ameex-cod']; return form.cod.focus(); }
+  if (!form.cityId.value) { err.textContent = PROBLEMS['ameex-city']; return form.cityId.focus(); }
+  a.sending = true;
+  const btn = $('[data-amx-send]', form);
+  btn.disabled = true;
+  btn.lastChild.textContent = 'Sending…';
+  try {
+    const d = a.data;
+    const r = await call('ameexSend', {
+      id: o.id, receiver: d.receiver, phone: d.phone, cityId: form.cityId.value, address: d.address, product: d.product, comment: d.comment,
+      cod: c.value, confirmZero: c.value === 0 && form.confirmZero.checked,
+    }, { write: true, timeout: 60000 });
+    const keep = queue.get(o.id) ?? inflight.get(o.id);
+    Object.assign(o, r.order);
+    o._saved = r.order.status;
+    if (keep) o.status = keep;
+    state.amx = null;
+    renderAll();
+    toast(`${o.id} sent to Ameex${r.sandbox ? ' (sandbox)' : ''}: ${r.code}`);
+  } catch (e) {
+    a.sending = false;
+    if (e.code === 'forbidden') return;
+    if (e.code === 'ameex-already') { state.amx = null; load({ quiet: true }); toast(problem(e), { danger: true }); return; }
+    const f = $('[data-amx-form]', panel);
+    if (f) { $('[data-amx-err]', f).textContent = problem(e); btn.lastChild.textContent = 'Send to Ameex'; syncAmeexForm(f); }
+  }
+}
+
+async function refreshAmeex(o) {
+  const btn = $('[data-amx-refresh]', panel);
+  if (btn) { btn.disabled = true; btn.classList.add('is-spinning'); }
+  try {
+    const r = await call('ameexRefresh', { id: o.id });
+    const keep = queue.get(o.id) ?? inflight.get(o.id);
+    Object.assign(o, r.order);
+    o._saved = r.order.status;
+    if (keep) o.status = keep;
+    renderAll();
+    toast(`${o.id}: ${o.courierStatus || 'no status yet'} at Ameex`);
+  } catch (err) {
+    if (btn) { btn.disabled = false; btn.classList.remove('is-spinning'); }
+    if (err.code !== 'forbidden') toast(`Not refreshed. ${problem(err)}`, { danger: true });
   }
 }
 
