@@ -5,7 +5,7 @@
 //   from Apps Script (admin op "pusherAuth", same Google sign-in and Team tab
 //   check as every other request). Disconnects on sign-out and when the
 //   Google session runs out; reconnects after the next sign-in.
-// - Events carry ids and statuses only. The orders themselves always come
+// - Events carry ids and statuses only (order.courier: the order id only). The orders themselves always come
 //   from the signed "orders" request (admin.js load()).
 // - Not connected (not set up, offline, blocked): admin.js checks for orders
 //   every 15 s while the tab is visible; connected: every 60 s, as a safety net.
@@ -194,6 +194,7 @@ function subscribe() {
   });
   channel.bind('order.created', onCreated);
   channel.bind('order.updated', onUpdated);
+  channel.bind('order.courier', onCourier);
   // If the socket drops and comes back, pusher-js subscribes again by itself
   // (subscription_succeeded again: the page catches up).
 }
@@ -254,6 +255,12 @@ function onUpdated(data) {
     if (changed.length || told) { h.renderAll(); h.refocusAfterRender(); }
   });
   refreshSoon(1_500);
+}
+
+/** order.courier { id }: an Ameex parcel moved (webhook or the 30-min check): fetch the orders. */
+function onCourier(data) {
+  if (!data || !data.id || !h.state.orders?.some((o) => o.id === String(data.id))) return;
+  refreshSoon(500);
 }
 
 let refreshTimer = 0;

@@ -96,7 +96,8 @@ test('setupAdmin: columns, Team tab, cost rows, past orders filled in', () => {
   const head = env.sheets.Orders.rows[0];
   assert.deepEqual(head.slice(9, 13), ['Status', 'Notes', 'Design files', 'Source'], 'existing columns untouched');
   assert.deepEqual(head.slice(13), ['Language', 'Status updated at', 'Updated by', 'Courier', 'Tracking', 'Admin notes', 'Test', 'Status log',
-    'Flags', 'Items data', 'Advance paid', 'Advance amount', 'Advance date', 'WhatsApp sent']);
+    'Flags', 'Items data', 'Advance paid', 'Advance amount', 'Advance date', 'WhatsApp sent',
+    'COD amount', 'Courier status', 'Courier status code', 'Courier color', 'Courier updated at']);
   assert.equal(head.filter((h) => h === 'Status').length, 1, 'no second Status column');
   const old = env.sheets.Orders.rows[1];
   assert.equal(old[13], 'ar', 'language recovered from Notes');

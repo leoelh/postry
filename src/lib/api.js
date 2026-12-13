@@ -44,7 +44,11 @@ export async function post(body, { timeout = 60000, retries = 2 } = {}) {
       });
       const data = await res.json().catch(() => null);
       if (!data) throw new ApiError('bad-response');
-      if (data.ok === false) throw new ApiError(data.error || 'refused', { retryable: false, code: data.error || 'refused' });
+      if (data.ok === false) {
+        const refused = new ApiError(data.error || 'refused', { retryable: false, code: data.error || 'refused' });
+        if (data.message) refused.detail = String(data.message); // e.g. what the courier refused
+        throw refused;
+      }
       return data;
     } catch (err) {
       last = err instanceof ApiError ? err : new ApiError(err?.name === 'AbortError' ? 'timeout' : 'network');

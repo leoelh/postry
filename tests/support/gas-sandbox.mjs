@@ -62,7 +62,8 @@ function fakeSheet(rows, name = '') {
 }
 
 export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
-  const sent = { mail: [], telegram: [], tokeninfo: [], pusher: [], github: [] };
+  const sent = { mail: [], telegram: [], tokeninfo: [], pusher: [], github: [], ameex: [] };
+  const logs = []; // every console line, to check that no secret is ever logged
   // Pusher REST calls fail on demand: fail.pusher = 'throw' (network error) or an HTTP code.
   const fail = { pusher: opts.pusherFails || '' };
   const sheets = {
@@ -131,7 +132,7 @@ export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
     return f;
   };
   const ctx = {
-    console: { log() {}, warn() {}, error() {} },
+    console: { log: (...a) => logs.push(a.join(' ')), warn: (...a) => logs.push(a.join(' ')), error: (...a) => logs.push(a.join(' ')) },
     SpreadsheetApp: {
       getActive: () => ({
         getSheetByName: (n) => sheets[n] || null,
@@ -186,6 +187,7 @@ export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
       base64Encode: (bytes) => Buffer.from(bytes.map((b) => b & 255)).toString('base64'),
       zip: (blobs, name) => { const z = makeBlob(blobs.flatMap((b) => b.getBytes()), 'application/zip', name); z.entries = blobs.map((b) => b.getName()); return z; },
       base64Decode: (s) => [...Buffer.from(s, 'base64')],
+      sleep: (ms) => { sent.slept = (sent.slept || 0) + ms; },
       base64EncodeWebSafe: (bytes) => Buffer.from(bytes).toString('base64url'),
       computeHmacSha256Signature: (v, k) => [...createHmac('sha256', k).update(v).digest()],
       DigestAlgorithm: { SHA_256: 'sha256', MD5: 'md5' },
@@ -214,6 +216,14 @@ export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
           const code = Number(fail.pusher) || 200;
           return { getResponseCode: () => code, getContentText: () => (code === 200 ? '{}' : 'error') };
         }
+        if (url.startsWith('https://api.ameex.app/')) {
+          // Ameex: answered by opts.ameex(call) -> { code?, body } (a fake courier in tests/ameex.test.mjs).
+          const call = { url, path: url.replace('https://api.ameex.app/customer', ''), method: o.method, headers: o.headers || {}, form: o.payload || null };
+          sent.ameex.push(call);
+          const r = opts.ameex ? opts.ameex(call) : { code: 200, body: { login: 'error' } };
+          if (r === 'throw') throw new Error('Address unavailable: api.ameex.app');
+          return { getResponseCode: () => r.code || 200, getContentText: () => (typeof r.body === 'string' ? r.body : JSON.stringify(r.body)) };
+        }
         if (url.startsWith('https://api.github.com/')) {
           sent.github.push({ url, options: o, body: JSON.parse(o.payload) });
           if (fail.github === 'throw') throw new Error('Address unavailable: api.github.com');
@@ -231,7 +241,7 @@ export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
       deleteTrigger: (t) => triggers.splice(triggers.indexOf(t), 1),
       newTrigger: (fn) => {
         const t = { fn, getHandlerFunction: () => fn };
-        const chain = { timeBased: () => chain, everyDays: () => chain, everyMinutes: () => chain, create: () => { triggers.push(t); return t; } };
+        const chain = { timeBased: () => chain, everyDays: (d) => { t.days = d; return chain; }, everyMinutes: (m) => { t.minutes = m; return chain; }, create: () => { triggers.push(t); return t; } };
         return chain;
       },
     },
@@ -241,6 +251,9 @@ export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
   vm.runInContext(CODE, ctx);
   const post = (body) => JSON.parse(ctx.doPost({ postData: { contents: JSON.stringify(body) } }).body);
   const get = (action) => JSON.parse(ctx.doGet({ parameter: { action } }).body);
-  return { ctx, sheets, folders, shared, cacheMap, props, sent, fail, post, get, makeFolder, makeFile, files, triggers, idTokens };
+  // A raw doPost event: query/form parameters and a body (the Ameex webhook).
+  const postRaw = (parameter, contents = '', type = 'application/x-www-form-urlencoded') =>
+    JSON.parse(ctx.doPost({ parameter, postData: { contents, type } }).body);
+  return { ctx, sheets, folders, shared, cacheMap, props, sent, fail, post, postRaw, get, makeFolder, makeFile, files, triggers, idTokens, logs };
 }
 

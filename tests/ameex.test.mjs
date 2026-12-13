@@ -1,0 +1,618 @@
+// Ameex in apps-script/Code.gs: cities, sending a parcel (COD rule, no
+// duplicates, sandbox for tests), the webhook (token, never trusts the posted
+// status), the 30-min check and the status mapping. Ameex itself is a fake
+// here (fakeAmeex), answering like the endpoints in their docs.
+import { test } from 'node:test';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+import { DEFAULT_SETTINGS } from '../src/data/defaults.js';
+import { CITIES } from '../src/data/cities.js';
+import { makeEnv } from './support/gas-sandbox.mjs';
+
+const CLIENT = '1234-abc.apps.googleusercontent.com';
+const exp = () => String(Math.floor(Date.now() / 1000) + 3000);
+const claims = (email) => ({ aud: CLIENT, iss: 'https://accounts.google.com', email, email_verified: 'true', exp: exp() });
+const TOKENS = { 'own.er.tok': claims('owner@example.com'), 'sta.ff.tok': claims('staff@example.com'), 'gho.st.tok': claims('stranger@example.com') };
+const HOOK = 'hook-token-0123456789abcdef';
+const SANDBOX_KEYS = { AMEEX_API_ID: 'id-sbx', AMEEX_API_KEY: 'test_sbx_secret_key', AMEEX_MODE: 'sandbox', AMEEX_WEBHOOK_TOKEN: HOOK };
+const LIVE_KEYS = { AMEEX_API_ID: 'id-live', AMEEX_API_KEY: 'live_secret_key', AMEEX_MODE: 'live', AMEEX_WEBHOOK_TOKEN: HOOK };
+const SECRETS = ['test_sbx_secret_key', 'live_secret_key', 'test_other_secret', HOOK];
+
+// Cities as Ameex sends them: an object keyed by id (ids are numbers inside).
+const AMEEX_CITIES = [
+  { id: 1, name: 'Marrakech' }, { id: 2, name: 'Meknes' }, { id: 11, name: 'Tetouan' }, { id: 12, name: 'Martil' },
+  { id: 30, name: 'Casablanca' }, { id: 31, name: 'Rabat' }, { id: 32, name: 'Fes' }, { id: 33, name: 'Tangier' },
+  { id: 34, name: 'El Hoceima' }, { id: 35, name: 'KENITRA' }, { id: 36, name: 'Sale' },
+];
+// The 36 statuses /Statuts sent from the sandbox on 2026-12-13: [code, type, name, colour].
+const AMEEX_STATUSES = [
+  ['DELIVERED', 'fixed', 'Livré', '#9ccc65'], ['DISPOSITION', 'fixed', 'Mis à disposition', '#e56c33'], ['DISTRIBUTION', 'fixed', 'Mise en distribution', '#475f7b'],
+  ['DRAFT', 'fixed', 'Brouillon', '#ababab'], ['IN_PROGRESS', 'fixed', 'En cours', '#ffba57'], ['IN_SHIPMENT', 'fixed', "En cours d'expédition", '#25a0d7'],
+  ['NEW_PARCEL', 'fixed', 'Nouveau Colis', '#00cfdd'], ['PICKED_UP', 'fixed', 'Ramassé', '#89b1fa'], ['RECEIVED', 'fixed', 'Reçu', '#66cca0'],
+  ['REFUNDED', 'fixed', 'Remboursé', '#6576ff'], ['RELAUNCH', 'fixed', 'Relancer', '#475f7b'], ['RELAUNCH_NEW', 'fixed', 'Relancer vers un nouveau client', '#475f7b'],
+  ['RELAUNCH_TEAM', 'fixed', 'Relancer ( Suivi )', '#475f7b'], ['RESEND_NEW_CITY', 'fixed', 'Renvoyez vers nouvelle ville', '#ffba57'], ['RETURNED', 'fixed', 'Retourné', '#eb1a00'],
+  ['SENT', 'fixed', 'Expédié', '#25a0d7'], ['WAITING_PICKUP', 'fixed', 'Attente De Ramassage', '#ffba57'], ['CANCELED', 'in_progress', 'Annulé', '#eb1a00'],
+  ['CANCELED_TEAM', 'in_progress', 'Annulé ( Suivi )', '#eb1a00'], ['CONFIRMED_BY_LIVREUR', 'in_progress', 'Confirmé Par Livreur', '#01690b'], ['DOESNT_ORDER', 'in_progress', "Client n'a pas commandé", '#eb1a00'],
+  ['NO_ANSWER', 'in_progress', 'Pas de réponse', '#ffba57'], ['NO_ANSWER_SMS', 'in_progress', 'Pas de réponse + SMS', '#ffba57'], ['NO_ANSWER_TEAM', 'in_progress', 'Pas de réponse ( Suivi )', '#ffba57'],
+  ['OUT_OF_AREA', 'in_progress', 'Hors-zone', '#00cfdd'], ['POSTPONED', 'in_progress', 'Reporté', '#25a0d7'], ['POSTPONED_TEAM', 'in_progress', 'Reporté ( Suivi )', '#25a0d7'],
+  ['PREPAR_RETURN', 'in_progress', 'PRÉPARATION RETOUR', '#ff0000'], ['REFUSE', 'in_progress', 'Refusé', '#eb1a00'], ['SCHEDULED', 'in_progress', 'Programmé', '#25a0e1'],
+  ['TRAVELLING', 'in_progress', 'En Voyage', '#00cfdd'], ['UNREACHABLE', 'in_progress', 'Injoignable', '#00cfdd'], ['UNREACHABLE_TEAM', 'in_progress', 'Injoignable ( Suivi )', '#00cfdd'],
+  ['VOICEMAIL', 'in_progress', 'Boîte vocale', '#00cfdd'], ['VOICEMAIL_TEAM', 'in_progress', 'Boîte vocale ( Suivi )', '#00cfdd'], ['WRONG_NUMBER', 'in_progress', 'Numéro Incorrect', '#eb1a00'],
+];
+const statusOf = (code) => { const s = AMEEX_STATUSES.find((x) => x[0] === code); return { name: s[2], color: s[3] }; };
+
+/**
+ * A fake Ameex answering in its envelope: { login, api: { type, msg, …, sandbox } }.
+ * Shapes as the sandbox sent them on 2026-12-13: Add -> api.data.code;
+ * Tracking -> api.tracking = [steps]; MassTracking -> api.tracking = { code: [steps] };
+ * MassInfo -> api.parcels = { code: { code, statut, statut_name, … } }. A step is
+ * { type, statut, statut_name, statut_color, statut_s…, sorting_time, time, time_str, comment };
+ * here the newest step comes first, so the order of the list cannot be relied on.
+ */
+function fakeAmeex({ acceptZero = true, wrongSide = false, noCode = false } = {}) {
+  const keys = { 'id-sbx': 'test_sbx_secret_key', 'id-live': 'live_secret_key', 'id-other': 'test_other_secret' };
+  const parcels = {};
+  let n = 0;
+  const handler = (call) => {
+    const id = call.headers['C-Api-Id'];
+    if (!id || keys[id] !== call.headers['C-Api-Key']) return { body: { login: 'error', data: { pg_title: 'Page de connexion | AmeexApp' } } };
+    const sandbox = keys[id].startsWith('test_');
+    const side = (wrongSide ? !sandbox : sandbox) ? 1 : 0;
+    const ok = (payload) => ({ body: { login: 'success', api: { type: 'success', msg: '', ...payload, sandbox: side } } });
+    const no = (msg) => ({ body: { login: 'success', api: { type: 'error', msg, sandbox: side } } });
+    const step = (h, i) => {
+      const t = 1797190350 + i * 3600;
+      return { type: 'SIMPLE', statut: h, statut_name: statusOf(h).name, statut_color: statusOf(h).color, statut_s: '', statut_s_name: '', statut_s_color: '',
+        sorting_time: t, time: String(t), time_str: `2026-12-13 1${i}:32`, comment: '' };
+    };
+    const history = (p) => p.history.map(step).reverse();
+    if (call.path === '/Delivery/Cities') return ok({ cities: Object.fromEntries(AMEEX_CITIES.map((c) => [String(c.id), c])) });
+    if (call.path === '/Delivery/Parcels/Statuts') return ok({ data: { status: Object.fromEntries(AMEEX_STATUSES.map(([code, type, name, color]) => [code, { type, name, color }])) } });
+    if (call.path === '/Delivery/Parcels/Action/Type/Add') {
+      const f = call.form;
+      if (f.type !== 'SIMPLE' || !f.receiver || !/^\d{9,}$/.test(f.phone) || !f.city || f.cod === undefined) return no('Missing fields');
+      if (!AMEEX_CITIES.some((c) => String(c.id) === f.city)) return no('Ville introuvable');
+      if (Number(f.cod) === 0 && !acceptZero) return no('COD must be more than 0');
+      const code = (sandbox ? 'SBX-' : 'AMX-') + String(++n).padStart(6, '0');
+      parcels[code] = { code, history: ['NEW_PARCEL'], sandbox, form: f };
+      if (noCode) return ok({ data: { id: n } });
+      return ok({ msg: 'Sandbox parcel created.', data: { code } });
+    }
+    const m = call.path.match(/^\/Delivery\/Parcels\/Tracking\/ParcelCode\/(.+)$/);
+    if (m) {
+      const p = parcels[decodeURIComponent(m[1])];
+      if (!p || p.sandbox !== sandbox) return no('Colis introuvable');
+      return ok({ tracking: history(p) });
+    }
+    const codes = call.form && String(call.form.codes || '').split(',').filter(Boolean);
+    if (call.path === '/Delivery/Parcels/MassTracking') {
+      if (codes.length > 100) return no('Max 100 codes');
+      return ok({ tracking: Object.fromEntries(codes.filter((c) => parcels[c] && parcels[c].sandbox === sandbox && !parcels[c].onlyInfo).map((c) => [c, history(parcels[c])])) });
+    }
+    if (call.path === '/Delivery/Parcels/MassInfo') {
+      return ok({ parcels: Object.fromEntries(codes.filter((c) => parcels[c] && parcels[c].sandbox === sandbox).map((c) => {
+        const now = parcels[c].history.slice(-1)[0];
+        return [c, { code: c, statut: now, statut_name: statusOf(now).name, statut_color: statusOf(now).color, statut_s: '', statut_s_name: '', receiver: 'x', city: 129, city_name: 'Casablanca', cod: '220.00', time: '1797190350', time_str: '2026-12-13 19:32', sandbox: 1 }];
+      })) });
+    }
+    return { code: 404, body: 'Not found' };
+  };
+  // Moves a parcel on at Ameex.
+  const move = (code, status) => parcels[code].history.push(status);
+  return { handler, parcels, move };
+}
+
+/** A shop with the admin and Ameex set up. */
+function shop({ props = SANDBOX_KEYS, acceptZero = true, setup = true, wrongSide = false, noCode = false } = {}) {
+  const ameex = fakeAmeex({ acceptZero, wrongSide, noCode });
+  const env = makeEnv(DEFAULT_SETTINGS, { props: { GOOGLE_CLIENT_ID: CLIENT, PUSHER_APP_ID: '1700001', PUSHER_KEY: 'pk', PUSHER_SECRET: 'ps', PUSHER_CLUSTER: 'eu', ...props }, idTokens: TOKENS, ameex: ameex.handler });
+  env.ctx.setupAdmin();
+  env.sheets.Team.rows.push(['staff@example.com', 'Yasmine', 'staff', true]);
+  if (setup) env.ctx.setupAmeex();
+  const admin = (idToken, op, extra = {}) => env.post({ action: 'admin', op, idToken, ...extra });
+  const order = ({ city = 'Casablanca', phone = '+212 6 12 34 56 78', items = [{ type: 'catalog', id: 'atlas', size: 'a4', qty: 3 }], note = 'Appelez avant 18h' } = {}) =>
+    env.post({ action: 'order', token: Math.random().toString(36), lang: 'fr', customer: { name: 'Salma Bennani', phone, city, address: 'Maarif, rue 12', note }, items });
+  const confirmed = (opts = {}, { advance = false, test = false } = {}) => {
+    const o = order(opts);
+    if (advance) admin('own.er.tok', 'advanceReceived', { id: o.id });
+    else admin('own.er.tok', 'update', { id: o.id, status: 'Confirmed' });
+    if (test) admin('own.er.tok', 'update', { id: o.id, test: true });
+    return o;
+  };
+  const send = (id, extra = {}, tok = 'own.er.tok') => {
+    const p = admin(tok, 'ameexPrepare', { id });
+    assert.equal(p.ok, true, JSON.stringify(p));
+    return admin(tok, 'ameexSend', { id, receiver: p.receiver, phone: p.phone, cityId: p.cityId, address: p.address, product: p.product, comment: p.comment, cod: p.cod, ...extra });
+  };
+  const row = (id) => {
+    const head = env.sheets.Orders.rows[0];
+    const r = env.sheets.Orders.rows.find((x) => x[0] === id);
+    return Object.fromEntries(head.map((h, i) => [h, r[i] === undefined ? '' : r[i]]));
+  };
+  return { env, ameex, admin, order, confirmed, send, row };
+}
+
+const noSecrets = (env, what) => {
+  const text = JSON.stringify(what) + env.logs.join('\n') + JSON.stringify(env.sheets);
+  SECRETS.forEach((s) => assert.ok(!text.includes(s), `a secret leaked: ${s.slice(0, 6)}…`));
+};
+
+test("Code.gs city list is the site's list (src/data/cities.js)", () => {
+  const { ctx } = makeEnv();
+  assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(SITE_CITIES)', ctx)), CITIES.map((c) => [c.fr, c.ar]));
+});
+
+test('cities match ignoring case, accents, articles and FR/AR spellings', () => {
+  const { ctx } = makeEnv();
+  const same = (a, b) => assert.equal(ctx.cityKey_(a), ctx.cityKey_(b), `${a} = ${b}`);
+  same('Fès', 'FES'); same('Fès', 'Fez'); same('Tanger', 'Tangier'); same('Al Hoceïma', 'El Hoceima'); same('Kénitra', 'KENITRA');
+  same('Marrakech', 'Marrakesh'); same('Salé', 'Sale'); same('Laâyoune', 'Laayoune'); same('Laâyoune', 'El Aaiun'); same('Tétouan', 'Tetuan');
+  same('Casablanca', 'Casa'); same('Fquih Ben Salah', 'Fkih Ben Saleh'); same('Ksar El Kébir', 'Ksar Kebir'); same('Essaouira', 'Mogador');
+  same('الحسيمة', 'الحسيمه'); same('أكادير', 'اكادير'); same('Ben Slimane', 'Benslimane');
+  assert.notEqual(ctx.cityKey_('Rabat'), ctx.cityKey_('Salé'));
+  assert.notEqual(ctx.cityKey_('Sidi Kacem'), ctx.cityKey_('Sidi Slimane'));
+  const rows = ctx.matchCities_(AMEEX_CITIES.map((c) => ({ id: String(c.id), name: c.name })), ['casa', 'Bouznika']);
+  const got = Object.fromEntries(rows.map((r) => [r[0], r[1]]));
+  assert.equal(got['Fès'], '32'); assert.equal(got.Tanger, '33'); assert.equal(got['Al Hoceïma'], '34'); assert.equal(got['Kénitra'], '35');
+  assert.equal(got.Marrakech, '1'); assert.equal(got['Salé'], '36'); assert.equal(got['Meknès'], '2', 'Meknès = Meknes'); assert.equal(got['Tétouan'], '11', 'Tétouan = Tetouan');
+  assert.equal(got.Agadir, '', 'not at this courier: left to fill in');
+  assert.equal(got.Bouznika, '', 'a city typed by a customer is listed too');
+  assert.ok(!('casa' in got), '"casa" is Casablanca, already listed');
+});
+
+test('setupAmeex: columns, Ameex cities tab (unmatched first), statuses tab with suggested mapping, 30-min trigger', () => {
+  const { env } = shop();
+  env.ctx.setupAmeex(); // safe twice
+  const head = env.sheets.Orders.rows[0];
+  ['COD amount', 'Courier status', 'Courier status code', 'Courier color', 'Courier updated at'].forEach((h) => assert.equal(head.filter((x) => x === h).length, 1, h));
+  const cities = env.sheets['Ameex cities'].rows;
+  assert.deepEqual(cities[0].slice(0, 3), ['Our city', 'Ameex id', 'Ameex name']);
+  assert.equal(cities[1][1], '', 'cities to fill in come first');
+  assert.deepEqual(cities.find((r) => r[0] === 'Fès').slice(1, 3), ['32', 'Fes']);
+  assert.equal(cities.filter((r) => r[4]).length, AMEEX_CITIES.length + 1, 'every Ameex city listed in E:F');
+  const tab = env.sheets['Ameex statuses'].rows;
+  assert.deepEqual(tab[0], ['Ameex code', 'Ameex name', 'Colour', 'Our status (empty = no change)', 'Ameex type']);
+  assert.equal(tab.length - 1, 36, 'the 36 real codes');
+  assert.deepEqual(tab.find((r) => r[0] === 'DELIVERED'), ['DELIVERED', 'Livré', '#9ccc65', 'Delivered', 'fixed']);
+  const map = Object.fromEntries(tab.slice(1).map((r) => [r[0], r[3]]));
+  const moved = Object.fromEntries(Object.entries(map).filter(([, v]) => v));
+  assert.deepEqual(moved, {
+    DELIVERED: 'Delivered', RETURNED: 'Returned',
+    PICKED_UP: 'Shipped', RECEIVED: 'Shipped', SENT: 'Shipped', IN_SHIPMENT: 'Shipped', TRAVELLING: 'Shipped', DISTRIBUTION: 'Shipped',
+    IN_PROGRESS: 'Shipped', DISPOSITION: 'Shipped', SCHEDULED: 'Shipped', CONFIRMED_BY_LIVREUR: 'Shipped',
+  }, 'every other code (attempts, cancellations, refusals, not picked up yet) changes nothing');
+  const syncs = env.triggers.filter((t) => t.fn === 'ameexSync');
+  assert.equal(syncs.length, 1);
+  assert.equal(syncs[0].minutes, 30);
+  // An id typed by hand for Agadir is kept when the tab is rebuilt, and a mapping the owner changed too.
+  const agadir = env.sheets['Ameex cities'].rows.find((r) => r[0] === 'Agadir');
+  agadir[1] = '2';
+  env.sheets['Ameex statuses'].rows.find((r) => r[0] === 'CANCELED')[3] = 'Cancelled';
+  env.ctx.setupAmeex();
+  assert.equal(env.sheets['Ameex cities'].rows.find((r) => r[0] === 'Agadir')[1], '2');
+  assert.equal(env.sheets['Ameex statuses'].rows.find((r) => r[0] === 'CANCELED')[3], 'Cancelled');
+  noSecrets(env, {});
+});
+
+test('prepare: COD = total − advance when paid, else the total; short product text; city matched or left to choose', () => {
+  const { admin, confirmed } = shop();
+  const paid = confirmed({}, { advance: true });
+  const p = admin('own.er.tok', 'ameexPrepare', { id: paid.id });
+  assert.equal(p.cod, paid.total - 80);
+  assert.equal(p.product, '3 posters A4');
+  assert.equal(p.phone, '0612345678');
+  assert.equal(p.cityId, '30');
+  assert.equal(p.orderNum, paid.id);
+  assert.equal(p.comment, 'Appelez avant 18h', 'the customer note, without our Language line');
+  assert.equal(p.mode, 'sandbox');
+  assert.deepEqual(p.cities.map((c) => c.name).slice(0, 2), ['Casablanca', 'El Hoceima'], 'sorted by name');
+  const full = confirmed({ city: 'Agadir', items: [{ type: 'catalog', id: 'atlas', size: 'a3', qty: 1 }, { type: 'catalog', id: 'majorelle', size: 'a4', qty: 2 }] });
+  const q = admin('sta.ff.tok', 'ameexPrepare', { id: full.id });
+  assert.equal(q.cod, full.total);
+  assert.equal(q.cityId, '', 'no match: the dialog shows the city list');
+  assert.equal(q.product, '1 poster A3 + 2 posters A4');
+  assert.equal(admin('gho.st.tok', 'ameexPrepare', { id: full.id }).error, 'forbidden', 'Team tab checked, as for every admin op');
+});
+
+test('send: parcel code in Tracking, Courier Ameex, COD amount, Status log; never twice', () => {
+  const { env, ameex, confirmed, send, row, admin } = shop();
+  const o = confirmed({}, { advance: true });
+  const r = send(o.id);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.match(r.order.tracking, /^SBX-\d{6}$/);
+  assert.equal(r.order.courier, 'Ameex');
+  assert.equal(r.order.codAmount, o.total - 80);
+  assert.equal(r.order.courierStatus, 'Nouveau Colis');
+  assert.equal(r.order.courierColor, '#00cfdd');
+  assert.equal(r.order.status, 'Confirmed', 'NEW_PARCEL is not mapped: our status stays');
+  const sent = ameex.parcels[r.order.tracking].form;
+  assert.deepEqual({ ...sent }, { type: 'SIMPLE', receiver: 'Salma Bennani', phone: '0612345678', city: '30', cod: String(o.total - 80), address: 'Maarif, rue 12', product: '3 posters A4', comment: 'Appelez avant 18h', order_num: o.id });
+  const saved = row(o.id);
+  assert.equal(saved.Tracking, r.order.tracking);
+  assert.equal(saved['COD amount'], o.total - 80);
+  assert.equal(saved['Courier status'], 'Nouveau Colis', 'the first status, asked right after the Add');
+  assert.match(saved['Status log'], new RegExp(`Sent to Ameex \\(sandbox\\): ${r.order.tracking} · COD ${o.total - 80} DH · owner@example.com`));
+  // Second click, or another teammate at the same time: refused, Ameex not called again.
+  const calls = env.sent.ameex.length;
+  assert.equal(send(o.id).error, 'ameex-already');
+  assert.equal(env.sent.ameex.filter((c) => c.path.endsWith('/Add')).length, calls - env.sent.ameex.filter((c) => !c.path.endsWith('/Add')).length);
+  assert.equal(Object.keys(ameex.parcels).length, 1);
+  // Live pages told (order.updated, ids and status only).
+  const ev = env.sent.pusher.filter((p) => p.event === 'order.updated').pop();
+  assert.deepEqual(ev.data.ids, [o.id]);
+  noSecrets(env, r);
+});
+
+test('send: the Ameex code saved by the cache is written back if the sheet missed it', () => {
+  const { env, confirmed, send, row } = shop();
+  const o = confirmed();
+  env.cacheMap.set('ameexSent:' + o.id, 'SBX-424242');
+  assert.equal(send(o.id).error, 'ameex-already');
+  assert.equal(row(o.id).Tracking, 'SBX-424242');
+});
+
+test('send: edited amount; negative blocked; 0 needs a second yes; staff can send; only Confirmed orders', () => {
+  const { ameex, confirmed, send, order, admin } = shop();
+  const a = confirmed();
+  assert.equal(send(a.id, { cod: -5 }).error, 'ameex-cod-negative');
+  assert.equal(send(a.id, { cod: 'abc' }).error, 'ameex-cod');
+  assert.equal(send(a.id, { cod: 0 }).error, 'ameex-cod-zero');
+  assert.equal(Object.keys(ameex.parcels).length, 0, 'nothing reached Ameex');
+  const zero = send(a.id, { cod: 0, confirmZero: true });
+  assert.equal(zero.ok, true);
+  assert.equal(zero.order.codAmount, 0);
+  const b = confirmed();
+  const edited = send(b.id, { cod: '150,5' }, 'sta.ff.tok');
+  assert.equal(edited.order.codAmount, 150.5);
+  assert.equal(ameex.parcels[edited.order.tracking].form.cod, '150.5');
+  const fresh = order();
+  assert.equal(send(fresh.id).error, 'ameex-not-confirmed');
+  const c = confirmed();
+  assert.equal(send(c.id, { phone: '12345' }).error, 'ameex-phone');
+  assert.equal(send(c.id, { cityId: '999' }).error, 'ameex-city');
+  assert.equal(admin('own.er.tok', 'ameexSend', { id: c.id }).error, 'invalid');
+});
+
+test('send: COD 0 refused by Ameex comes back with its message', () => {
+  const { confirmed, send, row } = shop({ acceptZero: false });
+  const o = confirmed();
+  const r = send(o.id, { cod: 0, confirmZero: true });
+  assert.equal(r.error, 'ameex-refused');
+  assert.equal(r.message, 'COD must be more than 0');
+  assert.equal(row(o.id).Tracking, '', 'nothing saved');
+});
+
+test('keys: a live key never runs in sandbox, a test_ key never sends a real parcel; Test orders stay in sandbox once live', () => {
+  // Sandbox mode with a live key: refused before any call.
+  const wrong = shop({ props: { ...SANDBOX_KEYS, AMEEX_API_KEY: 'live_secret_key', AMEEX_API_ID: 'id-live' }, setup: false });
+  assert.throws(() => wrong.env.ctx.setupAmeex(), /ameex-key-mode/);
+  assert.equal(wrong.env.sent.ameex.length, 0);
+
+  const live = shop({ props: { ...LIVE_KEYS } });
+  const real = live.confirmed();
+  const r = live.send(real.id);
+  assert.match(r.order.tracking, /^AMX-/, 'live keys for a real order');
+  const t = live.confirmed({}, { test: true });
+  assert.equal(live.send(t.id).error, 'ameex-not-set', 'a Test order needs the sandbox keys once live');
+  live.env.props.set('AMEEX_TEST_API_ID', 'id-other');
+  live.env.props.set('AMEEX_TEST_API_KEY', 'test_other_secret');
+  const p = live.admin('own.er.tok', 'ameexPrepare', { id: t.id });
+  assert.equal(p.mode, 'sandbox');
+  const s = live.send(t.id);
+  assert.match(s.order.tracking, /^SBX-/, 'Test order: sandbox');
+  noSecrets(live.env, [r, s, p]);
+});
+
+test('webhook: refused without the token; never trusts the posted status; maps through the tab; tells the admin (id only)', () => {
+  const { env, ameex, confirmed, send, row } = shop();
+  const o = confirmed({}, { advance: true });
+  const code = send(o.id).order.tracking;
+  const before = env.sent.ameex.length;
+  // No token, a wrong one, a JSON body without k: rejected, Ameex not asked, nothing changed.
+  assert.equal(env.postRaw({ CODE: code, STATUT: 'DELIVERED' }, `CODE=${code}&STATUT=DELIVERED`).ok, false);
+  assert.equal(env.postRaw({ k: 'nope', CODE: code, STATUT: 'DELIVERED' }).error, 'forbidden');
+  assert.equal(env.postRaw({ k: HOOK.slice(0, -1) + 'x', CODE: code }).error, 'forbidden');
+  assert.equal(env.sent.ameex.length, before);
+  assert.equal(row(o.id).Status, 'Confirmed');
+  // Right token, but the posted status is a lie: Ameex still says NEW_PARCEL.
+  const lie = env.postRaw({ k: HOOK, CODE: code, STATUT: 'DELIVERED', STATUT_NAME: 'Livré', STATUT_COLOR: '#000' });
+  assert.equal(lie.ok, true);
+  assert.equal(row(o.id).Status, 'Confirmed', 'the posted STATUT is not trusted');
+  assert.ok(env.sent.ameex.some((c) => c.path === `/Delivery/Parcels/Tracking/ParcelCode/${code}`), 'the real status was fetched');
+  // The parcel really moves.
+  ameex.move(code, 'PICKED_UP');
+  env.sent.pusher.length = 0;
+  assert.equal(env.postRaw({ k: HOOK, CODE: code, STATUT: 'PICKED_UP', SANDBOX: '1' }).updated, 1);
+  const saved = row(o.id);
+  assert.equal(saved.Status, 'Shipped');
+  assert.equal(saved['Courier status'], 'Ramassé');
+  assert.equal(saved['Courier status code'], 'PICKED_UP');
+  assert.equal(saved['Courier color'], '#89b1fa');
+  assert.equal(typeof saved['Courier updated at'].getTime, 'function', 'a date');
+  assert.match(saved['Status log'], /Confirmed → Shipped · Ameex/);
+  assert.deepEqual(env.sent.pusher.map((p) => [p.event, p.data]), [['order.courier', { id: o.id }]], 'payload: the order id only');
+  // Unknown parcel: ignored.
+  assert.equal(env.postRaw({ k: HOOK, CODE: 'SBX-999999' }).ignored, 'unknown-parcel');
+  noSecrets(env, lie);
+});
+
+test('webhook: SANDBOX=1 events are ignored once live', () => {
+  const { env, ameex, confirmed, send, row } = shop({ props: LIVE_KEYS });
+  const o = confirmed();
+  const code = send(o.id).order.tracking;
+  ameex.move(code, 'DELIVERED');
+  assert.equal(env.postRaw({ k: HOOK, CODE: code, SANDBOX: '1' }).ignored, 'sandbox');
+  assert.equal(row(o.id).Status, 'Confirmed');
+  assert.equal(env.postRaw({ k: HOOK, CODE: code }).updated, 1);
+  assert.equal(row(o.id).Status, 'Delivered');
+});
+
+test('webhook: refused while AMEEX_WEBHOOK_TOKEN is missing or short', () => {
+  const { env } = shop({ props: { ...SANDBOX_KEYS, AMEEX_WEBHOOK_TOKEN: 'short' } });
+  assert.equal(env.postRaw({ k: 'short', CODE: 'SBX-1' }).error, 'forbidden');
+  env.props.delete('AMEEX_WEBHOOK_TOKEN');
+  assert.equal(env.postRaw({ k: '', CODE: 'SBX-1' }).error, 'forbidden');
+});
+
+test('30-min check: unfinished Ameex orders only (Delivered ones until Ameex pays); statuses only move forward; Cancelled never touched', () => {
+  const { env, ameex, confirmed, send, row, admin } = shop();
+  const ids = [];
+  for (let i = 0; i < 3; i++) { const o = confirmed(); send(o.id); ids.push(o.id); }
+  const code = (id) => row(id).Tracking;
+  // Order 1: Delivered at Ameex. Order 2: we marked it Delivered by hand, Ameex still says picked up. Order 3: Cancelled by us.
+  ameex.move(code(ids[0]), 'DELIVERED');
+  admin('own.er.tok', 'update', { id: ids[1], status: 'Delivered' });
+  ameex.move(code(ids[1]), 'PICKED_UP');
+  admin('own.er.tok', 'update', { id: ids[2], status: 'Cancelled' });
+  ameex.move(code(ids[2]), 'DELIVERED');
+  env.sent.ameex.length = 0;
+  env.sent.pusher.length = 0;
+  assert.equal(env.ctx.ameexSync(), 2);
+  const massCodes = () => env.sent.ameex.filter((c) => c.path === '/Delivery/Parcels/MassTracking').flatMap((c) => c.form.codes.split(','));
+  assert.deepEqual(massCodes(), [code(ids[0]), code(ids[1])], 'Cancelled orders are not asked about; Delivered ones are, for the payout');
+  assert.equal(row(ids[0]).Status, 'Delivered');
+  assert.equal(row(ids[1]).Status, 'Delivered', 'never moved back');
+  assert.equal(row(ids[1])['Courier status'], 'Ramassé', "Ameex's status is still shown");
+  assert.equal(row(ids[2]).Status, 'Cancelled');
+  assert.deepEqual(env.sent.pusher.map((p) => p.data), [{ id: ids[0] }, { id: ids[1] }]);
+  assert.equal(env.ctx.ameexSync(), 0, 'nothing new: nothing written');
+  // Ameex pays the COD: our status stays Delivered, the order is followed no more.
+  ameex.move(code(ids[0]), 'REFUNDED');
+  assert.equal(env.ctx.ameexSync(), 1);
+  assert.equal(row(ids[0]).Status, 'Delivered');
+  assert.equal(row(ids[0])['Courier status code'], 'REFUNDED');
+  env.sent.ameex.length = 0;
+  env.ctx.ameexSync();
+  assert.deepEqual(massCodes(), [code(ids[1])], 'paid: not asked about again');
+  // Delivered more than 45 days ago and never paid: no longer asked about either.
+  const head = env.sheets.Orders.rows[0];
+  env.sheets.Orders.rows.find((x) => x[0] === ids[1])[head.indexOf('Status updated at')] = new Date(Date.now() - 46 * 86400000);
+  env.sent.ameex.length = 0;
+  env.ctx.ameexSync();
+  assert.equal(massCodes().length, 0);
+  assert.equal(env.ctx.courierMove_('Shipped', 'Returned'), true);
+  assert.equal(env.ctx.courierMove_('Delivered', 'Returned'), false);
+  assert.equal(env.ctx.courierMove_('Printing', 'Shipped'), true);
+  assert.equal(env.ctx.courierMove_('Shipped', 'Cancelled'), true, 'when the owner maps a status to Cancelled');
+  assert.equal(env.ctx.courierMove_('Delivered', 'Cancelled'), false);
+});
+
+test('30-min check: 250 parcels go in 3 calls of at most 100', () => {
+  const { env, ameex, row } = shop();
+  const head = env.sheets.Orders.rows[0];
+  const col = (h) => head.indexOf(h);
+  for (let i = 0; i < 250; i++) {
+    const r = Array(head.length).fill('');
+    r[0] = `PST-261206-T${String(i).padStart(3, '0')}`; r[1] = new Date(); r[col('Status')] = 'Shipped';
+    r[col('Courier')] = 'Ameex'; r[col('Tracking')] = `SBX-${String(i).padStart(6, '0')}`;
+    env.sheets.Orders.rows.push(r);
+    ameex.parcels[`SBX-${String(i).padStart(6, '0')}`] = { history: ['NEW_PARCEL', i === 7 ? 'DELIVERED' : 'PICKED_UP'], sandbox: true };
+  }
+  env.sent.ameex.length = 0;
+  env.ctx.ameexSync();
+  const calls = env.sent.ameex.filter((c) => c.path === '/Delivery/Parcels/MassTracking').map((c) => c.form.codes.split(',').length);
+  assert.deepEqual(calls, [100, 100, 50]);
+  assert.equal(row('PST-261206-T007').Status, 'Delivered');
+  assert.equal(row('PST-261206-T008')['Courier status'], 'Ramassé');
+});
+
+test('Ameex down or keys refused: a clear error, nothing saved', () => {
+  const { env, confirmed, send, row } = shop();
+  const o = confirmed();
+  env.props.set('AMEEX_API_KEY', 'test_wrong');
+  assert.equal(send(o.id).error, 'ameex-auth');
+  assert.equal(row(o.id).Tracking, '');
+  assert.equal(env.ctx.ameexSync(), 0, 'the 30-min check never throws');
+});
+
+test('refresh: the status now, for an Ameex parcel only', () => {
+  const { ameex, confirmed, send, admin } = shop();
+  const o = confirmed();
+  assert.equal(admin('own.er.tok', 'ameexRefresh', { id: o.id }).error, 'ameex-no-parcel');
+  const code = send(o.id).order.tracking;
+  ameex.move(code, 'RETURNED');
+  const r = admin('sta.ff.tok', 'ameexRefresh', { id: o.id });
+  assert.equal(r.order.courierStatus, 'Retourné');
+  assert.equal(r.order.status, 'Returned');
+});
+
+test('Ameex answers are read whatever their shape', () => {
+  const { ctx } = makeEnv();
+  const plain = (v) => JSON.parse(JSON.stringify(v));
+  assert.deepEqual(plain(ctx.ameexCityList_({ 12: 'Rabat', 13: 'Salé' })), [{ id: '12', name: 'Rabat' }, { id: '13', name: 'Salé' }]);
+  assert.deepEqual(plain(ctx.ameexCityList_([{ ID: 4, VILLE: 'Fès' }])), [{ id: '4', name: 'Fès' }]);
+  assert.deepEqual(plain(ctx.ameexStatusList_({ api: 'success', data: { DELIVERED: { name: 'Livré', color: 'green' } } })), [{ code: 'DELIVERED', name: 'Livré', color: 'green' }]);
+  assert.deepEqual(plain(ctx.ameexParcelInfo_({ status: 'success', data: { CODE: 'X-1', STATUT: { code: 'DELIVERED', name: 'Livré', color: '#0f0' } } }, 'X-1')),
+    { code: 'X-1', status: 'DELIVERED', name: 'Livré', color: '#0f0' });
+  assert.equal(plain(ctx.ameexParcelInfo_({ data: { 'A-1': { statut: 'NEW' }, 'A-2': { statut: 'DELIVERED' } } }, 'A-2')).status, 'DELIVERED', 'keyed by code');
+  assert.equal(plain(ctx.ameexParcelInfo_({ data: [{ code: 'A-1', statut: 'NEW' }, { code: 'A-2', statut: 'DELIVERED' }] }, 'A-2')).status, 'DELIVERED');
+  assert.equal(ctx.ameexNewCode_({ api: 'success', data: { parcel_code: 'SBX-77' } }), 'SBX-77');
+  assert.equal(ctx.cssColor_('red;background:url(x)'), '', 'only plain colours go into a style attribute');
+  assert.equal(ctx.cssColor_('27ae60'), '#27ae60');
+});
+
+test('the order form still works before setupAmeex', () => {
+  const { order } = shop({ setup: false });
+  assert.equal(order().ok, true);
+  const { admin, confirmed } = shop({ setup: false });
+  assert.equal(admin('own.er.tok', 'ameexPrepare', { id: confirmed().id }).error, 'ameex-not-set-up', 'the admin says to run setupAmeex');
+});
+
+test('admin page helpers: COD rule, mismatch warning, typed amount, safe colours', async () => {
+  const { codFor, codMismatch, checkCod, canSendToAmeex, hasAmeexParcel, paidByAmeex, safeColor } = await import('../src/lib/admin.js');
+  assert.equal(paidByAmeex({ tracking: 'SBX-1', courier: 'Ameex', courierCode: 'REFUNDED' }), true, 'Remboursé: Paid by Ameex');
+  assert.equal(paidByAmeex({ tracking: 'SBX-1', courier: 'Ameex', courierCode: 'DELIVERED' }), false);
+  assert.equal(paidByAmeex({ tracking: '', courier: 'Ameex', courierCode: 'REFUNDED' }), false);
+  assert.equal(codFor({ total: 300, advancePaid: true, advanceAmount: 80 }), 220);
+  assert.equal(codFor({ total: 300, advancePaid: false, advanceAmount: 80 }), 300, 'advance not paid: the full total');
+  assert.equal(codFor({ total: 50, advancePaid: true, advanceAmount: 80 }), 0);
+  const parcel = { total: 300, advancePaid: false, advanceAmount: 0, tracking: 'SBX-1', courier: 'Ameex', codAmount: 300 };
+  assert.equal(codMismatch(parcel), null);
+  assert.equal(codMismatch({ ...parcel, advancePaid: true, advanceAmount: 80 }), 300, 'advance ticked after sending: Ameex still has 300');
+  assert.equal(codMismatch({ ...parcel, codAmount: 150 }), 150, 'an edited amount is flagged too');
+  assert.equal(codMismatch({ ...parcel, codAmount: null }), null, 'older parcels without a COD amount');
+  assert.equal(codMismatch({ ...parcel, courier: 'Other' }), null);
+  assert.deepEqual(checkCod('150,5'), { ok: true, value: 150.5, error: '' });
+  assert.equal(checkCod('-1').error, 'negative');
+  assert.equal(checkCod('').error, 'empty');
+  assert.equal(checkCod('abc').error, 'nan');
+  assert.equal(checkCod('0').error, 'zero');
+  assert.deepEqual(checkCod('0', { confirmZero: true }), { ok: true, value: 0, error: '' });
+  assert.equal(canSendToAmeex({ status: 'Confirmed', tracking: '' }), true);
+  assert.equal(canSendToAmeex({ status: 'Confirmed', tracking: 'SBX-1' }), false);
+  assert.equal(canSendToAmeex({ status: 'New', tracking: '' }), false);
+  assert.equal(hasAmeexParcel({ tracking: 'SBX-1', courier: ' ameex ' }), true);
+  assert.equal(safeColor('#27ae60'), '#27ae60');
+  assert.equal(safeColor('red;}body{display:none'), '');
+});
+
+test("Ameex's real envelope: statuses keyed by code, cities keyed by id, api.type and api.msg", () => {
+  const { ctx } = makeEnv();
+  const plain = (v) => JSON.parse(JSON.stringify(v));
+  // As copied from the "Ameex check" tab on 2026-12-13.
+  const statuses = { login: 'success', api: { type: 'success', msg: '', data: { status: { DELIVERED: { type: 'fixed', name: 'Livré', color: '#9ccc65' }, CANCELED: { type: 'in_progress', name: 'Annulé', color: '#eb1a00' } } }, sandbox: 1 } };
+  assert.deepEqual(plain(ctx.ameexStatusList_(statuses)), [
+    { code: 'DELIVERED', name: 'Livré', color: '#9ccc65', type: 'fixed' }, { code: 'CANCELED', name: 'Annulé', color: '#eb1a00', type: 'in_progress' }]);
+  const cities = { login: 'success', api: { type: 'success', msg: '', cities: { 1: { id: 1, name: 'Marrakech' }, 2: { id: 2, name: 'Meknes' }, 11: { id: 11, name: 'Tetouan' } }, sandbox: 1 } };
+  assert.deepEqual(plain(ctx.ameexCityList_(cities)), [{ id: '1', name: 'Marrakech' }, { id: '2', name: 'Meknes' }, { id: '11', name: 'Tetouan' }]);
+  assert.equal(ctx.ameexError_({ code: 200, data: statuses }), null);
+  assert.equal(ctx.ameexError_({ code: 200, data: { login: 'success', api: { type: 'error', msg: 'Ville introuvable' } } }), 'Ville introuvable');
+  assert.equal(ctx.ameexError_({ code: 200, data: { login: 'success', api: { type: 'warning', msg: '' } } }), 'Ameex answered "warning"');
+  assert.equal(ctx.ameexError_({ code: 200, data: { login: 'success', api: { type: 'error', msg: { phone: ['invalid'] } } } }), '{"phone":["invalid"]}');
+});
+
+test('Ameex refuses (api.type error): its message reaches the admin, nothing saved', () => {
+  const { env, confirmed, send, row } = shop();
+  const o = confirmed();
+  env.sheets['Ameex cities'].rows.push(['', '', '', '', '999', 'Ghost town']); // in our tab, unknown to Ameex
+  const r = send(o.id, { cityId: '999' });
+  assert.equal(r.error, 'ameex-refused');
+  assert.equal(r.message, 'Ville introuvable');
+  assert.equal(row(o.id).Tracking, '');
+});
+
+test('an answer from the wrong side (live for a sandbox call, or the reverse) is refused', () => {
+  const { env } = shop({ wrongSide: true, setup: false });
+  assert.throws(() => env.ctx.setupAmeex(), /ameex-key-mode/);
+});
+
+test('Ameex accepted but no code could be read: no second send for 6 hours, a line in the Status log', () => {
+  const { ameex, confirmed, send, row } = shop({ noCode: true });
+  const o = confirmed();
+  assert.equal(send(o.id).error, 'ameex-no-code');
+  assert.match(row(o.id)['Status log'], /Ameex accepted a parcel but sent no code we could read/);
+  assert.equal(send(o.id).error, 'ameex-no-code', 'refused before calling Ameex again');
+  assert.equal(Object.keys(ameex.parcels).length, 1, 'one parcel at Ameex, not two');
+});
+
+test('30-min check: MassInfo for the codes MassTracking says nothing about', () => {
+  const { env, ameex, confirmed, send, row } = shop();
+  const o = confirmed();
+  const code = send(o.id).order.tracking;
+  ameex.move(code, 'DELIVERED');
+  ameex.parcels[code].onlyInfo = true;
+  env.sent.ameex.length = 0;
+  assert.equal(env.ctx.ameexSync(), 1);
+  assert.deepEqual(env.sent.ameex.map((c) => c.path), ['/Delivery/Parcels/MassTracking', '/Delivery/Parcels/MassInfo']);
+  assert.equal(row(o.id).Status, 'Delivered');
+});
+
+test('status history: the latest entry (by date, whatever the order); never another parcel\'s; only real codes', () => {
+  const { ctx } = makeEnv();
+  const known = ['NEW_PARCEL', 'PICKED_UP', 'DELIVERED'];
+  const wrap = (data) => ({ login: 'success', api: { type: 'success', msg: '', data, sandbox: 1 } });
+  const newestFirst = wrap({ history: [{ status: 'DELIVERED', date: '13/12/2026 18:00' }, { status: 'PICKED_UP', date: '13/12/2026 09:00' }, { status: 'NEW_PARCEL', date: '12/12/2026 20:00' }] });
+  assert.equal(ctx.ameexParcelInfo_(newestFirst, 'SBX-1', known).status, 'DELIVERED');
+  const oldestFirst = wrap({ history: [{ status: 'NEW_PARCEL' }, { status: 'PICKED_UP' }] });
+  assert.equal(ctx.ameexParcelInfo_(oldestFirst, 'SBX-1', known).status, 'PICKED_UP', 'no dates: the last one');
+  const mass = wrap([{ code: 'SBX-1', history: [{ status: 'DELIVERED' }] }, { code: 'SBX-2', history: [] }]);
+  assert.equal(ctx.ameexParcelInfo_(mass, 'SBX-2', known), null, "SBX-1's history is not SBX-2's");
+  assert.equal(ctx.ameexParcelInfo_(wrap({ code: 'SBX-1', status: 'fixed' }), 'SBX-1', known), null, 'not one of Ameex\'s codes');
+  assert.equal(ctx.ameexNewCode_(wrap({ status: 'NEW_PARCEL', parcel: { code: 'SBX-9' } })), 'SBX-9');
+});
+
+test('the exact answers the sandbox sent (2026-12-13): Add, Tracking, MassTracking, MassInfo; sub-status; times in seconds', () => {
+  const { ctx } = makeEnv();
+  const known = AMEEX_STATUSES.map((x) => x[0]);
+  const add = { login: 'success', api: { type: 'success', msg: 'Sandbox parcel created.', data: { code: 'SBX-51F67915' }, sandbox: 1 } };
+  assert.equal(ctx.ameexError_({ code: 200, data: add }), null);
+  assert.equal(ctx.ameexNewCode_(add), 'SBX-51F67915');
+  const step = (statut, t, sub = '') => ({ type: 'SIMPLE', statut, statut_name: statusOf(statut).name, statut_color: statusOf(statut).color, statut_s: sub ? 'X' : '', statut_s_name: sub, statut_s_color: '', sorting_time: t, time: String(t), time_str: '2026-12-13 19:32', comment: '' });
+  const one = { login: 'success', api: { type: 'success', msg: '', tracking: [step('NEW_PARCEL', 1797190350)], sandbox: 1 } };
+  assert.deepEqual({ ...ctx.ameexParcelInfo_(one, 'SBX-51F67915', known) }, { code: 'SBX-51F67915', status: 'NEW_PARCEL', name: 'Nouveau Colis', color: '#00cfdd' });
+  const steps = [step('PICKED_UP', 1797200000), step('POSTPONED', 1797290000, 'Client absent'), step('NEW_PARCEL', 1797190350)];
+  const many = { login: 'success', api: { type: 'success', msg: '', tracking: steps, sandbox: 1 } };
+  const now = ctx.ameexParcelInfo_(many, 'SBX-51F67915', known);
+  assert.equal(now.status, 'POSTPONED', 'the latest by sorting_time, wherever it sits in the list');
+  assert.equal(now.name, 'Reporté · Client absent', 'with the sub-status');
+  const mass = { login: 'success', api: { type: 'success', msg: '', tracking: { 'SBX-1': [step('DELIVERED', 1797300000)], 'SBX-2': [step('NEW_PARCEL', 1797190350)] }, sandbox: 1 } };
+  assert.equal(ctx.ameexParcelInfo_(mass, 'SBX-1', known).status, 'DELIVERED');
+  assert.equal(ctx.ameexParcelInfo_(mass, 'SBX-2', known).status, 'NEW_PARCEL');
+  const info = { login: 'success', api: { type: 'success', msg: '', parcels: { 'SBX-1': { code: 'SBX-1', statut: 'NEW_PARCEL', statut_name: 'Nouveau Colis', statut_color: '#00cfdd', statut_s: '', statut_s_name: '', receiver: 'Test', phone: '0600000000', city: 129, city_name: 'Casablanca', cod: '220.00', time: '1797190350', time_str: '2026-12-13 19:32', sandbox: 1 } }, sandbox: 1 } };
+  assert.equal(ctx.ameexParcelInfo_(info, 'SBX-1', known).status, 'NEW_PARCEL');
+  assert.equal(ctx.ameexParcelInfo_(info, 'SBX-9', known), null, 'not about another parcel');
+});
+
+test("Ameex's spellings of our cities match (Berrchid, Ifran, Inzegane, Ouarzazat, Azrou(reg meknes)…)", () => {
+  const { ctx } = makeEnv();
+  const ameex = [['62', 'Azrou(reg meknes)'], ['308', 'azrou ait melloul'], ['154', 'Benslimane ( reg mohamedia)'], ['75', 'Berrchid'], ['61', 'Ifran'], ['46', 'Atlas Saghir ifrane'],
+    ['64', 'Inzegane'], ['55', 'Ouarzazat'], ['38', 'Sidi Sliman (reg kacem)'], ['66', 'Ait Meloul'], ['102', 'Taroudannt'], ['80', 'Al Hoceima'], ['98', 'Tanger'], ['466', 'TANGER-bougdour']]
+    .map(([id, name]) => ({ id, name }));
+  const got = Object.fromEntries(ctx.matchCities_(ameex, []).filter((r) => r[1]).map((r) => [r[0], r[1]]));
+  const want = { Azrou: '62', Benslimane: '154', Berrechid: '75', Ifrane: '61', Inezgane: '64', Ouarzazate: '55', 'Sidi Slimane': '38', 'Ait Melloul': '66', Taroudant: '102', 'Al Hoceïma': '80', Tanger: '98' };
+  Object.keys(want).forEach((c) => assert.equal(got[c], want[c], c));
+});
+
+test('COD amount read right even from a cell with a date format (220 shown as 07/08/1900)', () => {
+  const { ctx } = makeEnv();
+  const asDate = (n) => new Date(new Date(1899, 11, 30).getTime() + n * 86400000);
+  assert.equal(ctx.amountOf_(asDate(220)), 220);
+  assert.equal(ctx.amountOf_(asDate(0)), 0);
+  assert.equal(ctx.amountOf_(asDate(199.5)), 199.5);
+  assert.equal(ctx.amountOf_(150), 150);
+  assert.equal(ctx.amountOf_('300'), 300);
+});
+
+test('ameexSandboxCheck: every step in the Ameex check tab with the whole answers; Test orders used again after a failure', () => {
+  const { env } = shop({ acceptZero: false, setup: false });
+  env.ctx.ameexSandboxCheck();
+  const tab = () => Object.fromEntries(env.sheets['Ameex check'].rows.slice(1).filter((r) => r[0]).map((r) => [r[0], r]));
+  let t = tab();
+  assert.equal(t.Setup[1], 'OK');
+  assert.match(t.Statuses[1], /^36 read: DELIVERED → Delivered/);
+  assert.match(t.Cities[1], /^11 read · our 51: \d+ matched, to fill in: Agadir/);
+  ['1 advance paid', '2 no advance', '3 edited amount'].forEach((l) => assert.match(t['Parcel ' + l][1], /^OK SBX-/, l));
+  assert.match(t['Parcel 1 advance paid'][2], /COD sent 220 DH \(default 220\) · answer: \{"login":"success","api":\{"type":"success"/);
+  assert.match(t['Parcel 3 edited amount'][2], /COD sent 150 DH \(default 220\)/);
+  assert.match(t['Parcel 4 COD 0'][1], /^FAILED: ameex-refused: COD must be more than 0/);
+  assert.match(t['Parcel 4 COD 0'][2], /^answer: \{"login":"success","api":\{"type":"error","msg":"COD must be more than 0"/);
+  assert.match(t['Tracking SBX-000001'][1], /^NEW_PARCEL · Nouveau Colis · #00cfdd/);
+  assert.match(t.MassTracking[1], /SBX-000001: NEW_PARCEL \| SBX-000002: NEW_PARCEL/);
+  assert.match(t.MassInfo[1], /SBX-000003: NEW_PARCEL/);
+  const tests = () => env.sheets.Orders.rows.filter((r) => String(r[2]).startsWith('Test Ameex')).length;
+  assert.equal(tests(), 4);
+  env.ctx.ameexSandboxCheck();
+  t = tab();
+  assert.equal(tests(), 7, 'the COD 0 order (no parcel) is used again; the 3 with a parcel get new ones');
+  noSecrets(env, {});
+});

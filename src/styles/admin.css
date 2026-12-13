@@ -1532,3 +1532,46 @@ body.has-bulk > .toast { bottom: 6rem; }
 /* Phones: Archive sits in the top bar (owner), not in the bottom tab bar. */
 @media (max-width: 47.99rem) { .side__link--wide { display: none !important; } }
 @media (min-width: 48rem) { .mtop [data-tab='archive'] { display: none; } }
+
+/* Ameex (courier): parcel code and status in the order panel, the send form */
+.amx__top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); min-width: 0; }
+.amx__code { font-weight: 650; font-size: 0.9375rem; overflow-wrap: anywhere; min-width: 0; }
+.cbadge {
+  --c: var(--muted);
+  display: inline-flex; align-items: center; gap: 0.4rem; max-width: 100%;
+  padding: 0.125rem 0.625rem 0.125rem 0.5rem; border-radius: var(--r-pill);
+  font-size: 0.75rem; font-weight: 600; line-height: 1.35; color: var(--text); overflow-wrap: anywhere;
+  background: color-mix(in srgb, var(--c) 14%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--c) 45%, var(--card));
+}
+.cbadge i { width: 0.5rem; height: 0.5rem; flex: none; border-radius: 50%; background: var(--c); }
+.cbadge--none { color: var(--muted); font-weight: 500; border-style: dashed; }
+.amx__warn {
+  display: flex; align-items: flex-start; gap: var(--s2); padding: var(--s2) var(--s3); border-radius: var(--r);
+  font-size: 0.8125rem; font-weight: 600; color: var(--text);
+  background: color-mix(in srgb, var(--warn) var(--tone-mix), var(--card));
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--card));
+}
+.amx__warn svg { flex: none; color: var(--warn); margin-top: 1px; }
+.amx__warn .sub { font-weight: 500; margin-top: 2px; }
+.amx__mode {
+  text-transform: none; letter-spacing: 0; font-weight: 600; font-size: 0.6875rem;
+  padding: 0.1rem 0.5rem; border-radius: var(--r-pill); border: 1px solid var(--border-2); color: var(--muted); white-space: nowrap;
+}
+.amx__mode--live { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, var(--card)); }
+.sec--amx { border-color: var(--accent-line); }
+.sec--amx select.input { appearance: auto; padding-block: 0; }
+.amx__addr { min-height: 3.25rem; }
+.amx__cod { display: grid; gap: 6px; }
+.amx__cod .input { max-width: 12rem; font-size: 1rem; font-weight: 650; }
+.amx__bad, .amx__err { color: var(--danger); font-weight: 600; }
+.amx__err { font-size: 0.8125rem; }
+.amx__err:empty { display: none; }
+.amx__zero { align-self: start; font-size: 0.8125rem; font-weight: 600; white-space: normal; min-height: 2.5rem; }
+.amx__zero[hidden] { display: none; }
+.sec [data-amx-refresh].is-spinning svg { animation: spin 900ms linear infinite; }
+.sec--amx .confirm__acts .btn { flex: 1 1 auto; }
+.amx__ro {
+  display: flex; align-items: center; min-height: var(--h-ctrl); padding: var(--s1) var(--s3);
+  border-radius: var(--r); border: 1px dashed var(--border-2); color: var(--text-2); font-size: 0.875rem; overflow-wrap: anywhere;
+}
