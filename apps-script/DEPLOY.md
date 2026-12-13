@@ -405,6 +405,7 @@ Every call to Ameex goes from Apps Script. The keys stay in Script Properties: n
 | `AMEEX_API_KEY` | your Ameex API key. Start with the **test** key (it starts with `test_`): parcels go to the sandbox |
 | `AMEEX_MODE` | `sandbox` (change to `live` only once the sandbox check is approved) |
 | `AMEEX_WEBHOOK_TOKEN` | a long random text (16 characters or more). It is the `k=` of the webhook URL |
+| `AMEEX_BUSINESS_ID` | optional: your Ameex business number (the one in `customer.ameex.ma/ameex/business/edit/…`). Live parcels name it as the sender ("Business"). Empty: `AMEEX_API_ID` is used |
 
 Once live, add `AMEEX_TEST_API_ID` and `AMEEX_TEST_API_KEY` (the test keys) too: orders marked **Test** always go to the sandbox, and are refused without them. A `test_` key in live mode, or a live key in sandbox mode, is refused.
 
@@ -425,6 +426,15 @@ In Ameex ▸ webhook settings, paste: `<the web app URL ending in /exec>?k=<AMEE
 ### e. Check in the sandbox
 
 Run **ameexSandboxCheck** (sandbox mode only). It writes what happened in the **Ameex check** tab: the statuses and cities Ameex sent, 3 test parcels on 3 new orders marked Test (advance paid, no advance, edited amount), whether Ameex accepts a COD of 0, and the status of each parcel.
+
+Before the first real order, with `AMEEX_MODE` = `live`, run **ameexLiveCheck**. It only reads: it asks Ameex for the live cities and statuses, creates no parcel, and writes to the **Ameex check** tab:
+- whether every id in **Ameex cities** exists in live under the same name;
+- which of our cities have no live match;
+- which status codes differ from the **Ameex statuses** tab.
+
+Live answers come without the `type` and `sandbox` fields the sandbox sends. That's expected.
+
+If Ameex refuses a live parcel, its whole message shows in the send dialog. A line is also added to the **Ameex check** tab with Ameex's full answer and the names of the fields sent. Their values stay out of the tab, so no customer details or ids end up there. Each click sends one request: a refused parcel is never retried by itself.
 
 ### Good to know
 

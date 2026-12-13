@@ -48,8 +48,10 @@ const statusOf = (code) => { const s = AMEEX_STATUSES.find((x) => x[0] === code)
  * MassInfo -> api.parcels = { code: { code, statut, statut_name, … } }. A step is
  * { type, statut, statut_name, statut_color, statut_s…, sorting_time, time, time_str, comment };
  * here the newest step comes first, so the order of the list cannot be relied on.
+ * Live answers (a non-test_ key) come without api.type, api.msg and api.sandbox,
+ * as the live Cities answer did (2026-12-13); a live refusal is api.msg alone.
  */
-function fakeAmeex({ acceptZero = true, wrongSide = false, noCode = false } = {}) {
+function fakeAmeex({ acceptZero = true, wrongSide = false, noCode = false, business = 'id-live', refuse = '' } = {}) {
   const keys = { 'id-sbx': 'test_sbx_secret_key', 'id-live': 'live_secret_key', 'id-other': 'test_other_secret' };
   const parcels = {};
   let n = 0;
@@ -58,25 +60,29 @@ function fakeAmeex({ acceptZero = true, wrongSide = false, noCode = false } = {}
     if (!id || keys[id] !== call.headers['C-Api-Key']) return { body: { login: 'error', data: { pg_title: 'Page de connexion | AmeexApp' } } };
     const sandbox = keys[id].startsWith('test_');
     const side = (wrongSide ? !sandbox : sandbox) ? 1 : 0;
-    const ok = (payload) => ({ body: { login: 'success', api: { type: 'success', msg: '', ...payload, sandbox: side } } });
-    const no = (msg) => ({ body: { login: 'success', api: { type: 'error', msg, sandbox: side } } });
+    const bare = !sandbox && !wrongSide; // live: no type, msg or sandbox
+    const ok = (payload) => (bare ? { body: { login: 'success', api: { ...payload } } } : { body: { login: 'success', api: { type: 'success', msg: '', ...payload, sandbox: side } } });
+    const no = (msg) => (bare ? { body: { login: 'success', api: { msg } } } : { body: { login: 'success', api: { type: 'error', msg, sandbox: side } } });
     const step = (h, i) => {
       const t = 1797190350 + i * 3600;
       return { type: 'SIMPLE', statut: h, statut_name: statusOf(h).name, statut_color: statusOf(h).color, statut_s: '', statut_s_name: '', statut_s_color: '',
         sorting_time: t, time: String(t), time_str: `2026-12-13 1${i}:32`, comment: '' };
     };
     const history = (p) => p.history.map(step).reverse();
-    if (call.path === '/Delivery/Cities') return ok({ cities: Object.fromEntries(AMEEX_CITIES.map((c) => [String(c.id), c])) });
+    if (call.path === '/Delivery/Cities') return ok({ cities: Object.fromEntries(AMEEX_CITIES.map((c) => [String(c.id), c])), ...(bare ? { d_extra_fees_config: { enabled: 0, fees: {} } } : {}) });
     if (call.path === '/Delivery/Parcels/Statuts') return ok({ data: { status: Object.fromEntries(AMEEX_STATUSES.map(([code, type, name, color]) => [code, { type, name, color }])) } });
     if (call.path === '/Delivery/Parcels/Action/Type/Add') {
       const f = call.form;
       if (f.type !== 'SIMPLE' || !f.receiver || !/^\d{9,}$/.test(f.phone) || !f.city || f.cod === undefined) return no('Missing fields');
       if (!AMEEX_CITIES.some((c) => String(c.id) === f.city)) return no('Ville introuvable');
       if (Number(f.cod) === 0 && !acceptZero) return no('COD must be more than 0');
+      // Live asks for the sender (2026-12-13); which field name it reads is not known: here, business_id.
+      if (!sandbox && f.business_id !== business) return no("Veuillez choisir l'expéditeur");
+      if (refuse) return no(refuse);
       const code = (sandbox ? 'SBX-' : 'AMX-') + String(++n).padStart(6, '0');
       parcels[code] = { code, history: ['NEW_PARCEL'], sandbox, form: f };
       if (noCode) return ok({ data: { id: n } });
-      return ok({ msg: 'Sandbox parcel created.', data: { code } });
+      return ok({ msg: sandbox ? 'Sandbox parcel created.' : 'Colis ajouté avec succès', data: { code } });
     }
     const m = call.path.match(/^\/Delivery\/Parcels\/Tracking\/ParcelCode\/(.+)$/);
     if (m) {
@@ -103,8 +109,8 @@ function fakeAmeex({ acceptZero = true, wrongSide = false, noCode = false } = {}
 }
 
 /** A shop with the admin and Ameex set up. */
-function shop({ props = SANDBOX_KEYS, acceptZero = true, setup = true, wrongSide = false, noCode = false } = {}) {
-  const ameex = fakeAmeex({ acceptZero, wrongSide, noCode });
+function shop({ props = SANDBOX_KEYS, acceptZero = true, setup = true, wrongSide = false, noCode = false, business, refuse } = {}) {
+  const ameex = fakeAmeex({ acceptZero, wrongSide, noCode, business, refuse });
   const env = makeEnv(DEFAULT_SETTINGS, { props: { GOOGLE_CLIENT_ID: CLIENT, PUSHER_APP_ID: '1700001', PUSHER_KEY: 'pk', PUSHER_SECRET: 'ps', PUSHER_CLUSTER: 'eu', ...props }, idTokens: TOKENS, ameex: ameex.handler });
   env.ctx.setupAdmin();
   env.sheets.Team.rows.push(['staff@example.com', 'Yasmine', 'staff', true]);
@@ -591,6 +597,142 @@ test('COD amount read right even from a cell with a date format (220 shown as 07
   assert.equal(ctx.amountOf_(asDate(199.5)), 199.5);
   assert.equal(ctx.amountOf_(150), 150);
   assert.equal(ctx.amountOf_('300'), 300);
+});
+
+test('answers with and without api.type / api.sandbox (sandbox vs live)', () => {
+  const { ctx } = makeEnv();
+  const e = (api, code = 200) => ctx.ameexError_({ code, data: { login: 'success', api } });
+  // The live Cities answer (2026-12-13): no type, no msg, no sandbox.
+  const liveCities = { login: 'success', api: { cities: { 129: { id: 129, name: 'Casablanca' } }, d_extra_fees_config: { enabled: 0 } } };
+  assert.equal(ctx.ameexError_({ code: 200, data: liveCities }), null);
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.ameexCityList_(liveCities))), [{ id: '129', name: 'Casablanca' }]);
+  assert.equal(e({ data: { status: { DELIVERED: { name: 'Livré' } } } }), null, 'live Statuts');
+  assert.equal(e({ data: { code: 'AMX-1' } }), null, 'live Add');
+  assert.equal(e({ msg: 'Colis ajouté', data: { code: 'AMX-1' } }), null, 'a msg next to the parcel code is not a refusal');
+  assert.equal(e({ msg: 'Colis ajouté', code: 'AMX-1' }), null);
+  assert.equal(e({ tracking: [] }), null, 'empty tracking is still an answer');
+  assert.equal(e({ error: false, errors: [], data: { code: 'AMX-1' } }), null, 'empty error fields');
+  // Live refusals, without api.type.
+  assert.equal(e({ msg: 'Ville introuvable' }), 'Ville introuvable', 'a msg alone');
+  assert.equal(e({ message: 'Téléphone invalide', code: 422 }), 'Téléphone invalide');
+  assert.equal(e({ error: 'Invalid phone' }), 'Invalid phone');
+  assert.equal(e({ errors: { phone: ['required'] }, data: {} }), '{"phone":["required"]}');
+  assert.equal(e({ error: true, msg: 'COD invalide' }), 'COD invalide');
+  assert.equal(e({ status: 'error', msg: 'Non autorisé', data: { x: 1 } }), 'Non autorisé');
+  assert.equal(e({ cities: {} }, 422), 'HTTP 422');
+  // The sandbox shape, with api.type.
+  assert.equal(e({ type: 'success', msg: 'Sandbox parcel created.', data: { code: 'SBX-1' }, sandbox: 1 }), null);
+  assert.equal(e({ type: 'error', msg: 'Ville introuvable', sandbox: 1 }), 'Ville introuvable');
+  assert.equal(e({ type: 'success', data: {} }, 500), 'Ameex answered "success"');
+});
+
+test('live mode with live answers (no type, no sandbox): setup, send, track, sync, refusals', () => {
+  const { env, ameex, confirmed, send, row } = shop({ props: { ...LIVE_KEYS } });
+  assert.ok(env.sheets['Ameex cities'].rows.length > 1, 'setupAmeex worked in live');
+  const o = confirmed();
+  const r = send(o.id);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.match(r.order.tracking, /^AMX-/);
+  assert.equal(row(o.id)['Courier status'], 'Nouveau Colis', 'first status read from a live Tracking answer');
+  ameex.move(r.order.tracking, 'DELIVERED');
+  assert.equal(env.ctx.ameexSync(), 1);
+  assert.equal(row(o.id).Status, 'Delivered');
+  const bad = confirmed();
+  env.sheets['Ameex cities'].rows.push(['', '', '', '', '999', 'Ghost town']);
+  const no = send(bad.id, { cityId: '999' });
+  assert.equal(no.error, 'ameex-refused');
+  assert.equal(no.message, 'Ville introuvable', 'a live refusal (msg alone) reaches the admin');
+  assert.equal(row(bad.id).Tracking, '');
+  noSecrets(env, [r, no]);
+});
+
+test('live Add: the sender (AMEEX_BUSINESS_ID, else AMEEX_API_ID) under 6 names in one request; never in the sandbox', () => {
+  const SENDER = ['business', 'business_id', 'expediteur', 'expediteur_id', 'sender', 'sender_id'];
+  const live = shop({ props: { ...LIVE_KEYS } });
+  const o = live.confirmed();
+  live.env.sent.ameex.length = 0;
+  const r = live.send(o.id);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const adds = live.env.sent.ameex.filter((c) => c.path === '/Delivery/Parcels/Action/Type/Add');
+  assert.equal(adds.length, 1, 'one click, one request');
+  SENDER.forEach((k) => assert.equal(adds[0].form[k], 'id-live', k + ': AMEEX_API_ID when AMEEX_BUSINESS_ID is empty'));
+
+  const own = shop({ props: { ...LIVE_KEYS, AMEEX_BUSINESS_ID: ' 22963 ' }, business: '22963' });
+  const o2 = own.confirmed();
+  assert.equal(own.send(o2.id).ok, true);
+  const add2 = own.env.sent.ameex.filter((c) => c.path === '/Delivery/Parcels/Action/Type/Add')[0];
+  SENDER.forEach((k) => assert.equal(add2.form[k], '22963', k));
+
+  const sbx = shop();
+  const o3 = sbx.confirmed();
+  assert.equal(sbx.send(o3.id).ok, true);
+  const add3 = sbx.env.sent.ameex.filter((c) => c.path === '/Delivery/Parcels/Action/Type/Add')[0];
+  SENDER.forEach((k) => assert.equal(add3.form[k], undefined, 'no sender in the sandbox: ' + k));
+});
+
+test('live Add refused: one request, the whole message in the dialog, the raw answer in the Ameex check tab', () => {
+  const { env, confirmed, send, row } = shop({ props: { ...LIVE_KEYS }, business: 'someone-else' });
+  delete env.sheets['Ameex check'];
+  const o = confirmed();
+  env.sent.ameex.length = 0;
+  const r = send(o.id);
+  assert.equal(r.error, 'ameex-refused');
+  assert.equal(r.message, "Veuillez choisir l'expéditeur");
+  assert.equal(env.sent.ameex.filter((c) => c.path === '/Delivery/Parcels/Action/Type/Add').length, 1, 'never retried');
+  assert.equal(row(o.id).Tracking, '');
+  const logged = env.sheets['Ameex check'].rows;
+  assert.deepEqual(logged[0], ['Step', 'Result', 'Details']);
+  const line = logged[logged.length - 1];
+  assert.match(line[0], new RegExp(`^Live Add refused · .+ · ${o.id}$`));
+  assert.equal(line[1], "Veuillez choisir l'expéditeur");
+  assert.match(line[2], /^HTTP 200 · fields sent: type, receiver, phone, city, cod, address, product, comment, order_num, business, business_id, expediteur, expediteur_id, sender, sender_id · answer: \{"login":"success","api":\{"msg":"Veuillez choisir l'expéditeur"\}\}$/);
+  assert.ok(!line.join(' ').includes('id-live') && !line.join(' ').includes('0612345678'), 'no ids or customer data in the tab');
+  // A second refusal goes under the first.
+  const count = logged.length;
+  const o2 = confirmed();
+  send(o2.id);
+  assert.equal(env.sheets['Ameex check'].rows.length, count + 1);
+  assert.match(env.sheets['Ameex check'].rows.slice(-1)[0][0], new RegExp(o2.id));
+  noSecrets(env, [r]);
+});
+
+test("a long Ameex refusal reaches the dialog whole (not cut at 300 characters)", () => {
+  const long = 'Le champ expéditeur est obligatoire. ' + 'Détail '.repeat(90);
+  const { confirmed, send } = shop({ props: { ...LIVE_KEYS }, refuse: long.trim() });
+  const r = send(confirmed().id);
+  assert.equal(r.error, 'ameex-refused');
+  assert.equal(r.message, long.trim());
+});
+
+test('ameexLiveCheck: live only, read-only (Cities and Statuts, no parcel), answers and differences in the Ameex check tab', () => {
+  const sbx = shop();
+  assert.throws(() => sbx.env.ctx.ameexLiveCheck(), /not live/);
+  const { env } = shop({ props: { ...LIVE_KEYS } });
+  const tabs = Object.keys(env.sheets).filter((n) => n !== 'Ameex check');
+  const before = JSON.stringify(tabs.map((n) => env.sheets[n].rows));
+  // A city typed in the sandbox whose id is another city in live, and one id live doesn't have.
+  const cityRows = env.sheets['Ameex cities'].rows;
+  cityRows.find((x) => x[0] === 'Agadir').splice(1, 2, '1', 'Agadir');
+  cityRows.find((x) => x[0] === 'Azrou').splice(1, 2, '62', 'Azrou(reg meknes)');
+  env.sheets['Ameex statuses'].rows.push(['OLD_CODE', 'Ancien', '', '', 'fixed']);
+  env.sent.ameex.length = 0;
+  env.ctx.ameexLiveCheck();
+  assert.deepEqual(env.sent.ameex.map((c) => c.path), ['/Delivery/Cities', '/Delivery/Parcels/Statuts'], 'no parcel created');
+  assert.ok(env.sent.ameex.every((c) => c.headers['C-Api-Id'] === 'id-live'), 'live keys');
+  const t = Object.fromEntries(env.sheets['Ameex check'].rows.slice(1).filter((r) => r[0]).map((r) => [r[0], r]));
+  assert.equal(t.Keys[1], 'OK');
+  assert.equal(t.Sender[1], 'OK');
+  assert.match(t.Sender[2], /^AMEEX_API_ID \(AMEEX_BUSINESS_ID is empty\), sent with each live parcel as business, business_id/);
+  assert.match(t.Cities[1], /^11 read · tab ids: 2 to check · our cities with no live match by name: /);
+  assert.match(t.Cities[2], /not in live: Azrou \(id 62\)/);
+  assert.match(t.Cities[2], /other city in live: Agadir: id 1 is "Marrakech" in live/);
+  assert.match(t.Cities[2], /answer: \{"login":"success","api":\{"cities"/);
+  assert.match(t.Statuses[1], /^36 read · not in live: OLD_CODE/);
+  cityRows.find((x) => x[0] === 'Agadir').splice(1, 2, '', '');
+  cityRows.find((x) => x[0] === 'Azrou').splice(1, 2, '', '');
+  env.sheets['Ameex statuses'].rows.pop();
+  assert.equal(JSON.stringify(tabs.map((n) => env.sheets[n].rows)), before, 'no other tab changed');
+  noSecrets(env, {});
 });
 
 test('ameexSandboxCheck: every step in the Ameex check tab with the whole answers; Test orders used again after a failure', () => {
