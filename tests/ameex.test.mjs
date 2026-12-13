@@ -170,7 +170,7 @@ test('setupAmeex: columns, Ameex cities tab (unmatched first), statuses tab with
   const { env } = shop();
   env.ctx.setupAmeex(); // safe twice
   const head = env.sheets.Orders.rows[0];
-  ['COD amount', 'Courier status', 'Courier status code', 'Courier color', 'Courier updated at'].forEach((h) => assert.equal(head.filter((x) => x === h).length, 1, h));
+  ['COD amount', 'Courier status', 'Courier status code', 'Courier color', 'Courier updated at', 'Ameex city id'].forEach((h) => assert.equal(head.filter((x) => x === h).length, 1, h));
   const cities = env.sheets['Ameex cities'].rows;
   assert.deepEqual(cities[0].slice(0, 3), ['Our city', 'Ameex id', 'Ameex name']);
   assert.equal(cities[1][1], '', 'cities to fill in come first');
@@ -757,4 +757,160 @@ test('ameexSandboxCheck: every step in the Ameex check tab with the whole answer
   t = tab();
   assert.equal(tests(), 7, 'the COD 0 order (no parcel) is used again; the 3 with a parcel get new ones');
   noSecrets(env, {});
+});
+
+// ---------------------------------------------------------------- bulk send (Ready to ship)
+
+const setCell = (env, id, header, value) => {
+  const head = env.sheets.Orders.rows[0];
+  env.sheets.Orders.rows.find((x) => x[0] === id)[head.indexOf(header)] = value;
+};
+const draft = (p) => ({ id: p.id, receiver: p.receiver, phone: p.phone, cityId: p.cityId, address: p.address, product: p.product, comment: p.comment, cod: p.cod });
+
+test('checkout: the Ameex city id is saved with the order; the next send uses it first', () => {
+  const { env, order, confirmed, admin, row } = shop();
+  const casa = order();
+  assert.equal(row(casa.id)['Ameex city id'], '30', 'Casablanca, from the "Ameex cities" tab');
+  assert.equal(row(order({ city: 'Agadir' }).id)['Ameex city id'], '', 'no match: left empty');
+  const before = shop({ setup: false });
+  assert.equal(before.env.post({ action: 'order', token: 't1', lang: 'fr', customer: { name: 'Salma Bennani', phone: '0612345678', city: 'Rabat', address: 'Agdal 12' }, items: [{ type: 'catalog', id: 'atlas', size: 'a4', qty: 1 }] }).ok, true, 'orders still work before setupAmeex');
+  const o = confirmed();
+  setCell(env, o.id, 'Ameex city id', '31');
+  assert.equal(admin('own.er.tok', 'ameexPrepare', { id: o.id }).cityId, '31', 'the saved id wins over the city name');
+  setCell(env, o.id, 'Ameex city id', '999');
+  assert.equal(admin('own.er.tok', 'ameexPrepare', { id: o.id }).cityId, '30', 'an id Ameex no longer has: the name again');
+});
+
+test('bulk prepare: one summary per order, with what is wrong with it', () => {
+  const { env, order, confirmed, send, admin } = shop();
+  const good = confirmed();
+  const noCity = confirmed({ city: 'Agadir' });
+  const badPhone = confirmed();
+  setCell(env, badPhone.id, 'Phone', '12345');
+  const zero = confirmed({}, { advance: true });
+  setCell(env, zero.id, 'Advance amount', 10000);
+  const t = confirmed({}, { test: true });
+  const sent = confirmed();
+  const code = send(sent.id).order.tracking;
+  const fresh = order();
+  const r = admin('sta.ff.tok', 'ameexPrepareMany', { ids: [good.id, noCity.id, badPhone.id, zero.id, t.id, sent.id, fresh.id, 'PST-000000-NONE', good.id] });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const by = Object.fromEntries(r.parcels.map((p) => [p.id, p]));
+  assert.equal(r.parcels.length, 8, 'each order once');
+  assert.deepEqual([...by[good.id].problems], []);
+  assert.equal(by[good.id].cityId, '30');
+  assert.equal(by[good.id].product, '3 posters A4');
+  assert.equal(by[good.id].cod, good.total);
+  assert.deepEqual([...by[noCity.id].problems], ['city']);
+  assert.deepEqual([...by[badPhone.id].problems], ['phone']);
+  assert.deepEqual([...by[zero.id].problems], ['cod']);
+  assert.deepEqual([...by[t.id].problems], ['test']);
+  assert.equal(by[t.id].mode, 'sandbox');
+  assert.deepEqual([...by[sent.id].problems], ['sent']);
+  assert.equal(by[sent.id].tracking, code);
+  assert.deepEqual([...by[fresh.id].problems], ['not-confirmed']);
+  assert.deepEqual([...by['PST-000000-NONE'].problems], ['not-found']);
+  assert.ok(r.cities.length > 5 && r.batch === 20);
+  assert.equal(admin('gho.st.tok', 'ameexPrepareMany', { ids: [good.id] }).error, 'forbidden', 'Team tab checked');
+  assert.equal(admin('own.er.tok', 'ameexPrepareMany', { ids: [] }).error, 'invalid');
+});
+
+test('bulk send: one Add per parcel, codes saved, never twice (second click, same order twice, already sent)', () => {
+  const { env, ameex, confirmed, admin, row } = shop();
+  const ids = [confirmed().id, confirmed({}, { advance: true }).id, confirmed({ city: 'Rabat' }).id];
+  const prep = admin('sta.ff.tok', 'ameexPrepareMany', { ids });
+  env.sent.ameex.length = 0;
+  env.sent.pusher.length = 0;
+  const parcels = prep.parcels.map(draft);
+  parcels[1].cod = 99; // edited in the table
+  const r = admin('sta.ff.tok', 'ameexSendMany', { parcels: parcels.concat([parcels[0]]) });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.deepEqual(r.results.map((x) => x.ok), [true, true, true, false]);
+  assert.equal(r.results[3].error, 'ameex-already', 'the same order twice in one batch: sent once');
+  const adds = env.sent.ameex.filter((c) => c.path === '/Delivery/Parcels/Action/Type/Add');
+  assert.equal(adds.length, 3);
+  assert.equal(env.sent.ameex.filter((c) => c.path.includes('/Tracking/')).length, 0, 'no extra status call: the webhook and the 30-min check bring it');
+  r.results.slice(0, 3).forEach((x, i) => {
+    assert.match(x.code, /^SBX-/);
+    assert.equal(row(ids[i]).Tracking, x.code);
+    assert.equal(row(ids[i]).Courier, 'Ameex');
+    assert.equal(x.order.tracking, x.code);
+  });
+  assert.equal(row(ids[1])['COD amount'], 99);
+  assert.equal(row(ids[2])['Ameex city id'], '31', 'the city it went to is saved');
+  assert.equal(ameex.parcels[r.results[2].code].form.city, '31');
+  assert.ok(env.sent.pusher.length >= 1, 'the team is told (order ids only)');
+  // Second click on "Send": nothing goes to Ameex again.
+  const again = admin('own.er.tok', 'ameexSendMany', { parcels });
+  assert.deepEqual(again.results.map((x) => x.error), ['ameex-already', 'ameex-already', 'ameex-already']);
+  assert.equal(env.sent.ameex.filter((c) => c.path === '/Delivery/Parcels/Action/Type/Add').length, 3);
+  assert.equal(Object.keys(ameex.parcels).length, 3);
+  noSecrets(env, [r, again]);
+});
+
+test('bulk send: partial failure, each row its own result; a failed row sent again alone', () => {
+  const { env, confirmed, admin, row } = shop();
+  env.sheets['Ameex cities'].rows.push(['', '', '', '', '999', 'Ghost town']); // in our tab, unknown to Ameex
+  const ids = [confirmed().id, confirmed().id, confirmed().id, confirmed().id];
+  const parcels = admin('own.er.tok', 'ameexPrepareMany', { ids }).parcels.map(draft);
+  parcels[1].cityId = '999';
+  parcels[2].phone = '12345';
+  parcels[3].cod = 0; // without the second yes
+  const r = admin('own.er.tok', 'ameexSendMany', { parcels });
+  assert.equal(r.results[0].ok, true);
+  assert.deepEqual({ ...r.results[1] }, { id: ids[1], ok: false, error: 'ameex-refused', message: 'Ville introuvable' });
+  assert.equal(r.results[2].error, 'ameex-phone');
+  assert.equal(r.results[3].error, 'ameex-cod-zero');
+  assert.equal(row(ids[1]).Tracking, '');
+  // Fixed, then retried alone.
+  const retry = admin('own.er.tok', 'ameexSendMany', { parcels: [{ ...parcels[1], cityId: '30' }] });
+  assert.equal(retry.results[0].ok, true);
+  assert.equal(row(ids[1]).Tracking, retry.results[0].code);
+  const zero = admin('own.er.tok', 'ameexSendMany', { parcels: [{ ...parcels[3], confirmZero: true }] });
+  assert.equal(zero.results[0].ok, true, 'COD 0 once confirmed');
+  assert.equal(admin('own.er.tok', 'ameexSendMany', { parcels: Array.from({ length: 21 }, () => parcels[0]) }).error, 'invalid', '20 a call at most');
+});
+
+test('bulk send: keys refused or Ameex down stops the batch (no hammering); the rest can be sent later', () => {
+  const { env, confirmed, admin, row } = shop();
+  const ids = [confirmed().id, confirmed().id, confirmed().id];
+  const parcels = admin('own.er.tok', 'ameexPrepareMany', { ids }).parcels.map(draft);
+  env.props.set('AMEEX_API_KEY', 'test_wrong');
+  env.sent.ameex.length = 0;
+  const r = admin('own.er.tok', 'ameexSendMany', { parcels });
+  assert.deepEqual(r.results.map((x) => x.error), ['ameex-auth', 'ameex-auth', 'ameex-auth']);
+  assert.equal(env.sent.ameex.length, 1, 'one call, not three');
+  env.props.set('AMEEX_API_KEY', 'test_sbx_secret_key');
+  assert.ok(admin('own.er.tok', 'ameexSendMany', { parcels }).results.every((x) => x.ok));
+  ids.forEach((id) => assert.match(row(id).Tracking, /^SBX-/));
+});
+
+test('bulk send: under 4.5 minutes a call; what is left comes back as "later", unsent', () => {
+  const { env, confirmed, admin, row } = shop();
+  const ids = [confirmed().id, confirmed().id, confirmed().id];
+  const parcels = admin('own.er.tok', 'ameexPrepareMany', { ids }).parcels.map(draft);
+  const clock = { t: Date.UTC(2026, 11, 14, 9, 0, 5) };
+  env.ctx.ameexNow_ = () => clock.t;
+  const send1 = env.ctx.ameexSendOrder_;
+  env.ctx.ameexSendOrder_ = (...a) => { const out = send1(...a); clock.t += 280000; return out; }; // a very slow Ameex
+  const r = admin('own.er.tok', 'ameexSendMany', { parcels });
+  assert.deepEqual(r.results.map((x) => x.ok ? 'ok' : x.error), ['ok', 'ameex-later', 'ameex-later']);
+  assert.equal(row(ids[1]).Tracking, '');
+});
+
+test('rate limit: 50 Ameex calls a minute at most, counted across calls (batches of 20 back to back)', () => {
+  const { env, confirmed, admin } = shop();
+  const T = Date.UTC(2026, 11, 14, 9, 0, 10); // 10 s into a minute
+  env.ctx.ameexNow_ = () => T + (env.sent.slept || 0); // time moves only while waiting: only the count can make it wait
+  const ids = Array.from({ length: 60 }, () => confirmed().id);
+  const parcels = admin('own.er.tok', 'ameexPrepareMany', { ids }).parcels.map(draft);
+  env.sent.slept = 0;
+  env.sent.ameex.length = 0;
+  const batch = (n) => admin('own.er.tok', 'ameexSendMany', { parcels: parcels.slice(n * 20, n * 20 + 20) });
+  assert.ok(batch(0).results.every((x) => x.ok));
+  assert.ok(batch(1).results.every((x) => x.ok));
+  assert.equal(env.sent.slept, 0, '40 calls: no wait');
+  assert.ok(batch(2).results.every((x) => x.ok));
+  assert.equal(env.sent.ameex.length, 60);
+  assert.equal(env.sent.slept, 50250, 'call 51 waits for the next minute (50 s here), once');
 });

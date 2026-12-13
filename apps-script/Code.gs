@@ -339,6 +339,7 @@ function order_(body) {
   const priced = priceCart(items, settings);
   const lang = ['fr', 'en', 'ar'].indexOf(body.lang) >= 0 ? body.lang : 'fr';
   const needsFiles = items.some((i) => i.type === 'design' || i.type === 'iris');
+  const amxCity = ameexCityIdFor_(customer.city); // before the lock: a read of the "Ameex cities" tab
 
   let res;
   let alert = null;
@@ -387,6 +388,7 @@ function order_(body) {
     // Admin columns (after Source), once setupAdmin() has added them.
     const cols = orderCols_(sheet);
     const extra = [['lang', lang], ['courier', DEFAULT_COURIER], ['itemsData', JSON.stringify(itemsData_(priced, settings))], ['advPaid', false]];
+    if (amxCity) extra.push(['amxCity', amxCity]);
     if (cols.flags >= 0) {
       const dups = findDuplicates_(
         { id, time: Date.now(), row: Infinity, phone: dupPhone_(customer.phone), name: normName_(customer.name), city: normName_(customer.city), ignore: [], merged: false },
@@ -910,6 +912,9 @@ const ADMIN_HEADERS = [
   'Flags', 'Items data', 'Advance paid', 'Advance amount', 'Advance date', 'WhatsApp sent',
   // Ameex (setupAmeex): what the parcel asks the customer to pay, and the courier's own status.
   'COD amount', 'Courier status', 'Courier status code', 'Courier color', 'Courier updated at',
+  // The Ameex city of the order: set when the order comes in (its city in the "Ameex cities"
+  // tab), and by each send (the city the parcel went to). Used first by the next send.
+  'Ameex city id',
 ];
 // Settings rows setupAdmin() adds when missing: [key, value, what it does].
 const SETTINGS_ADD = [
@@ -964,7 +969,7 @@ const ORDER_COLS = {
   flags: ['flags', -1], itemsData: ['items data', -1], advPaid: ['advance paid', -1],
   advAmount: ['advance amount', -1], advDate: ['advance date', -1], waSent: ['whatsapp sent', -1],
   cod: ['cod amount', -1], cStatus: ['courier status', -1], cCode: ['courier status code', -1],
-  cColor: ['courier color', -1], cAt: ['courier updated at', -1],
+  cColor: ['courier color', -1], cAt: ['courier updated at', -1], amxCity: ['ameex city id', -1],
 };
 
 const headerKey_ = (h) => String(h).trim().toLowerCase().replace(/\s*\(.*\)\s*$/, '').replace(/\s+/g, ' ');
@@ -1006,6 +1011,9 @@ function admin_(body) {
   if (op === 'ameexPrepare') return adminAmeexPrepare_(user, body);
   if (op === 'ameexSend') return liveUpdated_(user, body, adminAmeexSend_(user, body));
   if (op === 'ameexRefresh') return liveUpdated_(user, body, adminAmeexRefresh_(user, body));
+  // Bulk: the review table for many orders, then up to 20 parcels a call.
+  if (op === 'ameexPrepareMany') return adminAmeexPrepareMany_(user, body);
+  if (op === 'ameexSendMany') return liveUpdated_(user, body, adminAmeexSendMany_(user, body));
   if (op === 'team') {
     ownerOnly_(user);
     return { ok: true, team: readTeam_(), sheetUrl: SpreadsheetApp.getActive().getUrl() };
@@ -1207,6 +1215,7 @@ function orderFromRow_(r, cols, costs, ctx) {
     courierCode: str('cCode'),
     courierColor: cssColor_(str('cColor')),
     courierAt: isoOf_(get('cAt')),
+    ameexCityId: str('amxCity'),
   };
   const products = ctx && ctx.products;
   o.lines = itemsOf_(r, cols, products).map((d) => {
@@ -2298,6 +2307,8 @@ function adminPusherAuth_(user, body) {
 //                           -> { order }: the parcel code goes in Tracking, Courier = Ameex,
 //                              the amount in "COD amount", a line in the Status log
 //   op ameexRefresh { id }  -> { order }: Ameex's status now
+//   op ameexPrepareMany { ids }   -> { cities, parcels }: the bulk review table (problems per order)
+//   op ameexSendMany { parcels }  -> { results }: up to 20 parcels, each as one ameexSend
 //   Webhook (doPost with ?k=AMEEX_WEBHOOK_TOKEN): a signal only. The posted status
 //   is never trusted (Apps Script cannot read Ameex's signature header): the
 //   parcel's real status is fetched from Ameex, then saved.
@@ -2447,7 +2458,26 @@ function ameexLogRefusal_(id, message, res, fields) {
 const ameexSandbox_ = (test, code) => test || /^SBX-/i.test(String(code || '')) || ameexMode_() !== 'live';
 const isAmeex_ = (courier) => /^\s*ameex\s*$/i.test(String(courier || ''));
 
-let AMEEX_CALLS = 0; // this execution
+/** Now, in ms (a function so the tests can hold the clock still). */
+function ameexNow_() { return Date.now(); }
+
+/**
+ * At most AMEEX_PER_MIN calls to Ameex per clock minute, counted across every
+ * execution (the bulk send runs one Apps Script call per 20 parcels, back to
+ * back): the count lives in the cache. Over it, this waits for the next minute.
+ */
+function ameexRate_() {
+  const cache = CacheService.getScriptCache();
+  const now = ameexNow_();
+  let win = Math.floor(now / 60000);
+  let n = Number(cache.get('ameexMin:' + win)) || 0;
+  if (n >= AMEEX_PER_MIN) {
+    Utilities.sleep((win + 1) * 60000 - now + 250);
+    win += 1;
+    n = Number(cache.get('ameexMin:' + win)) || 0;
+  }
+  try { cache.put('ameexMin:' + win, String(n + 1), 180); } catch (e) { /* best effort */ }
+}
 
 /**
  * One call to Ameex. form: sent form-encoded. Returns { code, data }. Throws
@@ -2456,8 +2486,7 @@ let AMEEX_CALLS = 0; // this execution
  */
 function ameexFetch_(method, path, form, sandbox) {
   const k = ameexKeys_(sandbox);
-  AMEEX_CALLS += 1;
-  if (AMEEX_CALLS > 1 && AMEEX_CALLS % AMEEX_PER_MIN === 1) Utilities.sleep(60000); // 60 calls a minute at most
+  ameexRate_(); // 60 calls a minute at most (Ameex's limit), for all executions together
   const opts = {
     method, muteHttpExceptions: true, followRedirects: true,
     headers: { 'C-Api-Id': k.id, 'C-Api-Key': k.key, Accept: 'application/json' },
@@ -2790,6 +2819,28 @@ function ameexCityFor_(city, idx) {
   return null;
 }
 
+/**
+ * For a new order: the Ameex city id of the city typed at checkout, from the
+ * "Ameex cities" tab ('' before setupAmeex, or when it has no match). Never
+ * throws: the order comes first.
+ */
+function ameexCityIdFor_(city) {
+  try {
+    if (!SpreadsheetApp.getActive().getSheetByName(AMEEX_CITIES)) return '';
+    const c = ameexCityFor_(city, ameexCities_());
+    return c ? c.id : '';
+  } catch (e) {
+    return '';
+  }
+}
+
+/** The order's Ameex city: the id saved on the order if Ameex still has it, else its city name matched. */
+function ameexOrderCity_(r, cols, idx) {
+  const saved = cols.amxCity >= 0 ? String(r[cols.amxCity] === undefined ? '' : r[cols.amxCity]).trim() : '';
+  if (saved && idx.byId[saved]) return idx.byId[saved];
+  return ameexCityFor_(r[cols.city], idx);
+}
+
 /** Our cities (the site's list, then the other cities typed in orders) matched to Ameex's: [[our, id, name]]. */
 function matchCities_(ameex, extra) {
   const byKey = {};
@@ -2976,6 +3027,33 @@ function customerNote_(notes) {
   return String(notes || '').split('\n').map((l) => l.trim()).filter((l) => l && !/^(Language|Check):/.test(l)).join(' ').replace(/^'/, '').slice(0, 300);
 }
 
+/** The summary of one order for the send dialog (single or bulk). */
+function ameexDraft_(r, cols, idx, products) {
+  const id = String(r[cols.id] || '').trim();
+  const city = ameexOrderCity_(r, cols, idx);
+  const test = yes(r[cols.test]);
+  return {
+    id,
+    mode: ameexSandbox_(test, '') ? 'sandbox' : 'live',
+    test,
+    status: String(r[cols.status] || '').trim(),
+    tracking: String(r[cols.tracking] || '').trim(),
+    receiver: String(r[cols.name] || '').trim().replace(/^'/, ''),
+    phone: normalizePhone_(phoneOf_(r[cols.phone])) || phoneOf_(r[cols.phone]),
+    phoneOk: !!normalizePhone_(phoneOf_(r[cols.phone])),
+    address: String(r[cols.address] || '').trim().replace(/^'/, ''),
+    city: String(r[cols.city] || '').trim().replace(/^'/, ''),
+    cityId: city ? city.id : '',
+    cityName: city ? city.name : '',
+    product: ameexProduct_(itemsOf_(r, cols, products)),
+    comment: customerNote_(r[cols.notes]),
+    orderNum: id,
+    cod: codDefault_(r, cols),
+  };
+}
+
+const ameexCityChoices_ = (idx) => idx.all.slice().sort((a, b) => a.name.localeCompare(b.name));
+
 function adminAmeexPrepare_(user, body) {
   const id = cleanId_(body.id);
   const idx = ameexCities_(); // first: before setupAmeex, "run setupAmeex" is the answer
@@ -2985,22 +3063,86 @@ function adminAmeexPrepare_(user, body) {
   const row = rowsById_(sheet, cols)[id];
   if (!row) fail_('not-found');
   const r = sheet.getRange(row, 1, 1, sheet.getLastColumn()).getValues()[0];
-  const city = ameexCityFor_(r[cols.city], idx);
-  const test = yes(r[cols.test]);
+  const d = ameexDraft_(r, cols, idx, productsIndex_());
   return {
-    ok: true,
-    mode: ameexSandbox_(test, '') ? 'sandbox' : 'live',
-    receiver: String(r[cols.name] || '').trim().replace(/^'/, ''),
-    phone: normalizePhone_(phoneOf_(r[cols.phone])) || phoneOf_(r[cols.phone]),
-    address: String(r[cols.address] || '').trim().replace(/^'/, ''),
-    city: String(r[cols.city] || '').trim().replace(/^'/, ''),
-    cityId: city ? city.id : '',
-    product: ameexProduct_(itemsOf_(r, cols, productsIndex_())),
-    comment: customerNote_(r[cols.notes]),
-    orderNum: id,
-    cod: codDefault_(r, cols),
-    cities: idx.all.slice().sort((a, b) => a.name.localeCompare(b.name)),
+    ok: true, mode: d.mode, receiver: d.receiver, phone: d.phone, address: d.address, city: d.city, cityId: d.cityId,
+    product: d.product, comment: d.comment, orderNum: d.orderNum, cod: d.cod, cities: ameexCityChoices_(idx),
   };
+}
+
+const AMEEX_PREPARE_MAX = 200;
+const AMEEX_BATCH_SEND = 20;
+
+/**
+ * op ameexPrepareMany { ids } -> { mode, cities, parcels }: one summary per
+ * order for the bulk review table, read in one go. Each says what is wrong
+ * with it (problems): 'sent' (has a parcel), 'not-confirmed', 'city' (no
+ * Ameex city), 'phone', 'cod' (0), 'test' (goes to the sandbox).
+ */
+function adminAmeexPrepareMany_(user, body) {
+  const ids = Array.isArray(body.ids) ? body.ids.map(cleanId_).filter(Boolean) : [];
+  if (!ids.length || ids.length > AMEEX_PREPARE_MAX) fail_('invalid');
+  const idx = ameexCities_();
+  const sheet = ordersSheet_();
+  const cols = orderCols_(sheet);
+  if (AMEEX_KEYS.concat(['tracking', 'courier', 'test']).some((k) => cols[k] < 0)) fail_('ameex-not-set-up');
+  const values = sheet.getDataRange().getValues();
+  const byId = {};
+  values.slice(1).forEach((r) => { const k = String(r[cols.id] || '').trim(); if (k && !byId[k]) byId[k] = r; });
+  const products = productsIndex_();
+  const seen = {};
+  const parcels = ids.filter((id) => !seen[id] && (seen[id] = true)).map((id) => {
+    const r = byId[id];
+    if (!r) return { id, missing: true, problems: ['not-found'] };
+    const d = ameexDraft_(r, cols, idx, products);
+    const problems = [];
+    if (d.tracking) problems.push('sent');
+    else if (d.status !== 'Confirmed') problems.push('not-confirmed');
+    if (!d.cityId) problems.push('city');
+    if (!d.phoneOk) problems.push('phone');
+    if (!(d.cod > 0)) problems.push('cod');
+    if (d.test) problems.push('test');
+    d.problems = problems;
+    return d;
+  });
+  return { ok: true, mode: ameexMode_(), batch: AMEEX_BATCH_SEND, cities: ameexCityChoices_(idx), parcels };
+}
+
+/**
+ * op ameexSendMany { parcels: [{ id, receiver, phone, cityId, address, product, comment, cod, confirmZero? }] }
+ * -> { results: [{ id, ok, code, order } | { id, ok: false, error, message }] }
+ * At most 20 a call (Apps Script stops a call at 6 minutes). Each goes
+ * through ameexSendOrder_, as one "Send to Ameex": under the lock, refused if
+ * Tracking already has a code, so a parcel is never sent twice. Without the
+ * extra status call (the webhook and the 30-min check bring it). If Ameex
+ * can't be used (keys refused, down, busy) or time runs short, the rest of
+ * the batch is not tried: they come back with that error, to send again.
+ */
+function adminAmeexSendMany_(user, body) {
+  const list = Array.isArray(body.parcels) ? body.parcels : [];
+  if (!list.length || list.length > AMEEX_BATCH_SEND) fail_('invalid');
+  const idx = ameexCities_();
+  const started = ameexNow_();
+  const results = [];
+  let stop = '';
+  list.forEach((p) => {
+    const id = cleanId_(p && p.id);
+    if (!id) return results.push({ id: '', ok: false, error: 'invalid' });
+    if (!stop && ameexNow_() - started > 270000) stop = 'ameex-later'; // 4.5 min: leave room before the 6-min stop
+    if (stop) return results.push({ id, ok: false, error: stop });
+    try {
+      const sent = ameexSendOrder_(id, p, user.email, { idx, track: false });
+      results.push({ id, ok: true, code: sent.code, sandbox: sent.sandbox, order: shape_(sent.r, sent.cols, user) });
+    } catch (err) {
+      const code = err.code || 'server';
+      const out = { id, ok: false, error: code };
+      if (err.detail) out.message = String(err.detail).slice(0, AMEEX_MSG_MAX);
+      results.push(out);
+      if (['ameex-auth', 'ameex-down', 'ameex-busy', 'ameex-not-set', 'ameex-key-mode', 'server'].indexOf(code) >= 0) stop = code;
+      if (code === 'server') console.warn('Ameex bulk send: ' + err);
+    }
+  });
+  return { ok: true, results };
 }
 
 /** Checks the summary sent by the page. -> the fields for Ameex's Add. */
@@ -3028,8 +3170,9 @@ function ameexFields_(body, idx) {
  * code (or one was sent in the last 6 hours), or if the order isn't Confirmed.
  * by: who sent it (for the Status log). -> { order row values, code, sandbox }
  */
-function ameexSendOrder_(id, body, by) {
-  const idx = ameexCities_();
+function ameexSendOrder_(id, body, by, opts) {
+  const o0 = opts || {};
+  const idx = o0.idx || ameexCities_();
   const f = ameexFields_(body, idx);
   const cache = CacheService.getScriptCache();
   return withOrders_((t) => {
@@ -3084,11 +3227,12 @@ function ameexSendOrder_(id, body, by) {
     const log = String(o.r[t.cols.log] || '').trim();
     o.r[t.cols.log] = log ? log + '\n' + line : line;
     const keys = ['tracking', 'courier', 'cod', 'log'];
+    if (t.cols.amxCity >= 0) { o.r[t.cols.amxCity] = f.city; keys.push('amxCity'); } // the city it really went to
     let info = ameexParcelInfo_(res.data, code);
     if (info) keys.push.apply(keys, ameexApply_(o.r, t.cols, info, ameexStatusMap_(), now));
     o.save(keys.filter((k, i) => keys.indexOf(k) === i));
     SpreadsheetApp.flush();
-    if (!info) {
+    if (!info && o0.track !== false) {
       // Ameex's Add answer holds only the code: ask for the first status now (saved
       // already, so a slow or failed call here costs nothing; the 30-min check retries).
       try { info = ameexTrack_(code, sandbox); } catch (e) { info = null; }

@@ -20,6 +20,7 @@ import { initLive, liveLoaded, stopLive, liveConnected, liveSocketId, liveTyping
 import { renderDashboard, bindDashboard, renderCustomers, bindCustomers } from './admin-views.js';
 import { renderArchive, bindArchive, forgetArchive } from './admin-archive.js';
 import { renderProducts, bindProducts } from './admin-products.js';
+import { initAmeex, renderAmeexView, openBulkSend, attentionCount } from './admin-ameex.js';
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -61,6 +62,7 @@ const ICON = {
   truck: '<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>',
   alert: '<path d="M12 4 2.5 20h19zM12 10v4M12 17h.01"/>',
+  print: '<path d="M7 9V4h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="7" rx="1"/>',
 };
 const svg = (name, size = 18) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name]}</svg>`;
@@ -241,6 +243,7 @@ const PROBLEMS = {
   'ameex-no-parcel': 'This order has no Ameex parcel.',
   'ameex-no-status': 'Ameex has no status for this parcel yet.',
   'ameex-refused': 'Ameex refused the parcel.',
+  'ameex-later': 'Not sent: that call ran out of time. Send it again.',
   network: 'No connection to the sheet. Check the internet and try again.',
   timeout: 'The sheet took too long to answer. Try again.',
 };
@@ -381,6 +384,7 @@ function currentView() {
   if (v === 'print') return 'print';
   if (v === 'dashboard') return 'dashboard';
   if (v === 'customers') return 'customers';
+  if (v === 'ameex') return 'ameex';
   return 'list';
 }
 
@@ -390,7 +394,7 @@ function route() {
   const view = currentView();
   $$('[data-view]').forEach((v) => (v.hidden = v.dataset.view !== view));
   $$('[data-tab]').forEach((a) => (a.dataset.tab === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
-  document.title = `${id || { team: 'Team', print: 'Print queue', list: 'Orders', dashboard: 'Dashboard', customers: 'Customers', archive: 'Archive', products: 'Products' }[view]} · Postry admin`;
+  document.title = `${id || { team: 'Team', print: 'Print queue', list: 'Orders', dashboard: 'Dashboard', customers: 'Customers', archive: 'Archive', products: 'Products', ameex: 'Ameex' }[view]} · Postry admin`;
   renderAll();
   if (id) openPanel(id, { push: false });
   else if (panel.open) closePanel({ fromHistory: true });
@@ -423,6 +427,27 @@ bindArchive($('[data-view="archive"]'), archiveCtx);
 // Products (owner, src/scripts/admin-products.js): publish the catalog on the shop.
 const productsCtx = () => ({ state, esc, call, problem, rerender: () => { if (currentView() === 'products') renderAll(); } });
 bindProducts($('[data-view="products"]'), productsCtx);
+// Ameex (src/scripts/admin-ameex.js): the bulk review table and the Ameex page.
+initAmeex({
+  state, esc, mad, svg, when, call, problem, toast: (...a) => toast(...a),
+  applyOrder: (order) => {
+    const o = find(order.id);
+    if (!o) return;
+    const keep = queue.get(o.id) ?? inflight.get(o.id);
+    Object.assign(o, order);
+    o._saved = order.status;
+    if (keep) o.status = keep;
+  },
+  reload: () => load({ quiet: true }),
+  openOrder: (id) => openPanel(id),
+  showReady: () => {
+    Object.assign(state.f, { status: 'ready', date: '', city: '', q: '' });
+    state.shown = PAGE;
+    saveFilters();
+    go('/admin/orders/');
+  },
+  rerender: () => renderAll(),
+});
 
 /** Redraws whatever is on screen (list or pipeline, print queue, panel, bars). */
 function renderAll() {
@@ -434,6 +459,7 @@ function renderAll() {
   else if (view === 'customers') renderCustomers($('[data-view="customers"]'), viewCtx());
   else if (view === 'archive') renderArchive($('[data-view="archive"]'), archiveCtx());
   else if (view === 'products') renderProducts($('[data-view="products"]'), productsCtx());
+  else if (view === 'ameex') renderAmeexView($('[data-view="ameex"]'));
   else renderTeam();
   renderNavCounts();
   if (panel.open) refreshPanel(find(panelFor));
@@ -465,7 +491,7 @@ function badges(o) {
 }
 
 const STATUS_OPTIONS = () => [
-  ['all', 'All statuses'], ['toconfirm', 'To confirm (New + No answer)'],
+  ['all', 'All statuses'], ['toconfirm', 'To confirm (New + No answer)'], ['ready', 'Ready to ship (Confirmed, not sent)'],
   ...state.statuses.map((s) => [s, s]), ['flagged', 'Flagged (tests, duplicates)'], ['test', 'Marked as test'],
 ];
 
@@ -496,6 +522,7 @@ function renderList() {
     `${tone ? '<i aria-hidden="true"></i>' : ''}${esc(label)} <span class="num">${n}</span></button>`;
   $('[data-pills]').innerHTML =
     p('all', 'All', counts.all) +
+    p('ready', 'Ready to ship', counts.ready, 'road') +
     state.statuses.map((s) => p(s, s, counts[s] ?? 0, TONE[s] || 'off')).join('') +
     p('flagged', 'Flagged', counts.flagged);
 
@@ -688,6 +715,11 @@ function renderNavCounts() {
   const pn = $('[data-print-count]');
   pn.textContent = files;
   pn.hidden = !files;
+  const att = attentionCount(state.orders);
+  const an = $('[data-amx-count]');
+  an.textContent = att;
+  an.hidden = !att;
+  an.title = `${att} deliver${att === 1 ? 'y' : 'ies'} stuck at Ameex`;
 }
 
 $('[data-tiles]').addEventListener('click', (e) => {
@@ -785,12 +817,23 @@ function renderBulk() {
   const n = sel.size;
   bar.hidden = !n || !state.orders || currentView() !== 'list';
   $('[data-bulk-n]').textContent = `${n} selected`;
+  const ready = n ? selectedOrders().filter((o) => canSendToAmeex(o)).length : 0;
+  const amx = $('[data-bulk-ameex]');
+  amx.hidden = !ready;
+  amx.setAttribute('aria-label', `Send ${ready} to Ameex`);
+  $('[data-bulk-ameex-n]').textContent = ready;
   document.body.classList.toggle('has-bulk', !bar.hidden);
 }
 $('[data-bulk-status]').addEventListener('click', (e) => openMenu(e.currentTarget, [...sel]));
 $('[data-bulk-clear]').addEventListener('click', clearSel);
 $('[data-bulk-adv]').addEventListener('click', bulkAdvance);
 $('[data-bulk-csv]').addEventListener('click', bulkCsv);
+// Send to Ameex (N): the selected orders that are ready (Confirmed, no Tracking) in one review table.
+$('[data-bulk-ameex]').addEventListener('click', () => {
+  const list = selectedOrders();
+  const ready = list.filter((o) => canSendToAmeex(o));
+  openBulkSend(ready.map((o) => o.id), { skipped: list.length - ready.length });
+});
 $('[data-bulk-archive]').addEventListener('click', bulkArchive);
 // A pipeline column's checkbox: the whole column in or out of the selection.
 $('[data-board]').addEventListener('change', (e) => {
