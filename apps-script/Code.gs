@@ -2463,18 +2463,48 @@ function ameexApi_(data) {
   return data && typeof data === 'object' && !Array.isArray(data) && data.api && typeof data.api === 'object' && !Array.isArray(data.api) ? data.api : data;
 }
 
-/** Ameex's refusal message, or null when the call worked. */
+/** A message field as text ('' for nothing: empty, false, [] or {}). */
+function ameexText_(v) {
+  if (v === undefined || v === null || v === false || v === 0) return '';
+  if (v === true) return 'error';
+  if (typeof v === 'object') return (Array.isArray(v) ? v.length : Object.keys(v).length) ? JSON.stringify(v) : '';
+  return String(v).trim();
+}
+
+// Envelope fields that say how the call went, not what it returned.
+const AMEEX_META = /^(type|msg|message|error|errors|sandbox|status|success|login)$/i;
+
+/**
+ * Ameex's refusal message, or null when the call worked.
+ * Envelope { login, api: { … } }:
+ *  - api.type present (the sandbox): "success" under HTTP 400 works, anything else is refused;
+ *  - no api.type (live): HTTP 400+, an error/errors field, status "error" or
+ *    success false are refused; a msg/message alone, with nothing else in the
+ *    answer, is a refusal too. A msg next to real content ("Colis créé" with
+ *    the parcel code) is not: calling that a refusal could send a parcel twice.
+ */
 function ameexError_(res) {
   const d = res.data;
   const api = ameexApi_(d);
-  if (api !== d) { // the envelope: api.type is "success", or the call failed with api.msg
-    const type = String(api.type === undefined || api.type === null ? '' : api.type).trim().toLowerCase();
-    if (type === 'success' && res.code < 400) return null;
-    let msg = api.msg || api.message || (api.data && typeof api.data === 'object' ? pick_(api.data, ['msg', 'message', 'error', 'errors']) : '');
-    if (msg && typeof msg === 'object') msg = JSON.stringify(msg);
-    return String(msg || (type ? 'Ameex answered "' + type + '"' : 'HTTP ' + res.code)).slice(0, 300);
-  }
   const flag = (v) => /^(error|fail|failed|ko|false)$/i.test(String(v));
+  if (api !== d) {
+    const type = ameexText_(api.type).toLowerCase();
+    const inData = api.data && typeof api.data === 'object' && !Array.isArray(api.data) ? api.data : {};
+    const said = ameexText_(api.msg) || ameexText_(api.message) || ameexText_(inData.msg) || ameexText_(inData.message);
+    const wrong = ameexText_(api.error) || ameexText_(api.errors) || ameexText_(inData.error) || ameexText_(inData.errors);
+    const out = (m) => String(m).slice(0, 300);
+    if (type) {
+      if (type === 'success' && res.code < 400) return null;
+      return out(said || wrong || 'Ameex answered "' + type + '"');
+    }
+    if (res.code >= 400) return out(said || wrong || 'HTTP ' + res.code);
+    if (wrong) return out(wrong === 'error' && said ? said : wrong);
+    if (flag(api.status) || api.success === false || flag(api.success)) return out(said || 'Ameex answered "' + ameexText_(api.status || 'error') + '"');
+    const content = Object.keys(api).some((k) => !AMEEX_META.test(k) && ameexText_(api[k]) !== '' &&
+      !(k.toLowerCase() === 'code' && /^\d{3}$/.test(String(api[k]))));
+    if (said && !content) return out(said);
+    return null;
+  }
   const bad = res.code >= 400 || (d && typeof d === 'object' && !Array.isArray(d) &&
     (flag(d.api) || flag(d.status) || d.success === false || d.error === true || (typeof d.error === 'string' && d.error)));
   if (!bad) return null;
@@ -3284,6 +3314,77 @@ function ameexSandboxCheck() {
       }));
       run('Sync', () => note('Sync', ameexSync() + ' orders updated', ''));
     }
+  } finally {
+    const old = Math.max(tab.getLastRow(), 1);
+    tab.getRange(1, 1, old, 3).setValues(Array.from({ length: old }, () => ['', '', '']));
+    tab.getRange(1, 1, out.length, 3).setValues(out);
+    tab.getRange(1, 1, 1, 3).setFontWeight('bold');
+    tab.getRange(2, 3, out.length, 1).setWrap(true);
+    console.log(out.map((r) => r[0] + ': ' + r[1]).join('\n'));
+  }
+}
+
+/**
+ * Live check (Run ▸ ameexLiveCheck), live mode only. Read-only: it calls
+ * Cities and Statuts with the live keys, creates no parcel and changes no
+ * tab but "Ameex check", where it writes what Ameex answered: how many
+ * cities and statuses, whether the ids in the "Ameex cities" tab (filled in
+ * the sandbox) exist in live with the same name, which of our cities have
+ * no live match, and which status codes differ from the "Ameex statuses" tab.
+ */
+function ameexLiveCheck() {
+  if (ameexMode_() !== 'live') throw new Error('AMEEX_MODE is not live: set it to live first (the check uses the live keys).');
+  const ss = SpreadsheetApp.getActive();
+  const tab = ss.getSheetByName(AMEEX_CHECK) || ss.insertSheet(AMEEX_CHECK);
+  const out = [['Step', 'Result', 'Details']];
+  const CELL = 45000;
+  const note = (step, result, details) => out.push([step, String(result).slice(0, 500), String(details === undefined ? '' : details).slice(0, CELL)]);
+  const raw = (v) => { const t = JSON.stringify(v === undefined ? null : v); return t.length > CELL ? t.slice(0, CELL) + ' … (cut: ' + t.length + ' characters)' : t; };
+  const run = (step, fn) => {
+    try { return fn(); } catch (err) {
+      note(step, 'FAILED: ' + (err.code || err.message || err) + (err.detail ? ': ' + err.detail : ''), err.raw !== undefined ? 'answer: ' + raw(err.raw) : '');
+      return null;
+    }
+  };
+  try {
+    note('Mode', 'live', 'read-only: Cities and Statuts only, no parcel is created');
+    run('Keys', () => { ameexKeys_(false); note('Keys', 'OK', 'live keys found (not a test_ key)'); });
+    run('Cities', () => {
+      const res = ameexFetch_('get', '/Delivery/Cities', null, false);
+      const err = ameexError_(res);
+      if (err !== null) return note('Cities', 'REFUSED: ' + err, raw(res.data));
+      const list = ameexCityList_(res.data);
+      const byId = {};
+      list.forEach((c) => { byId[c.id] = c; });
+      // The tab's ids (matched or typed in the sandbox) checked against the live list.
+      const sheet = ss.getSheetByName(AMEEX_CITIES);
+      const rows = sheet ? sheet.getDataRange().getValues().slice(1).filter((r) => String(r[0] || '').trim()) : [];
+      const gone = [];
+      const renamed = [];
+      rows.forEach((r) => {
+        const id = String(r[1] === undefined ? '' : r[1]).trim();
+        if (!id) return;
+        const live = byId[id];
+        if (!live) gone.push(r[0] + ' (id ' + id + ')');
+        else if (cityKey_(live.name) !== cityKey_(r[2]) && cityKey_(live.name) !== cityKey_(r[0])) renamed.push(r[0] + ': id ' + id + ' is "' + live.name + '" in live');
+      });
+      const missing = matchCities_(list, []).filter((m) => !m[1]).map((m) => m[0]);
+      note('Cities', list.length + ' read · tab ids: ' + (rows.length ? (gone.length || renamed.length ? (gone.length + renamed.length) + ' to check' : 'all OK in live') : 'no "' + AMEEX_CITIES + '" tab yet') +
+        ' · our cities with no live match by name: ' + (missing.length ? missing.join(', ') : 'none'),
+        (gone.length ? 'not in live: ' + gone.join(', ') + '\n' : '') + (renamed.length ? 'other city in live: ' + renamed.join(' | ') + '\n' : '') + 'answer: ' + raw(res.data));
+    });
+    run('Statuses', () => {
+      const res = ameexFetch_('get', '/Delivery/Parcels/Statuts', null, false);
+      const err = ameexError_(res);
+      if (err !== null) return note('Statuses', 'REFUSED: ' + err, raw(res.data));
+      const list = ameexStatusList_(res.data);
+      const known = Object.keys(ameexStatusMap_());
+      const codes = list.map((x) => x.code.toUpperCase());
+      const added = codes.filter((c) => known.indexOf(c) < 0);
+      const dropped = known.filter((c) => codes.indexOf(c) < 0);
+      note('Statuses', list.length + ' read · ' + (!known.length ? 'no "' + AMEEX_STATUSES + '" tab yet' : !added.length && !dropped.length ? 'same codes as the tab' :
+        (added.length ? 'new in live: ' + added.join(', ') : '') + (added.length && dropped.length ? ' · ' : '') + (dropped.length ? 'not in live: ' + dropped.join(', ') : '')), raw(res.data));
+    });
   } finally {
     const old = Math.max(tab.getLastRow(), 1);
     tab.getRange(1, 1, old, 3).setValues(Array.from({ length: old }, () => ['', '', '']));

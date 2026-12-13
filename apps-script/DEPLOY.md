@@ -426,6 +426,13 @@ In Ameex ▸ webhook settings, paste: `<the web app URL ending in /exec>?k=<AMEE
 
 Run **ameexSandboxCheck** (sandbox mode only). It writes what happened in the **Ameex check** tab: the statuses and cities Ameex sent, 3 test parcels on 3 new orders marked Test (advance paid, no advance, edited amount), whether Ameex accepts a COD of 0, and the status of each parcel.
 
+Before the first real order, with `AMEEX_MODE` = `live`, run **ameexLiveCheck**. It only reads: it asks Ameex for the live cities and statuses, creates no parcel, and writes to the **Ameex check** tab:
+- whether every id in **Ameex cities** exists in live under the same name;
+- which of our cities have no live match;
+- which status codes differ from the **Ameex statuses** tab.
+
+Live answers come without the `type` and `sandbox` fields the sandbox sends. That's expected.
+
 ### Good to know
 
 - **Send to Ameex** shows on **Confirmed** orders. COD = the total, minus the advance once it is paid. You can change it; a negative amount is refused, 0 asks for a second yes.
