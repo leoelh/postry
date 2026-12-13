@@ -431,6 +431,8 @@ Run **ameexSandboxCheck** (sandbox mode only). It writes what happened in the **
 - **Send to Ameex** shows on **Confirmed** orders. COD = the total, minus the advance once it is paid. You can change it; a negative amount is refused, 0 asks for a second yes.
 - A parcel is never sent twice: refused when **Tracking** already has a code.
 - If the advance or the total changes after the parcel is sent, the order shows "Ameex still has X DH — update it in Ameex." Change it in Ameex: the admin doesn't.
+- When Ameex pays you the COD (its status **Remboursé**, code REFUNDED), the order keeps its status and gets a **Paid by Ameex** tag. The 30-min check follows Delivered parcels until then, for at most 45 days.
+- Ameex shows each delivery to the webhook as failed (HTTP 302): Apps Script always answers with a redirect. The order is still updated, and the 30-min check catches anything missed.
 
 ## Day-to-day, in the sheet
 

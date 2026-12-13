@@ -14,7 +14,7 @@ import {
   STATUSES, PIPELINE, PIPELINE_SIDE, TONE, telLink, waLink, renderTemplate, templateFor, advanceOf, remainingOf,
   dateRange, filterOrders, countByStatus, headStats, itemsShort, needsAction, when, rangeIds, printQueue, mergeOrders, courierCsv,
   lineFiles, orderFiles, isUploadLine, driveOpenUrl, driveDownloadUrl,
-  codFor, codMismatch, checkCod, canSendToAmeex, hasAmeexParcel, safeColor,
+  codFor, codMismatch, checkCod, canSendToAmeex, hasAmeexParcel, paidByAmeex, safeColor,
 } from '../lib/admin.js';
 import { initLive, liveLoaded, stopLive, liveConnected, liveSocketId, liveTyping } from './admin-live.js';
 import { renderDashboard, bindDashboard, renderCustomers, bindCustomers } from './admin-views.js';
@@ -451,9 +451,12 @@ const pill = (s) => `<span class="pill" data-tone="${TONE[s] || 'off'}"><i aria-
 const find = (id) => state.orders?.find((o) => o.id === id);
 const filtered = (status = state.f.status) => filterOrders(state.orders, { city: state.f.city, range: range(), q: state.f.q, hideTests: state.f.hideTests, status });
 
+const PAID_BADGE = '<span class="badge badge--ok" title="Ameex paid this order\'s COD to us">Paid by Ameex</span>';
+
 function badges(o) {
   const out = [];
   if (o.test) out.push('<span class="badge badge--test">Test</span>');
+  if (paidByAmeex(o)) out.push(PAID_BADGE);
   const dup = o.flags?.find((f) => f.type === 'duplicate');
   if (dup) out.push(`<a class="badge badge--dup" href="?id=${encodeURIComponent(dup.refs[0])}" data-ref="${esc(dup.refs[0])}" title="Possible duplicate of ${esc(dup.refs.join(', '))}">Duplicate</a>`);
   if (!o.test && o.flags?.some((f) => f.type === 'test-like')) out.push('<span class="badge">Looks like a test</span>');
@@ -1376,7 +1379,7 @@ function renderPanel(o) {
     <div class="p-head__main">
       <p class="sub num">${esc(o.id)} · placed ${esc(when(o.date))}</p>
       <h2 class="p-title" id="panel-title" dir="auto" title="${esc(o.name)}">${esc(o.name)}</h2>
-      <div class="p-pills">${pill(o.status)}${saveMark(o)}${o.test ? '<span class="badge badge--test">Test</span>' : ''}${o.waSent ? `<span class="badge badge--ok">${svg('check', 12)} WhatsApp sent ${esc(when(o.waSent))}</span>` : ''}<span class="p-total num">${mad(o.total)}</span></div>
+      <div class="p-pills">${pill(o.status)}${saveMark(o)}${o.test ? '<span class="badge badge--test">Test</span>' : ''}${paidByAmeex(o) ? PAID_BADGE : ''}${o.waSent ? `<span class="badge badge--ok">${svg('check', 12)} WhatsApp sent ${esc(when(o.waSent))}</span>` : ''}<span class="p-total num">${mad(o.total)}</span></div>
     </div>
     <button class="iconbtn" type="button" data-close aria-label="Close">${svg('close')}</button>
   </header>

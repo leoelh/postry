@@ -303,6 +303,8 @@ export const codFor = (o) => Math.max(0, (Number(o?.total) || 0) - (o?.advancePa
 export const hasAmeexParcel = (o) => !!String(o?.tracking ?? '').trim() && /^\s*ameex\s*$/i.test(String(o?.courier ?? ''));
 
 /** "Send to Ameex" is offered: a Confirmed order without a parcel yet. */
+/** Ameex's REFUNDED ("Remboursé"): Ameex paid the COD to the shop. */
+export const paidByAmeex = (o) => hasAmeexParcel(o) && String(o?.courierCode ?? '').trim().toUpperCase() === 'REFUNDED';
 export const canSendToAmeex = (o) => o?.status === 'Confirmed' && !String(o?.tracking ?? '').trim();
 
 /**

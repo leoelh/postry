@@ -354,7 +354,7 @@ test('webhook: refused while AMEEX_WEBHOOK_TOKEN is missing or short', () => {
   assert.equal(env.postRaw({ k: '', CODE: 'SBX-1' }).error, 'forbidden');
 });
 
-test('30-min check: unfinished Ameex orders only, 100 codes a call; statuses only move forward; Cancelled never touched', () => {
+test('30-min check: unfinished Ameex orders only (Delivered ones until Ameex pays); statuses only move forward; Cancelled never touched', () => {
   const { env, ameex, confirmed, send, row, admin } = shop();
   const ids = [];
   for (let i = 0; i < 3; i++) { const o = confirmed(); send(o.id); ids.push(o.id); }
@@ -367,15 +367,29 @@ test('30-min check: unfinished Ameex orders only, 100 codes a call; statuses onl
   ameex.move(code(ids[2]), 'DELIVERED');
   env.sent.ameex.length = 0;
   env.sent.pusher.length = 0;
-  assert.equal(env.ctx.ameexSync(), 1);
-  const mass = env.sent.ameex.filter((c) => c.path === '/Delivery/Parcels/MassTracking');
-  assert.equal(mass.length, 1);
-  assert.deepEqual(mass[0].form.codes.split(','), [code(ids[0])], 'finished orders are not asked about');
+  assert.equal(env.ctx.ameexSync(), 2);
+  const massCodes = () => env.sent.ameex.filter((c) => c.path === '/Delivery/Parcels/MassTracking').flatMap((c) => c.form.codes.split(','));
+  assert.deepEqual(massCodes(), [code(ids[0]), code(ids[1])], 'Cancelled orders are not asked about; Delivered ones are, for the payout');
   assert.equal(row(ids[0]).Status, 'Delivered');
   assert.equal(row(ids[1]).Status, 'Delivered', 'never moved back');
+  assert.equal(row(ids[1])['Courier status'], 'Ramassé', "Ameex's status is still shown");
   assert.equal(row(ids[2]).Status, 'Cancelled');
-  assert.deepEqual(env.sent.pusher.map((p) => p.data), [{ id: ids[0] }]);
+  assert.deepEqual(env.sent.pusher.map((p) => p.data), [{ id: ids[0] }, { id: ids[1] }]);
   assert.equal(env.ctx.ameexSync(), 0, 'nothing new: nothing written');
+  // Ameex pays the COD: our status stays Delivered, the order is followed no more.
+  ameex.move(code(ids[0]), 'REFUNDED');
+  assert.equal(env.ctx.ameexSync(), 1);
+  assert.equal(row(ids[0]).Status, 'Delivered');
+  assert.equal(row(ids[0])['Courier status code'], 'REFUNDED');
+  env.sent.ameex.length = 0;
+  env.ctx.ameexSync();
+  assert.deepEqual(massCodes(), [code(ids[1])], 'paid: not asked about again');
+  // Delivered more than 45 days ago and never paid: no longer asked about either.
+  const head = env.sheets.Orders.rows[0];
+  env.sheets.Orders.rows.find((x) => x[0] === ids[1])[head.indexOf('Status updated at')] = new Date(Date.now() - 46 * 86400000);
+  env.sent.ameex.length = 0;
+  env.ctx.ameexSync();
+  assert.equal(massCodes().length, 0);
   assert.equal(env.ctx.courierMove_('Shipped', 'Returned'), true);
   assert.equal(env.ctx.courierMove_('Delivered', 'Returned'), false);
   assert.equal(env.ctx.courierMove_('Printing', 'Shipped'), true);
@@ -445,7 +459,10 @@ test('the order form still works before setupAmeex', () => {
 });
 
 test('admin page helpers: COD rule, mismatch warning, typed amount, safe colours', async () => {
-  const { codFor, codMismatch, checkCod, canSendToAmeex, hasAmeexParcel, safeColor } = await import('../src/lib/admin.js');
+  const { codFor, codMismatch, checkCod, canSendToAmeex, hasAmeexParcel, paidByAmeex, safeColor } = await import('../src/lib/admin.js');
+  assert.equal(paidByAmeex({ tracking: 'SBX-1', courier: 'Ameex', courierCode: 'REFUNDED' }), true, 'Remboursé: Paid by Ameex');
+  assert.equal(paidByAmeex({ tracking: 'SBX-1', courier: 'Ameex', courierCode: 'DELIVERED' }), false);
+  assert.equal(paidByAmeex({ tracking: '', courier: 'Ameex', courierCode: 'REFUNDED' }), false);
   assert.equal(codFor({ total: 300, advancePaid: true, advanceAmount: 80 }), 220);
   assert.equal(codFor({ total: 300, advancePaid: false, advanceAmount: 80 }), 300, 'advance not paid: the full total');
   assert.equal(codFor({ total: 50, advancePaid: true, advanceAmount: 80 }), 0);

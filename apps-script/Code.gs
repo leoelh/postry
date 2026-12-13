@@ -2322,6 +2322,22 @@ const AMEEX_CHECK = 'Ameex check';
 const AMEEX_BATCH = 100; // codes per MassTracking call (Ameex's maximum)
 const AMEEX_PER_MIN = 50; // Ameex allows 60 calls a minute: keep a margin
 const DONE_STATUSES = ['Delivered', 'Returned', 'Cancelled'];
+// Ameex's "Remboursé": Ameex paid the COD to the shop. Our status stays; the admin shows "Paid by Ameex".
+const AMEEX_PAID = 'REFUNDED';
+const PAYOUT_DAYS = 45; // a Delivered parcel is followed this long for Ameex's payout
+
+/**
+ * Does the 30-min check still need this Ameex order? Not once Returned or
+ * Cancelled; once Delivered, until Ameex marks the COD paid (REFUNDED) or
+ * PAYOUT_DAYS after the order was marked Delivered.
+ */
+function ameexFollow_(r, cols, now) {
+  const status = String(r[cols.status]).trim();
+  if (DONE_STATUSES.indexOf(status) < 0) return true;
+  if (status !== 'Delivered' || String(r[cols.cCode]).trim().toUpperCase() === AMEEX_PAID) return false;
+  const at = cols.statusAt >= 0 ? asDate_(r[cols.statusAt]) : null;
+  return !at || now - at.getTime() < PAYOUT_DAYS * 86400000;
+}
 const AMEEX_KEYS = ['cod', 'cStatus', 'cCode', 'cColor', 'cAt'];
 // How far an order is along; Ameex only ever moves it further.
 const COURIER_RANK = { New: 0, 'No answer': 0, 'Awaiting advance': 0, Confirmed: 1, Printing: 2, Shipped: 3, Delivered: 4, Returned: 4 };
@@ -3140,7 +3156,7 @@ function ameexSync() {
   const want = { sandbox: [], live: [] };
   sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getValues().forEach((r) => {
     const code = String(r[cols.tracking] || '').trim();
-    if (!code || !isAmeex_(r[cols.courier]) || DONE_STATUSES.indexOf(String(r[cols.status]).trim()) >= 0) return;
+    if (!code || !isAmeex_(r[cols.courier]) || !ameexFollow_(r, cols, Date.now())) return;
     const list = want[ameexSandbox_(cols.test >= 0 && yes(r[cols.test]), code) ? 'sandbox' : 'live'];
     if (list.indexOf(code) < 0) list.push(code);
   });
