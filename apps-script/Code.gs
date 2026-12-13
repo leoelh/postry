@@ -71,7 +71,7 @@ function doPost(e) {
   } catch (err) {
     console.error(err && err.stack ? err.stack : err);
     const out = { ok: false, error: err && err.code ? err.code : 'server' };
-    if (err && err.detail) out.message = String(err.detail).slice(0, 300); // e.g. what Ameex refused
+    if (err && err.detail) out.message = String(err.detail).slice(0, AMEEX_MSG_MAX); // e.g. what Ameex refused
     return json_(out);
   }
 }
@@ -2411,6 +2411,38 @@ function ameexKeys_(sandbox) {
   return { id, key };
 }
 
+// Live Add only: the sender ("Business" in Ameex's own parcel form), sent under
+// every name it may have, all in the one request (never one try per name).
+const AMEEX_SENDER_FIELDS = ['business', 'business_id', 'expediteur', 'expediteur_id', 'sender', 'sender_id'];
+
+/** The live sender: AMEEX_BUSINESS_ID, else AMEEX_API_ID (the same number at Ameex). '' if neither is set. */
+function ameexBusinessId_() {
+  const p = PropertiesService.getScriptProperties();
+  return String(p.getProperty('AMEEX_BUSINESS_ID') || '').trim() || String(p.getProperty('AMEEX_API_ID') || '').trim();
+}
+
+/**
+ * A live Add that Ameex refused, added under what is already in the "Ameex
+ * check" tab: when, the order, Ameex's message, the field names sent (never
+ * their values: the customer and the ids stay out) and Ameex's whole answer.
+ * Best effort: never in the way of the refusal reaching the dialog.
+ */
+function ameexLogRefusal_(id, message, res, fields) {
+  try {
+    const ss = SpreadsheetApp.getActive();
+    const tab = ss.getSheetByName(AMEEX_CHECK) || ss.insertSheet(AMEEX_CHECK);
+    if (tab.getLastRow() < 1) tab.getRange(1, 1, 1, 3).setValues([['Step', 'Result', 'Details']]).setFontWeight('bold');
+    const answer = JSON.stringify(res && res.data !== undefined ? res.data : null);
+    tab.getRange(tab.getLastRow() + 1, 1, 1, 3).setValues([[
+      'Live Add refused · ' + Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm') + ' · ' + id,
+      String(message).slice(0, 500),
+      ('HTTP ' + (res ? res.code : '?') + ' · fields sent: ' + fields.join(', ') + ' · answer: ' + answer).slice(0, 45000),
+    ]]);
+  } catch (e) {
+    console.warn('Ameex check tab: the refusal could not be written');
+  }
+}
+
 /** A parcel or order goes to the sandbox: marked Test, a sandbox code, or the sandbox mode. */
 const ameexSandbox_ = (test, code) => test || /^SBX-/i.test(String(code || '')) || ameexMode_() !== 'live';
 const isAmeex_ = (courier) => /^\s*ameex\s*$/i.test(String(courier || ''));
@@ -2471,6 +2503,8 @@ function ameexText_(v) {
   return String(v).trim();
 }
 
+const AMEEX_MSG_MAX = 1000; // Ameex's refusal message reaches the dialog whole (up to this)
+
 // Envelope fields that say how the call went, not what it returned.
 const AMEEX_META = /^(type|msg|message|error|errors|sandbox|status|success|login)$/i;
 
@@ -2492,7 +2526,7 @@ function ameexError_(res) {
     const inData = api.data && typeof api.data === 'object' && !Array.isArray(api.data) ? api.data : {};
     const said = ameexText_(api.msg) || ameexText_(api.message) || ameexText_(inData.msg) || ameexText_(inData.message);
     const wrong = ameexText_(api.error) || ameexText_(api.errors) || ameexText_(inData.error) || ameexText_(inData.errors);
-    const out = (m) => String(m).slice(0, 300);
+    const out = (m) => String(m).slice(0, AMEEX_MSG_MAX);
     if (type) {
       if (type === 'success' && res.code < 400) return null;
       return out(said || wrong || 'Ameex answered "' + type + '"');
@@ -2511,7 +2545,7 @@ function ameexError_(res) {
   const pickMsg = (o) => (o && typeof o === 'object' ? pick_(o, ['message', 'msg', 'error', 'errors', 'detail']) : '');
   let m = pickMsg(d) || pickMsg(d && d.data);
   if (m && typeof m === 'object') m = JSON.stringify(m);
-  return String(m || 'HTTP ' + res.code).slice(0, 300);
+  return String(m || 'HTTP ' + res.code).slice(0, AMEEX_MSG_MAX);
 }
 
 /** Ameex refused: its message goes to the page (detail); its whole answer (raw) only to the sandbox check. */
@@ -3015,9 +3049,17 @@ function ameexSendOrder_(id, body, by) {
     if (String(o.r[t.cols.status]).trim() !== 'Confirmed') fail_('ameex-not-confirmed');
     const sandbox = ameexSandbox_(yes(o.r[t.cols.test]), '');
     f.order_num = id;
-    const res = ameexFetch_('post', '/Delivery/Parcels/Action/Type/Add', f, sandbox);
+    if (!sandbox) {
+      const business = ameexBusinessId_();
+      if (!business) fail_('ameex-not-set');
+      AMEEX_SENDER_FIELDS.forEach((k) => { f[k] = business; });
+    }
+    const res = ameexFetch_('post', '/Delivery/Parcels/Action/Type/Add', f, sandbox); // one click, one request
     const err = ameexError_(res);
-    if (err !== null) ameexFail_(err, res.data);
+    if (err !== null) {
+      if (!sandbox) ameexLogRefusal_(id, err, res, Object.keys(f));
+      ameexFail_(err, res.data);
+    }
     const code = ameexNewCode_(res.data);
     if (!code) {
       // Ameex said yes, so the parcel may exist: no second send for 6 hours, and a line in the log.
@@ -3349,6 +3391,11 @@ function ameexLiveCheck() {
   try {
     note('Mode', 'live', 'read-only: Cities and Statuts only, no parcel is created');
     run('Keys', () => { ameexKeys_(false); note('Keys', 'OK', 'live keys found (not a test_ key)'); });
+    run('Sender', () => {
+      const own = String(PropertiesService.getScriptProperties().getProperty('AMEEX_BUSINESS_ID') || '').trim();
+      note('Sender', ameexBusinessId_() ? 'OK' : 'MISSING', (own ? 'AMEEX_BUSINESS_ID' : 'AMEEX_API_ID (AMEEX_BUSINESS_ID is empty)') +
+        ', sent with each live parcel as ' + AMEEX_SENDER_FIELDS.join(', '));
+    });
     run('Cities', () => {
       const res = ameexFetch_('get', '/Delivery/Cities', null, false);
       const err = ameexError_(res);
