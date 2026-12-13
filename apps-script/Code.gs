@@ -1155,6 +1155,18 @@ function adminOrders_(user) {
  * cost/profit fields at all. ctx.products (productsIndex_) adds pictures to
  * the lines of older orders that have no "Items data".
  */
+/**
+ * A DH amount from a cell. A cell with a date format hands back a Date for
+ * 220 (07/08/1900): read its day number back (days since 30/12/1899).
+ */
+function amountOf_(v) {
+  if (v && typeof v === 'object' && typeof v.getTime === 'function') {
+    const base = new Date(1899, 11, 30).getTime();
+    return Math.round((v.getTime() - base) / 864000) / 100 || 0;
+  }
+  return Number(v) || 0;
+}
+
 function orderFromRow_(r, cols, costs, ctx) {
   const get = (k) => (cols[k] >= 0 && cols[k] < r.length ? r[cols[k]] : '');
   const str = (k) => String(get(k) === null ? '' : get(k)).trim();
@@ -1190,7 +1202,7 @@ function orderFromRow_(r, cols, costs, ctx) {
     advanceDate: isoOf_(get('advDate')),
     waSent: isoOf_(get('waSent')),
     // Ameex: the COD amount sent with the parcel (null: none sent), and its status there.
-    codAmount: str('cod') === '' ? null : Number(get('cod')) || 0,
+    codAmount: str('cod') === '' ? null : amountOf_(get('cod')),
     courierStatus: str('cStatus'),
     courierCode: str('cCode'),
     courierColor: cssColor_(str('cColor')),
@@ -2337,11 +2349,18 @@ const CITY_ALIASES = {
   fkihbensaleh: 'fquihbensalah', fkihbensalah: 'fquihbensalah', fquihbensaleh: 'fquihbensalah', asfi: 'safi', mogador: 'esauira',
   gulimine: 'guelmim', gulmim: 'guelmim', chauen: 'chefchauen', chefchauen: 'chefchauen', mohamedia: 'mohamedia',
   benimelal: 'benimelal', kenitra: 'kenitra', benslimane: 'benslimane', berechid: 'berechid',
+  // Ameex's own spellings (its city list, 2026-12-13)
+  berchid: 'berechid', ifran: 'ifrane', inzegane: 'inezgane', uarzazat: 'uarzazate', warzazat: 'uarzazate', warzazate: 'uarzazate',
+  sidisliman: 'sidislimane',
 };
 
-/** "Al Hoceïma", "el hoceima", "الحسيمة" -> the same key: case, accents, articles, spaces, ou/u and double letters ignored. */
+/**
+ * "Al Hoceïma", "el hoceima", "الحسيمة" -> the same key: case, accents,
+ * articles, spaces, ou/u, double letters and a note in brackets
+ * ("Azrou(reg meknes)") ignored.
+ */
 function cityKey_(v) {
-  let k = String(v === undefined || v === null ? '' : v).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  let k = String(v === undefined || v === null ? '' : v).replace(/\([^)]*\)/g, ' ').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   k = k.replace(/[ً-ٰٟـ]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
   k = k.replace(/[^a-z0-9ء-ي]+/g, ' ').trim();
   k = k.replace(/^(el|al|ad|ar|as|at|ed|er|es|ez) /, '').replace(/^ال/, '');
@@ -2564,9 +2583,11 @@ function ameexKnown_() {
   return AMEEX_KNOWN;
 }
 
-/** "2026-12-13 10:05:00", "13/12/2026 10:05", ISO -> ms, or NaN. */
+/** "2026-12-13 10:05:00", "13/12/2026 10:05", ISO, 1797190350 (seconds) or ms -> ms, or NaN. */
 function whenMs_(v) {
   const s = String(v === undefined || v === null ? '' : v).trim();
+  if (/^\d{9,10}$/.test(s)) return +s * 1000;
+  if (/^\d{12,13}$/.test(s)) return +s;
   let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
   if (m) return new Date(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)).getTime();
   m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
@@ -2593,6 +2614,7 @@ function ameexParcelInfo_(data, code, known) {
       let st = pick_(o, ['statut', 'status', 'parcel_statut', 'statut_code', 'status_code', 'last_statut', 'last_status']);
       let name = pick_(o, ['statut_name', 'status_name', 'statut_label', 'status_label', 'statut_text']);
       let color = pick_(o, ['statut_color', 'status_color', 'color']);
+      const sub = pick_(o, ['statut_s_name', 'status_s_name', 'sub_statut_name', 'sub_status_name']);
       if (st && typeof st === 'object' && !Array.isArray(st)) { // { status: { code, name, color } }
         name = name || pick_(st, ['name', 'label', 'nom']);
         color = color || pick_(st, ['color', 'colour']);
@@ -2602,9 +2624,11 @@ function ameexParcelInfo_(data, code, known) {
       const s0 = typeof st === 'object' ? '' : String(st).trim();
       const ok = s0 !== '' && !NOT_A_STATUS.test(s0) && (!codes.length || codes.indexOf(s0.toUpperCase()) >= 0) && (!want || !c || c === want);
       if (ok) {
-        const info = { code: c || want, status: s0, name: String(name || '').trim(), color: cssColor_(color) };
+        const subName = sub && typeof sub !== 'object' ? String(sub).trim() : '';
+        const nm = String(name || '').trim();
+        const info = { code: c || want, status: s0, name: nm && subName && subName !== nm ? nm + ' · ' + subName : nm, color: cssColor_(color) };
         if (!list) return info;
-        fromLists.push({ info, at: whenMs_(pick_(o, ['date', 'created_at', 'updated_at', 'datetime', 'date_time', 'time', 'at'])), n: i });
+        fromLists.push({ info, at: whenMs_(pick_(o, ['sorting_time', 'time', 'time_str', 'u_time', 'date', 'created_at', 'updated_at', 'datetime', 'date_time', 'at'])), n: i });
       }
     }
     Object.keys(o).forEach((k) => queue.push({ o: o[k], list: list || Array.isArray(o) }));
@@ -2972,10 +2996,17 @@ function ameexSendOrder_(id, body, by) {
     const log = String(o.r[t.cols.log] || '').trim();
     o.r[t.cols.log] = log ? log + '\n' + line : line;
     const keys = ['tracking', 'courier', 'cod', 'log'];
-    const info = ameexParcelInfo_(res.data, code);
+    let info = ameexParcelInfo_(res.data, code);
     if (info) keys.push.apply(keys, ameexApply_(o.r, t.cols, info, ameexStatusMap_(), now));
     o.save(keys.filter((k, i) => keys.indexOf(k) === i));
     SpreadsheetApp.flush();
+    if (!info) {
+      // Ameex's Add answer holds only the code: ask for the first status now (saved
+      // already, so a slow or failed call here costs nothing; the 30-min check retries).
+      try { info = ameexTrack_(code, sandbox); } catch (e) { info = null; }
+      const more = info ? ameexApply_(o.r, t.cols, info, ameexStatusMap_(), new Date()) : [];
+      if (more.length) { o.save(more.filter((k, i) => more.indexOf(k) === i)); SpreadsheetApp.flush(); }
+    }
     return { r: o.r, cols: t.cols, code, sandbox, raw: res.data };
   });
 }
@@ -3155,6 +3186,7 @@ function setupAmeex() {
   const cols = orderCols_(orders);
   const rows = Math.max(orders.getMaxRows() - 1, 1);
   orders.getRange(2, cols.cAt + 1, rows, 1).setNumberFormat('dd/MM/yyyy HH:mm');
+  orders.getRange(2, cols.cod + 1, rows, 1).setNumberFormat('0'); // an amount, not a date (the column before it holds dates)
   orders.getRange(2, cols.tracking + 1, rows, 1).setNumberFormat('@');
   const unmatched = ameexSetupCities_();
   const statuses = ameexSetupStatuses_();
@@ -3463,6 +3495,7 @@ function setupAdmin() {
   orders.getRange(2, cols.log + 1, rows, 1).setWrap(true);
   orders.getRange(2, cols.advDate + 1, rows, 1).setNumberFormat('dd/MM/yyyy HH:mm');
   orders.getRange(2, cols.waSent + 1, rows, 1).setNumberFormat('dd/MM/yyyy HH:mm');
+  orders.getRange(2, cols.cod + 1, rows, 1).setNumberFormat('0');
   orders.getRange(2, cols.cAt + 1, rows, 1).setNumberFormat('dd/MM/yyyy HH:mm');
 
   // Past orders: Courier = Ameex and Language from Notes, where still empty.
