@@ -22,7 +22,11 @@ import { createAutoSend } from '../lib/autosend.js';
 import { initLive, liveLoaded, stopLive, liveConnected, liveSocketId, liveTyping } from './admin-live.js';
 import { renderDashboard, bindDashboard, renderCustomers, bindCustomers } from './admin-views.js';
 import { renderArchive, bindArchive, forgetArchive } from './admin-archive.js';
-import { renderProducts, bindProducts } from './admin-products.js';
+import { renderProducts, bindProducts, forgetProducts } from './admin-products.js';
+import { renderSettings, bindSettings, forgetSettings, settingsDirty } from './admin-settings.js';
+import { renderProfit, bindProfit, forgetProfit, refreshProfit } from './admin-profit.js';
+import { renderExpenses, bindExpenses, forgetExpenses } from './admin-expenses.js';
+import { viewFor, money as money2, signedMoney } from '../lib/owner.js';
 import { initAmeex, renderAmeexView, openBulkSend, attentionCount } from './admin-ameex.js';
 
 const $ = (s, root = document) => root.querySelector(s);
@@ -191,8 +195,10 @@ function signOut() {
   if (panel.open) panel.close();
   panel.innerHTML = '';
   $('[data-app]').hidden = true;
-  ['[data-rows]', '[data-cards]', '[data-board]', '[data-view="team"]', '[data-view="print"]', '[data-view="dashboard"]', '[data-view="customers"]', '[data-view="archive"]'].forEach((s) => ($(s).innerHTML = ''));
-  forgetArchive();
+  ['[data-rows]', '[data-cards]', '[data-board]', '[data-view="team"]', '[data-view="print"]', '[data-view="dashboard"]', '[data-view="customers"]', '[data-view="archive"]',
+    '[data-view="products"]', '[data-view="settings"]', '[data-view="profit"]', '[data-view="expenses"]'].forEach((s) => { $(s).innerHTML = ''; $(s)._html = ''; });
+  forgetArchive(); forgetProducts(); forgetSettings(); forgetProfit(); forgetExpenses();
+  $$('dialog.pdlg, dialog.xdlg').forEach((d) => { if (d.open) d.close(); d.innerHTML = ''; d._html = ''; });
   renderBulk();
   gate({ text: 'You are signed out.' });
 }
@@ -255,6 +261,15 @@ const PROBLEMS = {
   'ameex-no-status': 'Ameex has no status for this parcel yet.',
   'ameex-refused': 'Ameex refused the parcel.',
   'ameex-later': 'Not sent: that call ran out of time. Send it again.',
+  'settings-changed': 'Someone changed these settings in the meantime. Reload, then make your change again.',
+  'not-final': 'Only Delivered or Returned orders have frozen costs.',
+  'not-returned': 'Only a Returned order can have its frame reused.',
+  'upload-missing': 'Part of the picture did not arrive. Add it again.',
+  'upload-corrupt': 'The picture arrived damaged. Add it again.',
+  'product-type': 'Only JPEG, PNG, WebP or TIFF pictures.',
+  'product-duplicate': 'This picture is already in Products.',
+  'product-dup-id': 'Two rows of the Products tab share this ID. Fix it in the sheet first.',
+  'too-large': 'The picture is over 45 MB.',
   network: 'No connection to the sheet. Check the internet and try again.',
   timeout: 'The sheet took too long to answer. Try again.',
 };
@@ -390,15 +405,8 @@ const thumbOf = (l) => l.thumb || (l.type === 'catalog' ? pictures.get(String(l.
 
 const currentId = () => new URLSearchParams(location.search).get('id');
 function currentView() {
-  const v = new URLSearchParams(location.search).get('view');
-  if (v === 'team' && state.user?.role === 'owner') return 'team';
-  if (v === 'archive' && state.user?.role === 'owner') return 'archive';
-  if (v === 'products' && state.user?.role === 'owner') return 'products';
-  if (v === 'print') return 'print';
-  if (v === 'dashboard') return 'dashboard';
-  if (v === 'customers') return 'customers';
-  if (v === 'ameex') return 'ameex';
-  return 'list';
+  // Staff asking for an owner page (Settings, Profit, Expenses, Team, Archive) get the orders.
+  return viewFor(new URLSearchParams(location.search).get('view'), state.user?.role);
 }
 
 function route() {
@@ -407,7 +415,7 @@ function route() {
   const view = currentView();
   $$('[data-view]').forEach((v) => (v.hidden = v.dataset.view !== view));
   $$('[data-tab]').forEach((a) => (a.dataset.tab === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
-  document.title = `${id || { team: 'Team', print: 'Print queue', list: 'Orders', dashboard: 'Dashboard', customers: 'Customers', archive: 'Archive', products: 'Products', ameex: 'Ameex' }[view]} · Postry admin`;
+  document.title = `${id || { team: 'Team', print: 'Print queue', list: 'Orders', dashboard: 'Dashboard', customers: 'Customers', archive: 'Archive', products: 'Products', ameex: 'Ameex', settings: 'Settings', profit: 'Profit', expenses: 'Expenses' }[view]} · Postry admin`;
   renderAll();
   if (id) openPanel(id, { push: false });
   else if (panel.open) closePanel({ fromHistory: true });
@@ -415,6 +423,8 @@ function route() {
 
 function go(url) {
   if (dirty() && !confirm('Leave without saving your changes to this order?')) return;
+  if (currentView() === 'settings' && settingsDirty() && !url.includes('view=settings') && !confirm('Leave Settings without saving your changes?')) return;
+  document.getElementById('more-menu')?.hidePopover?.();
   if (panel.open) { panel.close(); state.panelPushed = false; }
   history.pushState({}, '', url);
   route();
@@ -437,9 +447,15 @@ bindCustomers($('[data-view="customers"]'), { rerender: () => renderAll(), openO
 // Archive (owner, src/scripts/admin-archive.js): archived orders, restore or delete for good.
 const archiveCtx = () => ({ state, esc, mad, svg, when, call, toast, problem, rerender: () => { if (currentView() === 'archive') renderAll(); }, reloadOrders: () => load({ quiet: true }) });
 bindArchive($('[data-view="archive"]'), archiveCtx);
-// Products (owner, src/scripts/admin-products.js): publish the catalog on the shop.
-const productsCtx = () => ({ state, esc, call, problem, rerender: () => { if (currentView() === 'products') renderAll(); } });
+// Products (owner and staff, src/scripts/admin-products.js): edit, add and reorder posters; publish (owner).
+const productsCtx = () => ({ state, esc, svg, call, toast, problem, rerender: () => { if (currentView() === 'products') renderAll(); } });
 bindProducts($('[data-view="products"]'), productsCtx);
+// Settings, Profit, Expenses (owner, src/scripts/admin-settings.js, -profit.js, -expenses.js).
+// The server refuses these ops to staff; the page never asks for them unless the owner is signed in.
+const ownerCtx = (view) => ({ state, esc, svg, when, call, toast, problem, rerender: () => { if (currentView() === view) renderAll(); } });
+bindSettings($('[data-view="settings"]'), () => ownerCtx('settings'));
+bindProfit($('[data-view="profit"]'), () => ({ ...ownerCtx('profit'), openOrder: (id) => openPanel(id) }));
+bindExpenses($('[data-view="expenses"]'), () => ({ ...ownerCtx('expenses'), changed: () => refreshProfit() }));
 // Ameex (src/scripts/admin-ameex.js): the bulk review table and the Ameex page.
 initAmeex({
   state, esc, mad, svg, when, call, problem, toast: (...a) => toast(...a),
@@ -472,6 +488,9 @@ function renderAll() {
   else if (view === 'customers') renderCustomers($('[data-view="customers"]'), viewCtx());
   else if (view === 'archive') renderArchive($('[data-view="archive"]'), archiveCtx());
   else if (view === 'products') renderProducts($('[data-view="products"]'), productsCtx());
+  else if (view === 'settings') renderSettings($('[data-view="settings"]'), ownerCtx('settings'));
+  else if (view === 'profit') renderProfit($('[data-view="profit"]'), { ...ownerCtx('profit'), openOrder: (id) => openPanel(id) });
+  else if (view === 'expenses') renderExpenses($('[data-view="expenses"]'), { ...ownerCtx('expenses'), changed: () => refreshProfit() });
   else if (view === 'ameex') renderAmeexView($('[data-view="ameex"]'));
   else renderTeam();
   renderNavCounts();
@@ -1484,7 +1503,7 @@ function renderSaveState() {
 }
 
 addEventListener('beforeunload', (e) => {
-  if (unsaved()) { e.preventDefault(); e.returnValue = ''; }
+  if (unsaved() || (currentView() === 'settings' && settingsDirty())) { e.preventDefault(); e.returnValue = ''; }
 });
 
 /** After a redraw, focus goes back to the row (or its status button) that had it. */
@@ -1718,9 +1737,55 @@ panel.addEventListener('click', (e) => {
     return saveFields(o, { callBack: d.toISOString() }, `Call back ${callTime(d.toISOString())}`);
   }
   if (e.target.closest('[data-cb-clear]')) return saveFields(o, { callBack: '' }, 'Call-back time cleared');
+  if (e.target.closest('[data-recalc]')) {
+    if (!confirm('Recalculate this order’s costs with today’s Settings? Its frozen costs are replaced.')) return;
+    return ownerCost(o, 'recalcCost', {}, 'Costs recalculated with today’s Settings');
+  }
+  const fr = e.target.closest('[data-frame-reused]');
+  if (fr) return ownerCost(o, 'frameReused', { on: fr.checked }, fr.checked ? 'Frame cost removed (reused)' : 'Frame cost counted again');
   const next = e.target.closest('[data-next]');
   if (next) return setStatuses([o.id], next.dataset.next);
 });
+
+/** Owner only: the order's revenue, costs and profit (frozen once Delivered or Returned). Staff orders carry no money field. */
+function profitBox(o) {
+  const m = o.money;
+  const p = m.parts;
+  const final = o.status === 'Delivered' || o.status === 'Returned';
+  const line = (label, v, cls = '') => `<div${cls ? ` class="${cls}"` : ''}><dt>${label}</dt><dd class="num">${v}</dd></div>`;
+  const minus = (v) => (v ? `−${money2(v)}` : money2(0));
+  const note = m.expected ? 'expected, if delivered' : m.frozen ? `costs frozen ${esc(when(m.frozenAt))}` : 'today’s costs';
+  return `<div class="pbox">
+    <p class="pbox__t"><span>Profit <span class="owner-tag">owner</span></span><span class="sub">${note}</span></p>
+    <dl class="sums sums--sm">
+      ${line(o.status === 'Returned' ? 'Revenue (advance kept)' : o.test ? 'Revenue (test order)' : o.status === 'Cancelled' ? 'Revenue (cancelled)' : 'Revenue', money2(m.revenue))}
+      ${line('Printing', minus(p.print))}
+      ${line(`Frames${m.frameReused ? ' (reused)' : ''}`, minus(p.frame))}
+      ${line('Packaging', minus(p.packaging))}
+      ${line(`Shipping${o.status === 'Returned' ? ' (returns cost 0)' : ''}`, minus(p.shipping))}
+      ${m.profit === null
+        ? `<div class="sums__total"><dt>Profit</dt><dd><span class="flag" title="Set them in Settings ▸ Costs">Costs missing: ${esc(m.missing.join(', '))}</span></dd></div>`
+        : line('Profit <span class="sub">before ads</span>', signedMoney(m.profit), `sums__total${m.profit < 0 ? ' bad' : ''}`)}
+    </dl>
+    ${o.status === 'Returned' ? `<label class="check check--sm"><input type="checkbox" data-frame-reused ${m.frameReused ? 'checked' : ''} />Frame reused (back in stock)</label>` : ''}
+    ${final ? '<button class="btn btn--ghost btn--sm" type="button" data-recalc>Recalculate with today’s costs</button>' : ''}
+  </div>`;
+}
+
+async function ownerCost(o, op, extra, done) {
+  try {
+    const r = await call(op, { id: o.id, ...extra }, { write: true });
+    const s = o.status;
+    Object.assign(o, r.order);
+    o.status = s;
+    refreshProfit();
+    renderAll();
+    toast(done);
+  } catch (err) {
+    toast(`Not saved. ${problem(err)}`, { danger: true });
+    renderAll();
+  }
+}
 
 function thumb(l) {
   if (l.type === 'iris') return `<span class="thumb thumb--iris">${svg('eye', 20)}</span>`;
@@ -1799,8 +1864,8 @@ function renderPanel(o) {
       <dl class="sums">
         ${extras.map((x) => { const [k, ...v] = x.split(':'); return `<div><dt>${esc(k)}</dt><dd class="num">${esc(v.join(':').trim())}</dd></div>`; }).join('')}
         <div class="sums__total"><dt>Total</dt><dd class="num">${mad(o.total)}</dd></div>
-        ${typeof o.cost === 'number' ? `<div class="sums__owner"><dt>Est. cost <span class="owner-tag">owner</span></dt><dd class="num">${mad(o.cost)}</dd></div><div class="sums__owner"><dt>Est. profit <span class="owner-tag">owner</span></dt><dd class="num">${mad(o.profit)}</dd></div>` : ''}
       </dl>
+      ${o.money ? profitBox(o) : ''}
       ${o.files ? `<a class="btn btn--ghost btn--block" href="${esc(o.files)}" target="_blank" rel="noopener noreferrer">${svg('drive', 16)}Design files (Drive)</a>` : ''}
     </section>
 

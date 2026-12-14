@@ -159,9 +159,10 @@ test('items: parsed for thumbnails and shortened for the table', () => {
 test('owner totals (kept for reports)', () => {
   const t = ownerTotals([
     { ...base, status: 'Delivered', total: 353, cost: 115, profit: 238 },
-    { ...base, status: 'Returned', total: 174, cost: 70, profit: 104 },
+    { ...base, status: 'Returned', total: 174, cost: 70, profit: 10 }, // 80 DH advance kept − 70 costs
+    { ...base, status: 'Returned', total: 174, cost: 70, profit: null }, // costs missing: count what is known
   ]);
-  assert.equal(t.profit, 238 - 70);
+  assert.equal(t.profit, 238 + 10 - 70);
 });
 
 test('print files: Drive ids from /d/<id>/ and ?id=<id> links, links built from the id alone', () => {

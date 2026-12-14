@@ -5,7 +5,10 @@
 // /admin/orders/?view=ameex  Ameex: ready to ship, needs attention, pickup sheet, cash (owner)
 // /admin/orders/?view=team   the team (owner)
 // /admin/orders/?view=archive archived orders: restore or delete for good (owner)
-// /admin/orders/?view=products publish the catalog on the shop (owner)
+// /admin/orders/?view=products the posters: edit, add, reorder, publish (owner and staff; delete and publish: owner)
+// /admin/orders/?view=profit   profit, charts and the orders of a period (owner)
+// /admin/orders/?view=expenses ads and other expenses (owner)
+// /admin/orders/?view=settings prices and shop settings, with their history (owner)
 // Logic: src/scripts/admin.js. Styles: src/styles/admin.css.
 import Admin from '../../layouts/Admin.astro';
 
@@ -25,6 +28,10 @@ const icon = {
   refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  profit: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  expenses: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+  settings: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+  more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
 };
 const svg = (name: keyof typeof icon, size = 18) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon[name]}</svg>`;
@@ -63,14 +70,23 @@ const KEYS = ['New', 'No answer', 'Awaiting advance', 'Confirmed', 'Printing', '
         <a class="side__link" href="/admin/orders/?view=customers" data-nav data-tab="customers">
           <Fragment set:html={svg('customers', 20)} /><span class="side__label" data-short="Clients">Customers</span>
         </a>
-        <a class="side__link side__link--wide" href="/admin/orders/?view=products" data-nav data-tab="products" data-owner hidden>
+        <a class="side__link side__link--wide" href="/admin/orders/?view=products" data-nav data-tab="products">
           <Fragment set:html={svg('products', 20)} /><span class="side__label">Products</span>
+        </a>
+        <a class="side__link side__link--wide" href="/admin/orders/?view=profit" data-nav data-tab="profit" data-owner hidden>
+          <Fragment set:html={svg('profit', 20)} /><span class="side__label">Profit</span>
+        </a>
+        <a class="side__link side__link--wide" href="/admin/orders/?view=expenses" data-nav data-tab="expenses" data-owner hidden>
+          <Fragment set:html={svg('expenses', 20)} /><span class="side__label">Expenses</span>
         </a>
         <a class="side__link side__link--wide" href="/admin/orders/?view=archive" data-nav data-tab="archive" data-owner hidden>
           <Fragment set:html={svg('archive', 20)} /><span class="side__label">Archive</span>
         </a>
         <a class="side__link" href="/admin/orders/?view=team" data-nav data-tab="team" data-owner hidden>
           <Fragment set:html={svg('team', 20)} /><span class="side__label">Team</span>
+        </a>
+        <a class="side__link side__link--wide" href="/admin/orders/?view=settings" data-nav data-tab="settings" data-owner hidden>
+          <Fragment set:html={svg('settings', 20)} /><span class="side__label">Settings</span>
         </a>
       </div>
       <div class="side__end">
@@ -89,8 +105,14 @@ const KEYS = ['New', 'No answer', 'Awaiting advance', 'Confirmed', 'Printing', '
     <header class="mtop">
       <a class="logo" href="/admin/orders/" data-nav>Postry <span class="logo__tag">Admin</span></a>
       <div class="mtop__end">
-        <a class="iconbtn" href="/admin/orders/?view=products" data-nav data-tab="products" data-owner hidden aria-label="Products" title="Products"><Fragment set:html={svg('products')} /></a>
-        <a class="iconbtn" href="/admin/orders/?view=archive" data-nav data-tab="archive" data-owner hidden aria-label="Archive" title="Archive"><Fragment set:html={svg('archive')} /></a>
+        <button class="iconbtn" type="button" popovertarget="more-menu" aria-label="More pages" title="More"><Fragment set:html={svg('more')} /></button>
+        <div class="mmenu" id="more-menu" popover>
+          <a class="mmenu__link" href="/admin/orders/?view=products" data-nav data-tab="products"><Fragment set:html={svg('products')} />Products</a>
+          <a class="mmenu__link" href="/admin/orders/?view=profit" data-nav data-tab="profit" data-owner hidden><Fragment set:html={svg('profit')} />Profit</a>
+          <a class="mmenu__link" href="/admin/orders/?view=expenses" data-nav data-tab="expenses" data-owner hidden><Fragment set:html={svg('expenses')} />Expenses</a>
+          <a class="mmenu__link" href="/admin/orders/?view=settings" data-nav data-tab="settings" data-owner hidden><Fragment set:html={svg('settings')} />Settings</a>
+          <a class="mmenu__link" href="/admin/orders/?view=archive" data-nav data-tab="archive" data-owner hidden><Fragment set:html={svg('archive')} />Archive</a>
+        </div>
         <button class="iconbtn" type="button" role="switch" aria-checked="true" aria-label="Dark mode" data-theme-toggle><Fragment set:html={svg('moon')} /></button>
         <button class="iconbtn" type="button" data-signout aria-label="Sign out"><span class="avatar avatar--sm" data-avatar aria-hidden="true"></span></button>
       </div>
@@ -198,6 +220,9 @@ const KEYS = ['New', 'No answer', 'Awaiting advance', 'Confirmed', 'Printing', '
       <section data-view="archive" hidden></section>
       <!-- Products (owner): publish the catalog on the shop -->
       <section data-view="products" hidden></section>
+      <section data-view="profit" hidden></section>
+      <section data-view="expenses" hidden></section>
+      <section data-view="settings" hidden></section>
     </main>
 
     <!-- Selected orders -->

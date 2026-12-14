@@ -98,14 +98,15 @@ test('setupAdmin: columns, Team tab, cost rows, past orders filled in', () => {
   assert.deepEqual(head.slice(13), ['Language', 'Status updated at', 'Updated by', 'Courier', 'Tracking', 'Admin notes', 'Test', 'Status log',
     'Flags', 'Items data', 'Advance paid', 'Advance amount', 'Advance date', 'WhatsApp sent',
     'COD amount', 'Courier status', 'Courier status code', 'Courier color', 'Courier updated at', 'Ameex city id',
-    'Auto send', 'Courier failure', 'Call back at']);
+    'Auto send', 'Courier failure', 'Call back at', 'Cost snapshot']);
   assert.equal(head.filter((h) => h === 'Status').length, 1, 'no second Status column');
   const old = env.sheets.Orders.rows[1];
   assert.equal(old[13], 'ar', 'language recovered from Notes');
   assert.equal(old[16], 'Ameex');
   assert.deepEqual(env.sheets.Team.rows, [['Email', 'Name', 'Role', 'Active'], ['owner@example.com', 'Mohamed', 'owner', true]]);
   const keys = env.sheets.Settings.rows.map((r) => r[0]);
-  for (const k of ['cost_a4', 'cost_a3', 'cost_iris', 'cost_shipping', 'ameex_auto_send', 'ameex_auto_stage']) assert.equal(keys.filter((x) => x === k).length, 1);
+  for (const k of ['cost_print_a4', 'cost_print_a3', 'cost_print_a5', 'cost_frame_a4', 'cost_frame_a3', 'cost_frame_a5', 'cost_packaging', 'cost_shipping', 'usd_to_mad', 'ameex_auto_send', 'ameex_auto_stage']) assert.equal(keys.filter((x) => x === k).length, 1, k);
+  for (const k of ['cost_a4', 'cost_a3', 'cost_iris']) assert.ok(!keys.includes(k), `old ${k} removed`);
   assert.equal(env.sheets.Settings.rows.find((r) => r[0] === 'ameex_auto_send')[1], 'FALSE', 'auto-send starts off: the owner turns it on');
   const statusRule = env.sheets.Orders.validations['2,10'];
   assert.deepEqual([...statusRule.list], ['New', 'No answer', 'Awaiting advance', 'Confirmed', 'Courier success', 'Courier failed', 'Printing', 'Shipped', 'Delivered', 'Returned', 'Cancelled']);
@@ -130,8 +131,9 @@ test('staff never receive costs, profit, sums, the sheet link or the Team tab', 
   order();
   const owner = admin('own.er.tok', 'orders');
   assert.equal(owner.costsSet, true);
-  assert.equal(owner.orders[0].cost, 2 * 45 + 25);
-  assert.equal(owner.orders[0].profit, 318 + 35 - 115); // 2 × A3 + delivery charged to the customer
+  // 2 × A3 (print 15 + frame 43) + packaging 10 + shipping 25 (kept from the old cost_shipping), as if delivered
+  assert.equal(owner.orders[0].cost, 2 * (15 + 43) + 10 + 25);
+  assert.equal(owner.orders[0].profit, 318 + 35 - 151); // 2 × A3 + delivery charged to the customer
   assert.ok(owner.sheetUrl);
 
   const staff = admin('sta.ff.tok', 'orders');

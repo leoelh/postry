@@ -86,14 +86,14 @@ export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
   const triggers = [];
   const bytesOf = (data) => (Array.isArray(data) ? data : [...Buffer.from(String(data ?? ''))]);
   const makeBlob = (data, mime, name) => {
-    const b = { data, mime, name, getBytes: () => bytesOf(b.data), getName: () => b.name, setName: (n) => { b.name = n; return b; }, getContentType: () => b.mime };
+    const b = { data, mime, name, getBytes: () => bytesOf(b.data), getDataAsString: () => Buffer.from(bytesOf(b.data)).toString('utf8'), getName: () => b.name, setName: (n) => { b.name = n; return b; }, getContentType: () => b.mime };
     return b;
   };
   const makeFile = (name, data, mime = 'image/jpeg', parent = null, created = new Date()) => {
     const id = 'F' + randomUUID().replace(/-/g, '').slice(0, 24);
     const f = {
       id, name, data, mime, parent, created, trashed: false,
-      getId: () => id, getName: () => f.name, getMimeType: () => f.mime,
+      getId: () => id, getName: () => f.name, setName: (n) => { f.name = n; return f; }, getMimeType: () => f.mime,
       getUrl: () => `https://drive.google.com/file/d/${id}/view?usp=drivesdk`,
       getSize: () => bytesOf(f.data).length,
       getBlob: () => makeBlob(f.data, f.mime, f.name),
@@ -182,7 +182,8 @@ export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
     },
     Utilities: {
       getUuid: () => randomUUID(),
-      formatDate: () => '261206',
+      // Day keys are real (Morocco, UTC+1); every other pattern gives the fixed '261206' the order ids use.
+      formatDate: (d, tz, p) => (p === 'yyyy-MM-dd' ? new Date(+d + 3600000).toISOString().slice(0, 10) : '261206'),
       newBlob: (data, mime, name) => makeBlob(data, mime, name),
       base64Encode: (bytes) => Buffer.from(bytes.map((b) => b & 255)).toString('base64'),
       zip: (blobs, name) => { const z = makeBlob(blobs.flatMap((b) => b.getBytes()), 'application/zip', name); z.entries = blobs.map((b) => b.getName()); return z; },
@@ -192,7 +193,7 @@ export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
       computeHmacSha256Signature: (v, k) => [...createHmac('sha256', k).update(v).digest()],
       DigestAlgorithm: { SHA_256: 'sha256', MD5: 'md5' },
       Charset: { UTF_8: 'UTF-8', US_ASCII: 'US-ASCII' },
-      computeDigest: (alg, v) => [...createHash(alg).update(v).digest()].map((b) => (b > 127 ? b - 256 : b)), // signed, like Apps Script
+      computeDigest: (alg, v) => [...createHash(alg).update(Array.isArray(v) ? Buffer.from(v.map((b) => b & 255)) : v).digest()].map((b) => (b > 127 ? b - 256 : b)), // signed, like Apps Script
     },
     MailApp: { sendEmail: (m) => { if (opts.mailFails) throw new Error('quota'); sent.mail.push(m); } },
     Session: { getEffectiveUser: () => ({ getEmail: () => 'owner@example.com' }), getActiveUser: () => ({ getEmail: () => opts.activeUser || '' }) },

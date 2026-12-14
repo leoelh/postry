@@ -209,14 +209,8 @@ function catalogToCache_(cache, out, seconds) {
 
 /** Only what the site needs (never anything added later for internal use). */
 function publicSettings_(s) {
-  const keys = [
-    'a4_price_1', 'a4_price_2', 'a4_price_3plus', 'a3_price_1', 'a3_price_2', 'a3_price_3plus',
-    'delivery_fee', 'free_delivery_from', 'discount_from', 'discount_percent', 'whatsapp', 'instagram',
-    'max_uploads', 'store_open', 'iris_price_1', 'iris_price_2', 'iris_price_3', 'iris_price_4plus',
-    'iris_extra_eye', 'iris_free_delivery', 'advance_amount', 'a4_frame_cm', 'a3_frame_cm',
-  ];
   const out = {};
-  keys.forEach((k) => {
+  PUBLIC_KEYS.forEach((k) => {
     if (s[k] === undefined || s[k] === '') return;
     out[k] = k === 'whatsapp' ? String(s[k]).replace(/\D/g, '') : s[k];
   });
@@ -671,7 +665,7 @@ function importProducts() {
     const c = { id: col('id'), image: col('image'), position: col('position') };
     // Files already in the sheet, by Drive file id (any link style).
     const known = new Set(rows.slice(1).map((r) => driveId_(r[c.image])).filter(Boolean));
-    const ids = new Set(rows.slice(1).map((r) => String(r[c.id]).trim()));
+    const ids = productIdsUsed_(); // every ID ever given (Products, its archive, the register): never reused
     let position = rows.slice(1).reduce((m, r) => Math.max(m, Number(r[c.position]) || 0), 0);
 
     const root = productsFolder_();
@@ -692,8 +686,8 @@ function importProducts() {
 
         const fr = titleFromFile_(file.getName());
         if (!fr) continue;
-        const id = uniqueId_(slugify_(fr), ids);
-        ids.add(id);
+        const id = newProductId_(fr, ids);
+        registerProductIds_([id]);
         known.add(file.getId());
         const en = translate_(fr, 'en');
         const ar = translate_(fr, 'ar');
@@ -711,7 +705,7 @@ function importProducts() {
           if (h.indexOf('name fr') === 0) return safe_(fr);
           if (h.indexOf('name ar') === 0) return safe_(ar);
           if (h.indexOf('category') === 0) return safe_(src.category);
-          if (h.indexOf('image') === 0) return file.getUrl();
+          if (h.indexOf('image') === 0 && h !== 'image hash') return file.getUrl();
           if (h.indexOf('position') === 0) return position;
           return '';
         });
@@ -724,6 +718,7 @@ function importProducts() {
       CacheService.getScriptCache().remove('catalog');
       notifyProducts_(added);
     }
+    hashProducts_(60000); // pictures of older posters, for the duplicate check (a minute a run)
     return added;
   } finally {
     lock.releaseLock();
@@ -747,16 +742,9 @@ function slugify_(s) {
     .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'poster';
 }
 
-function uniqueId_(base, ids) {
-  if (!ids.has(base)) return base;
-  let n = 2;
-  while (ids.has(base + '-' + n)) n++;
-  return base + '-' + n;
-}
-
-function translate_(text, to) {
+function translate_(text, to, from) {
   try {
-    return LanguageApp.translate(text, 'fr', to) || text;
+    return LanguageApp.translate(text, from || 'fr', to) || text;
   } catch (err) {
     console.warn('Translation failed: ' + err);
     return text;
@@ -921,13 +909,11 @@ const ADMIN_HEADERS = [
   'Auto send', 'Courier failure',
   // No answer: when to call the customer back.
   'Call back at',
+  // Owner: the order's costs, frozen when it becomes Delivered or Returned (JSON).
+  'Cost snapshot',
 ];
 // Settings rows setupAdmin() adds when missing: [key, value, what it does].
 const SETTINGS_ADD = [
-  ['cost_a4', '', 'Owner only: your cost to make one A4 poster (MAD)'],
-  ['cost_a3', '', 'Owner only: your cost to make one A3 poster (MAD)'],
-  ['cost_iris', '', 'Owner only: your cost to make one Iris print (MAD)'],
-  ['cost_shipping', '', 'Owner only: what the courier charges you per parcel (MAD)'],
   ['advance_amount', 80, 'Advance the customer sends after the WhatsApp confirmation (MAD). 0 = no advance'],
   ['advance_payment_info', '', 'Where to send the advance (bank, RIB, CashPlus…): goes into the WhatsApp confirmation message'],
   ['a4_frame_cm', '23 × 30', 'Outside size of the A4 frame in cm, short side first (a horizontal frame swaps them)'],
@@ -979,6 +965,7 @@ const ORDER_COLS = {
   cod: ['cod amount', -1], cStatus: ['courier status', -1], cCode: ['courier status code', -1],
   cColor: ['courier color', -1], cAt: ['courier updated at', -1], amxCity: ['ameex city id', -1],
   autoQ: ['auto send', -1], cFail: ['courier failure', -1], callBack: ['call back at', -1],
+  costSnap: ['cost snapshot', -1],
 };
 
 const headerKey_ = (h) => String(h).trim().toLowerCase().replace(/\s*\(.*\)\s*$/, '').replace(/\s+/g, ' ');
@@ -1025,6 +1012,28 @@ function admin_(body) {
   if (op === 'ameexSendMany') return liveUpdated_(user, body, adminAmeexSendMany_(user, body));
   // Auto-send: after the page's 10-second Undo window, up to 20 orders a call.
   if (op === 'ameexAuto') return liveUpdated_(user, body, adminAmeexAuto_(user, body));
+  // Settings (owner): every row of the Settings tab, saved one changed row at a time, with a log.
+  if (op === 'settings') return adminSettings_(user);
+  if (op === 'saveSettings') return adminSaveSettings_(user, body);
+  if (op === 'settingsLog') return adminSettingsLog_(user, body);
+  // Products (owner and staff; delete: owner).
+  if (op === 'products') return adminProducts_(user);
+  if (op === 'productSave') return adminProductSave_(user, body);
+  if (op === 'productMove') return adminProductMove_(user, body);
+  if (op === 'productDelete') return adminProductDelete_(user, body);
+  if (op === 'productTranslate') return adminProductTranslate_(user, body);
+  if (op === 'productCheck') return adminProductCheck_(user, body);
+  if (op === 'productUpload') return adminProductUpload_(user, body);
+  if (op === 'productAdd') return adminProductAdd_(user, body);
+  // Profit and expenses (owner).
+  if (op === 'profit') return adminProfit_(user, body);
+  if (op === 'expenses') return adminExpenses_(user);
+  if (op === 'expenseSave') return adminExpenseSave_(user, body);
+  if (op === 'expenseActive') return adminExpenseActive_(user, body);
+  if (op === 'expenseChange') return adminExpenseChange_(user, body);
+  if (op === 'expenseOverride') return adminExpenseOverride_(user, body);
+  if (op === 'recalcCost') return liveUpdated_(user, body, adminRecalcCost_(user, body));
+  if (op === 'frameReused') return liveUpdated_(user, body, adminFrameReused_(user, body));
   if (op === 'team') {
     ownerOnly_(user);
     return { ok: true, team: readTeam_(), sheetUrl: SpreadsheetApp.getActive().getUrl() };
@@ -1148,7 +1157,7 @@ function adminOrders_(user) {
   const sheet = ordersSheet_();
   const cols = orderCols_(sheet);
   const owner = user.role === 'owner';
-  const costs = owner ? unitCosts_() : null;
+  const costs = owner ? costRates_(readSettings_()) : null;
   const ctx = { products: productsIndex_() };
   const orders = sheet.getDataRange().getValues().slice(1)
     .map((r, i) => Object.assign(orderFromRow_(r, cols, costs, ctx), { row: i }))
@@ -1255,9 +1264,12 @@ function orderFromRow_(r, cols, costs, ctx) {
   const dups = fl.possible.filter((x) => fl.notDup.indexOf(x) < 0);
   if (dups.length && !fl.merged) o.flags.push({ type: 'duplicate', refs: dups });
   o.mergedInto = fl.merged;
-  if (costs && costs.set) {
-    o.cost = itemsCost_(items, costs) + costs.shipping;
-    o.profit = total - o.cost;
+  if (costs) {
+    // Owner only: frozen costs once Delivered / Returned, else today's (as if delivered).
+    const m = orderMoney_(o, cols.costSnap >= 0 ? readSnap_(get('costSnap')) : null, o.lines, costs);
+    o.money = m;
+    o.cost = m.cost;
+    o.profit = m.profit;
   }
   return o;
 }
@@ -1282,28 +1294,6 @@ function langOf_(v, notes) {
   if (['fr', 'en', 'ar'].indexOf(l) >= 0) return l;
   const m = String(notes).match(/Language: (French|English|Arabic)/);
   return m ? { French: 'fr', English: 'en', Arabic: 'ar' }[m[1]] : 'fr';
-}
-
-/** Owner-only unit costs from Settings (never in publicSettings_). */
-function unitCosts_() {
-  const s = readSettings_();
-  const c = { a4: num(s.cost_a4), a3: num(s.cost_a3), iris: num(s.cost_iris), shipping: num(s.cost_shipping) };
-  c.set = c.a4 > 0 || c.a3 > 0 || c.iris > 0 || c.shipping > 0;
-  return c;
-}
-
-/** Estimated making cost from the Items text ("2 × Custom design · A3 · … = 318 MAD"). */
-function itemsCost_(text, c) {
-  let cost = 0;
-  String(text).split('\n').forEach((line) => {
-    const m = line.match(/^(\d+)\s*×\s*(.+?)\s*=\s*\d+(\.\d+)?\s*MAD\s*$/);
-    if (!m) return;
-    const q = Number(m[1]);
-    if (/^Iris (Solo|Duo|Family)\b/.test(m[2])) cost += q * c.iris;
-    else if (/ · A3\b/.test(m[2])) cost += q * c.a3;
-    else cost += q * c.a4;
-  });
-  return cost;
 }
 
 const isoOf_ = (v) => { const d = asDate_(v); return d ? d.toISOString() : ''; };
@@ -1377,6 +1367,7 @@ function adminUpdate_(user, body) {
       before[cols.status] = ch.status;
       if (ch.tracking !== undefined) before[cols.tracking] = ch.tracking;
       autoMark_(before, cols, was, ch.status, autoSettings_(), now).forEach((k) => set(k, before[cols[k]]));
+      if (freezeCost_(before, cols, ch.status, user.email, now)) set('costSnap', before[cols.costSnap]);
     }
     if (ch.phone !== undefined) sheet.getRange(row, cols.phone + 1).setNumberFormat('@'); // 06… keeps its 0
     ['tracking', 'courier', 'adminNotes', 'test', 'advPaid', 'advAmount', 'advDate', 'callBack', 'phone', 'address', 'amxCity'].forEach((k) => {
@@ -1423,7 +1414,7 @@ function rowsById_(sheet, cols) {
 
 /** The order as the page sees it, for this person. */
 function shape_(r, cols, user, ctx) {
-  const o = orderFromRow_(r, cols, user.role === 'owner' ? unitCosts_() : null, ctx || { products: productsIndex_() });
+  const o = orderFromRow_(r, cols, user.role === 'owner' ? costRatesNow_() : null, ctx || { products: productsIndex_() });
   delete o.time;
   return o;
 }
@@ -1536,6 +1527,7 @@ function adminUpdateStatuses_(user, body) {
       const was = String(r[t.cols.status] || '').trim();
       if (!stampStatus_(r, t.cols, next[id], user.email, now)) return false;
       autoMark_(r, t.cols, was, next[id], quiet[id] ? { on: false, stage: auto.stage } : auto, now).forEach((k) => (extra[k] = true));
+      if (freezeCost_(r, t.cols, next[id], user.email, now)) extra.costSnap = true;
       return true;
     });
     const keys = STATUS_KEYS.concat(Object.keys(extra));
@@ -1782,7 +1774,7 @@ function adminArchived_(user) {
   const at = a.head.indexOf('Archived at');
   const by = a.head.indexOf('Archived by');
   const ctx = { products: productsIndex_() };
-  const costs = unitCosts_();
+  const costs = costRates_(readSettings_());
   const orders = values.slice(1)
     .map((r) => {
       const o = orderFromRow_(r, cols, costs, ctx);
@@ -2174,6 +2166,7 @@ function cleanupZips() {
     const f = it.next();
     if (f.getDateCreated().getTime() < limit) { f.setTrashed(true); n++; }
   }
+  try { cleanupUploads_(); } catch (err) { console.warn('Upload chunks not cleaned (' + (err && err.name || 'error') + ')'); }
   return n;
 }
 
@@ -3101,6 +3094,7 @@ function ameexApply_(r, cols, info, map, now) {
   if (String(r[cols.cColor]).trim() !== color) { r[cols.cColor] = color; keys.push('cColor'); }
   if (m.ours && courierMove_(String(r[cols.status]).trim(), m.ours) && stampStatus_(r, cols, m.ours, 'Ameex', now)) {
     keys.push.apply(keys, STATUS_KEYS);
+    if (freezeCost_(r, cols, m.ours, 'Ameex', now)) keys.push('costSnap');
   }
   return keys;
 }
@@ -4142,6 +4136,10 @@ function setupAdmin() {
   SETTINGS_ADD.forEach(([key, value, what]) => {
     if (known.indexOf(key) < 0) settings.appendRow([key, value, what]);
   });
+  setupCosts_(settings, Session.getEffectiveUser().getEmail() + ' (setupAdmin)');
+  settingsLogSheet_();
+  expensesSheet_(true);
+  setupProductsAdmin_();
 
   if (!ss.getSheetByName(MESSAGES)) {
     const m = ss.insertSheet(MESSAGES);
@@ -4212,6 +4210,10 @@ function onEdit(e) {
       const log = String(logCell.getValue()).trim();
       const line = stamp + ' · ' + (was ? was + ' → ' : '') + (status || '(empty)') + ' · ' + who;
       logCell.setValue(log ? log + '\n' + line : line);
+      if (cols.costSnap >= 0 && FINAL_STATUSES.indexOf(status) >= 0) {
+        const r = sheet.getRange(row, 1, 1, sheet.getLastColumn()).getValues()[0];
+        if (freezeCost_(r, cols, status, who, now)) sheet.getRange(row, cols.costSnap + 1).setValue(r[cols.costSnap]);
+      }
     }
   } catch (err) {
     console.warn('onEdit: ' + err);
@@ -4222,4 +4224,1602 @@ function onEdit(e) {
 function testCatalog() {
   CacheService.getScriptCache().remove('catalog');
   console.log(JSON.stringify(catalog_(), null, 2));
+}
+
+// ================================================================ SETTINGS PAGE (owner)
+// The admin's Settings page edits the Settings tab: every row, grouped and
+// labelled (SETTINGS_SCHEMA), each value checked here before it is written.
+// Only the rows that changed are written, each one logged in "Settings log"
+// (date, who, key, old value, new value). Secrets live in Script Properties:
+// they never appear here.
+
+const SETTINGS_LOG = 'Settings log';
+const SETTINGS_LOG_HEAD = ['Date', 'Who', 'Key', 'Old value', 'New value'];
+// What the site reads (publicSettings_): a change here asks for "Publish now".
+const PUBLIC_KEYS = [
+  'a4_price_1', 'a4_price_2', 'a4_price_3plus', 'a3_price_1', 'a3_price_2', 'a3_price_3plus',
+  'delivery_fee', 'free_delivery_from', 'discount_from', 'discount_percent', 'whatsapp', 'instagram',
+  'max_uploads', 'store_open', 'iris_price_1', 'iris_price_2', 'iris_price_3', 'iris_price_4plus',
+  'iris_extra_eye', 'iris_free_delivery', 'advance_amount', 'a4_frame_cm', 'a3_frame_cm',
+];
+const SETTINGS_GROUPS = ['Prices', 'Delivery & discounts', 'Iris', 'Advance', 'Frames', 'Store', 'Ameex', 'Costs', 'Other'];
+// type: money (a price, ≥ 0), int (whole number ≥ 0), percent (0 to 100), rate (> 0), bool, text, textarea, url, phone, select.
+const SETTINGS_SCHEMA = [
+  { key: 'a4_price_1', group: 'Prices', label: 'A4, 1 poster', type: 'money' },
+  { key: 'a4_price_2', group: 'Prices', label: 'A4, each of 2 posters', type: 'money' },
+  { key: 'a4_price_3plus', group: 'Prices', label: 'A4, each of 3 or more', type: 'money' },
+  { key: 'a3_price_1', group: 'Prices', label: 'A3, 1 poster', type: 'money' },
+  { key: 'a3_price_2', group: 'Prices', label: 'A3, each of 2 posters', type: 'money' },
+  { key: 'a3_price_3plus', group: 'Prices', label: 'A3, each of 3 or more', type: 'money' },
+  { key: 'delivery_fee', group: 'Delivery & discounts', label: 'Delivery fee', type: 'money' },
+  { key: 'free_delivery_from', group: 'Delivery & discounts', label: 'Free delivery from (prints)', type: 'int', help: '0 = never free' },
+  { key: 'discount_from', group: 'Delivery & discounts', label: 'Discount from (posters)', type: 'int', help: '0 = no discount' },
+  { key: 'discount_percent', group: 'Delivery & discounts', label: 'Discount', type: 'percent' },
+  { key: 'iris_price_1', group: 'Iris', label: '1 eye', type: 'money' },
+  { key: 'iris_price_2', group: 'Iris', label: '2 eyes (Duo)', type: 'money' },
+  { key: 'iris_price_3', group: 'Iris', label: '3 eyes', type: 'money' },
+  { key: 'iris_price_4plus', group: 'Iris', label: '4 eyes', type: 'money' },
+  { key: 'iris_extra_eye', group: 'Iris', label: 'Each eye after 4', type: 'money' },
+  { key: 'iris_free_delivery', group: 'Iris', label: 'Free delivery with an Iris', type: 'bool' },
+  { key: 'advance_amount', group: 'Advance', label: 'Advance amount', type: 'money', help: '0 = no advance' },
+  { key: 'advance_payment_info', group: 'Advance', label: 'Where to send the advance', type: 'textarea', help: 'Goes into the WhatsApp confirmation' },
+  { key: 'a4_frame_cm', group: 'Frames', label: 'A4 frame, outside size (cm)', type: 'text', help: 'Short side first, e.g. 23 × 30' },
+  { key: 'a3_frame_cm', group: 'Frames', label: 'A3 frame, outside size (cm)', type: 'text', help: 'Short side first, e.g. 30 × 40' },
+  { key: 'store_open', group: 'Store', label: 'Shop open', type: 'bool', help: 'Off: the site shows a notice and orders are paused' },
+  { key: 'whatsapp', group: 'Store', label: 'WhatsApp number', type: 'phone', help: 'International, e.g. 212703530147' },
+  { key: 'instagram', group: 'Store', label: 'Instagram link', type: 'url' },
+  { key: 'max_uploads', group: 'Store', label: 'Most photos per order', type: 'int' },
+  { key: 'ameex_auto_send', group: 'Ameex', label: 'Send to Ameex by itself', type: 'bool' },
+  { key: 'ameex_auto_stage', group: 'Ameex', label: 'When an order reaches', type: 'select', options: AUTO_STAGES },
+  { key: 'cost_print_a4', group: 'Costs', label: 'Printing, A4', type: 'money' },
+  { key: 'cost_print_a3', group: 'Costs', label: 'Printing, A3', type: 'money' },
+  { key: 'cost_print_a5', group: 'Costs', label: 'Printing, A5 (Iris)', type: 'money' },
+  { key: 'cost_frame_a4', group: 'Costs', label: 'Frame, A4', type: 'money', help: 'Supplier tiers: 55 / 30 / 26' },
+  { key: 'cost_frame_a3', group: 'Costs', label: 'Frame, A3', type: 'money', help: 'Supplier tiers: 80 / 43 / 38' },
+  { key: 'cost_frame_a5', group: 'Costs', label: 'Frame, 15 × 21 (Iris)', type: 'money', help: 'Supplier tiers: 39 / 21 / 18' },
+  { key: 'cost_packaging', group: 'Costs', label: 'Packaging, per order', type: 'money' },
+  { key: 'cost_shipping', group: 'Costs', label: 'Ameex, per delivered parcel', type: 'money', help: 'Returns cost 0' },
+  { key: 'usd_to_mad', group: 'Costs', label: '1 US dollar in DH', type: 'rate', help: 'For expenses entered in $' },
+];
+const SCHEMA_BY_KEY = {};
+SETTINGS_SCHEMA.forEach((d) => (SCHEMA_BY_KEY[d.key] = d));
+// The price tiers that should not go up as the customer buys more.
+const TIER_CHECKS = [
+  ['a4_price_1', 'a4_price_2', 'A4: 2 posters cost more each than 1'],
+  ['a4_price_2', 'a4_price_3plus', 'A4: 3+ posters cost more each than 2'],
+  ['a3_price_1', 'a3_price_2', 'A3: 2 posters cost more each than 1'],
+  ['a3_price_2', 'a3_price_3plus', 'A3: 3+ posters cost more each than 2'],
+];
+
+/** A Settings cell as the page shows it: true/false, a number, or text. */
+function settingValue_(def, v) {
+  if (def && def.type === 'bool') return yes(v);
+  if (def && ['money', 'int', 'percent', 'rate'].indexOf(def.type) >= 0) {
+    const n = Number(String(v).trim().replace(',', '.'));
+    return String(v).trim() === '' || !isFinite(n) ? String(v) : n;
+  }
+  return v === null || v === undefined ? '' : String(v);
+}
+
+/** Checks one value. { value } to write, or { error } in plain words. */
+function checkSetting_(def, raw) {
+  const type = def ? def.type : 'text';
+  const s = String(raw === null || raw === undefined ? '' : raw).trim();
+  if (['money', 'int', 'percent', 'rate'].indexOf(type) >= 0) {
+    if (s === '') return { error: 'Enter a number' };
+    const n = Number(s.replace(',', '.'));
+    if (!isFinite(n)) return { error: 'Enter a number' };
+    if (n < 0) return { error: 'Can’t be negative' };
+    if (type === 'int' && Math.floor(n) !== n) return { error: 'Enter a whole number' };
+    if (type === 'percent' && n > 100) return { error: 'At most 100' };
+    if (type === 'rate' && n <= 0) return { error: 'Must be more than 0' };
+    return { value: Math.round(n * 100) / 100 };
+  }
+  if (type === 'bool') {
+    if (raw === true || raw === false) return { value: raw };
+    if (/^(true|false)$/i.test(s)) return { value: s.toUpperCase() === 'TRUE' };
+    return { error: 'On or off' };
+  }
+  if (type === 'select') return def.options.indexOf(s) >= 0 ? { value: s } : { error: 'Choose one of: ' + def.options.join(', ') };
+  if (type === 'phone') {
+    const d = s.replace(/[\s+().-]/g, '');
+    return /^\d{8,15}$/.test(d) ? { value: d } : { error: 'Digits only, with the country code' };
+  }
+  if (type === 'url') return s === '' || /^https:\/\/\S+$/.test(s) ? { value: s.slice(0, 300) } : { error: 'A link starting with https://' };
+  if (type === 'textarea') return s.length <= 1000 ? { value: multiline_(raw, 1000) } : { error: 'At most 1000 characters' };
+  if (s.length > 300) return { error: 'At most 300 characters' };
+  return { value: safe_(s) };
+}
+
+/** "Price goes up as they buy more": warnings only, never blocking. */
+function settingsWarnings_(s) {
+  const out = [];
+  TIER_CHECKS.forEach(([a, b, text]) => {
+    const x = Number(s[a]);
+    const y = Number(s[b]);
+    if (s[a] !== undefined && s[b] !== undefined && isFinite(x) && isFinite(y) && y > x) out.push(text);
+  });
+  return out;
+}
+
+function settingsSheet_() {
+  return SpreadsheetApp.getActive().getSheetByName(SETTINGS);
+}
+
+function settingsLogSheet_() {
+  const ss = SpreadsheetApp.getActive();
+  let log = ss.getSheetByName(SETTINGS_LOG);
+  if (!log) {
+    log = ss.insertSheet(SETTINGS_LOG);
+    log.getRange(1, 1, 1, SETTINGS_LOG_HEAD.length).setValues([SETTINGS_LOG_HEAD]).setFontWeight('bold');
+    log.setFrozenRows(1);
+  }
+  return log;
+}
+
+const logCell_ = (v) => (v === true ? 'TRUE' : v === false ? 'FALSE' : v === null || v === undefined ? '' : String(v));
+
+function logSettings_(entries) {
+  if (!entries.length) return;
+  const log = settingsLogSheet_();
+  const rows = entries.map((e) => [e.at || new Date(), e.who, e.key, logCell_(e.was), logCell_(e.now)]);
+  log.getRange(log.getLastRow() + 1, 1, rows.length, SETTINGS_LOG_HEAD.length).setValues(rows);
+}
+
+/** Settings tab rows: [{ key, value, note, row }] in sheet order. */
+function settingsRows_() {
+  const values = settingsSheet_().getDataRange().getValues();
+  const out = [];
+  values.slice(1).forEach((r, i) => {
+    const key = String(r[0] || '').trim();
+    if (!key) return;
+    out.push({ key, value: r[1], note: String(r[2] || '').trim(), row: i + 2 });
+  });
+  return out;
+}
+
+/** op settings (owner): every row, its group, label and input. */
+function adminSettings_(user) {
+  ownerOnly_(user);
+  const s = readSettings_();
+  const rows = settingsRows_().map((x) => {
+    const def = SCHEMA_BY_KEY[x.key];
+    return {
+      key: x.key, value: settingValue_(def, x.value), note: x.note,
+      group: def ? def.group : 'Other', label: def ? def.label : x.key, type: def ? def.type : 'text',
+      help: def && def.help ? def.help : '', options: def && def.options ? def.options : null,
+      public: PUBLIC_KEYS.indexOf(x.key) >= 0,
+    };
+  });
+  return { ok: true, groups: SETTINGS_GROUPS, rows, warnings: settingsWarnings_(s) };
+}
+
+/**
+ * op saveSettings (owner): { changes: [{ key, value, was }] }. "was" is the
+ * value the page showed: if the sheet holds something else now, nothing is
+ * written ('settings-changed'). Writes only the rows whose value changes.
+ */
+function adminSaveSettings_(user, body) {
+  ownerOnly_(user);
+  const list = Array.isArray(body.changes) ? body.changes : [];
+  if (!list.length || list.length > 80) fail_('invalid');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sheet = settingsSheet_();
+    const rows = {};
+    settingsRows_().forEach((x) => { if (!(x.key in rows)) rows[x.key] = x; });
+    const errors = {};
+    const stale = [];
+    const writes = [];
+    list.forEach((c) => {
+      const key = String(c && c.key || '').trim();
+      const cur = rows[key];
+      if (!cur) { errors[key || '?'] = 'Not in the Settings tab'; return; }
+      const def = SCHEMA_BY_KEY[key];
+      const check = checkSetting_(def, c.value);
+      if (check.error) { errors[key] = check.error; return; }
+      const now = settingValue_(def, cur.value);
+      if (c.was !== undefined && logCell_(settingValue_(def, c.was)) !== logCell_(now)) { stale.push(key); return; }
+      if (logCell_(check.value) === logCell_(now)) return; // unchanged
+      writes.push({ key, row: cur.row, was: cur.value, now: check.value });
+    });
+    const bad = Object.keys(errors);
+    if (bad.length) return { ok: false, error: 'invalid', message: bad.map((k) => (SCHEMA_BY_KEY[k] ? SCHEMA_BY_KEY[k].label : k) + ': ' + errors[k]).join('\n') };
+    if (stale.length) return { ok: false, error: 'settings-changed', message: stale.join(', ') };
+    const at = new Date();
+    writes.forEach((w) => sheet.getRange(w.row, 2).setValue(w.now));
+    logSettings_(writes.map((w) => ({ at, who: user.email, key: w.key, was: w.was, now: w.now })));
+    if (writes.length) {
+      CacheService.getScriptCache().remove(CATALOG_KEY);
+      SpreadsheetApp.flush();
+    }
+    const changed = writes.map((w) => w.key);
+    return {
+      ok: true, changed,
+      publish: changed.some((k) => PUBLIC_KEYS.indexOf(k) >= 0),
+      warnings: settingsWarnings_(readSettings_()),
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** op settingsLog (owner): the newest entries first, 50 at a time. */
+function adminSettingsLog_(user, body) {
+  ownerOnly_(user);
+  const sheet = SpreadsheetApp.getActive().getSheetByName(SETTINGS_LOG);
+  if (!sheet || sheet.getLastRow() < 2) return { ok: true, entries: [], total: 0 };
+  const all = sheet.getRange(2, 1, sheet.getLastRow() - 1, SETTINGS_LOG_HEAD.length).getValues();
+  const offset = Math.max(0, Math.floor(Number(body.offset) || 0));
+  const entries = all.reverse().slice(offset, offset + 50).map((r) => ({
+    at: isoOf_(r[0]), who: String(r[1] || ''), key: String(r[2] || ''), was: String(r[3]), now: String(r[4]),
+    label: SCHEMA_BY_KEY[String(r[2])] ? SCHEMA_BY_KEY[String(r[2])].label : String(r[2] || ''),
+  }));
+  return { ok: true, entries, total: all.length };
+}
+
+// ================================================================ COSTS, EXPENSES, PROFIT (owner)
+// Order costs come from Settings (cost_print_*, cost_frame_*, cost_packaging,
+// cost_shipping). When an order becomes Delivered or Returned, its costs are
+// frozen in "Cost snapshot" (JSON): later changes to Settings never change
+// past results. The owner can recalculate one order on purpose.
+// Expenses (ads and everything else) are rules in the Expenses tab, counted
+// day by day in a period, never copied into rows.
+// Every number here goes to the owner only (ownerOnly_): staff never receive
+// costs, profit or ad spend.
+
+const FINAL_STATUSES = ['Delivered', 'Returned'];
+const PIPELINE_STATUSES = ['Confirmed', 'Courier success', 'Printing', 'Shipped'];
+const COST_DEFAULTS = {
+  cost_print_a4: 8, cost_print_a3: 15, cost_print_a5: 8,
+  cost_frame_a4: 30, cost_frame_a3: 43, cost_frame_a5: 18,
+  cost_packaging: 10, cost_shipping: 35, usd_to_mad: 10,
+};
+const COST_NOTES = {
+  cost_print_a4: 'Owner only: printing one A4 poster (MAD)',
+  cost_print_a3: 'Owner only: printing one A3 poster (MAD)',
+  cost_print_a5: 'Owner only: printing one A5 Iris print (MAD)',
+  cost_frame_a4: 'Owner only: one A4 frame, what you pay now (supplier tiers 55 / 30 / 26)',
+  cost_frame_a3: 'Owner only: one A3 frame, what you pay now (supplier tiers 80 / 43 / 38)',
+  cost_frame_a5: 'Owner only: one 15 × 21 frame for Iris (supplier tiers 39 / 21 / 18)',
+  cost_packaging: 'Owner only: packaging, per order (MAD)',
+  cost_shipping: 'Owner only: Ameex, per delivered parcel (MAD). Returns cost 0',
+  usd_to_mad: 'Owner only: 1 US dollar in DH, for expenses entered in $',
+};
+const OLD_COST_KEYS = ['cost_a4', 'cost_a3', 'cost_iris'];
+const SIZES = ['A4', 'A3', 'A5'];
+const r2_ = (n) => Math.round((Number(n) || 0) * 100) / 100;
+
+/** The unit costs from Settings; missing: the keys that are empty or not numbers. */
+function costRates_(s) {
+  const out = { print: {}, frame: {}, packaging: 0, shipping: 0, missing: [] };
+  const read = (key) => {
+    const v = s[key];
+    const n = Number(String(v === undefined || v === null ? '' : v).trim().replace(',', '.'));
+    if (v === undefined || String(v).trim() === '' || !isFinite(n) || n < 0) { out.missing.push(key); return null; }
+    return n;
+  };
+  SIZES.forEach((z) => {
+    out.print[z] = read('cost_print_' + z.toLowerCase());
+    out.frame[z] = read('cost_frame_' + z.toLowerCase());
+  });
+  out.packaging = read('cost_packaging');
+  out.shipping = read('cost_shipping');
+  out.set = out.missing.length === 0;
+  return out;
+}
+
+let COST_RATES = null; // this execution
+function costRatesNow_() {
+  if (!COST_RATES) COST_RATES = costRates_(readSettings_());
+  return COST_RATES;
+}
+
+const sizeOf_ = (l) => {
+  if (l.type === 'iris') return 'A5';
+  const z = String(l.size || '').toUpperCase();
+  return SIZES.indexOf(z) >= 0 ? z : 'A4';
+};
+
+/**
+ * One order's costs under a status: print and frame for each item (by size,
+ * × qty; Iris uses A5), packaging once, shipping only when Delivered.
+ * missing: the Settings keys it needed that are empty.
+ */
+function orderCost_(lines, status, rates) {
+  const out = { print: 0, frame: 0, packaging: 0, shipping: 0, missing: [] };
+  const need = (v, key) => {
+    if (v === null || v === undefined) { if (out.missing.indexOf(key) < 0) out.missing.push(key); return 0; }
+    return v;
+  };
+  if (!lines.length) out.missing.push('items');
+  lines.forEach((l) => {
+    const z = sizeOf_(l);
+    const q = Math.max(1, Math.floor(Number(l.qty) || 1));
+    out.print += q * need(rates.print[z], 'cost_print_' + z.toLowerCase());
+    out.frame += q * need(rates.frame[z], 'cost_frame_' + z.toLowerCase());
+  });
+  out.packaging = need(rates.packaging, 'cost_packaging');
+  out.shipping = status === 'Delivered' ? need(rates.shipping, 'cost_shipping') : 0;
+  ['print', 'frame', 'packaging', 'shipping'].forEach((k) => (out[k] = r2_(out[k])));
+  return out;
+}
+
+function readSnap_(v) {
+  const t = String(v === null || v === undefined ? '' : v).trim();
+  if (!t) return null;
+  try {
+    const s = JSON.parse(t);
+    return s && typeof s === 'object' ? s : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+/**
+ * Freezes the order's costs in "Cost snapshot" when it is Delivered or
+ * Returned and has none yet (or one taken under the other final status).
+ * Keeps "frame reused". Returns true when the cell changed.
+ */
+function freezeCost_(r, cols, status, by, now, force) {
+  if (cols.costSnap === undefined || cols.costSnap < 0 || FINAL_STATUSES.indexOf(status) < 0) return false;
+  const old = readSnap_(r[cols.costSnap]);
+  if (old && old.status === status && !force) return false;
+  const c = orderCost_(itemsOf_(r, cols, null), status, costRatesNow_());
+  const snap = {
+    v: 1, status, at: (now || new Date()).toISOString(), by: String(by || ''),
+    print: c.print, frame: c.frame, packaging: c.packaging, shipping: c.shipping,
+    frameReused: !!(old && old.frameReused), missing: c.missing,
+  };
+  r[cols.costSnap] = JSON.stringify(snap);
+  return true;
+}
+
+/** The order's revenue under the counting rules (Delivered: total; Returned: the advance kept). */
+function revenueOf_(o) {
+  if (o.test || o.status === 'Cancelled') return 0;
+  if (o.status === 'Returned') return o.advancePaid ? o.advanceAmount : 0;
+  return o.total;
+}
+
+/**
+ * The cost/profit breakdown of one order (owner): frozen when Delivered or
+ * Returned with a snapshot, else computed now (in progress: as if delivered).
+ */
+function orderMoney_(o, snap, lines, rates) {
+  const status = FINAL_STATUSES.indexOf(o.status) >= 0 ? o.status : 'Delivered';
+  const frozen = !!(snap && FINAL_STATUSES.indexOf(o.status) >= 0);
+  const c = frozen ? snap : orderCost_(lines, status, rates);
+  const frameReused = !!(frozen && snap.frameReused && o.status === 'Returned');
+  const parts = { print: r2_(c.print), frame: frameReused ? 0 : r2_(c.frame), packaging: r2_(c.packaging), shipping: r2_(c.shipping) };
+  const cost = r2_(parts.print + parts.frame + parts.packaging + parts.shipping);
+  const revenue = r2_(o.status === 'Returned' || o.status === 'Delivered' || o.test || o.status === 'Cancelled' ? revenueOf_(o) : o.total);
+  const missing = (c.missing || []).slice();
+  return {
+    revenue, cost, parts, profit: missing.length ? null : r2_(revenue - cost),
+    frozen, frozenAt: frozen ? String(snap.at || '') : '', frameReused, missing,
+    expected: FINAL_STATUSES.indexOf(o.status) < 0,
+  };
+}
+
+// ---------------------------------------------------------------- owner actions on one order
+
+/** op recalcCost (owner): freezes the order's costs again with today's Settings. */
+function adminRecalcCost_(user, body) {
+  ownerOnly_(user);
+  const id = cleanId_(body.id);
+  return withOrders_((t) => {
+    needCols_(t.cols, ['costSnap']);
+    const o = orderRow_(t, id);
+    const status = String(o.r[t.cols.status] || '').trim();
+    if (FINAL_STATUSES.indexOf(status) < 0) fail_('not-final');
+    freezeCost_(o.r, t.cols, status, user.email, new Date(), true);
+    o.save(['costSnap']);
+    SpreadsheetApp.flush();
+    return { ok: true, order: shape_(o.r, t.cols, user) };
+  });
+}
+
+/** op frameReused (owner): a Returned order's frame went back in stock (its frame cost is removed). */
+function adminFrameReused_(user, body) {
+  ownerOnly_(user);
+  const id = cleanId_(body.id);
+  return withOrders_((t) => {
+    needCols_(t.cols, ['costSnap']);
+    const o = orderRow_(t, id);
+    const status = String(o.r[t.cols.status] || '').trim();
+    if (status !== 'Returned') fail_('not-returned');
+    if (!readSnap_(o.r[t.cols.costSnap])) freezeCost_(o.r, t.cols, status, user.email, new Date());
+    const snap = readSnap_(o.r[t.cols.costSnap]);
+    snap.frameReused = body.on === true;
+    o.r[t.cols.costSnap] = JSON.stringify(snap);
+    o.save(['costSnap']);
+    SpreadsheetApp.flush();
+    return { ok: true, order: shape_(o.r, t.cols, user) };
+  });
+}
+
+// ---------------------------------------------------------------- days
+
+/** "yyyy-MM-dd" in Morocco's time zone. */
+function dayKey_(d) {
+  return Utilities.formatDate(d, TZ, 'yyyy-MM-dd');
+}
+const KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const keyDate_ = (k) => new Date(Date.UTC(Number(k.slice(0, 4)), Number(k.slice(5, 7)) - 1, Number(k.slice(8, 10))));
+const keyOf_ = (d) => d.toISOString().slice(0, 10);
+const addDays_ = (k, n) => keyOf_(new Date(keyDate_(k).getTime() + n * DAY_MS));
+const daysBetween_ = (a, b) => Math.round((keyDate_(b) - keyDate_(a)) / DAY_MS);
+const daysInMonth_ = (y, m) => new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); // m: 0-11
+
+/** A cell (Date or text) -> "yyyy-MM-dd", or ''. */
+function cellKey_(v) {
+  if (v === null || v === undefined || v === '') return '';
+  if (typeof v === 'object' && typeof v.getTime === 'function') return isNaN(v.getTime()) ? '' : dayKey_(v);
+  const s = String(v).trim();
+  if (KEY_RE.test(s) && !isNaN(keyDate_(s).getTime())) return s;
+  const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); // 01/12/2026, as the sheet may show it
+  if (m) return m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+  return '';
+}
+
+function validKey_(k) {
+  const s = String(k || '').trim();
+  return KEY_RE.test(s) && keyOf_(keyDate_(s)) === s ? s : '';
+}
+
+// ---------------------------------------------------------------- expenses
+
+const EXPENSES = 'Expenses';
+const EXPENSE_HEAD = ['Id', 'Name', 'Category', 'Amount', 'Currency', 'Repeat', 'Start date', 'End date', 'Platform/Campaign', 'Note', 'Active'];
+const EXPENSE_CATEGORIES = ['Ads', 'Packaging & supplies', 'Software & subscriptions', 'Salaries', 'Rent', 'Phone & internet', 'Other'];
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const EXPENSE_COLS = { id: 'id', name: 'name', category: 'category', amount: 'amount', currency: 'currency', repeat: 'repeat', start: 'start date', end: 'end date', platform: 'platform/campaign', note: 'note', active: 'active' };
+
+function expensesSheet_(create) {
+  const ss = SpreadsheetApp.getActive();
+  let sheet = ss.getSheetByName(EXPENSES);
+  if (!sheet && create) {
+    sheet = ss.insertSheet(EXPENSES);
+    sheet.getRange(1, 1, 1, EXPENSE_HEAD.length).setValues([EXPENSE_HEAD]).setFontWeight('bold');
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function expenseCols_(sheet) {
+  const head = sheet.getRange(1, 1, 1, Math.max(1, sheet.getLastColumn())).getValues()[0].map((h) => String(h).trim().toLowerCase());
+  const out = {};
+  Object.keys(EXPENSE_COLS).forEach((k) => (out[k] = head.indexOf(EXPENSE_COLS[k])));
+  return out;
+}
+
+/**
+ * The Repeat cell, read: "Once", "Daily", "Weekly on Monday", "Monthly on day 31",
+ * "Yearly on 10 March", "Override of EXP-7". Missing parts come from the start date.
+ */
+function parseRepeat_(text, start) {
+  const t = String(text || '').trim().toLowerCase();
+  const d = start ? keyDate_(start) : null;
+  if (!t || /^(once|one-off|one off)$/.test(t)) return { kind: 'once' };
+  if (t === 'daily') return { kind: 'daily' };
+  let m = t.match(/^weekly(?: on (\w+))?$/);
+  if (m) {
+    const w = m[1] ? WEEKDAYS.findIndex((x) => x.toLowerCase().indexOf(m[1].slice(0, 3)) === 0) : -1;
+    return { kind: 'weekly', weekday: w >= 0 ? w : d ? d.getUTCDay() : 1 };
+  }
+  m = t.match(/^monthly(?: on (?:day )?(\d{1,2}))?$/);
+  if (m) return { kind: 'monthly', day: Math.min(31, Math.max(1, Number(m[1]) || (d ? d.getUTCDate() : 1))) };
+  m = t.match(/^yearly(?: on (\d{1,2}) (\w+))?$/);
+  if (m) {
+    const mo = m[2] ? MONTHS.findIndex((x) => x.toLowerCase().indexOf(m[2].slice(0, 3)) === 0) : -1;
+    return { kind: 'yearly', day: Number(m[1]) || (d ? d.getUTCDate() : 1), month: mo >= 0 ? mo : d ? d.getUTCMonth() : 0 };
+  }
+  m = t.match(/^override(?: of)? (\S+)$/);
+  if (m) return { kind: 'override', of: m[1].toUpperCase() };
+  return { kind: 'once' };
+}
+
+function repeatText_(r) {
+  if (r.kind === 'daily') return 'Daily';
+  if (r.kind === 'weekly') return 'Weekly on ' + WEEKDAYS[r.weekday];
+  if (r.kind === 'monthly') return 'Monthly on day ' + r.day;
+  if (r.kind === 'yearly') return 'Yearly on ' + r.day + ' ' + MONTHS[r.month];
+  if (r.kind === 'override') return 'Override of ' + r.of;
+  return 'Once';
+}
+
+/** Expenses tab -> rules. */
+function readExpenses_() {
+  const sheet = expensesSheet_(false);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  const c = expenseCols_(sheet);
+  const get = (r, k) => (c[k] >= 0 ? r[c[k]] : '');
+  return sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getValues().map((r, i) => {
+    const start = cellKey_(get(r, 'start'));
+    const cur = String(get(r, 'currency') || 'MAD').trim().toUpperCase();
+    const activeCell = get(r, 'active');
+    return {
+      row: i + 2,
+      id: String(get(r, 'id') || '').trim().toUpperCase(),
+      name: String(get(r, 'name') || '').trim(),
+      category: String(get(r, 'category') || '').trim() || 'Other',
+      amount: Number(String(get(r, 'amount')).replace(',', '.')) || 0,
+      currency: cur === 'USD' || cur === '$' ? 'USD' : 'MAD',
+      repeat: parseRepeat_(get(r, 'repeat'), start),
+      start, end: cellKey_(get(r, 'end')),
+      platform: String(get(r, 'platform') || '').trim(),
+      note: String(get(r, 'note') || '').trim(),
+      active: activeCell === '' || activeCell === null ? true : yes(activeCell),
+    };
+  }).filter((x) => x.id && x.start);
+}
+
+/** Does the rule fall on this day ("yyyy-MM-dd")? */
+function occursOn_(rule, key) {
+  if (key < rule.start || (rule.end && key > rule.end)) return false;
+  const r = rule.repeat;
+  if (r.kind === 'once' || r.kind === 'override') return key === rule.start;
+  if (r.kind === 'daily') return true;
+  const d = keyDate_(key);
+  if (r.kind === 'weekly') return d.getUTCDay() === r.weekday;
+  const y = d.getUTCFullYear();
+  const m = d.getUTCMonth();
+  if (r.kind === 'monthly') return d.getUTCDate() === Math.min(r.day, daysInMonth_(y, m)); // day 31 = the month's last day
+  if (r.kind === 'yearly') return m === r.month && d.getUTCDate() === Math.min(r.day, daysInMonth_(y, m));
+  return false;
+}
+
+const toMad_ = (rule, usd) => r2_(rule.currency === 'USD' ? rule.amount * usd : rule.amount);
+
+/**
+ * Every expense that falls between two days (both included), in MAD.
+ * A single-day override ("ads were $5 on 12 Dec") replaces its rule that day.
+ */
+function expenseDays_(rules, from, to, usd) {
+  const out = [];
+  if (!from || !to || to < from) return out;
+  const live = rules.filter((x) => x.active);
+  const overrides = {};
+  live.filter((x) => x.repeat.kind === 'override').forEach((x) => (overrides[x.repeat.of + '|' + x.start] = x));
+  const used = {};
+  const plain = live.filter((x) => x.repeat.kind !== 'override');
+  const n = Math.min(daysBetween_(from, to), 800);
+  for (let i = 0; i <= n; i++) {
+    const day = addDays_(from, i);
+    plain.forEach((rule) => {
+      if (!occursOn_(rule, day)) return;
+      const o = overrides[rule.id + '|' + day];
+      if (o) used[o.id] = true;
+      const src = o || rule;
+      out.push({ day, id: rule.id, name: rule.name, category: rule.category, platform: rule.platform, amount: src.amount, currency: src.currency, mad: toMad_(src, usd), override: !!o });
+    });
+  }
+  // An override on a day its rule doesn't fall on still counts (it says what was spent).
+  live.filter((x) => x.repeat.kind === 'override' && !used[x.id] && x.start >= from && x.start <= to).forEach((o) => {
+    const base = plain.filter((x) => x.id === o.repeat.of)[0] || o;
+    out.push({ day: o.start, id: base.id, name: base.name || o.name, category: base.category || o.category, platform: base.platform || o.platform, amount: o.amount, currency: o.currency, mad: toMad_(o, usd), override: true });
+  });
+  return out;
+}
+
+const isAds_ = (category) => /^ads?$/i.test(String(category || '').trim());
+
+function nextExpenseId_(rules) {
+  const top = rules.reduce((m, x) => Math.max(m, Number((x.id.match(/^EXP-(\d+)$/) || [])[1]) || 0), 0);
+  return 'EXP-' + (top + 1);
+}
+
+function expenseCategories_(rules) {
+  const out = EXPENSE_CATEGORIES.slice();
+  rules.forEach((x) => { if (x.category && out.indexOf(x.category) < 0) out.push(x.category); });
+  return out;
+}
+
+function shapeExpense_(x, usd) {
+  return {
+    id: x.id, name: x.name, category: x.category, amount: x.amount, currency: x.currency, mad: toMad_(x, usd),
+    repeat: x.repeat, repeatText: repeatText_(x.repeat), start: x.start, end: x.end, platform: x.platform,
+    note: x.note, active: x.active,
+  };
+}
+
+function today_() {
+  return dayKey_(new Date());
+}
+
+/** op expenses (owner): the rules, the categories, the next 30 days. */
+function adminExpenses_(user) {
+  ownerOnly_(user);
+  const s = readSettings_();
+  const usd = Number(s.usd_to_mad) || COST_DEFAULTS.usd_to_mad;
+  const rules = readExpenses_();
+  const today = today_();
+  const upcoming = expenseDays_(rules, addDays_(today, 1), addDays_(today, 30), usd);
+  return {
+    ok: true, today, usdToMad: usd,
+    rules: rules.map((x) => shapeExpense_(x, usd)),
+    categories: expenseCategories_(rules),
+    upcoming: { list: upcoming, total: r2_(upcoming.reduce((n, x) => n + x.mad, 0)) },
+  };
+}
+
+/** Checks an expense the page sends. */
+function cleanExpense_(e) {
+  if (!e || typeof e !== 'object') fail_('invalid');
+  const name = text_(e.name, 80);
+  const category = text_(e.category, 40);
+  const amount = Number(String(e.amount).replace(',', '.'));
+  const currency = String(e.currency || 'MAD').toUpperCase();
+  const start = validKey_(e.start);
+  const end = e.end ? validKey_(e.end) : '';
+  if (!name || !category || !isFinite(amount) || amount < 0 || ['MAD', 'USD'].indexOf(currency) < 0 || !start) fail_('invalid');
+  if (e.end && (!end || end < start)) fail_('invalid');
+  const kinds = ['once', 'daily', 'weekly', 'monthly', 'yearly'];
+  const rp = e.repeat && typeof e.repeat === 'object' ? e.repeat : { kind: 'once' };
+  if (kinds.indexOf(rp.kind) < 0) fail_('invalid');
+  const d = keyDate_(start);
+  const repeat = { kind: rp.kind };
+  if (rp.kind === 'weekly') repeat.weekday = rp.weekday >= 0 && rp.weekday <= 6 ? Math.floor(rp.weekday) : d.getUTCDay();
+  if (rp.kind === 'monthly') repeat.day = rp.day >= 1 && rp.day <= 31 ? Math.floor(rp.day) : d.getUTCDate();
+  if (rp.kind === 'yearly') {
+    repeat.day = rp.day >= 1 && rp.day <= 31 ? Math.floor(rp.day) : d.getUTCDate();
+    repeat.month = rp.month >= 0 && rp.month <= 11 ? Math.floor(rp.month) : d.getUTCMonth();
+  }
+  return {
+    name: safe_(name), category: safe_(category), amount: r2_(amount), currency, repeat, start, end,
+    platform: safe_(text_(e.platform, 80)), note: safe_(text_(e.note, 200)), active: e.active !== false,
+  };
+}
+
+function expenseRow_(head, x) {
+  return head.map((h) => {
+    const k = String(h).trim().toLowerCase();
+    if (k === 'id') return x.id;
+    if (k === 'name') return x.name;
+    if (k === 'category') return x.category;
+    if (k === 'amount') return x.amount;
+    if (k === 'currency') return x.currency;
+    if (k === 'repeat') return repeatText_(x.repeat);
+    if (k === 'start date') return x.start;
+    if (k === 'end date') return x.end || '';
+    if (k === 'platform/campaign') return x.platform;
+    if (k === 'note') return x.note;
+    if (k === 'active') return x.active;
+    return '';
+  });
+}
+
+function withExpenses_(fn) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sheet = expensesSheet_(true);
+    const head = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+    const c = expenseCols_(sheet);
+    return fn({ sheet, head, c, rules: readExpenses_() });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function writeExpense_(t, x, row) {
+  const values = expenseRow_(t.head, x);
+  const at = row || t.sheet.getLastRow() + 1;
+  const range = t.sheet.getRange(at, 1, 1, values.length);
+  // Dates stay text ("2026-12-01"): read the same in every time zone.
+  if (t.c.start >= 0) t.sheet.getRange(at, t.c.start + 1).setNumberFormat('@');
+  if (t.c.end >= 0) t.sheet.getRange(at, t.c.end + 1).setNumberFormat('@');
+  range.setValues([values]);
+}
+
+function findExpense_(t, id) {
+  const rule = t.rules.filter((x) => x.id === String(id || '').trim().toUpperCase())[0];
+  if (!rule) fail_('not-found');
+  return rule;
+}
+
+/** op expenseSave (owner): a new expense (no id) or an edit of one. */
+function adminExpenseSave_(user, body) {
+  ownerOnly_(user);
+  const x = cleanExpense_(body.expense);
+  return withExpenses_((t) => {
+    if (body.expense.id) {
+      const old = findExpense_(t, body.expense.id);
+      x.id = old.id;
+      writeExpense_(t, x, old.row);
+    } else {
+      x.id = nextExpenseId_(t.rules);
+      writeExpense_(t, x);
+    }
+    SpreadsheetApp.flush();
+    return { ok: true, id: x.id };
+  });
+}
+
+/** op expenseActive (owner): the rule's on/off switch. */
+function adminExpenseActive_(user, body) {
+  ownerOnly_(user);
+  return withExpenses_((t) => {
+    const rule = findExpense_(t, body.id);
+    if (t.c.active < 0) fail_('not-set-up');
+    t.sheet.getRange(rule.row, t.c.active + 1).setValue(body.active === true);
+    return { ok: true };
+  });
+}
+
+/**
+ * op expenseChange (owner): "from this date, it costs X". The old rule ends the
+ * day before (past days keep the old amount) and a new rule starts that day.
+ */
+function adminExpenseChange_(user, body) {
+  ownerOnly_(user);
+  const from = validKey_(body.from);
+  const amount = Number(String(body.amount).replace(',', '.'));
+  if (!from || !isFinite(amount) || amount < 0) fail_('invalid');
+  return withExpenses_((t) => {
+    const old = findExpense_(t, body.id);
+    if (['once', 'override'].indexOf(old.repeat.kind) >= 0) fail_('invalid');
+    if (old.end && from > old.end) fail_('invalid');
+    const currency = ['MAD', 'USD'].indexOf(String(body.currency || '').toUpperCase()) >= 0 ? String(body.currency).toUpperCase() : old.currency;
+    if (from <= old.start) {
+      // Nothing before the change: it is a plain edit of the amount.
+      const same = Object.assign({}, old, { amount: r2_(amount), currency });
+      writeExpense_(t, same, old.row);
+      return { ok: true, id: old.id };
+    }
+    t.sheet.getRange(old.row, t.c.end + 1).setNumberFormat('@').setValue(addDays_(from, -1));
+    const next = Object.assign({}, old, {
+      id: nextExpenseId_(t.rules), amount: r2_(amount), currency, start: from, end: old.end,
+      note: safe_(text_('From ' + from + ', was ' + old.amount + ' ' + old.currency + ' (' + old.id + ')' + (old.note ? '. ' + old.note : ''), 200)),
+    });
+    writeExpense_(t, next);
+    SpreadsheetApp.flush();
+    return { ok: true, id: next.id };
+  });
+}
+
+/** op expenseOverride (owner): one day's real amount for a rule ("ads were $5 on 12 Dec"). */
+function adminExpenseOverride_(user, body) {
+  ownerOnly_(user);
+  const day = validKey_(body.day);
+  const amount = Number(String(body.amount).replace(',', '.'));
+  if (!day || !isFinite(amount) || amount < 0) fail_('invalid');
+  return withExpenses_((t) => {
+    let rule = findExpense_(t, body.id);
+    if (rule.repeat.kind === 'override') fail_('invalid');
+    // After a "change from a date", the same expense goes on under a new rule: use the one in effect that day.
+    if (!occursOn_(rule, day)) {
+      const same = t.rules.filter((x) => x.repeat.kind !== 'override' && x.name === rule.name && x.category === rule.category && x.platform === rule.platform && occursOn_(x, day))[0];
+      if (same) rule = same;
+    }
+    const currency = ['MAD', 'USD'].indexOf(String(body.currency || '').toUpperCase()) >= 0 ? String(body.currency).toUpperCase() : rule.currency;
+    const same = t.rules.filter((x) => x.repeat.kind === 'override' && x.repeat.of === rule.id && x.start === day)[0];
+    const x = {
+      id: same ? same.id : nextExpenseId_(t.rules), name: rule.name, category: rule.category, amount: r2_(amount), currency,
+      repeat: { kind: 'override', of: rule.id }, start: day, end: day, platform: rule.platform,
+      note: safe_(text_('Instead of ' + rule.amount + ' ' + rule.currency + ' that day', 200)), active: true,
+    };
+    writeExpense_(t, x, same ? same.row : 0);
+    SpreadsheetApp.flush();
+    return { ok: true, id: x.id };
+  });
+}
+
+// ---------------------------------------------------------------- sources
+
+const MEDIUMS = /^(cpc|cpm|paid|paid_social|paidsocial|social|ads?|email|organic|story|stories|reels?|feed|display|banner|video|influencer|bio)$/i;
+
+/** "facebook", "Meta", "ig", "l.instagram.com", "facebook (fbclid)" -> one name. */
+function normSource_(v) {
+  const s = String(v || '').trim().toLowerCase().replace(/\s*\((fb|tt|g)clid\)$/, '').replace(/^(www|m|l|lm)\./, '').replace(/\.(com|net|org|ma)$/, '');
+  if (!s) return 'direct';
+  if (/^(facebook|fb|meta|instagram|ig|insta)$/.test(s)) return 'Meta';
+  if (/^(tiktok|tt)$/.test(s)) return 'TikTok';
+  if (/^(google|gads|adwords)$/.test(s)) return 'Google';
+  if (s === 'direct') return 'direct';
+  return s;
+}
+
+/** An order's Source cell -> { source, campaign }. */
+function sourceOf_(text) {
+  const label = String(text || '').split('|')[0].trim();
+  const parts = label.split(' / ').map((x) => x.trim()).filter(Boolean);
+  const source = normSource_(parts[0] || 'direct');
+  let campaign = parts.length >= 3 ? parts[2] : parts.length === 2 && !MEDIUMS.test(parts[1]) ? parts[1] : '';
+  campaign = campaign.toLowerCase();
+  return { source, campaign };
+}
+
+/** An ad expense's Platform/Campaign ("Meta / spring-sale") -> { source, campaign }. */
+function adTarget_(text) {
+  const parts = String(text || '').split('/').map((x) => x.trim()).filter(Boolean);
+  return { source: parts.length ? normSource_(parts[0]) : '', campaign: (parts[1] || '').toLowerCase() };
+}
+
+// ---------------------------------------------------------------- the Profit page
+
+/** The highest stage an order reached: from its status and its Status log. */
+const STAGE_RANK = { New: 0, 'No answer': 0, 'Awaiting advance': 0, Confirmed: 1, 'Courier success': 1, 'Courier failed': 1, Printing: 1, Shipped: 2, Delivered: 3, Returned: 3 };
+function stageReached_(status, log) {
+  let best = STAGE_RANK[status] !== undefined ? STAGE_RANK[status] : 0;
+  String(log || '').split('\n').forEach((line) => {
+    const m = line.match(/→ ([^·]+?) ·/);
+    if (m && STAGE_RANK[m[1].trim()] !== undefined) best = Math.max(best, STAGE_RANK[m[1].trim()]);
+  });
+  return best;
+}
+
+/** One sheet row -> what the Profit page needs about it. */
+function profitOrder_(r, cols, rates, products, settings) {
+  const get = (k) => (cols[k] >= 0 && cols[k] < r.length ? r[cols[k]] : '');
+  const id = String(get('id') || '').trim();
+  if (!id) return null;
+  const status = String(get('status') || '').trim() || 'New';
+  const date = asDate_(get('date'));
+  const snap = cols.costSnap >= 0 ? readSnap_(get('costSnap')) : null;
+  const statusAt = asDate_(get('statusAt'));
+  const paid = yes(get('advPaid'));
+  const o = {
+    id, status, name: String(get('name') || '').trim(), city: String(get('city') || '').trim(),
+    date: date ? date.toISOString() : '', created: date ? dayKey_(date) : '',
+    total: Number(get('total')) || 0, test: yes(get('test')),
+    advancePaid: paid, advanceAmount: paid ? (Number(get('advAmount')) || advanceAmount_(settings)) : 0,
+    source: String(get('source') || '').trim(), reached: stageReached_(status, get('log')),
+  };
+  o.lines = itemsOf_(r, cols, products).map((d) => {
+    const p = d.type === 'catalog' && products ? products[String(d.id || d.name || '').toLowerCase()] || products[String(d.name || '').toLowerCase()] : null;
+    return { type: d.type, name: d.type === 'catalog' ? (p ? p.name.en : d.name) : d.type === 'design' ? 'Custom design' : d.name, id: d.id || (p ? p.id : ''), category: p ? p.category : d.type === 'iris' ? 'Iris' : d.type === 'design' ? 'Your design' : '', size: sizeOf_(d), qty: Math.max(1, Number(d.qty) || 1), total: Number(d.total) || 0 };
+  });
+  o.money = orderMoney_(o, snap, o.lines, rates);
+  // Counted on the day it became Delivered / Returned.
+  const at = snap && snap.at ? new Date(snap.at) : statusAt || date;
+  o.day = FINAL_STATUSES.indexOf(status) >= 0 && at && !isNaN(at.getTime()) ? dayKey_(at) : '';
+  return o;
+}
+
+/** Freezes the costs of Delivered / Returned orders that have none yet (orders older than the snapshots). */
+function freezeMissing_(t) {
+  if (t.cols.costSnap === undefined || t.cols.costSnap < 0) return 0;
+  const last = t.sheet.getLastRow();
+  if (last < 2) return 0;
+  const width = t.sheet.getLastColumn();
+  const values = t.sheet.getRange(2, 1, last - 1, width).getValues();
+  const now = new Date();
+  let n = 0;
+  values.forEach((r, i) => {
+    const status = String(r[t.cols.status] || '').trim();
+    if (!String(r[t.cols.id] || '').trim() || FINAL_STATUSES.indexOf(status) < 0 || readSnap_(r[t.cols.costSnap])) return;
+    const at = asDate_(r[t.cols.statusAt]) || now;
+    if (freezeCost_(r, t.cols, status, 'Profit page', at)) {
+      t.sheet.getRange(i + 2, t.cols.costSnap + 1).setValue(r[t.cols.costSnap]);
+      n++;
+    }
+  });
+  if (n) SpreadsheetApp.flush();
+  return n;
+}
+
+function periodOf_(from, to) {
+  const a = validKey_(from);
+  const b = validKey_(to);
+  if (!a || !b || b < a || daysBetween_(a, b) > 731) fail_('invalid');
+  return { from: a, to: b, days: daysBetween_(a, b) + 1 };
+}
+
+const pctOf_ = (a, b) => (b ? Math.round((a / b) * 10000) / 10000 : null);
+
+/** Totals of a period: revenue, order costs, ads, other expenses, profit and the ratios. */
+function periodTotals_(orders, days, range) {
+  const t = { revenue: 0, print: 0, frame: 0, packaging: 0, shipping: 0, ads: 0, other: 0, delivered: 0, returned: 0, deliveredRevenue: 0, missing: 0, orders: 0 };
+  orders.forEach((o) => {
+    if (o.test || !o.day || o.day < range.from || o.day > range.to) return;
+    const m = o.money;
+    t.orders++;
+    t.revenue += m.revenue;
+    ['print', 'frame', 'packaging', 'shipping'].forEach((k) => (t[k] += m.parts[k]));
+    if (o.status === 'Delivered') { t.delivered++; t.deliveredRevenue += m.revenue; } else t.returned++;
+    if (m.missing.length) t.missing++;
+  });
+  days.forEach((x) => { if (isAds_(x.category)) t.ads += x.mad; else t.other += x.mad; });
+  Object.keys(t).forEach((k) => (t[k] = r2_(t[k])));
+  t.orderCosts = r2_(t.print + t.frame + t.packaging + t.shipping);
+  t.beforeAds = r2_(t.revenue - t.orderCosts);
+  t.profit = r2_(t.beforeAds - t.ads - t.other);
+  t.margin = pctOf_(t.profit, t.revenue);
+  t.roas = t.ads ? r2_(t.revenue / t.ads) : null;
+  t.costPerDelivered = t.delivered ? r2_(t.ads / t.delivered) : null;
+  t.breakEven = t.delivered ? r2_(t.beforeAds / t.delivered) : null;
+  t.deliveryRate = pctOf_(t.delivered, t.delivered + t.returned);
+  t.aov = t.delivered ? r2_(t.deliveredRevenue / t.delivered) : null;
+  return t;
+}
+
+/** Day, week or month buckets for the charts, so a long period stays readable. */
+function bucketsOf_(range) {
+  const unit = range.days <= 62 ? 'day' : range.days <= 210 ? 'week' : 'month';
+  const out = [];
+  let k = range.from;
+  while (k <= range.to) {
+    let end;
+    if (unit === 'day') end = k;
+    else if (unit === 'week') end = addDays_(k, 6);
+    else { const d = keyDate_(k); end = keyOf_(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0))); }
+    if (end > range.to) end = range.to;
+    out.push({ key: k, end });
+    k = addDays_(end, 1);
+  }
+  return { unit, list: out };
+}
+
+/** op profit (owner): every number of the Profit page for a period (and the one before it). */
+function adminProfit_(user, body) {
+  ownerOnly_(user);
+  const range = periodOf_(body.from, body.to);
+  const settings = readSettings_();
+  const rates = costRates_(settings);
+  COST_RATES = rates;
+  const usd = Number(settings.usd_to_mad) || COST_DEFAULTS.usd_to_mad;
+  const products = productsIndex_();
+  const values = withOrders_((t) => {
+    freezeMissing_(t);
+    return { cols: t.cols, rows: t.sheet.getDataRange().getValues().slice(1) };
+  });
+  const orders = values.rows.map((r) => profitOrder_(r, values.cols, rates, products, settings)).filter(Boolean);
+  const rules = readExpenses_();
+  const days = expenseDays_(rules, range.from, range.to, usd);
+  const totals = periodTotals_(orders, days, range);
+  let previous = null;
+  if (body.compare) {
+    const prev = { from: addDays_(range.from, -range.days), to: addDays_(range.from, -1), days: range.days };
+    previous = Object.assign(periodTotals_(orders, expenseDays_(rules, prev.from, prev.to, usd), prev), { from: prev.from, to: prev.to });
+  }
+  const counted = orders.filter((o) => !o.test && o.day && o.day >= range.from && o.day <= range.to);
+
+  // 1-2. Per day (or week / month): revenue, costs, ads, other, profit, margin.
+  const b = bucketsOf_(range);
+  const series = b.list.map((x) => {
+    const inB = (k) => k >= x.key && k <= x.end;
+    const s = { key: x.key, end: x.end, revenue: 0, orderCosts: 0, ads: 0, other: 0 };
+    counted.forEach((o) => { if (inB(o.day)) { s.revenue += o.money.revenue; s.orderCosts += o.money.cost; } });
+    days.forEach((d) => { if (inB(d.day)) { if (isAds_(d.category)) s.ads += d.mad; else s.other += d.mad; } });
+    ['revenue', 'orderCosts', 'ads', 'other'].forEach((k) => (s[k] = r2_(s[k])));
+    s.profit = r2_(s.revenue - s.orderCosts - s.ads - s.other);
+    s.margin = pctOf_(s.profit, s.revenue);
+    return s;
+  });
+
+  // 3. Waterfall: revenue down to profit.
+  const waterfall = [
+    { key: 'revenue', label: 'Revenue', value: totals.revenue },
+    { key: 'print', label: 'Printing', value: -totals.print },
+    { key: 'frame', label: 'Frames', value: -totals.frame },
+    { key: 'packaging', label: 'Packaging', value: -totals.packaging },
+    { key: 'shipping', label: 'Shipping', value: -totals.shipping },
+    { key: 'ads', label: 'Ads', value: -totals.ads },
+    { key: 'other', label: 'Other expenses', value: -totals.other },
+    { key: 'profit', label: 'Profit', value: totals.profit, total: true },
+  ].map((x) => Object.assign(x, { value: r2_(x.value) }));
+
+  // 4. Orders flow: the orders placed in the period, and how far they got.
+  const placed = orders.filter((o) => !o.test && o.created && o.created >= range.from && o.created <= range.to);
+  const flow = [
+    { key: 'New', n: placed.length },
+    { key: 'Confirmed', n: placed.filter((o) => o.reached >= 1).length },
+    { key: 'Shipped', n: placed.filter((o) => o.reached >= 2).length },
+    { key: 'Delivered', n: placed.filter((o) => o.status === 'Delivered').length },
+    { key: 'Returned', n: placed.filter((o) => o.status === 'Returned').length },
+  ].map((x) => Object.assign(x, { pct: pctOf_(x.n, placed.length) }));
+
+  // 5. Best sellers: each line's share of the order's revenue and costs.
+  const posters = {};
+  const cats = {};
+  counted.forEach((o) => {
+    const m = o.money;
+    const lineSum = o.lines.reduce((n, l) => n + l.total, 0) || 1;
+    const qtySum = o.lines.reduce((n, l) => n + l.qty, 0) || 1;
+    const shared = m.parts.packaging + m.parts.shipping;
+    // Print and frame split by each line's weight at today's unit costs (qty share if unknown).
+    const weight = (l) => l.qty * ((rates.print[l.size] || 0) + (rates.frame[l.size] || 0));
+    const wSum = o.lines.reduce((n, l) => n + weight(l), 0);
+    o.lines.forEach((l) => {
+      const lineShare = l.total / lineSum;
+      const qtyShare = l.qty / qtySum;
+      const pfShare = wSum ? weight(l) / wSum : qtyShare;
+      const profit = m.revenue * lineShare - (m.parts.print + m.parts.frame) * pfShare - shared * qtyShare;
+      const pk = l.type === 'catalog' ? (l.id || l.name) : l.name;
+      if (!posters[pk]) posters[pk] = { key: pk, name: l.name, qty: 0, revenue: 0, profit: 0 };
+      posters[pk].qty += l.qty;
+      posters[pk].revenue += m.revenue * lineShare;
+      posters[pk].profit += profit;
+      const ck = l.category || 'No category';
+      if (!cats[ck]) cats[ck] = { key: ck, name: ck, qty: 0, revenue: 0, profit: 0 };
+      cats[ck].qty += l.qty;
+      cats[ck].revenue += m.revenue * lineShare;
+      cats[ck].profit += profit;
+    });
+  });
+  const top = (map, n) => Object.keys(map).map((k) => map[k]).map((x) => Object.assign(x, { revenue: r2_(x.revenue), profit: r2_(x.profit) }))
+    .sort((a, b2) => b2.profit - a.profit).slice(0, n);
+
+  // 6. Expenses by category, and what is coming in the next 30 days.
+  const byCat = {};
+  days.forEach((d) => (byCat[d.category] = r2_((byCat[d.category] || 0) + d.mad)));
+  const today = today_();
+  const upcoming = expenseDays_(rules, addDays_(today, 1), addDays_(today, 30), usd);
+
+  // 7. By source and campaign: revenue, profit before ads, ad spend, ROAS, profit.
+  const src = {};
+  const row = (source, campaign) => {
+    const k = source + '|' + campaign;
+    if (!src[k]) src[k] = { source, campaign, orders: 0, revenue: 0, beforeAds: 0, ads: 0 };
+    return src[k];
+  };
+  counted.forEach((o) => {
+    const t = sourceOf_(o.source);
+    [row(t.source, ''), t.campaign ? row(t.source, t.campaign) : null].forEach((x) => {
+      if (!x) return;
+      if (o.status === 'Delivered') x.orders++;
+      x.revenue += o.money.revenue;
+      x.beforeAds += o.money.revenue - o.money.cost;
+    });
+  });
+  days.filter((d) => isAds_(d.category)).forEach((d) => {
+    const t = adTarget_(d.platform);
+    const source = t.source || 'Not linked';
+    row(source, '').ads += d.mad;
+    if (t.campaign) row(source, t.campaign).ads += d.mad;
+  });
+  const sources = Object.keys(src).map((k) => src[k]).map((x) => ({
+    source: x.source, campaign: x.campaign, orders: x.orders, revenue: r2_(x.revenue), ads: r2_(x.ads),
+    roas: x.ads ? r2_(x.revenue / x.ads) : null, profit: r2_(x.beforeAds - x.ads),
+  }));
+
+  // Pipeline (shown apart, never in profit): confirmed or on their way, as if delivered.
+  const pipe = orders.filter((o) => !o.test && PIPELINE_STATUSES.indexOf(o.status) >= 0);
+  const pipeline = {
+    n: pipe.length,
+    revenue: r2_(pipe.reduce((n, o) => n + o.money.revenue, 0)),
+    profit: r2_(pipe.reduce((n, o) => n + (o.money.profit || 0), 0)),
+    byStatus: PIPELINE_STATUSES.map((s) => {
+      const l = pipe.filter((o) => o.status === s);
+      return { status: s, n: l.length, revenue: r2_(l.reduce((n, o) => n + o.money.revenue, 0)), profit: r2_(l.reduce((n, o) => n + (o.money.profit || 0), 0)) };
+    }),
+  };
+
+  // The two plain lines.
+  const avgRevenue = totals.delivered ? totals.revenue / totals.delivered : 0;
+  const avgCost = totals.delivered ? totals.orderCosts / totals.delivered : 0;
+  const otherPer = totals.delivered ? totals.other / totals.delivered : 0;
+  const month = { from: today.slice(0, 8) + '01', to: keyOf_(new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0))) };
+  const fixed = r2_(expenseDays_(rules, month.from, month.to, usd).filter((d) => !isAds_(d.category)).reduce((n, d) => n + d.mad, 0));
+  const lines = {
+    adsPerOrder: totals.delivered ? r2_(0.6 * avgRevenue - avgCost - otherPer) : null,
+    fixedMonth: fixed,
+    month: today.slice(0, 7),
+    needOrders: totals.breakEven && totals.breakEven > 0 ? Math.ceil(fixed / totals.breakEven) : null,
+  };
+
+  return {
+    ok: true, period: range, unit: b.unit, today, totals, previous, series, waterfall, flow,
+    best: { posters: top(posters, 10), categories: top(cats, 8) },
+    expenses: { byCategory: Object.keys(byCat).map((k) => ({ category: k, mad: byCat[k] })).sort((a, b2) => b2.mad - a.mad), upcoming: upcoming, upcomingTotal: r2_(upcoming.reduce((n, x) => n + x.mad, 0)) },
+    sources, pipeline, lines, missingKeys: rates.missing, usdToMad: usd,
+    orders: counted.sort((a, b2) => (a.day < b2.day ? 1 : a.day > b2.day ? -1 : 0)).map((o) => ({
+      id: o.id, day: o.day, status: o.status, name: o.name, revenue: o.money.revenue, parts: o.money.parts, cost: o.money.cost,
+      profit: o.money.profit, missing: o.money.missing, frameReused: o.money.frameReused,
+    })),
+  };
+}
+
+// ---------------------------------------------------------------- setup (setupAdmin)
+
+/**
+ * Settings: adds the cost rows (with their starting values) and fills the
+ * empty ones; the old cost_a4 / cost_a3 / cost_iris rows are replaced by
+ * cost_print_* and cost_frame_* and removed. Every change goes in "Settings log".
+ */
+function setupCosts_(settings, who) {
+  const values = settings.getDataRange().getValues();
+  const keys = values.map((r) => String(r[0]).trim());
+  const log = [];
+  Object.keys(COST_DEFAULTS).forEach((k) => {
+    const i = keys.indexOf(k);
+    if (i < 0) {
+      settings.appendRow([k, COST_DEFAULTS[k], COST_NOTES[k]]);
+      log.push({ who, key: k, was: '', now: COST_DEFAULTS[k] });
+    } else if (String(values[i][1]).trim() === '') {
+      settings.getRange(i + 1, 2).setValue(COST_DEFAULTS[k]);
+      settings.getRange(i + 1, 3).setValue(COST_NOTES[k]);
+      log.push({ who, key: k, was: '', now: COST_DEFAULTS[k] });
+    }
+  });
+  const old = [];
+  values.forEach((r, i) => { if (OLD_COST_KEYS.indexOf(String(r[0]).trim()) >= 0) old.push(i + 1); });
+  old.reverse().forEach((n) => {
+    log.push({ who, key: String(values[n - 1][0]).trim(), was: values[n - 1][1], now: '(removed: now cost_print_* + cost_frame_*)' });
+    settings.deleteRow(n);
+  });
+  logSettings_(log);
+  COST_RATES = null;
+  return log.length;
+}
+
+// ================================================================ PRODUCTS PAGE (owner and staff)
+// The admin edits the Products tab. Owner and staff edit; only the owner
+// deletes (the row moves to "Products archive", the poster goes off, nothing
+// is deleted from Drive). New posters: the original file, never compressed
+// (it is the print file), is sent in chunks, put together here and saved in
+// Drive "Postry products/<category>", named after its English name and shared
+// by link. Each new ID is unique against every ID ever given: the Products
+// tab (active or not), the archive and the "Product IDs" register, so an ID
+// is never reused.
+
+const PRODUCTS_ARCHIVE = 'Products archive';
+const PRODUCT_IDS = 'Product IDs';
+const UPLOAD_FOLDER = 'Postry product uploads (temporary)';
+const UPLOAD_CHUNK = 3 * 1024 * 1024; // bytes; a multiple of 3, so the chunks' base64 join into the file's
+const UPLOAD_MAX = 45 * 1024 * 1024; // Apps Script handles files up to 50 MB
+const UPLOAD_MAX_CHUNKS = Math.ceil(UPLOAD_MAX / UPLOAD_CHUNK);
+const PRODUCT_TYPES = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/tiff': '.tif' };
+const PRODUCT_HEAD = ['Active', 'ID', 'Name EN', 'Name FR', 'Name AR', 'Category', 'Image (Google Drive link)', 'Position', 'Featured', 'Orientation', 'Image hash'];
+
+function productsSheet_() {
+  return SpreadsheetApp.getActive().getSheetByName(PRODUCTS);
+}
+
+/** Products columns by header (the first header starting with each name). */
+function productCols_(sheet) {
+  const head = sheet.getRange(1, 1, 1, Math.max(1, sheet.getLastColumn())).getValues()[0].map((h) => String(h).trim().toLowerCase());
+  const col = (start) => head.findIndex((h) => h.indexOf(start) === 0);
+  return {
+    head, active: col('active'), id: col('id'), en: col('name en'), fr: col('name fr'), ar: col('name ar'),
+    category: col('category'), image: col('image ('), position: col('position'), featured: col('featured'),
+    orientation: col('orientation'), hash: col('image hash'),
+  };
+}
+
+/** "image (" first: "Image hash" must not be taken for the image link. */
+function productImageCol_(c) {
+  if (c.image >= 0) return c.image;
+  return c.head.findIndex((h) => h.indexOf('image') === 0 && h !== 'image hash');
+}
+
+function productFrom_(r, c, row) {
+  const get = (k) => (c[k] >= 0 ? r[c[k]] : '');
+  const link = String(r[productImageCol_(c)] || '').trim();
+  const file = driveId_(link);
+  return {
+    row, id: String(get('id') || '').trim(),
+    active: yes(get('active')), featured: yes(get('featured')),
+    en: String(get('en') || '').trim(), fr: String(get('fr') || '').trim(), ar: String(get('ar') || '').trim(),
+    category: String(get('category') || '').trim(),
+    position: Number(get('position')) || 0,
+    orient: toOrient_(get('orientation')) === 'landscape' ? 'Horizontal' : 'Vertical',
+    image: link, file,
+    thumb: file ? 'https://lh3.googleusercontent.com/d/' + file + '=w400' : /^https:\/\//.test(link) ? link : '',
+    hash: String(get('hash') || '').trim(),
+  };
+}
+
+function readProductRows_() {
+  const sheet = productsSheet_();
+  const c = productCols_(sheet);
+  const last = sheet.getLastRow();
+  const values = last > 1 ? sheet.getRange(2, 1, last - 1, Math.max(1, sheet.getLastColumn())).getValues() : [];
+  return { sheet, c, list: values.map((r, i) => productFrom_(r, c, i + 2)).filter((p) => p.id) };
+}
+
+/** Every ID ever given to a poster: the Products tab, its archive and the register. */
+function productIdsUsed_() {
+  const ss = SpreadsheetApp.getActive();
+  const ids = new Set();
+  const add = (sheet, header) => {
+    if (!sheet || sheet.getLastRow() < 2) return;
+    const head = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map((h) => String(h).trim().toLowerCase());
+    const i = head.findIndex((h) => h === header || h.indexOf(header) === 0);
+    if (i < 0) return;
+    sheet.getRange(2, i + 1, sheet.getLastRow() - 1, 1).getValues().forEach((r) => {
+      const v = String(r[0] || '').trim().toLowerCase();
+      if (v) ids.add(v);
+    });
+  };
+  add(productsSheet_(), 'id');
+  add(ss.getSheetByName(PRODUCTS_ARCHIVE), 'id');
+  add(ss.getSheetByName(PRODUCT_IDS), 'id');
+  return ids;
+}
+
+function registerProductIds_(list) {
+  if (!list.length) return;
+  const ss = SpreadsheetApp.getActive();
+  let reg = ss.getSheetByName(PRODUCT_IDS);
+  if (!reg) {
+    reg = ss.insertSheet(PRODUCT_IDS);
+    reg.getRange(1, 1, 1, 2).setValues([['ID', 'Given at']]).setFontWeight('bold');
+    reg.setFrozenRows(1);
+  }
+  const now = new Date();
+  reg.getRange(reg.getLastRow() + 1, 1, list.length, 2).setValues(list.map((id) => [id, now]));
+}
+
+/** A new ID from the English name, unique against every ID ever given (case ignored). */
+function newProductId_(name, used) {
+  const base = slugify_(name);
+  let id = base;
+  let n = 2;
+  while (used.has(id.toLowerCase())) id = base + '-' + n++;
+  used.add(id.toLowerCase());
+  return id;
+}
+
+/** Same Drive file, or the same picture (SHA-256 of the file), already in Products? */
+function productDuplicate_(list, file, hash) {
+  return list.filter((p) => (file && p.file === file) || (hash && p.hash && p.hash === hash))[0] || null;
+}
+
+const hexOf_ = (bytes) => bytes.map((b) => ((b + 256) % 256).toString(16).padStart(2, '0')).join('');
+const sha256_ = (bytes) => hexOf_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes));
+
+function categoryFolder_(name) {
+  const root = productsFolder_();
+  const clean = String(name || '').replace(/[\\/:*?"<>|#%]+/g, ' ').trim();
+  if (!clean) return root;
+  const it = root.getFoldersByName(clean);
+  return it.hasNext() ? it.next() : root.createFolder(clean);
+}
+
+const fileName_ = (en, ext) => String(en).replace(/[\\/:*?"<>|#%]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) + ext;
+const extOfName_ = (name) => { const m = String(name || '').match(/\.[a-z0-9]{2,5}$/i); return m ? m[0].toLowerCase() : '.jpg'; };
+
+function withProducts_(fn) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    return fn(readProductRows_());
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** The product by row and id: the row must still hold that id (rows may move in the sheet). */
+function productAt_(t, id, row) {
+  const key = String(id || '').trim();
+  const at = t.list.filter((p) => p.row === Number(row) && p.id === key)[0];
+  if (at) return at;
+  const same = t.list.filter((p) => p.id === key);
+  if (same.length === 1) return same[0];
+  fail_(same.length ? 'product-dup-id' : 'not-found');
+}
+
+function shapeProduct_(p) {
+  const out = Object.assign({}, p);
+  delete out.file;
+  return out;
+}
+
+/** op products (owner and staff): every poster (active or not), and the categories in use. */
+function adminProducts_(user) {
+  const t = readProductRows_();
+  const count = {};
+  t.list.forEach((p) => (count[p.id.toLowerCase()] = (count[p.id.toLowerCase()] || 0) + 1));
+  const cats = [];
+  CATEGORIES.concat(t.list.map((p) => p.category)).forEach((x) => { if (x && cats.indexOf(x) < 0) cats.push(x); });
+  return {
+    ok: true, canDelete: user.role === 'owner', canPublish: user.role === 'owner',
+    products: t.list.map((p) => Object.assign(shapeProduct_(p), count[p.id.toLowerCase()] > 1 ? { dupId: true } : {})),
+    categories: cats.sort((a, b) => a.localeCompare(b)),
+  };
+}
+
+/** Checks the fields the page may change. */
+function cleanProductFields_(f) {
+  const out = {};
+  if (!f || typeof f !== 'object') fail_('invalid');
+  ['en', 'fr', 'ar'].forEach((k) => {
+    if (f[k] === undefined) return;
+    const v = text_(f[k], 80);
+    if (!v && k === 'en') fail_('invalid');
+    out[k] = safe_(v);
+  });
+  if (f.category !== undefined) out.category = safe_(text_(f.category, 40));
+  if (f.orient !== undefined) {
+    if (['Vertical', 'Horizontal'].indexOf(f.orient) < 0) fail_('invalid');
+    out.orient = f.orient;
+  }
+  if (f.position !== undefined) {
+    const n = Number(f.position);
+    if (!isFinite(n) || n < 0 || n > 100000) fail_('invalid');
+    out.position = Math.round(n);
+  }
+  if (f.active !== undefined) out.active = f.active === true;
+  if (f.featured !== undefined) out.featured = f.featured === true;
+  return out;
+}
+
+/** op productSave (owner and staff): { id, row, fields }. Renaming in English renames the Drive file too. */
+function adminProductSave_(user, body) {
+  const f = cleanProductFields_(body.fields);
+  return withProducts_((t) => {
+    const p = productAt_(t, body.id, body.row);
+    const c = t.c;
+    const set = (k, v) => { if (c[k] >= 0) t.sheet.getRange(p.row, c[k] + 1).setValue(v); };
+    let renamed = null;
+    if (f.en !== undefined && f.en !== p.en) {
+      set('en', f.en);
+      if (p.file) {
+        try {
+          const file = DriveApp.getFileById(p.file);
+          file.setName(fileName_(f.en, extOfName_(file.getName())));
+          renamed = true;
+        } catch (err) {
+          console.warn('Products: the Drive file of ' + p.id + ' was not renamed (' + (err && err.name || 'error') + ')');
+          renamed = false;
+        }
+      }
+    }
+    if (f.fr !== undefined) set('fr', f.fr);
+    if (f.ar !== undefined) set('ar', f.ar);
+    if (f.category !== undefined) set('category', f.category);
+    if (f.orient !== undefined) set('orientation', f.orient);
+    if (f.position !== undefined) set('position', f.position);
+    if (f.active !== undefined) set('active', f.active);
+    if (f.featured !== undefined) set('featured', f.featured);
+    CacheService.getScriptCache().remove(CATALOG_KEY);
+    SpreadsheetApp.flush();
+    const after = readProductRows_().list.filter((x) => x.row === p.row)[0];
+    return { ok: true, product: shapeProduct_(after), renamed };
+  });
+}
+
+/**
+ * op productMove (owner and staff): puts a poster before another one (before:
+ * null = at the end) and numbers every position again 1, 2, 3… in that order.
+ */
+function adminProductMove_(user, body) {
+  return withProducts_((t) => {
+    if (t.c.position < 0) fail_('not-set-up');
+    const p = productAt_(t, body.id, body.row);
+    const order = t.list.slice().sort((a, b) => (a.position || 1e9) - (b.position || 1e9) || a.row - b.row).filter((x) => x !== p);
+    let at = order.length;
+    if (body.before) {
+      const target = productAt_(t, body.before, body.beforeRow);
+      at = order.indexOf(target);
+      if (at < 0) at = order.length;
+    }
+    order.splice(at, 0, p);
+    const pos = {};
+    order.forEach((x, i) => (pos[x.row] = i + 1));
+    const last = t.sheet.getLastRow();
+    const col = t.sheet.getRange(2, t.c.position + 1, last - 1, 1);
+    const values = col.getValues().map((r, i) => [pos[i + 2] !== undefined ? pos[i + 2] : r[0]]);
+    col.setValues(values);
+    CacheService.getScriptCache().remove(CATALOG_KEY);
+    SpreadsheetApp.flush();
+    return { ok: true, positions: order.map((x) => ({ id: x.id, row: x.row, position: pos[x.row] })) };
+  });
+}
+
+/** op productDelete (owner): the poster goes off and its row moves to "Products archive". Drive is untouched. */
+function adminProductDelete_(user, body) {
+  ownerOnly_(user);
+  return withProducts_((t) => {
+    const p = productAt_(t, body.id, body.row);
+    const ss = SpreadsheetApp.getActive();
+    let arch = ss.getSheetByName(PRODUCTS_ARCHIVE);
+    const head = t.sheet.getRange(1, 1, 1, t.sheet.getLastColumn()).getValues()[0];
+    if (!arch) {
+      arch = ss.insertSheet(PRODUCTS_ARCHIVE);
+      arch.getRange(1, 1, 1, head.length + 2).setValues([head.concat(['Archived at', 'Archived by'])]).setFontWeight('bold');
+      arch.setFrozenRows(1);
+    }
+    const r = t.sheet.getRange(p.row, 1, 1, head.length).getValues()[0];
+    if (t.c.active >= 0) r[t.c.active] = false;
+    arch.appendRow(r.concat([new Date(), user.email]));
+    registerProductIds_([p.id]);
+    t.sheet.deleteRow(p.row);
+    CacheService.getScriptCache().remove(CATALOG_KEY);
+    SpreadsheetApp.flush();
+    return { ok: true };
+  });
+}
+
+/** op productTranslate (owner and staff): French and Arabic suggestions from the English name. */
+function adminProductTranslate_(user, body) {
+  const text = text_(body.text, 80);
+  if (!text) fail_('invalid');
+  return { ok: true, fr: translate_(text, 'fr', 'en'), ar: translate_(text, 'ar', 'en') };
+}
+
+/** op productCheck (owner and staff): which of these pictures (SHA-256) are already in Products. */
+function adminProductCheck_(user, body) {
+  const hashes = Array.isArray(body.hashes) ? body.hashes.slice(0, 100).map((h) => String(h).toLowerCase()) : [];
+  const list = readProductRows_().list;
+  const dups = {};
+  hashes.forEach((h) => {
+    if (!/^[0-9a-f]{64}$/.test(h)) return;
+    const p = productDuplicate_(list, '', h);
+    if (p) dups[h] = { id: p.id, en: p.en, thumb: p.thumb };
+  });
+  return { ok: true, dups };
+}
+
+function uploadFolder_() {
+  const props = PropertiesService.getScriptProperties();
+  const saved = props.getProperty('productUploadFolderId');
+  if (saved) {
+    try { return DriveApp.getFolderById(saved); } catch (err) { /* deleted: make a new one */ }
+  }
+  const found = DriveApp.getFoldersByName(UPLOAD_FOLDER);
+  const folder = found.hasNext() ? found.next() : DriveApp.createFolder(UPLOAD_FOLDER);
+  props.setProperty('productUploadFolderId', folder.getId());
+  return folder;
+}
+
+const UPLOAD_ID = /^[a-z0-9]{8,40}$/;
+const chunkName_ = (uploadId, i) => uploadId + '.' + ('00' + i).slice(-3) + '.b64';
+
+/**
+ * op productUpload (owner and staff): one chunk of a new poster's file,
+ * { uploadId, index, count, data } (base64 of 3 MB of the file). Kept in a
+ * temporary Drive folder until productAdd puts the file together. A chunk sent
+ * twice (a retry) replaces the first.
+ */
+function adminProductUpload_(user, body) {
+  const uploadId = String(body.uploadId || '');
+  const index = Number(body.index);
+  const count = Number(body.count);
+  const data = String(body.data || '');
+  if (!UPLOAD_ID.test(uploadId) || !(count >= 1 && count <= UPLOAD_MAX_CHUNKS) || !(index >= 0 && index < count) || Math.floor(index) !== index) fail_('invalid');
+  if (!data || data.length > Math.ceil(UPLOAD_CHUNK / 3) * 4 || !/^[A-Za-z0-9+/]+=*$/.test(data)) fail_('invalid');
+  // Every chunk but the last is exactly UPLOAD_CHUNK bytes: their base64 join without padding in between.
+  if (index < count - 1 && data.length !== (UPLOAD_CHUNK / 3) * 4) fail_('invalid');
+  const folder = uploadFolder_();
+  const name = chunkName_(uploadId, index);
+  const old = folder.getFilesByName(name);
+  while (old.hasNext()) old.next().setTrashed(true);
+  folder.createFile(Utilities.newBlob(data, 'text/plain', name));
+  return { ok: true, index };
+}
+
+/** The chunks of an upload, put back together: the file's bytes. */
+function assembleUpload_(uploadId, count) {
+  const folder = uploadFolder_();
+  const parts = [];
+  const files = [];
+  for (let i = 0; i < count; i++) {
+    const it = folder.getFilesByName(chunkName_(uploadId, i));
+    if (!it.hasNext()) fail_('upload-missing');
+    const f = it.next();
+    files.push(f);
+    parts.push(f.getBlob().getDataAsString());
+  }
+  return { bytes: Utilities.base64Decode(parts.join('')), files };
+}
+
+/**
+ * op productAdd (owner and staff): makes the poster from an upload. { uploadId,
+ * count, mime, hash, en, fr, ar, category, orient, active, featured, force }.
+ * The file's SHA-256 must match the page's (else 'upload-corrupt'). The same
+ * picture already in Products is refused ('product-duplicate', with which one)
+ * unless force. The new row is off (Active unticked) unless active is true.
+ */
+function adminProductAdd_(user, body) {
+  const uploadId = String(body.uploadId || '');
+  const count = Number(body.count);
+  if (!UPLOAD_ID.test(uploadId) || !(count >= 1 && count <= UPLOAD_MAX_CHUNKS)) fail_('invalid');
+  const ext = PRODUCT_TYPES[String(body.mime || '')];
+  if (!ext) fail_('product-type');
+  const f = cleanProductFields_({ en: body.en, fr: body.fr, ar: body.ar, category: body.category, orient: body.orient || 'Vertical' });
+  if (!f.en) fail_('invalid');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const t = readProductRows_();
+    const up = assembleUpload_(uploadId, count);
+    if (up.bytes.length > UPLOAD_MAX) fail_('too-large');
+    const hash = sha256_(up.bytes);
+    if (body.hash && String(body.hash).toLowerCase() !== hash) fail_('upload-corrupt');
+    const dup = productDuplicate_(t.list, '', hash);
+    if (dup && body.force !== true) {
+      const err = new Error('product-duplicate');
+      err.code = 'product-duplicate';
+      err.detail = dup.id + ' · ' + dup.en;
+      throw err;
+    }
+    const folder = categoryFolder_(f.category);
+    const file = folder.createFile(Utilities.newBlob(up.bytes, body.mime, fileName_(f.en, ext)));
+    try {
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      markShared_(file.getId());
+    } catch (err) {
+      console.warn('Products: a new file could not be shared by link (' + (err && err.name || 'error') + ')');
+    }
+    const used = productIdsUsed_();
+    const id = newProductId_(f.en, used);
+    const position = t.list.reduce((m, p) => Math.max(m, p.position), 0) + 1;
+    const head = t.c.head;
+    const row = head.map((h, i) => {
+      if (i === t.c.active) return body.active === true;
+      if (i === t.c.id) return id;
+      if (i === t.c.en) return f.en;
+      if (i === t.c.fr) return f.fr || f.en;
+      if (i === t.c.ar) return f.ar || f.fr || f.en;
+      if (i === t.c.category) return f.category || '';
+      if (i === productImageCol_(t.c)) return file.getUrl();
+      if (i === t.c.position) return position;
+      if (i === t.c.featured) return body.featured === true;
+      if (i === t.c.orientation) return f.orient || 'Vertical';
+      if (i === t.c.hash) return hash;
+      return '';
+    });
+    t.sheet.appendRow(row);
+    registerProductIds_([id]);
+    up.files.forEach((x) => x.setTrashed(true));
+    CacheService.getScriptCache().remove(CATALOG_KEY);
+    SpreadsheetApp.flush();
+    const added = readProductRows_().list.filter((p) => p.id === id)[0];
+    return { ok: true, product: shapeProduct_(added) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Fills "Image hash" for posters that have none (the ones added before it,
+ * or by the Drive import), for at most `budget` ms: the duplicate check then
+ * knows their pictures too. Run by importProducts every 10 minutes.
+ */
+function hashProducts_(budget) {
+  const start = Date.now();
+  const t = readProductRows_();
+  if (t.c.hash < 0) return 0;
+  let n = 0;
+  t.list.some((p) => {
+    if (Date.now() - start > budget) return true;
+    if (p.hash || !p.file) return false;
+    try {
+      const bytes = DriveApp.getFileById(p.file).getBlob().getBytes();
+      t.sheet.getRange(p.row, t.c.hash + 1).setValue(sha256_(bytes));
+      n++;
+    } catch (err) {
+      t.sheet.getRange(p.row, t.c.hash + 1).setValue('unreadable');
+    }
+    return false;
+  });
+  return n;
+}
+
+/** Temporary upload chunks older than a day go to the bin (run daily with cleanupZips). */
+function cleanupUploads_() {
+  const limit = Date.now() - DAY_MS;
+  const it = uploadFolder_().getFiles();
+  let n = 0;
+  while (it.hasNext()) {
+    const f = it.next();
+    if (f.getDateCreated().getTime() < limit) { f.setTrashed(true); n++; }
+  }
+  return n;
+}
+
+/** setupAdmin: the "Image hash" column, the ID register (every ID in Products and its archive). */
+function setupProductsAdmin_() {
+  const sheet = productsSheet_();
+  const c = productCols_(sheet);
+  if (c.hash < 0) {
+    const col = sheet.getLastColumn() + 1;
+    if (col > sheet.getMaxColumns()) sheet.insertColumnsAfter(sheet.getMaxColumns(), 1);
+    sheet.getRange(1, col).setValue('Image hash').setFontWeight('bold');
+  }
+  const ss = SpreadsheetApp.getActive();
+  const reg = ss.getSheetByName(PRODUCT_IDS);
+  const inReg = new Set();
+  if (reg && reg.getLastRow() > 1) reg.getRange(2, 1, reg.getLastRow() - 1, 1).getValues().forEach((r) => inReg.add(String(r[0]).trim().toLowerCase()));
+  const missing = [];
+  productIdsUsed_().forEach((id) => { if (!inReg.has(id)) missing.push(id); });
+  registerProductIds_(missing);
+  if (!reg && !missing.length) registerProductIds_([]);
+  return missing.length;
 }
