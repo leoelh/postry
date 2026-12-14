@@ -40,7 +40,7 @@ test('dashboard: posters, sizes, cities, sources and statuses', () => {
   assert.deepEqual(s.cities[0], { key: 'Rabat', n: 3 });
   assert.deepEqual(s.sources, [{ key: 'instagram', n: 4 }, { key: 'direct', n: 1 }]);
   assert.equal(s.status.find((x) => x.key === 'New').n, 1);
-  assert.equal(s.status.length, 9);
+  assert.equal(s.status.length, 11);
 });
 
 test('dashboard: money for the owner (orders with costs), monthly series for long ranges', () => {

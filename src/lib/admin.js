@@ -2,18 +2,24 @@
 // WhatsApp messages. Unit-tested in tests/admin.test.mjs. Nothing here talks
 // to the server; money fields only exist on orders the server sent to an owner.
 
-/** In pipeline order; keys 1-9 follow it. */
-export const STATUSES = ['New', 'No answer', 'Awaiting advance', 'Confirmed', 'Printing', 'Shipped', 'Delivered', 'Returned', 'Cancelled'];
+/** In pipeline order (the board's columns). Courier success / failed: what Ameex said to the parcel. */
+export const STATUSES = ['New', 'No answer', 'Awaiting advance', 'Confirmed', 'Courier success', 'Courier failed', 'Printing', 'Shipped', 'Delivered', 'Returned', 'Cancelled'];
 
-/** Pipeline: the main columns, then the two narrow ones on the right. */
-export const PIPELINE = ['New', 'No answer', 'Awaiting advance', 'Confirmed', 'Printing', 'Shipped', 'Delivered'];
-export const PIPELINE_SIDE = ['Returned', 'Cancelled'];
+/** Keys 1-9 set these (the two courier statuses come from Ameex, so they have no key). */
+export const KEY_STATUSES = ['New', 'No answer', 'Awaiting advance', 'Confirmed', 'Printing', 'Shipped', 'Delivered', 'Returned', 'Cancelled'];
+
+/** Board columns: every status in pipeline order. The last three start collapsed. */
+export const PIPELINE = STATUSES;
+export const COLLAPSED = ['Delivered', 'Returned', 'Cancelled'];
 
 /** Status -> tone name used by the CSS (data-tone). */
 export const TONE = {
-  New: 'new', 'No answer': 'wait', 'Awaiting advance': 'adv', Confirmed: 'ok', Printing: 'work',
-  Shipped: 'road', Delivered: 'done', Returned: 'back', Cancelled: 'off',
+  New: 'new', 'No answer': 'wait', 'Awaiting advance': 'adv', Confirmed: 'ok', 'Courier success': 'sent', 'Courier failed': 'fail',
+  Printing: 'work', Shipped: 'road', Delivered: 'done', Returned: 'back', Cancelled: 'off',
 };
+
+/** The courier statuses count like Confirmed everywhere else (profit, dashboard, in progress). */
+export const COURIER_STAGES = ['Courier success', 'Courier failed'];
 
 /** Statuses that need someone to act (call or WhatsApp the customer). */
 export const TO_CONFIRM = ['New', 'No answer'];
@@ -213,11 +219,19 @@ export function rangeIds(ids, anchor, target) {
   return ids.slice(Math.min(a, b), Math.max(a, b) + 1);
 }
 
-/** Print queue: Confirmed orders whose advance is paid, one line per item, grouped A4 / A3 / A5 (Iris). */
-export function printQueue(orders) {
+/**
+ * Which statuses the print queue takes: Courier success (Ameex has the
+ * parcel), and Confirmed too while auto-send is off (with it on, a Confirmed
+ * order is about to go to Ameex: it is printed once Ameex took it).
+ */
+export const printStatuses = (auto = {}) => (auto.on ? ['Courier success'] : ['Confirmed', 'Courier success']);
+export const inPrintQueue = (o, auto = {}) => !o.test && !!o.advancePaid && printStatuses(auto).includes(o.status);
+
+/** Print queue: orders in printStatuses whose advance is paid, one line per item, grouped A4 / A3 / A5 (Iris). */
+export function printQueue(orders, auto = {}) {
   const groups = { A4: [], A3: [], A5: [] };
   orders.forEach((o) => {
-    if (o.test || o.status !== 'Confirmed' || !o.advancePaid) return;
+    if (!inPrintQueue(o, auto)) return;
     (o.lines || []).forEach((l, index) => {
       const size = l.type === 'iris' ? 'A5' : l.size === 'A3' ? 'A3' : 'A4';
       groups[size].push({ order: o, line: l, index });
@@ -304,10 +318,10 @@ export const codFor = (o) => Math.max(0, (Number(o?.total) || 0) - (o?.advancePa
 /** The order has an Ameex parcel (a code in Tracking, Courier Ameex). */
 export const hasAmeexParcel = (o) => !!String(o?.tracking ?? '').trim() && /^\s*ameex\s*$/i.test(String(o?.courier ?? ''));
 
-/** "Send to Ameex" is offered: a Confirmed order without a parcel yet. */
 /** Ameex's REFUNDED ("Remboursé"): Ameex paid the COD to the shop. */
 export const paidByAmeex = (o) => hasAmeexParcel(o) && String(o?.courierCode ?? '').trim().toUpperCase() === 'REFUNDED';
-export const canSendToAmeex = (o) => o?.status === 'Confirmed' && !String(o?.tracking ?? '').trim();
+/** "Send to Ameex" is offered: a Confirmed (or Courier failed) order without a parcel yet. */
+export const canSendToAmeex = (o) => ['Confirmed', 'Courier failed'].includes(o?.status) && !String(o?.tracking ?? '').trim();
 
 /**
  * The parcel's COD no longer fits the order (the advance or the total changed
@@ -350,9 +364,9 @@ export function ameexTrouble(code) {
 
 const FINISHED = ['Delivered', 'Returned', 'Cancelled'];
 
-/** When the parcel went to Ameex: its "yyyy-mm-dd hh:mm · Sent to Ameex" line in the Status log (local time), or null. */
+/** When the parcel went to Ameex: its "yyyy-mm-dd hh:mm · (Auto-)Sent to Ameex" line in the Status log (local time), or null. */
 export function ameexSentAt(o) {
-  const all = [...String(o?.log ?? '').matchAll(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}) · Sent to Ameex/gm)];
+  const all = [...String(o?.log ?? '').matchAll(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}) · (?:Sent|Auto-sent) to Ameex/gm)];
   const m = all[all.length - 1];
   return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : null;
 }
@@ -472,7 +486,7 @@ export function itemsShort(text) {
   return [...counts].map(([k, n]) => `${n} × ${k}`).join(', ');
 }
 
-const IN_PROGRESS = ['Confirmed', 'Printing', 'Shipped'];
+const IN_PROGRESS = ['Confirmed', ...COURIER_STAGES, 'Printing', 'Shipped'];
 
 /**
  * Owner totals for a list (Test orders left out). Revenue counts Delivered
@@ -609,7 +623,7 @@ export function titleWithCount(title, n) {
 // ---------------------------------------------------------------- dashboard
 
 /** Orders that got through the phone confirmation (whatever happened after). */
-export const CONFIRMED_LIKE = ['Confirmed', 'Printing', 'Shipped', 'Delivered', 'Returned'];
+export const CONFIRMED_LIKE = ['Confirmed', ...COURIER_STAGES, 'Printing', 'Shipped', 'Delivered', 'Returned'];
 
 const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const monthKey = (d) => dayKey(d).slice(0, 7);
@@ -721,6 +735,125 @@ export function searchCustomers(list, q) {
   if (!t) return list;
   const d = t.replace(/\D/g, '');
   return list.filter((c) => norm(c.name).includes(t) || norm(c.city).includes(t) || (d.length >= 3 && intlPhone(c.phone).includes(d.replace(/^0/, ''))));
+}
+
+// ---------------------------------------------------------------- board (kanban) and auto-send
+
+/** The trigger stage when auto-send is on ('Confirmed' by default), '' when it is off. */
+export const autoStage = (auto) => (auto?.on ? auto.stage || 'Confirmed' : '');
+
+/**
+ * The orders of one status change that go to Ameex after the Undo window:
+ * they enter the trigger stage now (were elsewhere before) and have no
+ * parcel yet. changes / before: { id: status }; find(id) -> order.
+ */
+export function autoSendIds(changes, before, find, auto) {
+  const stage = autoStage(auto);
+  if (!stage) return [];
+  return Object.keys(changes || {}).filter((id) => {
+    const o = find(id);
+    return o && changes[id] === stage && before?.[id] !== stage && !String(o.tracking ?? '').trim();
+  });
+}
+
+/**
+ * An order in the trigger stage that nothing will send by itself: moved
+ * there in the sheet (no "Auto send" mark from the admin), no parcel, no
+ * failure. Its card gets a Send button.
+ */
+export const needsSendButton = (o, auto) => {
+  const stage = autoStage(auto);
+  return !!stage && o?.status === stage && !String(o.tracking ?? '').trim() && !o.autoQueued && !o.courierFailure;
+};
+
+/** Hours an order may wait in a stage before its card turns amber. */
+export const STALE_HOURS = { New: 24, 'No answer': 24, 'Awaiting advance': 24, Confirmed: 48, 'Courier failed': 48 };
+
+/** Since when the order is in its stage: its last status change, else when it was placed. */
+export const stageSince = (o) => o?.statusAt || o?.date || '';
+
+/** Stuck too long in its stage (tests never are). */
+export function isStale(o, now = Date.now()) {
+  const h = STALE_HOURS[o?.status];
+  if (!h || o.test) return false;
+  const t = Date.parse(stageSince(o));
+  return Number.isFinite(t) && +now - t > h * 3600000;
+}
+
+/** "now", "5m", "3h", "2d" since a date. */
+export function timeAgo(iso, now = Date.now()) {
+  const t = Date.parse(iso ?? '');
+  if (!Number.isFinite(t)) return '';
+  const m = Math.max(0, Math.floor((+now - t) / 60000));
+  if (m < 1) return 'now';
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  if (h < 48) return `${h}h`;
+  return `${Math.floor(h / 24)}d`;
+}
+
+const customerKey = (o) => intlPhone(o?.phone) || `name:${String(o?.name || '').trim().toLowerCase()}`;
+const refusedAtAmeex = (o) => /^REFUSE/i.test(String(o?.courierCode ?? '').trim());
+
+/** Every customer's record, by phone (tests left out): key -> { orders, delivered, returned, refused, cancelled }. */
+export function customerHistory(orders) {
+  const out = new Map();
+  (orders || []).forEach((o) => {
+    if (o.test) return;
+    const k = customerKey(o);
+    const h = out.get(k) || { orders: 0, delivered: 0, returned: 0, refused: 0, cancelled: 0 };
+    h.orders++;
+    if (o.status === 'Delivered') h.delivered++;
+    if (o.status === 'Returned') h.returned++;
+    else if (refusedAtAmeex(o)) h.refused++;
+    if (o.status === 'Cancelled') h.cancelled++;
+    out.set(k, h);
+  });
+  return out;
+}
+
+/** One order's customer record, or null for a first order with nothing to say. */
+export function historyOf(o, map) {
+  const h = map?.get(customerKey(o));
+  if (!h || (h.orders < 2 && !h.returned && !h.refused)) return null;
+  return h;
+}
+
+/** "3 orders · 1 returned" (bad: returns or refusals, shown in red). */
+export function historyText(h) {
+  if (!h) return '';
+  return [`${h.orders} ${h.orders === 1 ? 'order' : 'orders'}`, h.returned && `${h.returned} returned`, h.refused && `${h.refused} refused`].filter(Boolean).join(' · ');
+}
+export const historyBad = (h) => !!h && h.returned + h.refused > 0;
+
+/** "Call back at": '' none, 'due' (time passed), 'soon' (within 30 min), 'later'. */
+export function callBackState(o, now = Date.now()) {
+  const t = Date.parse(o?.callBack ?? '');
+  if (!Number.isFinite(t)) return '';
+  if (t <= +now) return 'due';
+  return t - now <= 30 * 60000 ? 'soon' : 'later';
+}
+
+/**
+ * One board column, from a list already newest first. No answer: by call-back
+ * time (soonest first), the ones without a time after them.
+ */
+export function columnOrders(list, status) {
+  const items = (list || []).filter((o) => o.status === status);
+  if (status !== 'No answer') return items;
+  const at = (o) => { const t = Date.parse(o.callBack ?? ''); return Number.isFinite(t) ? t : Infinity; };
+  return items.map((o, i) => [o, i]).sort((a, b) => (at(a[0]) - at(b[0])) || (a[1] - b[1])).map(([o]) => o);
+}
+
+/** Statuses whose header also shows the COD still on the road. */
+export const COD_COLUMNS = ['Courier success', 'Shipped'];
+
+/** A column's count, total and (Courier success, Shipped) the COD on the road. */
+export function columnStats(items, status) {
+  const out = { n: items.length, total: 0, cod: null };
+  items.forEach((o) => { out.total += Number(o.total) || 0; });
+  if (COD_COLUMNS.includes(status)) out.cod = items.reduce((n, o) => n + parcelCod(o), 0);
+  return out;
 }
 
 /** A phone as the courier wants it: 06…, digits only (+212 / 00212 become 0). */

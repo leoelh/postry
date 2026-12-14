@@ -444,6 +444,37 @@ If Ameex refuses a live parcel, its whole message shows in the send dialog. A li
 - When Ameex pays you the COD (its status **Remboursé**, code REFUNDED), the order keeps its status and gets a **Paid by Ameex** tag. The 30-min check follows Delivered parcels until then, for at most 45 days.
 - Ameex shows each delivery to the webhook as failed (HTTP 302): Apps Script always answers with a redirect. The order is still updated, and the 30-min check catches anything missed.
 
+## 15. The board and sending to Ameex by itself
+
+### a. Update Apps Script (about 2 minutes)
+1. Paste the new `Code.gs` and save.
+2. **Run setupAdmin** (function picker ▸ **setupAdmin** ▸ **▷ Run**). It is safe to run again. It:
+   - adds the statuses **Courier success** and **Courier failed** to the Status dropdown;
+   - adds three columns to **Orders**: **Auto send**, **Courier failure**, **Call back at**;
+   - adds `ameex_auto_send` (FALSE) and `ameex_auto_stage` (Confirmed) to **Settings**;
+   - adds a 5-minute trigger, **ameexAutoSync**.
+3. **Deploy ▸ Manage deployments ▸ ✏️ ▸ New version ▸ Deploy**.
+
+### b. Turn it on
+In **Settings**, set `ameex_auto_send` to `TRUE`. It starts as `FALSE`, so nothing is sent until you choose to.
+
+### How it works
+- Move an order to **Confirmed** in the admin: drag it, change its status, use **Move to…**, or click **Advance received**. A message says "Sending … to Ameex in 10 s · Undo". **Undo** puts the order back, and nothing is sent.
+- After 10 s, the admin sends it, 20 orders per call. The card shows "Sending…".
+- Ameex takes it: the order goes to **Courier success**, with its Tracking code and COD. The Status log says "Auto-sent to Ameex".
+- Ameex refuses it, or it can't be sent: the order goes to **Courier failed**, and the reason is on the card. It isn't sent when:
+  - the city has no Ameex city;
+  - the phone is wrong;
+  - the COD is 0;
+  - the order is a Test;
+  - the courier isn't Ameex.
+- To send it again, open the order, fix it, then click **Save and retry**. You can also drag it back to **Confirmed**.
+- An order that already has a Tracking code is never sent again.
+- If the page closes before the send, the 5-minute trigger sends it.
+- A status typed straight into the sheet is **not** sent by itself. The order shows a **Send** button on the board.
+- If Ameex is down, the order stays in Confirmed, and the 5-minute trigger tries again.
+- The print queue takes **Courier success** orders when auto-send is on. When it's off, it takes Confirmed ones too.
+
 ## Day-to-day, in the sheet
 
 | You want to… | Do this |

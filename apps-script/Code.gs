@@ -25,7 +25,8 @@ const SETTINGS = 'Settings';
 const ROOT_FOLDER = 'Postry orders';
 const TZ = 'Africa/Casablanca';
 // In pipeline order. Changing this list: run setupAdmin() again (it updates the Status dropdown).
-const STATUSES = ['New', 'No answer', 'Awaiting advance', 'Confirmed', 'Printing', 'Shipped', 'Delivered', 'Returned', 'Cancelled'];
+// Courier success / Courier failed: what Ameex said when the order was sent to it (auto-send).
+const STATUSES = ['New', 'No answer', 'Awaiting advance', 'Confirmed', 'Courier success', 'Courier failed', 'Printing', 'Shipped', 'Delivered', 'Returned', 'Cancelled'];
 const DEFAULT_COURIER = 'Ameex';
 
 const MAX_QTY = 20;        // per cart line (same as the site)
@@ -886,7 +887,7 @@ function normalizePhone_(raw) {
 //
 //   op 'orders'                                  -> { user, orders, messages, advance[, costsSet, sheetUrl] }
 //   op 'update' { id, status?, tracking?, courier?, adminNotes?, test?, advancePaid:false? } -> { order }
-//   op 'updateStatuses' { changes:[{orderId, status}] } -> { results:[{orderId, ok, order|error}] }
+//   op 'updateStatuses' { changes:[{orderId, status, noAuto?}] } -> { results:[{orderId, ok, order|error}] }
 //   op 'whatsappSent' { id }                     -> { order }
 //   op 'advanceReceived' { id, amount? }         -> { order }   (and moves it to Confirmed)
 //   op 'notDuplicate' { id, of }                 -> { orders }
@@ -915,6 +916,11 @@ const ADMIN_HEADERS = [
   // The Ameex city of the order: set when the order comes in (its city in the "Ameex cities"
   // tab), and by each send (the city the parcel went to). Used first by the next send.
   'Ameex city id',
+  // Auto-send (ameexAuto): when the admin moved the order into the trigger stage (cleared once
+  // it is sent, fails or leaves the stage), and why Ameex refused it (Courier failed).
+  'Auto send', 'Courier failure',
+  // No answer: when to call the customer back.
+  'Call back at',
 ];
 // Settings rows setupAdmin() adds when missing: [key, value, what it does].
 const SETTINGS_ADD = [
@@ -926,6 +932,8 @@ const SETTINGS_ADD = [
   ['advance_payment_info', '', 'Where to send the advance (bank, RIB, CashPlus…): goes into the WhatsApp confirmation message'],
   ['a4_frame_cm', '23 × 30', 'Outside size of the A4 frame in cm, short side first (a horizontal frame swaps them)'],
   ['a3_frame_cm', '30 × 40', 'Outside size of the A3 frame in cm, short side first (a horizontal frame swaps them)'],
+  ['ameex_auto_send', 'FALSE', 'TRUE: an order moved to ameex_auto_stage in the admin goes to Ameex by itself, 10 s later (Undo meanwhile)'],
+  ['ameex_auto_stage', 'Confirmed', 'The stage that sends an order to Ameex when ameex_auto_send is TRUE (Confirmed or Printing)'],
 ];
 const DEFAULT_ADVANCE = 80;
 
@@ -970,6 +978,7 @@ const ORDER_COLS = {
   advAmount: ['advance amount', -1], advDate: ['advance date', -1], waSent: ['whatsapp sent', -1],
   cod: ['cod amount', -1], cStatus: ['courier status', -1], cCode: ['courier status code', -1],
   cColor: ['courier color', -1], cAt: ['courier updated at', -1], amxCity: ['ameex city id', -1],
+  autoQ: ['auto send', -1], cFail: ['courier failure', -1], callBack: ['call back at', -1],
 };
 
 const headerKey_ = (h) => String(h).trim().toLowerCase().replace(/\s*\(.*\)\s*$/, '').replace(/\s+/g, ' ');
@@ -1014,6 +1023,8 @@ function admin_(body) {
   // Bulk: the review table for many orders, then up to 20 parcels a call.
   if (op === 'ameexPrepareMany') return adminAmeexPrepareMany_(user, body);
   if (op === 'ameexSendMany') return liveUpdated_(user, body, adminAmeexSendMany_(user, body));
+  // Auto-send: after the page's 10-second Undo window, up to 20 orders a call.
+  if (op === 'ameexAuto') return liveUpdated_(user, body, adminAmeexAuto_(user, body));
   if (op === 'team') {
     ownerOnly_(user);
     return { ok: true, team: readTeam_(), sheetUrl: SpreadsheetApp.getActive().getUrl() };
@@ -1150,6 +1161,8 @@ function adminOrders_(user) {
     messages: readMessages_(),
     // The advance and where to send it: staff need both to write the confirmation.
     advance: { amount: advanceAmount_(s), info: String(s.advance_payment_info || '') },
+    // Auto-send to Ameex (Settings): the page starts the 10-second Undo window with it.
+    autoSend: autoSettings_(s),
   };
   if (owner) {
     out.costsSet = costs.set;
@@ -1216,6 +1229,10 @@ function orderFromRow_(r, cols, costs, ctx) {
     courierColor: cssColor_(str('cColor')),
     courierAt: isoOf_(get('cAt')),
     ameexCityId: str('amxCity'),
+    // Auto-send: queued since (the admin moved it into the trigger stage), Ameex's refusal, call back time.
+    autoQueued: isoOf_(get('autoQ')),
+    courierFailure: str('cFail'),
+    callBack: isoOf_(get('callBack')),
   };
   const products = ctx && ctx.products;
   o.lines = itemsOf_(r, cols, products).map((d) => {
@@ -1307,6 +1324,26 @@ function adminUpdate_(user, body) {
     ch.test = body.test === true ? true : '';
   }
   if (body.advancePaid === false) { ch.advPaid = false; ch.advAmount = ''; ch.advDate = ''; } // undo a wrong "Advance received"
+  // No answer: when to call back ('' clears it).
+  if (body.callBack !== undefined) {
+    const v = String(body.callBack || '').trim();
+    const d = v ? new Date(v) : null;
+    if (d && (isNaN(d) || Math.abs(d.getTime() - Date.now()) > 366 * 86400000)) fail_('invalid');
+    ch.callBack = d || '';
+  }
+  // Fixing an order Ameex refused (Courier failed): the phone, the address, the Ameex city.
+  if (body.phone !== undefined) {
+    ch.phone = normalizePhone_(body.phone);
+    if (!ch.phone) fail_('ameex-phone');
+  }
+  if (body.address !== undefined) {
+    ch.address = safe_(text_(body.address, 300));
+    if (ch.address.length < 3) fail_('invalid');
+  }
+  if (body.ameexCityId !== undefined) {
+    ch.amxCity = text_(body.ameexCityId, 20);
+    if (ch.amxCity && !ameexCities_().byId[ch.amxCity]) fail_('ameex-city');
+  }
   if (!Object.keys(ch).length) fail_('invalid');
 
   const lock = LockService.getScriptLock();
@@ -1337,8 +1374,12 @@ function adminUpdate_(user, body) {
       const line = Utilities.formatDate(now, TZ, 'yyyy-MM-dd HH:mm') + ' · ' + (was || '-') + ' → ' + ch.status + ' · ' + user.email;
       const log = String(before[cols.log] || '').trim();
       set('log', log ? log + '\n' + line : line);
+      before[cols.status] = ch.status;
+      if (ch.tracking !== undefined) before[cols.tracking] = ch.tracking;
+      autoMark_(before, cols, was, ch.status, autoSettings_(), now).forEach((k) => set(k, before[cols[k]]));
     }
-    ['tracking', 'courier', 'adminNotes', 'test', 'advPaid', 'advAmount', 'advDate'].forEach((k) => {
+    if (ch.phone !== undefined) sheet.getRange(row, cols.phone + 1).setNumberFormat('@'); // 06… keeps its 0
+    ['tracking', 'courier', 'adminNotes', 'test', 'advPaid', 'advAmount', 'advDate', 'callBack', 'phone', 'address', 'amxCity'].forEach((k) => {
       if (k in ch) set(k, ch[k]);
     });
     SpreadsheetApp.flush();
@@ -1400,6 +1441,40 @@ function stampStatus_(r, cols, next, email, now) {
   return true;
 }
 
+// ---------------------------------------------------------------- auto-send marks
+// With ameex_auto_send TRUE, an order the admin moves into the trigger stage
+// (one status change, a drag, a bulk "Move to", "Advance received") gets the
+// time in "Auto send": the page sends it after its 10-second Undo window, and
+// ameexAutoSync (every 5 minutes) sends the ones a closed page left behind.
+// A status typed in the sheet never gets the mark: it is not sent by itself.
+
+const AUTO_STAGES = ['Confirmed', 'Printing'];
+
+/** { on, stage } from the Settings tab (stage: Confirmed unless set to another allowed one). */
+function autoSettings_(settings) {
+  const s = settings || readSettings_();
+  const stage = String(s.ameex_auto_stage || '').trim();
+  return { on: yes(s.ameex_auto_send), stage: AUTO_STAGES.indexOf(stage) >= 0 ? stage : 'Confirmed' };
+}
+
+/**
+ * After a status change made from the admin (was -> next), in a row's values:
+ * the "Auto send" time is set when the order enters the trigger stage with no
+ * parcel yet (auto-send on), and cleared when it leaves the stage; a courier
+ * failure is cleared once the order leaves Courier failed. Returns the keys
+ * changed (columns that exist only).
+ */
+function autoMark_(r, cols, was, next, auto, now) {
+  const keys = [];
+  if (cols.autoQ >= 0) {
+    const enters = auto.on && next === auto.stage && was !== auto.stage && !String(cols.tracking >= 0 ? r[cols.tracking] || '' : '').trim();
+    const v = enters ? now : next === auto.stage ? r[cols.autoQ] : '';
+    if (v !== r[cols.autoQ] && String(v) !== String(r[cols.autoQ])) { r[cols.autoQ] = v; keys.push('autoQ'); }
+  }
+  if (cols.cFail >= 0 && next !== 'Courier failed' && String(r[cols.cFail] || '').trim()) { r[cols.cFail] = ''; keys.push('cFail'); }
+  return keys;
+}
+
 /** Runs fn({sheet, cols, rows}) under the script lock. */
 function withOrders_(fn) {
   const lock = LockService.getScriptLock();
@@ -1436,10 +1511,12 @@ function adminUpdateStatuses_(user, body) {
   const list = Array.isArray(body.changes) ? body.changes : [];
   if (!list.length || list.length > 500) fail_('invalid');
   const next = {};
+  const quiet = {}; // noAuto: an Undo on the page; moving back never marks the order for auto-send
   list.forEach((c) => {
     const id = cleanId_(c && c.orderId);
     if (STATUSES.indexOf(c.status) < 0) fail_('invalid');
     next[id] = c.status; // the last change of an order wins
+    quiet[id] = c.noAuto === true;
   });
   return withOrders_((t) => {
     needCols_(t.cols, STATUS_KEYS);
@@ -1452,14 +1529,23 @@ function adminUpdateStatuses_(user, body) {
     const height = Math.max.apply(null, rowNums) - top + 1;
     const block = t.sheet.getRange(top, 1, height, t.sheet.getLastColumn()).getValues();
     const now = new Date();
-    const changed = found.filter((id) => stampStatus_(block[t.rows[id] - top], t.cols, next[id], user.email, now));
+    const auto = autoSettings_();
+    const extra = {};
+    const changed = found.filter((id) => {
+      const r = block[t.rows[id] - top];
+      const was = String(r[t.cols.status] || '').trim();
+      if (!stampStatus_(r, t.cols, next[id], user.email, now)) return false;
+      autoMark_(r, t.cols, was, next[id], quiet[id] ? { on: false, stage: auto.stage } : auto, now).forEach((k) => (extra[k] = true));
+      return true;
+    });
+    const keys = STATUS_KEYS.concat(Object.keys(extra));
     try {
-      STATUS_KEYS.forEach((k) => t.sheet.getRange(top, t.cols[k] + 1, height, 1).setValues(block.map((r) => [r[t.cols[k]]])));
+      keys.forEach((k) => t.sheet.getRange(top, t.cols[k] + 1, height, 1).setValues(block.map((r) => [r[t.cols[k]]])));
     } catch (err) {
       // A row in between holds a value the Status dropdown refuses (typed by hand):
       // write only the rows that changed, one by one.
-      console.warn('updateStatuses: block write refused, writing row by row: ' + err);
-      changed.forEach((id) => STATUS_KEYS.forEach((k) => t.sheet.getRange(t.rows[id], t.cols[k] + 1).setValue(block[t.rows[id] - top][t.cols[k]])));
+      console.warn('updateStatuses: block write refused, writing row by row');
+      changed.forEach((id) => keys.forEach((k) => t.sheet.getRange(t.rows[id], t.cols[k] + 1).setValue(block[t.rows[id] - top][t.cols[k]])));
     }
     SpreadsheetApp.flush();
     const ctx = { products: productsIndex_() };
@@ -1497,9 +1583,11 @@ function adminAdvanceReceived_(user, body) {
     o.r[t.cols.advAmount] = amount;
     o.r[t.cols.advDate] = now;
     const keys = ['advPaid', 'advAmount', 'advDate'];
-    if (['New', 'No answer', 'Awaiting advance', ''].indexOf(String(o.r[t.cols.status]).trim()) >= 0) {
+    const was = String(o.r[t.cols.status]).trim();
+    if (EARLY_STATUSES.indexOf(was) >= 0) {
       stampStatus_(o.r, t.cols, 'Confirmed', user.email, now);
       keys.push.apply(keys, STATUS_KEYS);
+      keys.push.apply(keys, autoMark_(o.r, t.cols, was, 'Confirmed', autoSettings_(), now));
     }
     o.save(keys);
     return { ok: true, order: shape_(o.r, t.cols, user) };
@@ -1536,6 +1624,8 @@ function adminAdvanceMany_(user, body) {
     const height = Math.max.apply(null, rowNums) - top + 1;
     const block = t.sheet.getRange(top, 1, height, t.sheet.getLastColumn()).getValues();
     const now = new Date();
+    const auto = autoSettings_();
+    const extra = {};
     const changed = [];
     const skipped = {};
     found.forEach((id) => {
@@ -1544,16 +1634,19 @@ function adminAdvanceMany_(user, body) {
       r[t.cols.advPaid] = true;
       r[t.cols.advAmount] = amount;
       r[t.cols.advDate] = now;
-      if (EARLY_STATUSES.indexOf(String(r[t.cols.status]).trim()) >= 0) stampStatus_(r, t.cols, 'Confirmed', user.email, now);
+      const was = String(r[t.cols.status]).trim();
+      if (EARLY_STATUSES.indexOf(was) >= 0 && stampStatus_(r, t.cols, 'Confirmed', user.email, now)) {
+        autoMark_(r, t.cols, was, 'Confirmed', auto, now).forEach((k) => (extra[k] = true));
+      }
       changed.push(id);
     });
-    const keys = ADVANCE_KEYS.concat(STATUS_KEYS);
+    const keys = ADVANCE_KEYS.concat(STATUS_KEYS, Object.keys(extra));
     if (changed.length) {
       try {
         keys.forEach((k) => t.sheet.getRange(top, t.cols[k] + 1, height, 1).setValues(block.map((r) => [r[t.cols[k]]])));
       } catch (err) {
         // A row in between holds a value a dropdown refuses (typed by hand): only the changed rows, one by one.
-        console.warn('advanceReceived: block write refused, writing row by row: ' + err);
+        console.warn('advanceReceived: block write refused, writing row by row');
         changed.forEach((id) => keys.forEach((k) => t.sheet.getRange(t.rows[id], t.cols[k] + 1).setValue(block[t.rows[id] - top][t.cols[k]])));
       }
       SpreadsheetApp.flush();
@@ -2090,10 +2183,22 @@ function cleanupZips() {
  * Drive "Postry print zips". A poster ordered twice is in the zip twice
  * (_1of2, _2of2); Iris photos once.
  */
+/**
+ * The print queue: advance paid, and Courier success (Ameex has the parcel),
+ * or Confirmed while auto-send is off. Same rule as printQueue in src/lib/admin.js.
+ */
+function inPrintQueue_(r, cols, auto) {
+  const status = String(r[cols.status]).trim();
+  const ok = status === 'Courier success' || (status === 'Confirmed' && !auto.on);
+  return ok && (cols.advPaid < 0 || yes(r[cols.advPaid]));
+}
+
 function adminBuildZip_(user, body) {
   const ids = (Array.isArray(body.ids) ? body.ids : []).slice(0, 400).map(cleanId_);
   if (!ids.length) fail_('invalid');
   const size = ['A4', 'A3', 'A5'].indexOf(body.size) >= 0 ? body.size : '';
+  const selected = body.selected === true;
+  const auto = autoSettings_();
   cleanupZips();
   const sheet = ordersSheet_();
   const cols = orderCols_(sheet);
@@ -2108,9 +2213,8 @@ function adminBuildZip_(user, body) {
   ids.forEach((id) => {
     const r = byId[id];
     if (!r) return missing.push({ orderId: id, name: 'order not found' });
-    if (String(r[cols.status]).trim() !== 'Confirmed' || (cols.advPaid >= 0 && !yes(r[cols.advPaid]))) {
-      return missing.push({ orderId: id, name: 'not in the print queue' });
-    }
+    // The print queue's orders, or any order the team selected on the board ("Download print files").
+    if (!selected && !inPrintQueue_(r, cols, auto)) return missing.push({ orderId: id, name: 'not in the print queue' });
     itemsOf_(r, cols, products).forEach((d) => {
       if (size && d.size !== size) return;
       const files = lineFiles_(id, d);
@@ -2270,7 +2374,7 @@ function liveUpdated_(user, body, res) {
   try {
     const orders = (res.order ? [res.order] : [])
       .concat(res.orders || [])
-      .concat((res.results || []).filter((x) => x.ok && x.order).map((x) => x.order));
+      .concat((res.results || []).filter((x) => x.order).map((x) => x.order)); // auto-send: failed ones moved too
     const byStatus = {};
     orders.forEach((o) => {
       if (!o || !o.id) return;
@@ -2350,8 +2454,9 @@ function ameexFollow_(r, cols, now) {
   return !at || now - at.getTime() < PAYOUT_DAYS * 86400000;
 }
 const AMEEX_KEYS = ['cod', 'cStatus', 'cCode', 'cColor', 'cAt'];
-// How far an order is along; Ameex only ever moves it further.
-const COURIER_RANK = { New: 0, 'No answer': 0, 'Awaiting advance': 0, Confirmed: 1, Printing: 2, Shipped: 3, Delivered: 4, Returned: 4 };
+// How far an order is along; Ameex only ever moves it further (Courier success -> Shipped ->
+// Delivered / Returned). Courier failed has no rank: Ameex never touches it.
+const COURIER_RANK = { New: 0, 'No answer': 0, 'Awaiting advance': 0, Confirmed: 1, 'Courier success': 1.5, Printing: 2, Shipped: 3, Delivered: 4, Returned: 4 };
 
 // Same list as src/data/cities.js (tests/ameex.test.mjs checks they agree).
 const SITE_CITIES = [
@@ -2969,7 +3074,7 @@ function ameexSetupStatuses_() {
  * before Delivered / Returned.
  */
 function courierMove_(was, next) {
-  if (!next || was === next || was === 'Cancelled') return false;
+  if (!next || was === next || was === 'Cancelled' || was === 'Courier failed') return false;
   if (next === 'Cancelled') return was !== 'Delivered' && was !== 'Returned';
   const a = COURIER_RANK[was];
   const b = COURIER_RANK[next];
@@ -3097,7 +3202,7 @@ function adminAmeexPrepareMany_(user, body) {
     const d = ameexDraft_(r, cols, idx, products);
     const problems = [];
     if (d.tracking) problems.push('sent');
-    else if (d.status !== 'Confirmed') problems.push('not-confirmed');
+    else if (SENDABLE_STATUSES.indexOf(d.status) < 0) problems.push('not-confirmed');
     if (!d.cityId) problems.push('city');
     if (!d.phoneOk) problems.push('phone');
     if (!(d.cod > 0)) problems.push('cod');
@@ -3165,10 +3270,16 @@ function ameexFields_(body, idx) {
   };
 }
 
+// The statuses an order can be sent to Ameex from (by hand, or again after a refusal).
+const SENDABLE_STATUSES = ['Confirmed', 'Courier failed'];
+
 /**
  * Sends one order to Ameex, under the lock: refused if Tracking already has a
- * code (or one was sent in the last 6 hours), or if the order isn't Confirmed.
- * by: who sent it (for the Status log). -> { order row values, code, sandbox }
+ * code (or one was sent in the last 6 hours), or if the order isn't in
+ * opts.statuses (Confirmed or Courier failed). Once Ameex has the parcel the
+ * order moves on to Courier success, and its auto-send mark and failure are
+ * cleared. by: who sent it (for the Status log); opts.auto: "Auto-sent" in
+ * the log. -> { order row values, code, sandbox }
  */
 function ameexSendOrder_(id, body, by, opts) {
   const o0 = opts || {};
@@ -3176,7 +3287,7 @@ function ameexSendOrder_(id, body, by, opts) {
   const f = ameexFields_(body, idx);
   const cache = CacheService.getScriptCache();
   return withOrders_((t) => {
-    needCols_(t.cols, AMEEX_KEYS.concat(['tracking', 'courier', 'test', 'log']));
+    needCols_(t.cols, AMEEX_KEYS.concat(['tracking', 'courier', 'test'], STATUS_KEYS));
     const o = orderRow_(t, id);
     if (String(o.r[t.cols.tracking] || '').trim()) fail_('ameex-already');
     const lost = cache.get('ameexSent:' + id);
@@ -3189,7 +3300,7 @@ function ameexSendOrder_(id, body, by, opts) {
       SpreadsheetApp.flush();
       fail_('ameex-already');
     }
-    if (String(o.r[t.cols.status]).trim() !== 'Confirmed') fail_('ameex-not-confirmed');
+    if ((o0.statuses || SENDABLE_STATUSES).indexOf(String(o.r[t.cols.status]).trim()) < 0) fail_('ameex-not-confirmed');
     const sandbox = ameexSandbox_(yes(o.r[t.cols.test]), '');
     f.order_num = id;
     if (!sandbox) {
@@ -3222,11 +3333,14 @@ function ameexSendOrder_(id, body, by, opts) {
     o.r[t.cols.tracking] = code;
     o.r[t.cols.courier] = DEFAULT_COURIER;
     o.r[t.cols.cod] = Number(f.cod);
-    const line = Utilities.formatDate(now, TZ, 'yyyy-MM-dd HH:mm') + ' · Sent to Ameex' + (sandbox ? ' (sandbox)' : '') +
+    const line = Utilities.formatDate(now, TZ, 'yyyy-MM-dd HH:mm') + ' · ' + (o0.auto ? 'Auto-sent' : 'Sent') + ' to Ameex' + (sandbox ? ' (sandbox)' : '') +
       ': ' + code + ' · COD ' + f.cod + ' DH · ' + by;
     const log = String(o.r[t.cols.log] || '').trim();
     o.r[t.cols.log] = log ? log + '\n' + line : line;
     const keys = ['tracking', 'courier', 'cod', 'log'];
+    // Ameex has the parcel: Courier success. The auto-send mark and an earlier refusal go.
+    if (stampStatus_(o.r, t.cols, 'Courier success', by, now)) keys.push.apply(keys, STATUS_KEYS);
+    ['autoQ', 'cFail'].forEach((k) => { if (t.cols[k] >= 0 && o.r[t.cols[k]] !== '') { o.r[t.cols[k]] = ''; keys.push(k); } });
     if (t.cols.amxCity >= 0) { o.r[t.cols.amxCity] = f.city; keys.push('amxCity'); } // the city it really went to
     let info = ameexParcelInfo_(res.data, code);
     if (info) keys.push.apply(keys, ameexApply_(o.r, t.cols, info, ameexStatusMap_(), now));
@@ -3247,6 +3361,192 @@ function adminAmeexSend_(user, body) {
   const id = cleanId_(body.id);
   const sent = ameexSendOrder_(id, body, user.email);
   return { ok: true, code: sent.code, sandbox: sent.sandbox, order: shape_(sent.r, sent.cols, user) };
+}
+
+// ---------------------------------------------------------------- auto-send
+//   op ameexAuto { ids }  (up to 20) -> { results }: each order still in the trigger stage (or
+//   Courier failed: Retry) without a parcel is checked, then sent as one ameexSend would:
+//     - parcel created -> Courier success (Tracking, COD amount, courier status, "Auto-sent to Ameex")
+//     - refused, or impossible -> Courier failed, the reason in "Courier failure" and the Status log;
+//       no call to Ameex for a Test order, another courier, no Ameex city, a bad phone, COD 0
+//     - Ameex down or busy -> left as it is (still marked): the 5-minute check tries again
+//   ameexAutoSync (every 5 minutes, made by setupAdmin): the orders a closed page left behind.
+
+const AUTO_GRACE = 2 * 60000; // the 5-minute check leaves younger marks to the page (its 10-second Undo window)
+const AUTO_SYNC_MAX = 40; // orders per 5-minute run, in calls of 20
+const AUTO_BY = 'Auto-send';
+// Ameex can't be used right now: the order stays as it is, the rest of the batch waits too.
+const AUTO_LATER = ['ameex-down', 'ameex-busy', 'ameex-later', 'server'];
+// Errors that mean "not like this": the order becomes Courier failed with this reason.
+const AUTO_FAIL_TEXT = {
+  'ameex-phone': 'The phone is not a Moroccan number (06…, 07…, 05…).',
+  'ameex-city': 'Ameex does not know this city: choose the Ameex city in the order.',
+  'ameex-cod': 'The COD amount is not a number.',
+  'ameex-cod-negative': 'The COD amount is below 0.',
+  'ameex-cod-zero': 'Nothing to collect (COD 0 DH): send it by hand if that is right.',
+  invalid: 'The name or the address is missing.',
+  'ameex-no-code': 'Ameex accepted a parcel but sent no code: find it in Ameex and type its code in Tracking.',
+  'ameex-auth': 'Ameex refused the keys (AMEEX_API_ID, AMEEX_API_KEY in Script Properties).',
+  'ameex-not-set': 'Ameex is not connected: its keys are missing in Script Properties.',
+  'ameex-key-mode': 'The Ameex keys do not match AMEEX_MODE.',
+  'ameex-not-set-up': 'Run setupAmeex once in Apps Script (the Ameex cities tab is missing).',
+  'ameex-refused': 'Ameex refused the parcel.',
+};
+// After one of these, the rest of the batch fails the same way without calling Ameex.
+const AUTO_STOP = ['ameex-auth', 'ameex-not-set', 'ameex-key-mode', 'ameex-not-set-up'];
+
+/** Why an order can't go to Ameex, found without asking Ameex; '' when it can. */
+function autoPrecheck_(r, cols, d) {
+  if (d.test) return 'Test order: never sent to Ameex by itself.';
+  const courier = cols.courier >= 0 ? String(r[cols.courier] || '').trim() : '';
+  if (courier && !isAmeex_(courier)) return 'The courier is “' + courier.slice(0, 40) + '”, not Ameex.';
+  if (!d.cityId) return 'No Ameex city for “' + String(d.city || '?').slice(0, 60) + '”: choose it in the order.';
+  if (!d.phoneOk) return AUTO_FAIL_TEXT['ameex-phone'];
+  if (!(d.cod > 0)) return 'Nothing to collect (COD ' + d.cod + ' DH): send it by hand if that is right.';
+  if (d.receiver.length < 2 || d.address.length < 3) return AUTO_FAIL_TEXT.invalid;
+  return '';
+}
+
+/** Still to auto-send: in the trigger stage (or Courier failed), no parcel. */
+const autoInStage_ = (r, cols, auto) => {
+  const status = String(r[cols.status]).trim();
+  return (status === auto.stage || status === 'Courier failed') && !String(r[cols.tracking] || '').trim();
+};
+
+/** Courier failed, with the reason (Status log too). Only while the order still waits for a parcel. */
+function autoFail_(id, reason, by, auto) {
+  return withOrders_((t) => {
+    if (!t.rows[id]) return { id, ok: false, skipped: 'not-found' };
+    const o = orderRow_(t, id);
+    if (!autoInStage_(o.r, t.cols, auto)) return { id, ok: false, skipped: 'not-in-stage' };
+    const now = new Date();
+    const keys = ['log', 'cFail', 'autoQ'];
+    if (stampStatus_(o.r, t.cols, 'Courier failed', by, now)) keys.push.apply(keys, STATUS_KEYS);
+    const line = Utilities.formatDate(now, TZ, 'yyyy-MM-dd HH:mm') + ' · Not sent to Ameex: ' + String(reason).replace(/\s+/g, ' ').slice(0, 300) + ' · ' + by;
+    const log = String(o.r[t.cols.log] || '').trim();
+    o.r[t.cols.log] = log ? log + '\n' + line : line;
+    o.r[t.cols.cFail] = safe_(String(reason).replace(/\s+/g, ' ').slice(0, AMEEX_MSG_MAX));
+    o.r[t.cols.autoQ] = '';
+    o.save(keys.filter((k, i) => keys.indexOf(k) === i));
+    SpreadsheetApp.flush();
+    return { id, ok: false, failed: true, reason: String(reason).slice(0, AMEEX_MSG_MAX) };
+  });
+}
+
+/**
+ * Sends these orders (20 at most), one after the other, each under the lock
+ * as ameexSendOrder_. -> [{ id, ok, code?, failed?, reason?, pending?, skipped? }].
+ * Then one MassTracking call per mode brings the first courier status.
+ */
+function ameexAutoBatch_(ids, by) {
+  const auto = autoSettings_();
+  const started = ameexNow_();
+  const out = [];
+  let stop = '';
+  let idx = null;
+  try { idx = ameexCities_(); } catch (err) { stop = err.code || 'server'; }
+  const products = productsIndex_();
+  const codes = { sandbox: [], live: [] };
+  ids.forEach((id) => {
+    if (!stop && ameexNow_() - started > 270000) stop = 'ameex-later'; // 4.5 min: leave room before the 6-min stop
+    if (AUTO_LATER.indexOf(stop) >= 0) return out.push({ id, ok: false, pending: stop });
+    if (stop) return out.push(autoFail_(id, AUTO_FAIL_TEXT[stop] || stop, by, auto));
+    const pre = withOrders_((t) => {
+      if (!t.rows[id]) return { skip: 'not-found' };
+      const r = orderRow_(t, id).r;
+      if (String(r[t.cols.tracking] || '').trim()) return { skip: 'ameex-already' };
+      if (!autoInStage_(r, t.cols, auto)) return { skip: 'not-in-stage' };
+      const d = ameexDraft_(r, t.cols, idx, products);
+      return { d, reason: autoPrecheck_(r, t.cols, d) };
+    });
+    if (pre.skip) return out.push({ id, ok: false, skipped: pre.skip });
+    if (pre.reason) return out.push(autoFail_(id, pre.reason, by, auto));
+    const d = pre.d;
+    try {
+      const sent = ameexSendOrder_(id, {
+        receiver: d.receiver, phone: d.phone, cityId: d.cityId, address: d.address, product: d.product, comment: d.comment, cod: d.cod,
+      }, by, { idx, track: false, auto: true, statuses: [auto.stage, 'Courier failed'] });
+      codes[sent.sandbox ? 'sandbox' : 'live'].push(sent.code);
+      out.push({ id, ok: true, code: sent.code, sandbox: sent.sandbox });
+    } catch (err) {
+      const code = err.code || 'server';
+      if (code === 'server') console.warn('Ameex auto-send: server error (' + String(err && err.name || 'Error') + ')'); // the type only: a message may quote a cell
+      if (AUTO_LATER.indexOf(code) >= 0) { stop = code; return out.push({ id, ok: false, pending: code }); }
+      if (code === 'ameex-already' || code === 'ameex-not-confirmed' || code === 'not-found') return out.push({ id, ok: false, skipped: code });
+      if (AUTO_STOP.indexOf(code) >= 0) stop = code;
+      out.push(autoFail_(id, code === 'ameex-refused' && err.detail ? err.detail : AUTO_FAIL_TEXT[code] || code, by, auto));
+    }
+  });
+  // The parcels' first status: one MassTracking per mode (the webhook and the 30-min check follow).
+  ['live', 'sandbox'].forEach((mode) => {
+    if (!codes[mode].length) return;
+    try {
+      const res = ameexFetch_('post', '/Delivery/Parcels/MassTracking', { codes: codes[mode].join(',') }, mode === 'sandbox');
+      if (ameexError_(res) !== null) return;
+      const infos = {};
+      codes[mode].forEach((c) => { const info = ameexParcelInfo_(res.data, c); if (info) infos[c] = info; });
+      ameexSave_(infos);
+    } catch (err) {
+      console.warn('Ameex auto-send: first status not read (' + (err.code || 'error') + ')');
+    }
+  });
+  return out;
+}
+
+/** The orders of these results as the page sees them, with their status (for the live event). */
+function autoShaped_(results, user) {
+  const sheet = ordersSheet_();
+  const cols = orderCols_(sheet);
+  const rows = rowsById_(sheet, cols);
+  const width = sheet.getLastColumn();
+  const ctx = { products: productsIndex_() };
+  return results.map((x) => {
+    if (x.pending || x.skipped || !rows[x.id]) return x; // nothing changed on those
+    const r = sheet.getRange(rows[x.id], 1, 1, width).getValues()[0];
+    return Object.assign({}, x, user ? { order: shape_(r, cols, user, ctx) } : { status: String(r[cols.status]).trim() });
+  });
+}
+
+function adminAmeexAuto_(user, body) {
+  const ids = idList_(body.ids);
+  if (ids.length > AMEEX_BATCH_SEND) fail_('invalid');
+  needCols_(orderCols_(ordersSheet_()), ['autoQ', 'cFail', 'tracking', 'courier', 'test'].concat(STATUS_KEYS));
+  return { ok: true, results: autoShaped_(ameexAutoBatch_(ids, user.email), user) };
+}
+
+/**
+ * Every 5 minutes (trigger made by setupAdmin), while ameex_auto_send is TRUE:
+ * the orders marked by the admin more than 2 minutes ago that are still in
+ * the trigger stage, with no parcel and no failure (the page was closed
+ * before it sent them, or Ameex was down). Returns how many were sent.
+ */
+function ameexAutoSync() {
+  const auto = autoSettings_();
+  if (!auto.on) return 0;
+  const sheet = ordersSheet_();
+  const cols = orderCols_(sheet);
+  if (['autoQ', 'cFail', 'tracking'].some((k) => cols[k] < 0) || sheet.getLastRow() < 2) return 0;
+  const now = ameexNow_();
+  const ids = [];
+  sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getValues().forEach((r) => {
+    const id = String(r[cols.id] || '').trim();
+    if (!id || ids.length >= AUTO_SYNC_MAX || ids.indexOf(id) >= 0) return;
+    if (String(r[cols.status]).trim() !== auto.stage || String(r[cols.tracking] || '').trim() || String(r[cols.cFail] || '').trim()) return;
+    const at = asDate_(r[cols.autoQ]);
+    if (!at || now - at.getTime() < AUTO_GRACE) return;
+    ids.push(id);
+  });
+  let sent = 0;
+  for (let i = 0; i < ids.length; i += AMEEX_BATCH_SEND) {
+    const results = autoShaped_(ameexAutoBatch_(ids.slice(i, i + AMEEX_BATCH_SEND), AUTO_BY), null);
+    sent += results.filter((x) => x.ok).length;
+    // The open admin pages: ids and status only.
+    const byStatus = {};
+    results.forEach((x) => { if (x.status) (byStatus[x.status] = byStatus[x.status] || []).push(x.id); });
+    Object.keys(byStatus).forEach((status) => pusherPublish_('order.updated', { ids: byStatus[status], status, by: AUTO_BY }));
+    if (results.some((x) => x.pending)) break; // Ameex can't be used now: the next run tries again
+  }
+  return sent;
 }
 
 // ---------------------------------------------------------------- status updates
@@ -3805,6 +4105,9 @@ function setupAdmin() {
   orders.getRange(2, cols.waSent + 1, rows, 1).setNumberFormat('dd/MM/yyyy HH:mm');
   orders.getRange(2, cols.cod + 1, rows, 1).setNumberFormat('0');
   orders.getRange(2, cols.cAt + 1, rows, 1).setNumberFormat('dd/MM/yyyy HH:mm');
+  orders.getRange(2, cols.autoQ + 1, rows, 1).setNumberFormat('dd/MM/yyyy HH:mm:ss');
+  orders.getRange(2, cols.callBack + 1, rows, 1).setNumberFormat('dd/MM/yyyy HH:mm');
+  orders.getRange(2, cols.cFail + 1, rows, 1).setWrap(true);
 
   // Past orders: Courier = Ameex and Language from Notes, where still empty.
   const n = orders.getLastRow() - 1;
@@ -3852,6 +4155,11 @@ function setupAdmin() {
     .filter((t) => t.getHandlerFunction() === 'cleanupZips')
     .forEach((t) => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('cleanupZips').timeBased().everyDays(1).create();
+  // Auto-send's safety net (does nothing while ameex_auto_send is FALSE).
+  ScriptApp.getProjectTriggers()
+    .filter((t) => t.getHandlerFunction() === 'ameexAutoSync')
+    .forEach((t) => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('ameexAutoSync').timeBased().everyMinutes(5).create();
 
   console.log('Admin ready. Team: ' + readTeam_().map((m) => m.email + ' (' + m.role + (m.active ? '' : ', inactive') + ')').join(', ') +
     ' | Possible duplicates flagged: ' + dups + (readSettings_().advance_payment_info ? '' : ' | advance_payment_info is empty: messages say the transfer details come in a next message'));

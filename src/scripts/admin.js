@@ -11,11 +11,14 @@ import { CONFIG } from '../config.js';
 import { post, apiUrl } from '../lib/api.js';
 import { DEFAULT_PRODUCTS } from '../data/defaults.js';
 import {
-  STATUSES, PIPELINE, PIPELINE_SIDE, TONE, telLink, waLink, renderTemplate, templateFor, advanceOf, remainingOf,
+  STATUSES, KEY_STATUSES, PIPELINE, COLLAPSED, TONE, telLink, waLink, renderTemplate, templateFor, advanceOf, remainingOf,
   dateRange, filterOrders, countByStatus, headStats, itemsShort, needsAction, when, rangeIds, printQueue, mergeOrders, courierCsv,
   lineFiles, orderFiles, isUploadLine, driveOpenUrl, driveDownloadUrl,
   codFor, codMismatch, checkCod, canSendToAmeex, hasAmeexParcel, paidByAmeex, safeColor,
+  autoSendIds, needsSendButton, isStale, timeAgo, customerHistory, historyOf, historyText, historyBad, callBackState,
+  columnOrders, columnStats,
 } from '../lib/admin.js';
+import { createAutoSend } from '../lib/autosend.js';
 import { initLive, liveLoaded, stopLive, liveConnected, liveSocketId, liveTyping } from './admin-live.js';
 import { renderDashboard, bindDashboard, renderCustomers, bindCustomers } from './admin-views.js';
 import { renderArchive, bindArchive, forgetArchive } from './admin-archive.js';
@@ -28,12 +31,13 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const fmt = new Intl.NumberFormat('en-GB');
 const mad = (n) => `${fmt.format(Math.round(Number(n) || 0))} MAD`;
 const PAGE = 50;
-const COLUMN_MAX = 80;
+const COLUMN_PAGE = 30; // cards per board column, then "Load more"
 const TOKEN_KEY = 'postry-admin-idt';
 const FILTER_KEY = 'postry-admin-filters';
 const THEME_KEY = 'postry-admin-theme-v2'; // v2: light (Shopify style) by default
 const LAYOUT_KEY = 'postry-admin-layout';
-const SIDE_KEY = 'postry-admin-side';
+const COLLAPSE_KEY = 'postry-admin-collapsed';
+const STAGE_KEY = 'postry-admin-stage'; // the column shown on a phone
 const LANG_NAME = { fr: 'French', en: 'English', ar: 'Arabic' };
 const WA_LABEL = { New: 'Confirm on WhatsApp', Shipped: 'Shipped message', Delivered: 'Thank-you message' };
 const finePointer = () => matchMedia('(pointer: fine)').matches;
@@ -73,18 +77,25 @@ const state = {
   messages: {}, advance: { amount: 80, info: '' },
   shown: PAGE, loading: false, panelPushed: false, lastRowId: '', confirmMerge: null, downloading: false, popupsBlocked: '',
   amx: null, // the Ameex summary being checked in the panel
-  layout: store(LAYOUT_KEY, 'table') === 'pipeline' ? 'pipeline' : 'table',
-  side: store(SIDE_KEY, { Returned: false, Cancelled: false }), // expanded narrow columns
+  fix: null, // Courier failed: the Ameex cities for the fix form in the panel
+  auto: { on: false, stage: 'Confirmed' }, // auto-send to Ameex (Settings tab)
+  layout: store(LAYOUT_KEY, 'table') === 'pipeline' ? 'pipeline' : 'table', // List or Board, remembered
+  collapsed: new Set(Array.isArray(store(COLLAPSE_KEY, null)) ? store(COLLAPSE_KEY, null) : COLLAPSED),
+  colShown: {}, // status -> cards shown in its column (COLUMN_PAGE more each "Load more")
+  stage: STATUSES.includes(store(STAGE_KEY, 'New')) ? store(STAGE_KEY, 'New') : 'New',
   f: { status: 'all', city: '', date: '', from: '', to: '', q: '', hideTests: true },
 };
 try { Object.assign(state.f, JSON.parse(sessionStorage.getItem(FILTER_KEY) || '{}')); } catch {}
 
 // Selection, and the status save queue.
 const sel = new Set();
+let custHistory = new Map(); // customer key -> { orders, returned, refused, ... }
 let anchor = '';
 const queue = new Map(); // id -> status, waiting to be sent
 const inflight = new Map(); // id -> status, being saved
 const failed = new Map(); // id -> status that could not be saved
+const quietIds = new Set(); // queued changes that must not start auto-send (an Undo)
+const advSaving = new Set(); // "Advance received" on its way (it moves the order to Confirmed)
 let flushTimer = 0;
 let everSaved = false;
 let dragIds = null;
@@ -295,7 +306,9 @@ async function load({ quiet = false } = {}) {
       user: r.user, orders, statuses: r.statuses || STATUSES,
       costsSet: !!r.costsSet, sheetUrl: r.sheetUrl || '', loadedAt: Date.now(),
       messages: r.messages || {}, advance: r.advance || state.advance,
+      auto: r.autoSend ? { on: !!r.autoSend.on, stage: r.autoSend.stage || 'Confirmed' } : { on: false, stage: 'Confirmed' },
     });
+    custHistory = customerHistory(orders); // "3 orders · 1 returned" on cards and in the panel
     showApp();
     if (quiet) { renderAll(); refocusAfterRender(); }
     else route({ fromLoad: true });
@@ -539,6 +552,7 @@ function renderList() {
   $$('[data-layout]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.layout === state.layout)));
 
   const table = state.layout === 'table';
+  $('[data-view="list"]').classList.toggle('is-board', !table);
   $('[data-table]').hidden = !table || !list.length;
   $('[data-cards]').hidden = !table || !list.length;
   $('[data-board]').hidden = table;
@@ -549,7 +563,13 @@ function renderList() {
     $('[data-more]').hidden = list.length <= state.shown;
     $('[data-board]').innerHTML = '';
   } else {
-    $('[data-board]').innerHTML = boardHtml(list);
+    // A redraw (live update, save) keeps where each column and the board were scrolled.
+    const boardEl = $('[data-board]');
+    const keep = { left: boardEl.scrollLeft, cols: Object.fromEntries($$('.kcol[data-col]', boardEl).map((c) => [c.dataset.col, $('.kcol__body', c)?.scrollTop || 0])) };
+    boardEl.innerHTML = boardHtml(list);
+    boardEl.classList.toggle('board--phone', isPhoneBoard());
+    boardEl.scrollLeft = keep.left;
+    $$('.kcol[data-col]', boardEl).forEach((c) => { const b = $('.kcol__body', c); if (b && keep.cols[c.dataset.col]) b.scrollTop = keep.cols[c.dataset.col]; });
     syncColumns();
     $('[data-rows]').innerHTML = '';
     $('[data-cards]').innerHTML = '';
@@ -628,13 +648,17 @@ const statusButton = (o, wide = false) =>
   `<button type="button" class="stbtn${wide ? ' stbtn--wide' : ''}" data-tone="${TONE[o.status] || 'off'}" data-status-btn aria-haspopup="listbox" aria-expanded="false" aria-label="Status ${esc(o.status)}. Change" title="${esc(o.status)}">` +
   `<i aria-hidden="true"></i><span>${esc(o.status)}</span>${svg('chevron', 14)}</button>`;
 
-// Pipeline (Kanban)
-const boardOrder = (list) => PIPELINE.concat(PIPELINE_SIDE).flatMap((s) => list.filter((o) => o.status === s).map((o) => o.id));
-/** The cards on screen in the pipeline: open columns, at most COLUMN_MAX each ("Select all" takes these). */
-const boardShown = (list) => PIPELINE.concat(PIPELINE_SIDE.filter((s) => state.side[s]))
-  .flatMap((s) => list.filter((o) => o.status === s).slice(0, COLUMN_MAX).map((o) => o.id));
-/** Every order of one pipeline column (with the filters), shown or not. */
-const columnIds = (s) => filtered().filter((o) => o.status === s).map((o) => o.id);
+// Board (kanban). Columns follow the pipeline; Delivered, Returned and Cancelled
+// start collapsed (remembered). COLUMN_PAGE cards a column, then "Load more".
+// On a phone: one column at a time, a swipeable strip of the stages above it.
+const isPhoneBoard = () => phone();
+const shownIn = (s) => state.colShown[s] || COLUMN_PAGE;
+/** The statuses whose cards are on screen: the open columns (on a phone, the one chosen). */
+const openColumns = () => (isPhoneBoard() ? [state.stage] : PIPELINE.filter((s) => !state.collapsed.has(s)));
+/** The cards on screen, in column order ("Select all" and shift-click ranges take these). */
+const boardShown = (list) => openColumns().flatMap((s) => columnOrders(list, s).slice(0, shownIn(s)).map((o) => o.id));
+/** Every order of one column (with the filters), shown or not. */
+const columnIds = (s) => columnOrders(filtered(), s).map((o) => o.id);
 /** The column checkboxes: ticked when the whole column is selected, a dash when part of it. */
 function syncColumns() {
   $$('[data-sel-col]').forEach((cb) => {
@@ -643,42 +667,120 @@ function syncColumns() {
     cb.checked = ids.length > 0 && n === ids.length;
     cb.indeterminate = n > 0 && n < ids.length;
   });
+  $('[data-board]')?.classList.toggle('has-sel', sel.size > 0);
 }
+
+const COLLAPSE_ICON = '<path d="M15 6l-6 6 6 6"/>';
+const EXPAND_ICON = '<path d="M9 6l6 6-6 6"/>';
+const icon = (path, size = 16) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
 
 function boardHtml(list) {
   const owner = state.user?.role === 'owner';
-  const by = Object.fromEntries(PIPELINE.concat(PIPELINE_SIDE).map((s) => [s, []]));
-  list.forEach((o) => by[o.status]?.push(o));
+  const cols = Object.fromEntries(PIPELINE.map((s) => [s, columnOrders(list, s)]));
   const column = (s) => {
-    const items = by[s];
-    const sum = owner ? `<span class="kcol__sum num">${mad(items.reduce((n, o) => n + o.total, 0))}</span>` : '';
-    const side = PIPELINE_SIDE.includes(s);
-    if (side && !state.side[s]) {
-      return `<button type="button" class="kcol kcol--min" data-tone="${TONE[s]}" data-drop="${esc(s)}" data-expand="${esc(s)}" aria-label="${esc(s)}: ${items.length} orders. Show">
-        <i aria-hidden="true"></i><span class="kcol__vname">${esc(s)}</span><span class="num">${items.length}</span></button>`;
+    const items = cols[s];
+    const st = columnStats(items, s);
+    const name = esc(s);
+    if (state.collapsed.has(s) && !isPhoneBoard()) {
+      return `<button type="button" class="kcol kcol--min" data-tone="${TONE[s]}" data-drop="${name}" data-collapse="${name}" aria-expanded="false" aria-label="${name}: ${st.n} ${st.n === 1 ? 'order' : 'orders'}. Show the column" title="Show ${name}">
+        <i aria-hidden="true"></i><span class="kcol__vname">${name}</span><span class="kcol__n num">${st.n}</span></button>`;
     }
-    return `<section class="kcol" data-tone="${TONE[s]}" aria-label="${esc(s)}">
-      <header class="kcol__head">${items.length ? `<input type="checkbox" class="cb kcol__cb" data-sel-col="${esc(s)}" aria-label="Select all ${items.length} in ${esc(s)}" title="Select the whole column" />` : ''}<i aria-hidden="true"></i><span class="kcol__name" title="${esc(s)}">${esc(s)}</span><span class="kcol__n num">${items.length}</span>${sum}
-        ${side ? `<button type="button" class="iconbtn iconbtn--ghost kcol__hide" data-expand="${esc(s)}" aria-label="Hide ${esc(s)}">${svg('close', 14)}</button>` : ''}</header>
-      <div class="kcol__body" data-drop="${esc(s)}">
-        ${items.slice(0, COLUMN_MAX).map(kcardHtml).join('') || '<p class="kcol__empty">No orders</p>'}
-        ${items.length > COLUMN_MAX ? `<p class="kcol__more">+ ${items.length - COLUMN_MAX} more: use the table or a filter</p>` : ''}
+    const shown = items.slice(0, shownIn(s));
+    const meta = [
+      owner && st.n ? `<span class="num">${mad(st.total)}</span>` : '',
+      owner && st.cod !== null && st.n ? `<span class="kcol__cod" title="Cash Ameex still has to collect on these parcels"><span>COD on the road</span> <b class="num">${mad(st.cod)}</b></span>` : '',
+    ].filter(Boolean).join('<span class="kcol__dot" aria-hidden="true">·</span>');
+    return `<section class="kcol" data-tone="${TONE[s]}" data-col="${name}" aria-labelledby="kc-${TONE[s]}">
+      <header class="kcol__head">
+        <div class="kcol__title">
+          <i aria-hidden="true"></i><h2 class="kcol__name" id="kc-${TONE[s]}">${name}</h2><span class="kcol__n num" aria-label="${st.n} orders">${st.n}</span>
+          ${isPhoneBoard() ? '' : `<button type="button" class="iconbtn iconbtn--ghost kcol__fold" data-collapse="${name}" aria-expanded="true" aria-label="Collapse ${name}" title="Collapse">${icon(COLLAPSE_ICON)}</button>`}
+        </div>
+        ${meta || st.n ? `<div class="kcol__meta">${meta}${st.n ? `<label class="kcol__selall"><input type="checkbox" class="cb" data-sel-col="${name}" aria-label="Select all ${st.n} in ${name}" /><span>Select column</span></label>` : ''}</div>` : ''}
+      </header>
+      <div class="kcol__body" data-drop="${name}">
+        ${shown.map(kcardHtml).join('') || `<p class="kcol__empty">${s === 'Courier failed' ? 'Nothing refused by Ameex' : 'No orders'}</p>`}
+        ${items.length > shown.length ? `<button type="button" class="kcol__more" data-more-col="${name}">Load ${Math.min(COLUMN_PAGE, items.length - shown.length)} more <span class="num">(${items.length - shown.length} left)</span></button>` : ''}
       </div>
     </section>`;
   };
-  return `<div class="board__inner">${PIPELINE.map(column).join('')}${PIPELINE_SIDE.map(column).join('')}</div>`;
+  const tabs = isPhoneBoard() ? `<div class="btabs" role="tablist" aria-label="Stages">${PIPELINE.map((s) =>
+    `<button type="button" role="tab" class="btab" data-tone="${TONE[s]}" data-stage="${esc(s)}" aria-selected="${s === state.stage}" tabindex="${s === state.stage ? 0 : -1}"><i aria-hidden="true"></i><span>${esc(s)}</span><span class="btab__n num">${cols[s].length}</span></button>`).join('')}</div>` : '';
+  return `${tabs}<div class="board__inner">${(isPhoneBoard() ? [state.stage] : PIPELINE).map(column).join('')}</div>`;
+}
+
+/** Up to 3 poster pictures and "+N" for the other designs. */
+function thumbsHtml(o) {
+  const lines = o.lines || [];
+  if (!lines.length) return '';
+  const one = (l) => {
+    if (l.type === 'iris') return `<span class="kthumb kthumb--icon" title="${esc(l.name)}">${svg('eye', 13)}</span>`;
+    const src = thumbOf(l);
+    return src ? `<img class="kthumb" src="${esc(src)}" alt="" title="${esc(l.name)}" loading="lazy" referrerpolicy="no-referrer" />` : `<span class="kthumb kthumb--icon" title="${esc(l.name)}">${svg('image', 13)}</span>`;
+  };
+  const more = lines.length - 3;
+  return `<span class="kthumbs" aria-label="${esc(itemsShort(o.items) || `${o.qty} items`)}">${lines.slice(0, 3).map(one).join('')}${more > 0 ? `<span class="kthumb kthumb--more num">+${more}</span>` : ''}</span>`;
+}
+
+/** Where the order stands with auto-send: Sending…, waiting in the Undo window, queued (marked), Send, Retry. */
+function autoChip(o) {
+  const st = autosend.stateOf(o.id);
+  if (st === 'sending') return '<span class="achip achip--busy" role="status"><span class="saving" aria-hidden="true"></span>Sending…</span>';
+  if (st === 'waiting') return '<span class="achip achip--wait">Sending in 10 s</span>';
+  if (o.status === 'Courier failed' && !String(o.tracking || '').trim()) {
+    return `<button type="button" class="achip achip--retry" data-auto-retry title="Send it to Ameex again (fix the order first)">${svg('refresh', 12)}Retry</button>`;
+  }
+  if (needsSendButton(o, state.auto)) return `<button type="button" class="achip achip--send" data-auto-send title="Moved in the sheet: it was not sent by itself">${svg('truck', 12)}Send</button>`;
+  if (o.autoQueued && o.status === state.auto.stage && !String(o.tracking || '').trim()) return '<span class="achip achip--wait" title="Will be sent to Ameex">Queued for Ameex</span>';
+  return '';
+}
+
+const callTime = (iso) => {
+  const d = new Date(iso);
+  const t = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return d.toDateString() === new Date().toDateString() ? t : `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ${t}`;
+};
+
+/** The card's third line: only what is true. */
+function cardBadges(o) {
+  const out = [];
+  if (o.advancePaid) out.push(`<span class="badge badge--ok">${svg('check', 11)}Advance</span>`);
+  if (o.courierStatus && hasAmeexParcel(o)) {
+    const c = safeColor(o.courierColor);
+    out.push(`<span class="cbadge"${c ? ` style="--c:${c}"` : ''} title="Ameex: ${esc(o.courierStatus)}"><i aria-hidden="true"></i>${esc(o.courierStatus)}</span>`);
+  }
+  if (paidByAmeex(o)) out.push(PAID_BADGE);
+  if (o.status === 'Courier failed' && o.courierFailure) out.push(`<span class="badge badge--fail" title="${esc(o.courierFailure)}">${svg('alert', 11)}<span>${esc(o.courierFailure)}</span></span>`);
+  const dup = o.flags?.find((f) => f.type === 'duplicate');
+  if (dup) out.push(`<a class="badge badge--dup" href="?id=${encodeURIComponent(dup.refs[0])}" data-ref="${esc(dup.refs[0])}" title="Possible duplicate of ${esc(dup.refs.join(', '))}">Duplicate ⚠</a>`);
+  if (o.test) out.push('<span class="badge badge--test">Test</span>');
+  if (o.status === 'No answer' && o.callBack) {
+    const st = callBackState(o);
+    out.push(`<span class="badge badge--call" data-due="${st}" title="Call back at ${esc(when(o.callBack))}">${svg('call', 11)}${esc(callTime(o.callBack))}</span>`);
+  }
+  const h = historyOf(o, custHistory);
+  if (h) out.push(`<span class="badge badge--hist${historyBad(h) ? ' badge--bad' : ''}" title="This customer: ${esc(historyText(h))}">${esc(historyText(h))}</span>`);
+  const a = autoChip(o);
+  if (a) out.push(a);
+  const m = saveMark(o);
+  if (m) out.push(m);
+  return out.join('');
 }
 
 function kcardHtml(o) {
   const tone = TONE[o.status] || 'off';
   const drag = finePointer() ? ' draggable="true"' : '';
-  return `<article class="row kcard${needsAction(o) ? ' row--act' : ''}${o.test ? ' row--test' : ''}${sel.has(o.id) ? ' is-sel' : ''}" data-id="${esc(o.id)}" tabindex="-1" data-tone="${tone}" aria-selected="${sel.has(o.id)}"${drag}>
-    <div class="kcard__top">${checkbox(o)}<span class="sub num" title="${esc(o.id)} · ${esc(when(o.date))}">${esc(o.id)} · ${esc(when(o.date))}</span>${saveMark(o)}</div>
-    <div class="kcard__name" dir="auto" title="${esc(o.name)}">${esc(o.name)}</div>
-    <div class="kcard__meta" title="${esc(o.city)} · ${esc(itemsShort(o.items) || `${o.qty} items`)}"><span dir="auto">${esc(o.city)}</span> · ${esc(itemsShort(o.items) || `${o.qty} items`)}</div>
-    ${badges(o) ? `<div class="badges">${badges(o)}</div>` : ''}
-    <div class="kcard__foot"><span class="num strong">${mad(o.total)}</span>
-      <span class="acts">${o.status === 'Awaiting advance' && !o.advancePaid ? `<button type="button" class="act act--sm act--adv" data-adv title="Advance received" aria-label="Advance received for ${esc(o.id)}">${svg('cash', 15)}</button>` : ''}${waButton(o, { small: true })}${callButton(o, true)}</span></div>
+  const stale = isStale(o);
+  const b = cardBadges(o);
+  const st = autosend.stateOf(o.id);
+  const cls = ['row', 'kcard', needsAction(o) && 'row--act', o.test && 'row--test', sel.has(o.id) && 'is-sel', stale && 'is-stale',
+    o.status === 'Courier failed' && 'is-failed', st === 'sending' && 'is-sending'].filter(Boolean).join(' ');
+  return `<article class="${cls}" data-id="${esc(o.id)}" tabindex="-1" data-tone="${tone}" aria-selected="${sel.has(o.id)}"${drag}${stale ? ` title="Waiting since ${esc(when(o.statusAt || o.date))}"` : ''}>
+    <span class="kcard__cb">${checkbox(o)}</span>
+    <div class="kcard__l1"><span class="kcard__id num">${esc(o.id)}</span><span class="kcard__total num">${mad(o.total)}</span><time class="kcard__ago num" datetime="${esc(o.date)}" title="Placed ${esc(when(o.date))}">${esc(timeAgo(o.date))}</time></div>
+    <div class="kcard__l2"><span class="kcard__who"><span class="kcard__name" dir="auto" title="${esc(o.name)}">${esc(o.name)}</span><span class="kcard__city" dir="auto" title="${esc(o.city)}">${esc(o.city)}</span></span>${thumbsHtml(o)}</div>
+    ${b ? `<div class="kcard__l3 badges">${b}</div>` : ''}
+    <div class="kcard__quick" role="group" aria-label="Quick actions">${o.status === 'Awaiting advance' && !o.advancePaid ? `<button type="button" class="act act--sm act--adv" data-adv title="Advance received" aria-label="Advance received for ${esc(o.id)}">${svg('cash', 15)}</button>` : ''}${waButton(o, { small: true })}${callButton(o, true)}<button class="act act--sm" type="button" data-open aria-label="Open order ${esc(o.id)}" title="Open">${svg('open', 15)}</button></div>
   </article>`;
 }
 
@@ -710,7 +812,7 @@ function renderNavCounts() {
   const n = $('[data-nav-count]');
   n.textContent = s.toConfirm;
   n.hidden = !s.toConfirm;
-  const q = printQueue(state.orders);
+  const q = printQueue(state.orders, state.auto);
   const files = q.A4.length + q.A3.length + q.A5.length;
   const pn = $('[data-print-count]');
   pn.textContent = files;
@@ -828,6 +930,7 @@ $('[data-bulk-status]').addEventListener('click', (e) => openMenu(e.currentTarge
 $('[data-bulk-clear]').addEventListener('click', clearSel);
 $('[data-bulk-adv]').addEventListener('click', bulkAdvance);
 $('[data-bulk-csv]').addEventListener('click', bulkCsv);
+$('[data-bulk-print]').addEventListener('click', () => downloadZip(selectedOrders().filter((o) => !o.test).map((o) => o.id), '', { selected: true }));
 // Send to Ameex (N): the selected orders that are ready (Confirmed, no Tracking) in one review table.
 $('[data-bulk-ameex]').addEventListener('click', () => {
   const list = selectedOrders();
@@ -859,10 +962,16 @@ async function bulkAdvance() {
   if (!confirm(`Advance received for ${plural(todo.length, 'order')}?\n\nEach one is ticked with today's date and ${mad(state.advance.amount)}; orders still waiting move to Confirmed.`)) return;
   const before = new Map(todo.map((o) => [o.id, { advancePaid: o.advancePaid, advanceAmount: o.advanceAmount, advanceDate: o.advanceDate, status: o.status }]));
   const now = new Date().toISOString();
+  const moved = {};
   todo.forEach((o) => {
     const moves = ['New', 'No answer', 'Awaiting advance'].includes(o.status) && !queue.has(o.id) && !inflight.has(o.id);
+    if (moves) moved[o.id] = 'Confirmed';
     Object.assign(o, { advancePaid: true, advanceAmount: advanceOf(o, state.advance.amount), advanceDate: now }, moves ? { status: 'Confirmed' } : {});
+    advSaving.add(o.id);
   });
+  const was = Object.fromEntries(todo.map((o) => [o.id, before.get(o.id).status]));
+  const toSend = autoSendIds(moved, was, find, state.auto);
+  const move = toSend.length ? autosend.schedule(toSend) : null;
   renderAll();
   try {
     const r = await call('advanceReceived', { ids: todo.map((o) => o.id) }, { write: true, timeout: 90000 });
@@ -877,10 +986,20 @@ async function bulkAdvance() {
       if (keep) o.status = keep;
       if (!x.skipped) done++;
     });
-    toast(`Advance received for ${plural(done, 'order')}`);
+    if (move) {
+      autoToast(move, () => {
+        autosend.undo(move.key);
+        const back = {};
+        move.ids.forEach((id) => { if (find(id)?.status === 'Confirmed') back[id] = was[id]; });
+        applyChanges(back, false, { auto: false });
+      });
+    } else toast(`Advance received for ${plural(done, 'order')}`);
   } catch (err) {
     todo.forEach((o) => Object.assign(o, before.get(o.id)));
+    if (move) autosend.undo(move.key);
     if (err.code !== 'forbidden') toast(`Advances not saved. ${problem(err)}`, { danger: true });
+  } finally {
+    todo.forEach((o) => advSaving.delete(o.id));
   }
   renderAll();
 }
@@ -962,6 +1081,7 @@ function onListClick(e) {
   const wa = e.target.closest('[data-wa]');
   if (wa) return onWhatsApp(o, wa.dataset.wa);
   if (e.target.closest('[data-adv]')) return advanceReceived(o);
+  if (e.target.closest('[data-auto-send], [data-auto-retry]')) return sendToAmeexNow([id]);
   if (e.target.closest('a, button:not([data-open])')) return;
   if (e.metaKey || e.ctrlKey) { toggleSel(id); return; }
   if (e.shiftKey && anchor) { selectRange(anchor, id); return; }
@@ -973,11 +1093,117 @@ function onListClick(e) {
   el.addEventListener('focusin', (e) => { const r = e.target.closest('.row'); if (r) state.lastRowId = r.dataset.id; });
 });
 $('[data-board]').addEventListener('click', (e) => {
-  const x = e.target.closest('[data-expand]');
-  if (!x || dragIds) return;
-  state.side[x.dataset.expand] = !state.side[x.dataset.expand];
-  try { localStorage.setItem(SIDE_KEY, JSON.stringify(state.side)); } catch {}
+  if (dragIds) return;
+  // Collapse / show a column (remembered).
+  const x = e.target.closest('[data-collapse]');
+  if (x) {
+    const s = x.dataset.collapse;
+    if (state.collapsed.has(s)) state.collapsed.delete(s); else state.collapsed.add(s);
+    try { localStorage.setItem(COLLAPSE_KEY, JSON.stringify([...state.collapsed])); } catch {}
+    renderList();
+    $(`[data-board] [data-collapse="${CSS.escape(s)}"]`)?.focus();
+    return;
+  }
+  const more = e.target.closest('[data-more-col]');
+  if (more) {
+    const s = more.dataset.moreCol;
+    state.colShown[s] = shownIn(s) + COLUMN_PAGE;
+    renderList();
+    return;
+  }
+  const tab = e.target.closest('[data-stage]');
+  if (tab) showStage(tab.dataset.stage);
+});
+
+/** Phone: the column of this stage (the tab strip scrolls to it). */
+function showStage(s, { focus = true } = {}) {
+  if (!STATUSES.includes(s)) return;
+  state.stage = s;
+  try { localStorage.setItem(STAGE_KEY, JSON.stringify(s)); } catch {}
   renderList();
+  const tab = $(`[data-board] [data-stage="${CSS.escape(s)}"]`);
+  tab?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  if (focus) tab?.focus({ preventScroll: true });
+}
+$('[data-board]').addEventListener('keydown', (e) => {
+  const tab = e.target.closest('[data-stage]');
+  if (!tab || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+  e.preventDefault();
+  const i = STATUSES.indexOf(tab.dataset.stage);
+  const next = e.key === 'Home' ? 0 : e.key === 'End' ? STATUSES.length - 1 : Math.max(0, Math.min(STATUSES.length - 1, i + (e.key === 'ArrowRight' ? 1 : -1)));
+  showStage(STATUSES[next]);
+});
+// Phone: swipe the column sideways for the next or previous stage.
+let swipe = null;
+$('[data-board]').addEventListener('touchstart', (e) => {
+  if (!isPhoneBoard() || e.touches.length !== 1 || e.target.closest('.btabs')) return;
+  swipe = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+}, { passive: true });
+$('[data-board]').addEventListener('touchend', (e) => {
+  if (!swipe) return;
+  const dx = e.changedTouches[0].clientX - swipe.x;
+  const dy = e.changedTouches[0].clientY - swipe.y;
+  swipe = null;
+  if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 2) return;
+  const i = STATUSES.indexOf(state.stage) + (dx < 0 ? 1 : -1);
+  if (i >= 0 && i < STATUSES.length) showStage(STATUSES[i], { focus: false });
+}, { passive: true });
+matchMedia('(max-width: 47.99rem)').addEventListener('change', () => {
+  if (state.orders && currentView() === 'list' && state.layout === 'pipeline') renderList();
+});
+
+// Phone: a long press on a card opens its actions (WhatsApp, Call, Open, Move to, Select).
+const csheet = $('[data-csheet]');
+let press = null;
+let pressed = false;
+$('[data-board]').addEventListener('pointerdown', (e) => {
+  const card = e.target.closest('.kcard');
+  if (!card || e.pointerType === 'mouse' || e.target.closest('a, button, input')) return;
+  press = { id: card.dataset.id, x: e.clientX, y: e.clientY, timer: setTimeout(() => { press = null; pressed = true; openCardSheet(card.dataset.id); }, 480) };
+});
+const endPress = (e) => {
+  if (!press) return;
+  if (e.type === 'pointermove' && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 10) return;
+  clearTimeout(press.timer);
+  press = null;
+};
+['pointerup', 'pointercancel', 'pointermove'].forEach((t) => $('[data-board]').addEventListener(t, endPress));
+$('[data-board]').addEventListener('contextmenu', (e) => { if (e.target.closest('.kcard') && !finePointer()) e.preventDefault(); });
+// The click that ends a long press does not open the order.
+$('[data-board]').addEventListener('click', (e) => { if (pressed) { pressed = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+
+function openCardSheet(id) {
+  const o = find(id);
+  if (!o) return;
+  const kind = templateFor(o.status);
+  csheet.innerHTML = `
+    <div class="csheet__head"><p class="sub num">${esc(o.id)} · ${mad(o.total)}</p><h2 class="csheet__title" id="csheet-title" dir="auto">${esc(o.name)}</h2>${pill(o.status)}</div>
+    <div class="csheet__acts">
+      <a class="csheet__btn" href="${esc(waLink(o.phone, renderTemplate(state.messages[kind], o, msgVars())))}" target="_blank" rel="noopener noreferrer" data-wa="${esc(kind)}">${svg('wa', 18)}WhatsApp</a>
+      <a class="csheet__btn" href="${esc(telLink(o.phone))}">${svg('call', 18)}Call</a>
+      <button type="button" class="csheet__btn" data-cs="open">${svg('open', 18)}Open</button>
+      <button type="button" class="csheet__btn" data-cs="move">${svg('chevron', 18)}Move to…</button>
+      <button type="button" class="csheet__btn" data-cs="select">${svg('check', 18)}${sel.has(o.id) ? 'Unselect' : 'Select'}</button>
+    </div>
+    <button type="button" class="btn btn--ghost btn--block" data-cs="close">Close</button>`;
+  csheet.dataset.id = id;
+  csheet.showModal();
+  $('.csheet__btn', csheet)?.focus();
+}
+csheet.addEventListener('click', (e) => {
+  const id = csheet.dataset.id;
+  const o = find(id);
+  if (e.target === csheet || e.target.closest('[data-cs="close"]')) return csheet.close();
+  const wa = e.target.closest('[data-wa]');
+  if (wa) { csheet.close(); return onWhatsApp(o, wa.dataset.wa); }
+  if (e.target.closest('a')) return csheet.close();
+  const act = e.target.closest('[data-cs]')?.dataset.cs;
+  if (!act) return;
+  csheet.close();
+  const card = $(`[data-board] .kcard[data-id="${CSS.escape(id)}"]`);
+  if (act === 'open') openPanel(id);
+  else if (act === 'select') toggleSel(id);
+  else if (act === 'move' && card) openMenu(card, sel.has(id) && sel.size > 1 ? [...sel] : [id]);
 });
 
 // Pipeline drag and drop (mouse only). Dragging a selected card moves the whole selection.
@@ -1077,7 +1303,7 @@ document.addEventListener('keydown', (e) => {
   if (k === ' ' && row) { e.preventDefault(); toggleSel(row.dataset.id); return; }
   if (k === 'Enter' && row && t === row) { e.preventDefault(); openPanel(row.dataset.id); return; }
   if (/^[1-9]$/.test(k)) {
-    const status = state.statuses[Number(k) - 1];
+    const status = KEY_STATUSES[Number(k) - 1];
     const ids = sel.size ? [...sel] : row ? [row.dataset.id] : [];
     if (status && ids.length) { e.preventDefault(); setStatuses(ids, status); }
     return;
@@ -1087,14 +1313,17 @@ document.addEventListener('keydown', (e) => {
 
 // ---------------------------------------------------------------- status changes: instant, queued, batched
 
-/** Changes the status of these orders at once on screen; the save goes in the queue. */
-function setStatuses(ids, status, { undoable = true } = {}) {
+/**
+ * Changes the status of these orders at once on screen; the save goes in the queue.
+ * auto: false for an Undo (moving an order back must not send it to Ameex).
+ */
+function setStatuses(ids, status, { undoable = true, auto = true } = {}) {
   const changes = {};
   ids.forEach((id) => { const o = find(id); if (o && o.status !== status) changes[id] = status; });
-  applyChanges(changes, undoable);
+  applyChanges(changes, undoable, { auto });
 }
 
-function applyChanges(changes, undoable) {
+function applyChanges(changes, undoable, { auto = true } = {}) {
   const ids = Object.keys(changes);
   if (!ids.length) return;
   const before = {};
@@ -1103,22 +1332,97 @@ function applyChanges(changes, undoable) {
     const o = find(id);
     before[id] = o.status;
     Object.assign(o, { status: changes[id], statusBy: state.user.email, statusAt: now });
+    if (changes[id] !== state.auto.stage) o.autoQueued = '';
+    if (changes[id] !== 'Courier failed') o.courierFailure = '';
     failed.delete(id);
     queue.set(id, changes[id]);
+    if (auto) quietIds.delete(id); else quietIds.add(id);
   });
+  // Moved out of the trigger stage by hand during the Undo window: not sent.
+  autosend.drop(ids.filter((id) => changes[id] !== state.auto.stage));
+  // Orders entering the trigger stage go to Ameex after the 10-second Undo window.
+  const toSend = auto ? autoSendIds(changes, before, find, state.auto) : [];
+  const move = toSend.length ? autosend.schedule(toSend) : null;
   renderAll();
   refocusAfterRender();
   clearTimeout(flushTimer);
   flushTimer = setTimeout(flush, 350); // keys pressed in a row go in one call
+  const undo = () => { if (move) autosend.undo(move.key); applyChanges(before, false, { auto: false }); };
+  if (move) return autoToast(move, undo);
   if (!undoable) return;
   const label = ids.length === 1 ? `${ids[0]} → ${changes[ids[0]]}` : `${ids.length} orders → ${changes[ids[0]]}`;
   const one = ids.length === 1 && find(ids[0]);
   if (one && changes[one.id] === 'Shipped' && !one.tracking && panel.open && panelFor === one.id) {
-    toast(`${label}. Add the tracking number.`, { undo: () => applyChanges(before, false) });
+    toast(`${label}. Add the tracking number.`, { undo });
     $('[data-tracking]', panel)?.focus();
   } else {
-    toast(label, { undo: () => applyChanges(before, false) });
+    toast(label, { undo });
   }
+}
+
+// ---------------------------------------------------------------- auto-send to Ameex
+// With ameex_auto_send on, orders moved into the trigger stage (status change,
+// drag, "Move to", "Advance received") wait 10 seconds (Undo), then go to the
+// server 20 a call (op ameexAuto). The server checks each one again under its
+// lock (still in the stage, no Tracking): nothing is ever sent twice.
+
+/** "Sending 3 orders to Ameex in 10 s · Undo", counting down. */
+function autoToast(move, undo) {
+  const n = move.ids.length;
+  const text = () => `Sending ${n === 1 ? move.ids[0] : `${n} orders`} to Ameex in ${autosend.secondsLeft(move.key)} s`;
+  let last = false;
+  const tick = () => {
+    if (autosend.secondsLeft(move.key)) return text();
+    if (last) return null;
+    last = true;
+    return `Sending ${n === 1 ? move.ids[0] : `${n} orders`} to Ameex…`;
+  };
+  toast(text(), { undo, ms: 11_000, tick });
+}
+
+const autosend = createAutoSend({
+  send: async (ids) => {
+    const r = await call('ameexAuto', { ids }, { write: true, timeout: 330_000 });
+    applyAuto(r.results || []);
+    return r.results || [];
+  },
+  // Still to send: in the trigger stage (or Courier failed: Retry), no parcel, its move saved.
+  eligible: (id) => {
+    const o = find(id);
+    return !!o && [state.auto.stage, 'Courier failed'].includes(o.status) && !String(o.tracking || '').trim() && !failed.has(id);
+  },
+  saved: (id) => !queue.has(id) && !inflight.has(id) && !advSaving.has(id),
+  onChange: () => { if (!dragIds && state.orders) renderAll(); },
+  onDone: ({ results, error }) => {
+    if (error) {
+      if (error.code !== 'forbidden') toast(`Not sent to Ameex. ${problem(error)}${state.auto.on ? ' The 5-minute check sends them.' : ''}`, { danger: true });
+      return;
+    }
+    const ok = results.filter((x) => x.ok).length;
+    const bad = results.filter((x) => x.failed).length;
+    const later = results.filter((x) => x.pending).length;
+    if (results.some((x) => x.skipped)) load({ quiet: true });
+    if (!ok && !bad && !later) return;
+    const parts = [ok && `${plural(ok, 'order')} sent to Ameex`, bad && `${bad} refused (Courier failed)`, later && `${later} waiting: Ameex is busy, sent within 5 minutes`].filter(Boolean);
+    toast(parts.join(' · '), { danger: bad > 0 });
+  },
+});
+
+/** The orders the server sent back: on screen at once (a status change still being saved keeps its status). */
+function applyAuto(results) {
+  results.forEach((x) => {
+    const o = x.order && find(x.id);
+    if (!o) return;
+    const keep = queue.get(o.id) ?? inflight.get(o.id);
+    Object.assign(o, x.order);
+    o._saved = x.order.status;
+    if (keep) o.status = keep;
+  });
+}
+
+/** Retry (Courier failed) and the Send button (moved in the sheet): now, without the Undo window. */
+function sendToAmeexNow(ids) {
+  autosend.sendNow(ids);
 }
 
 /** Sends everything in the queue as one call; changes made meanwhile wait for the next one. */
@@ -1131,7 +1435,7 @@ async function flush() {
   let results = null;
   let error = null;
   try {
-    const r = await call('updateStatuses', { changes: batch.map(([orderId, status]) => ({ orderId, status })) }, { write: true });
+    const r = await call('updateStatuses', { changes: batch.map(([orderId, status]) => (quietIds.has(orderId) ? { orderId, status, noAuto: true } : { orderId, status })) }, { write: true });
     results = r.results || [];
   } catch (err) {
     error = err;
@@ -1139,6 +1443,7 @@ async function flush() {
   const byId = new Map((results || []).map((x) => [x.orderId, x]));
   batch.forEach(([id, s]) => {
     inflight.delete(id);
+    if (!queue.has(id)) quietIds.delete(id);
     const o = find(id);
     if (!o) return;
     const res = byId.get(id);
@@ -1223,8 +1528,10 @@ function openMenu(button, ids) {
   closeMenu();
   menuFor = { ids, button };
   const current = ids.length === 1 ? find(ids[0])?.status : '';
-  menu.innerHTML = state.statuses.map((s, i) =>
-    `<button type="button" role="option" class="menu__opt" data-tone="${TONE[s] || 'off'}" data-value="${esc(s)}" aria-selected="${s === current}" tabindex="-1"><i aria-hidden="true"></i><span>${esc(s)}</span><kbd>${i + 1}</kbd></button>`).join('');
+  menu.innerHTML = state.statuses.map((s) => {
+    const k = KEY_STATUSES.indexOf(s);
+    return `<button type="button" role="option" class="menu__opt" data-tone="${TONE[s] || 'off'}" data-value="${esc(s)}" aria-selected="${s === current}" tabindex="-1"><i aria-hidden="true"></i><span>${esc(s)}</span>${k >= 0 ? `<kbd>${k + 1}</kbd>` : '<kbd class="kbd--none" aria-hidden="true"></kbd>'}</button>`;
+  }).join('');
   menu.setAttribute('aria-label', ids.length > 1 ? `Move ${ids.length} orders to` : 'Change status');
   menu.hidden = false;
   button.setAttribute('aria-expanded', 'true');
@@ -1264,7 +1571,10 @@ menu.addEventListener('keydown', (e) => {
   else if (e.key === 'ArrowUp') { e.preventDefault(); opts[(i - 1 + opts.length) % opts.length].focus(); }
   else if (e.key === 'Home') { e.preventDefault(); opts[0].focus(); }
   else if (e.key === 'End') { e.preventDefault(); opts[opts.length - 1].focus(); }
-  else if (/^[1-9]$/.test(e.key) && opts[Number(e.key) - 1]) { e.preventDefault(); opts[Number(e.key) - 1].click(); }
+  else if (/^[1-9]$/.test(e.key)) {
+    const opt = opts.find((x) => x.dataset.value === KEY_STATUSES[Number(e.key) - 1]);
+    if (opt) { e.preventDefault(); opt.click(); }
+  }
   else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); closeMenu({ refocus: true }); }
 });
 document.addEventListener('pointerdown', (e) => {
@@ -1301,6 +1611,10 @@ async function advanceReceived(o) {
   const before = { advancePaid: o.advancePaid, advanceAmount: o.advanceAmount, advanceDate: o.advanceDate, status: o.status };
   const moves = ['New', 'No answer', 'Awaiting advance'].includes(o.status) && !queue.has(o.id) && !inflight.has(o.id);
   Object.assign(o, { advancePaid: true, advanceAmount: advanceOf(o, state.advance.amount), advanceDate: new Date().toISOString() }, moves ? { status: 'Confirmed' } : {});
+  // It moves to Confirmed: with auto-send on, it goes to Ameex after the Undo window.
+  const toSend = moves ? autoSendIds({ [o.id]: 'Confirmed' }, { [o.id]: before.status }, find, state.auto) : [];
+  const move = toSend.length ? autosend.schedule(toSend) : null;
+  advSaving.add(o.id);
   renderAll();
   try {
     const r = await call('advanceReceived', { id: o.id }, { write: true });
@@ -1308,10 +1622,15 @@ async function advanceReceived(o) {
     Object.assign(o, r.order);
     o._saved = r.order.status;
     if (keep) o.status = keep;
-    toast(`${o.id}: advance of ${mad(o.advanceAmount)} received${moves ? ' · Confirmed' : ''}`);
+    // Undo: the order goes back to where it was (the advance stays received) and is not sent.
+    if (move) autoToast(move, () => { autosend.undo(move.key); setStatuses([o.id], before.status, { undoable: false, auto: false }); });
+    else toast(`${o.id}: advance of ${mad(o.advanceAmount)} received${moves ? ' · Confirmed' : ''}`);
   } catch (err) {
     Object.assign(o, before);
+    if (move) autosend.undo(move.key);
     if (err.code !== 'forbidden') toast(`Advance not saved. ${problem(err)}`, { danger: true });
+  } finally {
+    advSaving.delete(o.id);
   }
   renderAll();
 }
@@ -1351,6 +1670,7 @@ function closePanel({ fromHistory = false } = {}) {
   panelFor = '';
   state.confirmMerge = null;
   state.amx = null;
+  state.fix = null;
   parkToast();
   if (panel.open) panel.close();
   if (!fromHistory) {
@@ -1390,6 +1710,14 @@ panel.addEventListener('click', (e) => {
   if (e.target.closest('[data-amx-open]')) return openAmeex(o);
   if (e.target.closest('[data-amx-cancel]')) { state.amx = null; refreshPanel(o); return $('[data-amx-open]', panel)?.focus(); }
   if (e.target.closest('[data-amx-refresh]')) return refreshAmeex(o);
+  if (e.target.closest('[data-auto-send], [data-auto-retry]')) return sendToAmeexNow([o.id]);
+  const quick = e.target.closest('[data-cb-quick]');
+  if (quick) {
+    const q = quick.dataset.cbQuick;
+    const d = q === 'tomorrow' ? new Date(new Date().setHours(24 + 10, 0, 0, 0)) : new Date(Date.now() + Number(q) * 60000);
+    return saveFields(o, { callBack: d.toISOString() }, `Call back ${callTime(d.toISOString())}`);
+  }
+  if (e.target.closest('[data-cb-clear]')) return saveFields(o, { callBack: '' }, 'Call-back time cleared');
   const next = e.target.closest('[data-next]');
   if (next) return setStatuses([o.id], next.dataset.next);
 });
@@ -1416,6 +1744,7 @@ function renderPanel(o) {
   const rest = remainingOf(o, state.advance.amount);
   const cm = state.confirmMerge && state.confirmMerge.id === o.id ? state.confirmMerge : null;
   const offerNext = o.waSent && ['New', 'No answer'].includes(o.status);
+  const hist = historyOf(o, custHistory);
 
   panel.innerHTML = `
   <header class="p-head">
@@ -1447,7 +1776,7 @@ function renderPanel(o) {
     <section class="sec">
       <h3 class="sec__t">Status</h3>
       <div class="sgrid">
-        ${state.statuses.map((s, i) => `<button type="button" class="sbtn" data-set="${esc(s)}" data-tone="${TONE[s] || 'off'}" aria-pressed="${s === o.status}"><i aria-hidden="true"></i><span>${esc(s)}</span><kbd>${i + 1}</kbd></button>`).join('')}
+        ${state.statuses.map((s) => { const k = KEY_STATUSES.indexOf(s); return `<button type="button" class="sbtn" data-set="${esc(s)}" data-tone="${TONE[s] || 'off'}" aria-pressed="${s === o.status}"><i aria-hidden="true"></i><span>${esc(s)}</span>${k >= 0 ? `<kbd>${k + 1}</kbd>` : ''}</button>`; }).join('')}
       </div>
       ${o.statusBy ? `<p class="sub">Set by ${esc(o.statusBy)} · ${esc(when(o.statusAt))}</p>` : ''}
     </section>
@@ -1459,7 +1788,9 @@ function renderPanel(o) {
         <div><dt>Address</dt><dd dir="auto">${esc(o.address)}</dd></div>
         <div><dt>City</dt><dd dir="auto">${esc(o.city)}</dd></div>
         <div><dt>Language</dt><dd>${lang}</dd></div>
+        ${hist ? `<div><dt>History</dt><dd class="${historyBad(hist) ? 'hist--bad' : ''}">${esc(historyText(hist))}</dd></div>` : ''}
       </dl>
+      ${o.status === 'No answer' || o.callBack ? callBackHtml(o) : ''}
     </section>
 
     <section class="sec">
@@ -1541,6 +1872,107 @@ function renderPanel(o) {
     if (dirty()) saveFields(o, formValues(form), 'Saved');
   });
   bindAmeexForm(o);
+  $('[data-cb-form]', panel)?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = e.target.at.value;
+    if (!v) return;
+    saveFields(o, { callBack: new Date(v).toISOString() }, `Call back ${callTime(new Date(v).toISOString())}`);
+  });
+  $('[data-fix-form]', panel)?.addEventListener('submit', (e) => { e.preventDefault(); fixAndRetry(o, e.target); });
+  if (o.status === 'Courier failed' && !String(o.tracking || '').trim() && state.fix?.id !== o.id) loadFix(o);
+}
+
+// ---------------------------------------------------------------- call back (No answer)
+
+const localInput = (iso) => {
+  const d = new Date(iso);
+  if (Number.isNaN(+d)) return '';
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+
+function callBackHtml(o) {
+  const st = callBackState(o);
+  return `<form class="cbk" data-cb-form>
+    <p class="cbk__now">${o.callBack ? `<span class="badge badge--call" data-due="${st}">${svg('call', 11)}Call back ${esc(callTime(o.callBack))}${st === 'due' ? ' · now' : ''}</span>` : '<span class="sub">No call-back time yet</span>'}</p>
+    <div class="cbk__row">
+      <label class="lbl cbk__at"><span>Call back at</span><input class="input" type="datetime-local" name="at" value="${esc(o.callBack ? localInput(o.callBack) : '')}" /></label>
+      <button class="btn btn--gold btn--sm" type="submit">Save</button>
+    </div>
+    <div class="cbk__quick" role="group" aria-label="Quick times">
+      <button type="button" class="btn btn--ghost btn--sm" data-cb-quick="60">In 1 h</button>
+      <button type="button" class="btn btn--ghost btn--sm" data-cb-quick="180">In 3 h</button>
+      <button type="button" class="btn btn--ghost btn--sm" data-cb-quick="tomorrow">Tomorrow 10:00</button>
+      ${o.callBack ? '<button type="button" class="linkbtn" data-cb-clear>Clear</button>' : ''}
+    </div>
+  </form>`;
+}
+
+// ---------------------------------------------------------------- Courier failed: fix, then Retry
+
+/** The Ameex cities for the fix form (op ameexPrepare), once per order opened. */
+async function loadFix(o) {
+  state.fix = { id: o.id, loading: true };
+  try {
+    const r = await call('ameexPrepare', { id: o.id });
+    if (state.fix?.id !== o.id) return;
+    state.fix = { id: o.id, cities: r.cities || [], cityId: r.cityId || '' };
+  } catch (err) {
+    if (state.fix?.id !== o.id) return;
+    state.fix = { id: o.id, error: err.code === 'forbidden' ? '' : problem(err) };
+  }
+  refreshPanel(find(o.id));
+}
+
+function fixHtml(o) {
+  const f = state.fix && state.fix.id === o.id ? state.fix : { loading: true };
+  const options = (f.cities || []).map((c) => `<option value="${esc(c.id)}"${c.id === (o.ameexCityId || f.cityId) ? ' selected' : ''}>${esc(c.name)}</option>`).join('');
+  const busy = autosend.stateOf(o.id);
+  return `<section class="sec sec--fail" data-amx aria-labelledby="amx-t">
+    <h3 class="sec__t" id="amx-t">Ameex <span class="sec__hint">not sent</span></h3>
+    <p class="amx__fail" role="alert">${svg('alert', 16)}<span><b>${esc(o.courierFailure || 'Ameex did not take this parcel.')}</b></span></p>
+    <p class="sub">Fix what is wrong, then Retry. Or drag the card back to ${esc(state.auto.stage)}.</p>
+    <form class="form" data-fix-form novalidate>
+      <div class="duo">
+        <label class="lbl"><span>Phone</span><input class="input num" name="phone" value="${esc(o.phone)}" inputmode="tel" autocomplete="off" /></label>
+        <label class="lbl"><span>City at Ameex <small>${esc(o.city)}</small></span>
+          ${f.loading ? '<span class="sub">Loading the cities…</span>' : f.error ? `<span class="amx__err">${esc(f.error)}</span>` : `<select class="input" name="cityId"><option value="">Choose the city…</option>${options}</select>`}</label>
+      </div>
+      <label class="lbl"><span>Address</span><textarea class="input amx__addr" name="address" rows="2" dir="auto">${esc(o.address)}</textarea></label>
+      <p class="amx__err" data-fix-err role="alert"></p>
+      <div class="confirm__acts">
+        <button class="btn btn--gold" type="submit" data-fix-send${busy ? ' disabled' : ''}>${busy ? '<span class="saving" aria-hidden="true"></span>Sending…' : `${svg('refresh', 16)}Save and retry`}</button>
+        <button class="btn btn--ghost" type="button" data-amx-open>Send by hand…</button>
+      </div>
+    </form>
+  </section>`;
+}
+
+/** Saves what changed (phone, address, Ameex city), then sends it again. */
+async function fixAndRetry(o, form) {
+  const err = $('[data-fix-err]', form);
+  const ch = {};
+  const phone = form.phone.value.trim();
+  const address = form.address.value.trim();
+  const cityId = form.cityId?.value ?? '';
+  if (phone !== o.phone) ch.phone = phone;
+  if (address !== o.address) ch.address = address;
+  if (form.cityId && cityId && cityId !== o.ameexCityId) ch.ameexCityId = cityId;
+  const btn = $('[data-fix-send]', form);
+  btn.disabled = true;
+  try {
+    if (Object.keys(ch).length) {
+      const r = await call('update', { id: o.id, ...ch }, { write: true });
+      const keep = queue.get(o.id) ?? inflight.get(o.id);
+      Object.assign(o, r.order);
+      o._saved = r.order.status;
+      if (keep) o.status = keep;
+    }
+    sendToAmeexNow([o.id]);
+  } catch (e) {
+    btn.disabled = false;
+    if (e.code !== 'forbidden') err.textContent = problem(e);
+  }
 }
 
 function formValues(form) {
@@ -1665,9 +2097,12 @@ function ameexHtml(o) {
   }
   if (!canSendToAmeex(o)) return '';
   const a = state.amx && state.amx.id === o.id ? state.amx : null;
+  if (!a && o.status === 'Courier failed') return fixHtml(o);
   if (!a) {
+    const chip = autoChip(o);
     return `<section class="sec" data-amx aria-labelledby="amx-t">
-      <h3 class="sec__t" id="amx-t">Ameex <span class="sec__hint">courier</span></h3>
+      <h3 class="sec__t" id="amx-t">Ameex <span class="sec__hint">${state.auto.on ? `auto-send on: ${esc(state.auto.stage)} orders go by themselves` : 'courier'}</span></h3>
+      ${chip ? `<p class="amx__auto">${chip}</p>` : ''}
       <button class="btn btn--gold btn--block" type="button" data-amx-open>${svg('truck', 16)}Send to Ameex</button>
     </section>`;
   }
@@ -1955,7 +2390,7 @@ const SIZE_LABEL = { A4: 'A4', A3: 'A3', A5: 'A5 (Iris)' };
 
 function renderPrint() {
   const box = $('[data-view="print"]');
-  const q = printQueue(state.orders);
+  const q = printQueue(state.orders, state.auto);
   const all = [...q.A4, ...q.A3, ...q.A5];
   const orderIds = [...new Set(all.map((x) => x.order.id))];
   const copies = (list) => list.reduce((n, x) => n + (x.line.type === 'iris' ? 1 : x.line.qty), 0);
@@ -1975,14 +2410,14 @@ function renderPrint() {
   };
   box.innerHTML = `
     <div class="head">
-      <div><h1 class="head__title">Print queue</h1><p class="head__sub">Confirmed orders with the advance paid · ${orderIds.length} ${orderIds.length === 1 ? 'order' : 'orders'}, ${copies(all)} prints</p></div>
+      <div><h1 class="head__title">Print queue</h1><p class="head__sub">${state.auto.on ? 'Courier success' : 'Confirmed and Courier success'} orders with the advance paid · ${orderIds.length} ${orderIds.length === 1 ? 'order' : 'orders'}, ${copies(all)} prints</p></div>
       ${all.length ? `<div class="head__acts">
         <button class="btn btn--ghost" type="button" data-zip="">${svg('download', 16)}Download all</button>
         <button class="btn btn--gold" type="button" data-print-all>Mark all as Printing</button></div>` : ''}
     </div>
     <p class="pq__progress" data-zip-progress role="status" aria-live="polite" hidden></p>
     ${all.length ? `<div class="pq__groups">${group('A4')}${group('A3')}${group('A5')}</div>`
-      : '<div class="state"><p class="state__title">Nothing to print</p><p class="state__text">Orders appear here once they are Confirmed and their advance is received.</p></div>'}`;
+      : `<div class="state"><p class="state__title">Nothing to print</p><p class="state__text">${state.auto.on ? 'Orders appear here once Ameex has taken them (Courier success) and their advance is received.' : 'Orders appear here once they are Confirmed (or sent to Ameex) and their advance is received.'}</p></div>`}`;
   box.dataset.ids = orderIds.join(',');
 }
 
@@ -1996,14 +2431,18 @@ $('[data-view="print"]').addEventListener('click', (e) => {
   if (e.target.closest('[data-print-all]')) setStatuses(ids, 'Printing');
 });
 
-async function downloadZip(ids, size) {
+/** Zips the print files. selected: the orders picked on the board or list, whatever their status. */
+async function downloadZip(ids, size, { selected = false } = {}) {
   if (!ids.length) return;
   if (state.downloading) return toast('A download is already running.');
   state.downloading = true;
-  const say = (t) => { const line = $('[data-zip-progress]'); if (line) { line.hidden = false; line.textContent = t; } };
+  const say = (t) => {
+    const line = currentView() === 'print' && $('[data-zip-progress]');
+    if (line) { line.hidden = false; line.textContent = t; } else toast(t, { ms: 9000 });
+  };
   try {
     say('Preparing the zip in Drive… (about a second per file)');
-    const r = await call('buildZip', { ids, size }, { timeout: 330000 });
+    const r = await call('buildZip', selected ? { ids, size, selected: true } : { ids, size }, { timeout: 330000 });
     const missing = r.missing.length ? ` Missing: ${r.missing.map((m) => `${m.orderId} ${m.name}`).join(', ')}.` : '';
     if (!r.parts.length) say(`No files found to zip.${missing}`);
     for (let i = 0; i < r.parts.length; i++) {
@@ -2054,15 +2493,24 @@ async function renderTeam() {
 // ---------------------------------------------------------------- toast
 
 let toastTimer;
+let toastTick;
 /** The toast lives in the body, or inside the open panel (a modal dialog covers everything else). */
 function parkToast() {
   const t = $('[data-toast]');
   if (t.parentNode !== document.body) document.body.appendChild(t);
 }
-/** toast(text, { undo, actions:[{label, fn}], danger, ms }) */
-function toast(text, { undo, actions = [], danger = false, ms } = {}) {
+/** toast(text, { undo, actions:[{label, fn}], danger, ms, tick }); tick() -> the new text each second (null: stop). */
+function toast(text, { undo, actions = [], danger = false, ms, tick } = {}) {
   const t = $('[data-toast]');
   $('[data-toast-text]').textContent = text;
+  clearInterval(toastTick);
+  if (tick) {
+    toastTick = setInterval(() => {
+      const next = t.hidden ? null : tick();
+      if (next === null) clearInterval(toastTick);
+      else $('[data-toast-text]').textContent = next;
+    }, 1000);
+  }
   const box = $('[data-toast-acts]');
   const acts = undo ? [{ label: 'Undo', fn: undo }] : actions;
   box.innerHTML = acts.map((a, i) => `<button type="button" data-i="${i}">${esc(a.label)}</button>`).join('');
