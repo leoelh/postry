@@ -321,7 +321,16 @@ function tidyProperties_() {
 function order_(body) {
   const settings = readSettings_();
   if (settings.store_open !== undefined && settings.store_open !== '' && !yes(settings.store_open)) fail_('closed');
+  return placeOrder_(body, settings, null);
+}
 
+/**
+ * Writes a new order row: from the site (admin = null) or added by hand in the
+ * admin (admin = { user, status, total, source }). Both use the same checks,
+ * prices (priceCart), Drive folder, duplicate flags and live event. Only site
+ * orders send the new-order alert and are refused while the store is closed.
+ */
+function placeOrder_(body, settings, admin) {
   const token = String(body.token || '').replace(/[^\w-]/g, '').slice(0, 64);
   const cache = CacheService.getScriptCache();
   if (token) {
@@ -357,11 +366,15 @@ function order_(body) {
       cache.put('folder:' + id, folder.getId(), TOKEN_TTL);
     }
 
+    // Added by hand: a price agreed with the customer replaces the shop price, and says so.
+    const total = admin && admin.total !== null ? admin.total : priced.total;
     const notes = [
       customer.note,
       'Language: ' + { fr: 'French', en: 'English', ar: 'Arabic' }[lang],
-      Number(body.clientTotal) !== priced.total && body.clientTotal !== undefined
+      !admin && Number(body.clientTotal) !== priced.total && body.clientTotal !== undefined
         ? 'Check: the site showed ' + Number(body.clientTotal) + ' MAD' : '',
+      admin ? 'Added in the admin by ' + admin.user.email : '',
+      admin && total !== priced.total ? 'Price set by hand: ' + total + ' MAD (shop price ' + priced.total + ' MAD)' : '',
     ].filter(Boolean).join('\n');
 
     const createdAt = new Date();
@@ -374,11 +387,11 @@ function order_(body) {
       safe_(customer.address),
       itemsText_(priced, settings),
       priced.posterCount + priced.irisCount,
-      priced.total,
+      total,
       'New',
       safe_(notes),
       folderUrl,
-      safe_(sourceText_(body.source)),
+      safe_(admin ? admin.source : sourceText_(body.source)),
     ];
     // Admin columns (after Source), once setupAdmin() has added them.
     const cols = orderCols_(sheet);
@@ -396,24 +409,61 @@ function order_(body) {
       while (row.length < cols[k]) row.push('');
       row[cols[k]] = v;
     });
+    let shaped = null;
+    if (admin) {
+      // Its status as chosen, with who and when; the trigger stage marks it for auto-send like any move.
+      needCols_(cols, STATUS_KEYS);
+      while (row.length < sheet.getLastColumn()) row.push('');
+      row[cols.status] = '';
+      stampStatus_(row, cols, admin.status, admin.user.email, createdAt);
+      autoMark_(row, cols, '', admin.status, autoSettings_(settings), createdAt);
+    }
     const r = sheet.getLastRow() + 1;
     sheet.getRange(r, 4).setNumberFormat('@'); // phone stays text: 06… keeps its 0
     sheet.getRange(r, 1, 1, row.length).setValues([row]);
     if (cols.advPaid >= 0) sheet.getRange(r, cols.advPaid + 1).setDataValidation(SpreadsheetApp.newDataValidation().requireCheckbox().build());
     SpreadsheetApp.flush();
 
-    res = { ok: true, id, total: priced.total };
+    res = { ok: true, id, total };
     if (needsFiles) res.uploadKey = uploadKey_(id);
+    if (admin) {
+      const written = sheet.getRange(r, 1, 1, sheet.getLastColumn()).getValues()[0];
+      shaped = shape_(written, orderCols_(sheet), admin.user);
+      res.order = shaped;
+    }
     if (token) cache.put('tok:' + token, JSON.stringify(res), TOKEN_TTL);
-    alert = { id, customer, total: priced.total, items: itemsText_(priced, settings), folderUrl, lang, source: sourceText_(body.source), photos: needsFiles };
+    if (!admin) alert = { id, customer, total, items: itemsText_(priced, settings), folderUrl, lang, source: sourceText_(body.source), photos: needsFiles };
     live = { id, createdAt: createdAt.toISOString() }; // nothing else: no name, phone, address or total
   } finally {
     lock.releaseLock();
   }
   // After the lock and the row: neither can hold up or break the order.
-  if (live) pusherPublish_('order.created', live);
-  notify_(alert);
+  // Added in the admin: the other open admin pages are told, not the page that added it.
+  if (live) pusherPublish_('order.created', live, admin ? body.socketId : undefined);
+  if (alert) notify_(alert);
   return res;
+}
+
+const MANUAL_STATUSES = ['New', 'No answer', 'Awaiting advance', 'Confirmed'];
+const MANUAL_SOURCES = ['WhatsApp', 'Instagram', 'Facebook', 'TikTok', 'Phone call', 'In person', 'Other'];
+
+/**
+ * op addOrder (owner and staff): an order taken by hand (WhatsApp, a call…).
+ * { customer, items, lang, status, source, total, token }. Same checks and
+ * prices as the site; total (optional) replaces the shop price and is noted.
+ * Allowed while the store is closed. Returns { id, total, order, uploadKey }.
+ */
+function adminAddOrder_(user, body) {
+  const settings = readSettings_();
+  const status = MANUAL_STATUSES.indexOf(body.status) >= 0 ? body.status : 'New';
+  const source = MANUAL_SOURCES.indexOf(body.source) >= 0 ? body.source : 'Other';
+  let total = null;
+  if (body.total !== undefined && body.total !== null && String(body.total).trim() !== '') {
+    total = Number(String(body.total).replace(',', '.'));
+    if (!isFinite(total) || total < 0 || total > 100000) fail_('invalid');
+    total = Math.round(total * 100) / 100;
+  }
+  return placeOrder_(body, settings, { user, status, total, source: source + ' (added in the admin)' });
 }
 
 function cleanCustomer_(c) {
@@ -989,6 +1039,7 @@ function admin_(body) {
   // Writes: once saved (outside the lock), the other open admin pages are told (live updates).
   if (op === 'update') return liveUpdated_(user, body, adminUpdate_(user, body));
   if (op === 'updateStatuses') return liveUpdated_(user, body, adminUpdateStatuses_(user, body));
+  if (op === 'addOrder') return adminAddOrder_(user, body);
   if (op === 'whatsappSent') return liveUpdated_(user, body, adminWhatsappSent_(user, body));
   if (op === 'advanceReceived') return liveUpdated_(user, body, Array.isArray(body.ids) ? adminAdvanceMany_(user, body) : adminAdvanceReceived_(user, body));
   // Archive (owner only): rows move to the Archive tab; restore puts them back; purge deletes them for good.
@@ -2180,10 +2231,15 @@ function cleanupZips() {
  * The print queue: advance paid, and Courier success (Ameex has the parcel),
  * or Confirmed while auto-send is off. Same rule as printQueue in src/lib/admin.js.
  */
-function inPrintQueue_(r, cols, auto) {
+// Statuses a parcel sent to Ameex moves on from (to Courier success). Printing and later stay as they are.
+const BEFORE_COURIER = ['', 'New', 'No answer', 'Awaiting advance', 'Confirmed', 'Courier failed'];
+
+/** Same rule as inPrintQueue in src/lib/admin.js. advance: the Settings amount (0: none asked, none needed). */
+function inPrintQueue_(r, cols, auto, advance) {
   const status = String(r[cols.status]).trim();
-  const ok = status === 'Courier success' || (status === 'Confirmed' && !auto.on);
-  return ok && (cols.advPaid < 0 || yes(r[cols.advPaid]));
+  // Confirmed waits for Ameex first when auto-send fires at Confirmed; with the trigger at Printing it is printed first.
+  const ok = status === 'Courier success' || (status === 'Confirmed' && !(auto.on && (auto.stage || 'Confirmed') === 'Confirmed'));
+  return ok && (cols.advPaid < 0 || advance === 0 || yes(r[cols.advPaid]));
 }
 
 function adminBuildZip_(user, body) {
@@ -2191,7 +2247,9 @@ function adminBuildZip_(user, body) {
   if (!ids.length) fail_('invalid');
   const size = ['A4', 'A3', 'A5'].indexOf(body.size) >= 0 ? body.size : '';
   const selected = body.selected === true;
-  const auto = autoSettings_();
+  const settings = readSettings_();
+  const auto = autoSettings_(settings);
+  const advance = advanceAmount_(settings);
   cleanupZips();
   const sheet = ordersSheet_();
   const cols = orderCols_(sheet);
@@ -2207,7 +2265,7 @@ function adminBuildZip_(user, body) {
     const r = byId[id];
     if (!r) return missing.push({ orderId: id, name: 'order not found' });
     // The print queue's orders, or any order the team selected on the board ("Download print files").
-    if (!selected && !inPrintQueue_(r, cols, auto)) return missing.push({ orderId: id, name: 'not in the print queue' });
+    if (!selected && !inPrintQueue_(r, cols, auto, advance)) return missing.push({ orderId: id, name: 'not in the print queue' });
     itemsOf_(r, cols, products).forEach((d) => {
       if (size && d.size !== size) return;
       const files = lineFiles_(id, d);
@@ -3332,8 +3390,9 @@ function ameexSendOrder_(id, body, by, opts) {
     const log = String(o.r[t.cols.log] || '').trim();
     o.r[t.cols.log] = log ? log + '\n' + line : line;
     const keys = ['tracking', 'courier', 'cod', 'log'];
-    // Ameex has the parcel: Courier success. The auto-send mark and an earlier refusal go.
-    if (stampStatus_(o.r, t.cols, 'Courier success', by, now)) keys.push.apply(keys, STATUS_KEYS);
+    // Ameex has the parcel: Courier success, unless the order is already further on
+    // (auto-send from Printing: it stays in Printing). The auto-send mark and an earlier refusal go.
+    if (BEFORE_COURIER.indexOf(String(o.r[t.cols.status] || '').trim()) >= 0 && stampStatus_(o.r, t.cols, 'Courier success', by, now)) keys.push.apply(keys, STATUS_KEYS);
     ['autoQ', 'cFail'].forEach((k) => { if (t.cols[k] >= 0 && o.r[t.cols[k]] !== '') { o.r[t.cols[k]] = ''; keys.push(k); } });
     if (t.cols.amxCity >= 0) { o.r[t.cols.amxCity] = f.city; keys.push('amxCity'); } // the city it really went to
     let info = ameexParcelInfo_(res.data, code);

@@ -1,7 +1,7 @@
 // Browser-side shop data: settings, products and the current language's strings.
 // The catalog built into the site (src/data/catalog.json) is there at once
-// (state.ready). The live Google Sheet is asked in the background, at most every
-// 10 minutes, and state.live says its answer is in. If something changed (a
+// (state.ready). The live Google Sheet is asked in the background (a saved copy
+// under a minute old is used as it is), and state.live says its answer is in. If something changed (a
 // poster switched off, a new price), "store:update" fires and the page follows.
 // state.failed only matters when there is no built-in catalog at all.
 import { apiUrl } from './api.js';
@@ -72,6 +72,7 @@ export function hydrate(root = document) {
   root.querySelectorAll('[data-frame-cm]').forEach((n) => {
     n.textContent = frameCm(n.dataset.frameCm, n.dataset.orient, s);
   });
+  paintClosed();
   if (s.whatsapp) root.querySelectorAll('[data-wa-link]').forEach((a) => (a.href = `https://wa.me/${s.whatsapp}`));
   root.querySelectorAll('[data-setting-href]').forEach((a) => {
     const v = s[a.dataset.settingHref];
@@ -87,6 +88,45 @@ export function hydrate(root = document) {
 }
 
 const changed = () => document.dispatchEvent(new CustomEvent('store:update'));
+
+/** The "shop is closed" strip under the header, on every page: shown while store_open is FALSE. */
+function paintClosed() {
+  const bar = document.querySelector('[data-closed-bar]');
+  if (bar) bar.hidden = storeOpen();
+  document.documentElement.classList.toggle('store-closed', !storeOpen());
+}
+
+/**
+ * An add or an order refused because the shop is closed: says so where the
+ * customer is looking (a short message at the top of the screen).
+ */
+export function nudgeClosed() {
+  paintClosed();
+  if (storeOpen()) return;
+  let n = document.querySelector('[data-closed-toast]');
+  if (!n) {
+    n = document.createElement('p');
+    n.className = 'closed-toast';
+    n.setAttribute('role', 'status');
+    n.dataset.closedToast = '';
+    document.body.append(n);
+  }
+  n.textContent = T?.catalog?.closed || 'The shop is closed for now.';
+  n.classList.remove('is-on');
+  void n.offsetWidth; // restart the fade
+  n.classList.add('is-on');
+  clearTimeout(nudgeClosed.t);
+  nudgeClosed.t = setTimeout(() => n.classList.remove('is-on'), 4000);
+}
+
+/** The server refused an order: the shop was closed meanwhile. The page follows at once. */
+export function markClosed() {
+  if (!storeOpen()) return;
+  state.settings = { ...state.settings, store_open: 'FALSE' };
+  try { localStorage.removeItem(LIVE_KEY); } catch {}
+  hydrate();
+  changed();
+}
 
 /** The sheet's answer (fresh, or less than 10 minutes old) becomes what the page shows. */
 function apply(data) {
@@ -110,7 +150,8 @@ export async function loadLive({ force = false } = {}) {
     let text = null;
     try { text = localStorage.getItem(LIVE_KEY); } catch {}
     const saved = readLive(text);
-    if (saved.data) return apply(saved.data);
+    if (saved.data) apply(saved.data);
+    if (!saved.refresh) return;
   }
   try {
     const res = await fetch(`${url}?action=catalog`, { redirect: 'follow' });
@@ -130,3 +171,6 @@ export function retryLive() {
   changed();
   return loadLive({ force: true });
 }
+
+// The built-in settings may already say closed: the strip shows before the sheet answers.
+if (typeof document !== 'undefined') paintClosed();

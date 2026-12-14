@@ -194,8 +194,10 @@ async function save(ctx) {
     const n = r.changed?.length || 0;
     note = {
       ok: true, publish: !!r.publish,
-      text: n ? `Saved ${plural(n, 'change')}.${r.publish ? ' The shop still shows the old values: publish now, or it updates by itself within 30 minutes.' : ''}` : 'Nothing to save: the sheet already had these values.',
+      text: n ? `Saved ${plural(n, 'change')}.${r.publish ? ' The shop follows within a minute (a page left open: when the customer comes back to it). Publish now also updates the pages’ built-in copy, which shows for a split second before.' : ''}` : 'Nothing to save: the sheet already had these values.',
     };
+    // The Orders page uses the auto-send and advance settings: it takes the new ones now.
+    if (n) ctx.reloadOrders?.();
   } catch (err) {
     const text = err.code === 'settings-changed'
       ? `Someone changed ${err.detail || 'these settings'} in the meantime. Reload to see the sheet's values, then make your change again.`

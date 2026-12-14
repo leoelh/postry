@@ -221,17 +221,19 @@ export function rangeIds(ids, anchor, target) {
 
 /**
  * Which statuses the print queue takes: Courier success (Ameex has the
- * parcel), and Confirmed too while auto-send is off (with it on, a Confirmed
- * order is about to go to Ameex: it is printed once Ameex took it).
+ * parcel), and Confirmed too unless auto-send fires at Confirmed (then a
+ * Confirmed order is about to go to Ameex: it is printed once Ameex took it).
+ * With the trigger at Printing, Confirmed orders are printed first.
  */
-export const printStatuses = (auto = {}) => (auto.on ? ['Courier success'] : ['Confirmed', 'Courier success']);
-export const inPrintQueue = (o, auto = {}) => !o.test && !!o.advancePaid && printStatuses(auto).includes(o.status);
+export const printStatuses = (auto = {}) => (auto.on && (auto.stage || 'Confirmed') === 'Confirmed' ? ['Courier success'] : ['Confirmed', 'Courier success']);
+// advance: the Settings advance amount. At 0 (no advance asked) the order needn't have one ticked.
+export const inPrintQueue = (o, auto = {}, advance = 1) => !o.test && (!(Number(advance) > 0) || !!o.advancePaid) && printStatuses(auto).includes(o.status);
 
-/** Print queue: orders in printStatuses whose advance is paid, one line per item, grouped A4 / A3 / A5 (Iris). */
-export function printQueue(orders, auto = {}) {
+/** Print queue: orders in printStatuses whose advance is paid (when one is asked), one line per item, grouped A4 / A3 / A5 (Iris). */
+export function printQueue(orders, auto = {}, advance = 1) {
   const groups = { A4: [], A3: [], A5: [] };
   orders.forEach((o) => {
-    if (!inPrintQueue(o, auto)) return;
+    if (!inPrintQueue(o, auto, advance)) return;
     (o.lines || []).forEach((l, index) => {
       const size = l.type === 'iris' ? 'A5' : l.size === 'A3' ? 'A3' : 'A4';
       groups[size].push({ order: o, line: l, index });
