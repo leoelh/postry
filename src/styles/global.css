@@ -226,3 +226,18 @@ html:has(dialog[open]) { overflow: hidden; }
    read left to right (keeping "27 - EGT" in order) while staying right-aligned. */
 [dir='rtl'] body[data-landing] :is(.product__name, .oline__name, .line__name) { direction: ltr; text-align: right; }
 [dir='rtl'] body[data-landing] [data-cat-label] { direction: ltr; unicode-bidi: isolate; }
+
+/* ---------- Shop closed (Settings store_open FALSE) ---------- */
+.closed-bar {
+  padding: 0.6rem var(--s-4); text-align: center; text-wrap: balance;
+  font-size: var(--fs-sm); font-weight: 700; line-height: 1.4; color: var(--cream-3); background: var(--green-2);
+}
+.closed-bar[hidden] { display: none; }
+.closed-toast {
+  position: fixed; inset-block-start: 5.25rem; inset-inline: 0; z-index: 90; width: fit-content; max-width: calc(100% - 2rem); margin-inline: auto;
+  padding: 0.7rem 1.1rem; border-radius: 999px; text-align: center;
+  font-size: var(--fs-sm); font-weight: 700; color: var(--cream-3); background: var(--green-2); box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.45);
+  opacity: 0; transform: translateY(-0.5rem); pointer-events: none;
+  transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1), transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.closed-toast.is-on { opacity: 1; transform: none; }

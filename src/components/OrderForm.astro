@@ -138,7 +138,7 @@ const pageT = {
 <script>
   import * as cart from '../lib/cart.js';
   import { priceCart } from '../lib/pricing.js';
-  import { state, lang, links, findProduct, catLabel, storeOpen, nameIn, imgAt } from '../lib/store.js';
+  import { state, lang, links, findProduct, catLabel, storeOpen, nameIn, imgAt, markClosed, nudgeClosed } from '../lib/store.js';
   import { money, fill, plural } from '../lib/format.js';
   import { sizeLine } from '../lib/frames.js';
   import { getFile, cleanup } from '../lib/uploads.js';
@@ -306,7 +306,8 @@ const pageT = {
       F(bad).focus();
       return;
     }
-    if (!storeOpen() || busy) return;
+    if (!storeOpen()) { nudgeClosed(); return; }
+    if (busy) return;
     const items = cart.read();
     if (!items.length) {
       // Nothing chosen yet (landing page): take them to the posters.
@@ -338,10 +339,12 @@ const pageT = {
     try {
       if (!apiUrl()) throw new Error('no-endpoint');
       res = await post(body, { timeout: 45000, retries: 2 });
-    } catch {
+    } catch (err: any) {
       busy = false;
       removeEventListener('beforeunload', leaveGuard);
       $('[data-progress]').hidden = true;
+      // Closed in the admin meanwhile: the page says so (no "send it on WhatsApp" fallback).
+      if (err?.code === 'closed') { markClosed(); render(); nudgeClosed(); return; }
       render();
       showFail();
       return;

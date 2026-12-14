@@ -22,6 +22,8 @@ const { lang, slug = '', title, description, headerBg, noindex = false, landing 
 // headlines (owner's choice); the Arabic landing pages have Arabic ones.
 const displayFont = lang === 'ar' && landing ? AR_DISPLAY_FONT : antonLatin;
 const T = t(lang, Astro.locals.dialect);
+// Settings store_open FALSE (from the admin): a strip under the header on every page.
+const closedNow = SETTINGS.store_open !== undefined && SETTINGS.store_open !== '' && String(SETTINGS.store_open).trim().toUpperCase() !== 'TRUE' && SETTINGS.store_open !== true;
 const tabs = !landing && !slug.startsWith('commande'); // nothing to wander off to while ordering
 const meta = LANG_META[lang];
 const pageTitle = title ? `${title} · Postry` : T.meta.title;
@@ -70,6 +72,7 @@ const pageData = JSON.stringify({
     <a class="skip-link" href="#main">{T.nav.skip}</a>
     <span class="scroll-sentinel" data-scroll-sentinel aria-hidden="true"></span>
     <Header lang={lang} slug={slug} landing={landing} wa={wa} langPaths={langPaths} />
+    <p class="closed-bar" data-closed-bar role="status" hidden={!closedNow}>{T.catalog.closed}</p>
     {langPaths && <KeepQuery />}
     <main id="main" data-lazy-sections={(slug === '' && !landing) || undefined}><slot /></main>
     <Footer lang={lang} slug={slug} landing={landing} />

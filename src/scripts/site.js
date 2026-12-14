@@ -102,9 +102,11 @@ captureSource();
 
 // ---- Live prices and products from the Google Sheet ----
 // The page already shows the built-in catalog, so the check waits until the
-// page is up. (A copy less than 10 minutes old is used at once, without asking.)
+// page is up. (A copy less than a minute old is used at once, without asking.)
+// Coming back to a tab left open checks again: the shop may have closed, or prices changed.
 const soon = () => (window.requestIdleCallback ?? ((f) => setTimeout(f, 300)))(() => loadLive(), { timeout: 3000 });
 if (document.readyState === 'complete') soon(); else addEventListener('load', soon, { once: true });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') loadLive(); });
 
 // ---- Poster pictures that fail to load ----
 // Our own file is gone (a page kept open since before the last publish): take

@@ -28,6 +28,7 @@ import { renderProfit, bindProfit, forgetProfit, refreshProfit } from './admin-p
 import { renderExpenses, bindExpenses, forgetExpenses } from './admin-expenses.js';
 import { viewFor, money as money2, signedMoney } from '../lib/owner.js';
 import { initAmeex, renderAmeexView, openBulkSend, attentionCount } from './admin-ameex.js';
+import { initNewOrder, openNewOrder } from './admin-new-order.js';
 
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -71,6 +72,7 @@ const ICON = {
   refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>',
   alert: '<path d="M12 4 2.5 20h19zM12 10v4M12 17h.01"/>',
   print: '<path d="M7 9V4h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="7" rx="1"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
 };
 const svg = (name, size = 18) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[name]}</svg>`;
@@ -382,6 +384,7 @@ function addPictures(products) {
   });
 }
 addPictures(DEFAULT_PRODUCTS);
+let shopCatalog = { settings: null, products: [] }; // active posters and shop prices: the "New order" form
 (async () => {
   try {
     const url = apiUrl();
@@ -389,6 +392,7 @@ addPictures(DEFAULT_PRODUCTS);
     const res = await fetch(`${url}?action=catalog`);
     const data = await res.json();
     if (data?.ok) {
+      shopCatalog = { settings: data.settings || null, products: data.products || [] };
       addPictures(data.products);
       if (panel.open) refreshPanel(find(panelFor));
       if (state.orders && currentView() === 'print') renderPrint();
@@ -452,7 +456,7 @@ const productsCtx = () => ({ state, esc, svg, call, toast, problem, rerender: ()
 bindProducts($('[data-view="products"]'), productsCtx);
 // Settings, Profit, Expenses (owner, src/scripts/admin-settings.js, -profit.js, -expenses.js).
 // The server refuses these ops to staff; the page never asks for them unless the owner is signed in.
-const ownerCtx = (view) => ({ state, esc, svg, when, call, toast, problem, rerender: () => { if (currentView() === view) renderAll(); } });
+const ownerCtx = (view) => ({ state, esc, svg, when, call, toast, problem, rerender: () => { if (currentView() === view) renderAll(); }, reloadOrders: () => load({ quiet: true }) });
 bindSettings($('[data-view="settings"]'), () => ownerCtx('settings'));
 bindProfit($('[data-view="profit"]'), () => ({ ...ownerCtx('profit'), openOrder: (id) => openPanel(id) }));
 bindExpenses($('[data-view="expenses"]'), () => ({ ...ownerCtx('expenses'), changed: () => refreshProfit() }));
@@ -477,6 +481,36 @@ initAmeex({
   },
   rerender: () => renderAll(),
 });
+
+initNewOrder({
+  state, esc, svg, call, problem, toast: (...a) => toast(...a),
+  catalog: () => shopCatalog,
+  onAdded: (order, { missed }) => addedOrder(order, missed),
+});
+
+/**
+ * An order just added by hand: on screen at once, its panel open. In the
+ * trigger stage with auto-send on, the server marked it: it goes to Ameex
+ * after the usual 10-second Undo (Undo moves it back to New).
+ */
+function addedOrder(order, missed) {
+  if (!order?.id) { load({ quiet: true }); return; }
+  if (!find(order.id)) {
+    order._saved = order.status;
+    state.orders = [order, ...(state.orders || [])];
+    custHistory = customerHistory(state.orders);
+  }
+  renderAll();
+  openPanel(order.id);
+  const photos = missed ? ` ${plural(missed, 'photo')} not uploaded: add ${missed === 1 ? 'it' : 'them'} in the Drive folder.` : '';
+  const auto = state.auto.on && order.status === state.auto.stage && order.autoQueued && !String(order.tracking || '').trim();
+  const move = auto ? autosend.schedule([order.id]) : null;
+  if (move) {
+    autoToast(move, () => { autosend.undo(move.key); applyChanges({ [order.id]: 'New' }, false, { auto: false }); });
+    return;
+  }
+  toast(`${order.id} added · ${mad(order.total)}.${photos}`, { danger: !!missed });
+}
 
 /** Redraws whatever is on screen (list or pipeline, print queue, panel, bars). */
 function renderAll() {
@@ -831,7 +865,7 @@ function renderNavCounts() {
   const n = $('[data-nav-count]');
   n.textContent = s.toConfirm;
   n.hidden = !s.toConfirm;
-  const q = printQueue(state.orders, state.auto);
+  const q = printQueue(state.orders, state.auto, state.advance.amount);
   const files = q.A4.length + q.A3.length + q.A5.length;
   const pn = $('[data-print-count]');
   pn.textContent = files;
@@ -879,6 +913,7 @@ $('[data-clear]').addEventListener('click', () => {
 });
 $('[data-more]').addEventListener('click', () => { state.shown += PAGE; renderList(); });
 $('[data-refresh]').addEventListener('click', () => load({ quiet: true }));
+$('[data-new-order]').addEventListener('click', () => openNewOrder());
 $('[data-retry]').addEventListener('click', () => load());
 $$('[data-signout]').forEach((b) => b.addEventListener('click', () => {
   if (unsaved() && !confirm('Some status changes are not saved yet. Sign out anyway?')) return;
@@ -1807,6 +1842,7 @@ function renderPanel(o) {
   const extras = String(o.items || '').split('\n').filter((l) => /^(Discount|Delivery):/.test(l.trim()));
   const adv = advanceOf(o, state.advance.amount);
   const rest = remainingOf(o, state.advance.amount);
+  const noAdvance = !o.advancePaid && !(Number(state.advance.amount) > 0); // Settings advance 0: nothing to tick
   const cm = state.confirmMerge && state.confirmMerge.id === o.id ? state.confirmMerge : null;
   const offerNext = o.waSent && ['New', 'No answer'].includes(o.status);
   const hist = historyOf(o, custHistory);
@@ -1870,13 +1906,14 @@ function renderPanel(o) {
     </section>
 
     <section class="sec">
-      <h3 class="sec__t">Payment <span class="sec__hint">advance by transfer, rest on delivery</span></h3>
+      <h3 class="sec__t">Payment <span class="sec__hint">${noAdvance ? 'all on delivery' : 'advance by transfer, rest on delivery'}</span></h3>
       ${o.advancePaid
         ? `<p class="adv">${svg('check', 16)} <span><b>${mad(o.advanceAmount)}</b> received ${esc(when(o.advanceDate))}</span> <button type="button" class="linkbtn" data-adv-undo>Undo</button></p>`
+        : noAdvance ? '<p class="sub">No advance asked: the advance amount in Settings is 0.</p>'
         : `<button class="btn btn--gold btn--block" type="button" data-adv>${svg('cash', 16)}Advance received (${mad(adv)})</button>`}
       <dl class="sums">
         <div><dt>Order total</dt><dd class="num">${mad(o.total)}</dd></div>
-        <div><dt>Advance${o.advancePaid ? ' (received)' : ' (expected)'}</dt><dd class="num">${mad(adv)}</dd></div>
+        ${noAdvance ? '' : `<div><dt>Advance${o.advancePaid ? ' (received)' : ' (expected)'}</dt><dd class="num">${mad(adv)}</dd></div>`}
         <div class="sums__total"><dt>To collect on delivery</dt><dd class="num">${mad(rest)}</dd></div>
       </dl>
     </section>
@@ -2455,7 +2492,7 @@ const SIZE_LABEL = { A4: 'A4', A3: 'A3', A5: 'A5 (Iris)' };
 
 function renderPrint() {
   const box = $('[data-view="print"]');
-  const q = printQueue(state.orders, state.auto);
+  const q = printQueue(state.orders, state.auto, state.advance.amount);
   const all = [...q.A4, ...q.A3, ...q.A5];
   const orderIds = [...new Set(all.map((x) => x.order.id))];
   const copies = (list) => list.reduce((n, x) => n + (x.line.type === 'iris' ? 1 : x.line.qty), 0);
@@ -2475,14 +2512,14 @@ function renderPrint() {
   };
   box.innerHTML = `
     <div class="head">
-      <div><h1 class="head__title">Print queue</h1><p class="head__sub">${state.auto.on ? 'Courier success' : 'Confirmed and Courier success'} orders with the advance paid · ${orderIds.length} ${orderIds.length === 1 ? 'order' : 'orders'}, ${copies(all)} prints</p></div>
+      <div><h1 class="head__title">Print queue</h1><p class="head__sub">${state.auto.on && state.auto.stage === 'Confirmed' ? 'Courier success' : 'Confirmed and Courier success'} orders${Number(state.advance.amount) > 0 ? ' with the advance paid' : ''} · ${orderIds.length} ${orderIds.length === 1 ? 'order' : 'orders'}, ${copies(all)} prints</p></div>
       ${all.length ? `<div class="head__acts">
         <button class="btn btn--ghost" type="button" data-zip="">${svg('download', 16)}Download all</button>
         <button class="btn btn--gold" type="button" data-print-all>Mark all as Printing</button></div>` : ''}
     </div>
     <p class="pq__progress" data-zip-progress role="status" aria-live="polite" hidden></p>
     ${all.length ? `<div class="pq__groups">${group('A4')}${group('A3')}${group('A5')}</div>`
-      : `<div class="state"><p class="state__title">Nothing to print</p><p class="state__text">${state.auto.on ? 'Orders appear here once Ameex has taken them (Courier success) and their advance is received.' : 'Orders appear here once they are Confirmed (or sent to Ameex) and their advance is received.'}</p></div>`}`;
+      : `<div class="state"><p class="state__title">Nothing to print</p><p class="state__text">${state.auto.on && state.auto.stage === 'Confirmed' ? 'Orders appear here once Ameex has taken them (Courier success)' : 'Orders appear here once they are Confirmed (or sent to Ameex)'}${Number(state.advance.amount) > 0 ? ' and their advance is received.' : '.'}</p></div>`}`;
   box.dataset.ids = orderIds.join(',');
 }
 

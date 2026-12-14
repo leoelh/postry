@@ -3,7 +3,7 @@
 // lp-packs.js, the window with every design in lp-picker.js.
 import * as cart from '../lib/cart.js';
 import { unitPrice, priceCart } from '../lib/pricing.js';
-import { state, lang, findProduct, productName, paintPoster, storeOpen } from '../lib/store.js';
+import { state, lang, findProduct, productName, paintPoster, storeOpen, nudgeClosed } from '../lib/store.js';
 import { money, fill, plural } from '../lib/format.js';
 import { track, lpName } from '../lib/track.js';
 import { toFree, searchable, packPrice, packSizes, offerPrice } from '../lib/lp.js';
@@ -42,7 +42,8 @@ const line = (p, size) => ({ type: 'catalog', id: p.id, size, qty: 1, name: p.na
 
 function addAll(ids, size) {
   const list = ids.map(findProduct).filter(Boolean);
-  if (!list.length || !storeOpen()) return false;
+  if (!storeOpen()) { nudgeClosed(); return false; }
+  if (!list.length) return false;
   list.forEach((p) => cart.add(line(p, size)));
   track('AddToCart', {
     content_ids: list.map((p) => p.id), content_type: 'product', num_items: list.length,

@@ -3,7 +3,7 @@
 // Own photos stay in memory here; a copy is stored for the order when the pack
 // is added to the cart, so removing it from the cart never empties a frame.
 import * as cart from '../lib/cart.js';
-import { state, lang, findProduct, productName, paintPoster, storeOpen } from '../lib/store.js';
+import { state, lang, findProduct, productName, paintPoster, storeOpen, nudgeClosed } from '../lib/store.js';
 import { money, fill, plural } from '../lib/format.js';
 import { putFile, newId } from '../lib/uploads.js';
 import { track } from '../lib/track.js';
@@ -160,7 +160,8 @@ function openSlot(pack, i) {
 
 // ---------- To the cart ----------
 async function addPack(pack, btn) {
-  if (!storeOpen() || pack.adding || pack.slots.some((x) => x?.busy)) return;
+  if (!storeOpen()) return nudgeClosed();
+  if (pack.adding || pack.slots.some((x) => x?.busy)) return;
   const empty = pack.slots.findIndex((x) => !x);
   if (empty >= 0) return openSlot(pack, empty);
   const own = pack.slots.filter((x) => x.u).length;

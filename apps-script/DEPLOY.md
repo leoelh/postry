@@ -496,12 +496,26 @@ The sheet stays the database and the backup. The admin becomes the place to edit
 - **Profit** (you only): profit after product costs, packaging, delivery and every expense, with charts. An order counts on the day it is delivered or returned. Its costs are frozen then in **Cost snapshot**, so changing Settings later doesn't change the past. To use today's costs on one order, open it and click **Recalculate with today's costs**. On a Returned order, tick **Frame reused** if the frame went back in stock.
 - **Expenses** (you only): ads and every other cost. A daily, weekly, monthly or yearly expense is counted day by day; nothing is copied. To change an amount without touching the past, use **Change from a date**. For one day's real amount ("ads were $5 on 12 Dec"), use **Override a day**. On ad expenses, write the platform and campaign (for example `Meta · Winter sale`) so ad spend matches the order sources.
 
+## 17. New order by hand, and the shop's on/off switch
+
+**Once, after pasting the new `Code.gs` (2 steps):**
+
+1. Click **Deploy ▸ Manage deployments ▸ ✏️ ▸ New version ▸ Deploy**. (No setupAdmin this time: nothing new in the sheet.)
+2. Wait for the site to publish the merged changes (about 3 minutes), then open **postry.store/admin**.
+
+**What changes:**
+
+- **New order** (you and staff), top right of **Orders**: for an order taken on WhatsApp, by phone or in person. Add shop posters (search by name or ID, size, quantity), the customer's own designs or an Iris. The price is the site's price. You can type the price you agreed on; the order's **Notes** then say "Price set by hand: … (shop price …)". Choose the status (New, No answer, Awaiting advance or Confirmed) and where it came from. Confirmed with auto-send on goes to Ameex after the usual 10 seconds, with **Undo**. Photos, if you add them, go to the order's Drive folder. It works even while the shop is closed, and it sends no "new order" email.
+- **Shop closed** (`store_open` off): every page of the site shows a strip under the header. A tap on **Add** on a landing page says the shop is closed. The site checks the setting again at least every minute, and when a customer comes back to a page left open. An order sent in the meantime is refused, and the page says the shop is closed.
+- **Auto-send from Printing** (`ameex_auto_stage` = Printing): an order sent to Ameex from Printing stays in **Printing**. Before, it went back to Courier success. Confirmed orders are in the print queue.
+- **Advance 0**: no advance is asked. The print queue no longer waits for an advance tick, and the order panel says "No advance asked".
+
 ## Day-to-day, in the sheet
 
 | You want to… | Do this |
 | --- | --- |
-| Change a price, the delivery fee or the discount | Edit the **Value** column in **Settings**. The site picks it up within 10 to 30 minutes, or now with **Publish catalog** (section 13). |
-| Pause orders (holidays) | Set `store_open` to `FALSE`. The site shows a notice and the order button is disabled. |
+| Change a price, the delivery fee or the discount | Use **Settings** in the admin (section 16), or edit the **Value** column in **Settings**. The site shows it within about a minute. **Publish catalog** (section 13) also updates the copy built into the pages. |
+| Pause orders (holidays) | Switch **Shop open** off in the admin's **Settings** (or set `store_open` to `FALSE`). Within a minute, every page shows a "closed" strip, and orders are refused. Orders you add by hand in the admin still work. |
 | Add a poster | Drop the image in Drive ▸ **Postry products** ▸ category folder, named with the French title (see section 6). Or add a row by hand: `TRUE`, a short id without spaces, the three names, the category, the Drive link of the image and the position. A row without an image link stays hidden. |
 | Hide a poster | Set **Active** to `FALSE`. For it to go right now, also click **Publish catalog** (section 13). |
 | Choose the home page favourites | Tick **Featured** (up to 8, in Position order). |
