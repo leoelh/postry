@@ -475,6 +475,27 @@ In **Settings**, set `ameex_auto_send` to `TRUE`. It starts as `FALSE`, so nothi
 - If Ameex is down, the order stays in Confirmed, and the 5-minute trigger tries again.
 - The print queue takes **Courier success** orders when auto-send is on. When it's off, it takes Confirmed ones too.
 
+## 16. Settings, Products, Profit and Expenses in the admin
+
+The sheet stays the database and the backup. The admin becomes the place to edit it.
+
+**Once, after pasting the new `Code.gs` (3 steps):**
+
+1. Pick **setupAdmin** in the function list and click **▷ Run**. It:
+   - adds the new cost rows to **Settings** with their starting values: printing A4 8 / A3 15 / A5 8, frames A4 30 / A3 43 / 15×21 18, packaging 10, Ameex 35, 1 $ = 10 DH;
+   - removes the old `cost_a4`, `cost_a3` and `cost_iris` rows;
+   - makes the **Settings log**, **Expenses** and **Product IDs** tabs, and the **Image hash** column in **Products**;
+   - adds a **Cost snapshot** column to Orders.
+2. Click **Deploy ▸ Manage deployments ▸ ✏️ ▸ New version ▸ Deploy**.
+3. Open **postry.store/admin** ▸ **Settings** ▸ **Costs**, and check the starting values are what you pay today.
+
+**What changes:**
+
+- **Settings** (you only): every row of the Settings tab, grouped, with a live price preview. Only the rows you change are written, and each change goes in **Settings log** (the **History** button). After a price or shop change, **Publish now** updates the site. The API keys stay in Script Properties: they are never shown here.
+- **Products** (you and staff): search, filters, Active / Featured switches, and drag a tile to reorder. **Add posters** uploads the original picture to Drive ▸ **Postry products** ▸ category, named after its English name. A new poster starts off unless you tick **Active**. Only you can **Delete**: the poster goes off and its row moves to **Products archive**; the picture stays in Drive. The 10-minute import keeps working.
+- **Profit** (you only): profit after product costs, packaging, delivery and every expense, with charts. An order counts on the day it is delivered or returned. Its costs are frozen then in **Cost snapshot**, so changing Settings later doesn't change the past. To use today's costs on one order, open it and click **Recalculate with today's costs**. On a Returned order, tick **Frame reused** if the frame went back in stock.
+- **Expenses** (you only): ads and every other cost. A daily, weekly, monthly or yearly expense is counted day by day; nothing is copied. To change an amount without touching the past, use **Change from a date**. For one day's real amount ("ads were $5 on 12 Dec"), use **Override a day**. On ad expenses, write the platform and campaign (for example `Meta · Winter sale`) so ad spend matches the order sources.
+
 ## Day-to-day, in the sheet
 
 | You want to… | Do this |

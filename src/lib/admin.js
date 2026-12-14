@@ -503,7 +503,8 @@ export function ownerTotals(orders) {
       out.deliveredCount++;
       out.profit += (o.profit ?? 0);
     } else if (o.status === 'Returned') {
-      out.profit -= (o.cost ?? 0);
+      // The server's profit for a return: the advance kept minus print, frame and packaging (no shipping).
+      out.profit += typeof o.profit === 'number' ? o.profit : -(o.cost ?? 0);
     } else if (IN_PROGRESS.includes(o.status)) {
       out.inProgress += o.total;
       out.inProgressCount++;
