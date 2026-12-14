@@ -9,9 +9,12 @@ import {
 const base = { id: 'PST-261207-A7K2', name: 'Salma Bennani', phone: '0612345678', city: 'Rabat', address: 'Agdal, rue 12', total: 353, courier: 'Ameex', tracking: '', lang: 'fr', status: 'New', date: '2026-12-07T10:00:00.000Z', flags: [], test: false,
   items: '1 × Toi contre toi · A3 = 159 MAD\n1 × Le canard perplexe · A3 = 159 MAD\nDelivery: 35 MAD' };
 
-test('statuses: 9, in pipeline order (keys 1-9 follow it)', () => {
-  assert.deepEqual(STATUSES, ['New', 'No answer', 'Awaiting advance', 'Confirmed', 'Printing', 'Shipped', 'Delivered', 'Returned', 'Cancelled']);
-  assert.deepEqual(PIPELINE.concat(['Returned', 'Cancelled']), STATUSES);
+test('statuses: 11, in pipeline order; keys 1-9 for the nine set by hand', async () => {
+  const { KEY_STATUSES, COLLAPSED } = await import('../src/lib/admin.js');
+  assert.deepEqual(STATUSES, ['New', 'No answer', 'Awaiting advance', 'Confirmed', 'Courier success', 'Courier failed', 'Printing', 'Shipped', 'Delivered', 'Returned', 'Cancelled']);
+  assert.deepEqual(PIPELINE, STATUSES, 'the board columns follow the pipeline');
+  assert.deepEqual(KEY_STATUSES, STATUSES.filter((s) => !s.startsWith('Courier')));
+  assert.deepEqual(COLLAPSED, ['Delivered', 'Returned', 'Cancelled']);
 });
 
 test('phone links use the Moroccan country code', () => {

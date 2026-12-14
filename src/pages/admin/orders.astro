@@ -145,8 +145,8 @@ const KEYS = ['New', 'No answer', 'Awaiting advance', 'Confirmed', 'Printing', '
           <label class="check check--sm"><input type="checkbox" data-sel-all /><span data-sel-all-label>Select all</span></label>
           <p class="count" data-count aria-live="polite"></p>
           <div class="seg" role="group" aria-label="Layout">
-            <button type="button" data-layout="table" aria-pressed="true">Table</button>
-            <button type="button" data-layout="pipeline" aria-pressed="false">Pipeline</button>
+            <button type="button" data-layout="table" aria-pressed="true">List</button>
+            <button type="button" data-layout="pipeline" aria-pressed="false">Board</button>
           </div>
         </div>
 
@@ -204,13 +204,16 @@ const KEYS = ['New', 'No answer', 'Awaiting advance', 'Confirmed', 'Printing', '
     <div class="bulk" data-bulk hidden role="region" aria-label="Selected orders">
       <span class="bulk__n num" data-bulk-n></span>
       <button class="btn btn--gold btn--sm" type="button" data-bulk-status aria-haspopup="listbox">
-        <span class="bulk__wide">Change status to…</span><span class="bulk__narrow">Move to…</span>
+        Move to…
       </button>
       <button class="btn btn--ghost btn--sm bulk__act" type="button" data-bulk-adv title="Advance received" aria-label="Advance received">
         <Fragment set:html={svg('cash', 16)} /><span class="bulk__wide">Advance received</span>
       </button>
       <button class="btn btn--ghost btn--sm bulk__act bulk__amx" type="button" data-bulk-ameex hidden title="Review and send the ready ones to Ameex">
         <Fragment set:html={svg('truck', 16)} /><span class="bulk__wide">Send to Ameex</span><span class="bulk__amxn num">(<span data-bulk-ameex-n></span>)</span>
+      </button>
+      <button class="btn btn--ghost btn--sm bulk__act" type="button" data-bulk-print title="Download print files" aria-label="Download print files">
+        <Fragment set:html={svg('print', 16)} /><span class="bulk__wide">Print files</span>
       </button>
       <button class="btn btn--ghost btn--sm bulk__act" type="button" data-bulk-csv title="Export CSV for the courier" aria-label="Export CSV for the courier">
         <Fragment set:html={svg('download', 16)} /><span class="bulk__wide">CSV</span>
@@ -225,6 +228,9 @@ const KEYS = ['New', 'No answer', 'Awaiting advance', 'Confirmed', 'Printing', '
 
     <!-- Send to Ameex for many orders: one review table (src/scripts/admin-ameex.js) -->
     <dialog class="amxb" data-amxb aria-labelledby="amxb-title"></dialog>
+
+    <!-- Long-press on a board card (phones): WhatsApp, Call, Open, Move to -->
+    <dialog class="csheet" data-csheet aria-labelledby="csheet-title"></dialog>
 
     <!-- One order: side panel (full screen on phones) -->
     <dialog class="panel" data-panel aria-labelledby="panel-title"></dialog>

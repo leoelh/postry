@@ -97,16 +97,19 @@ test('setupAdmin: columns, Team tab, cost rows, past orders filled in', () => {
   assert.deepEqual(head.slice(9, 13), ['Status', 'Notes', 'Design files', 'Source'], 'existing columns untouched');
   assert.deepEqual(head.slice(13), ['Language', 'Status updated at', 'Updated by', 'Courier', 'Tracking', 'Admin notes', 'Test', 'Status log',
     'Flags', 'Items data', 'Advance paid', 'Advance amount', 'Advance date', 'WhatsApp sent',
-    'COD amount', 'Courier status', 'Courier status code', 'Courier color', 'Courier updated at', 'Ameex city id']);
+    'COD amount', 'Courier status', 'Courier status code', 'Courier color', 'Courier updated at', 'Ameex city id',
+    'Auto send', 'Courier failure', 'Call back at']);
   assert.equal(head.filter((h) => h === 'Status').length, 1, 'no second Status column');
   const old = env.sheets.Orders.rows[1];
   assert.equal(old[13], 'ar', 'language recovered from Notes');
   assert.equal(old[16], 'Ameex');
   assert.deepEqual(env.sheets.Team.rows, [['Email', 'Name', 'Role', 'Active'], ['owner@example.com', 'Mohamed', 'owner', true]]);
   const keys = env.sheets.Settings.rows.map((r) => r[0]);
-  for (const k of ['cost_a4', 'cost_a3', 'cost_iris', 'cost_shipping']) assert.equal(keys.filter((x) => x === k).length, 1);
+  for (const k of ['cost_a4', 'cost_a3', 'cost_iris', 'cost_shipping', 'ameex_auto_send', 'ameex_auto_stage']) assert.equal(keys.filter((x) => x === k).length, 1);
+  assert.equal(env.sheets.Settings.rows.find((r) => r[0] === 'ameex_auto_send')[1], 'FALSE', 'auto-send starts off: the owner turns it on');
   const statusRule = env.sheets.Orders.validations['2,10'];
-  assert.deepEqual([...statusRule.list], ['New', 'No answer', 'Awaiting advance', 'Confirmed', 'Printing', 'Shipped', 'Delivered', 'Returned', 'Cancelled']);
+  assert.deepEqual([...statusRule.list], ['New', 'No answer', 'Awaiting advance', 'Confirmed', 'Courier success', 'Courier failed', 'Printing', 'Shipped', 'Delivered', 'Returned', 'Cancelled']);
+  assert.deepEqual(env.triggers.filter((t) => t.fn === 'ameexAutoSync').map((t) => t.minutes), [5], "auto-send's safety net: every 5 minutes, once");
 
   // new orders fill Language and Courier themselves
   env.post({ action: 'order', token: 'after', lang: 'en', customer, items: poster });
