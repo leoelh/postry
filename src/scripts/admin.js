@@ -25,6 +25,7 @@ import { renderArchive, bindArchive, forgetArchive } from './admin-archive.js';
 import { renderProducts, bindProducts, forgetProducts } from './admin-products.js';
 import { renderSettings, bindSettings, forgetSettings, settingsDirty } from './admin-settings.js';
 import { renderProfit, bindProfit, forgetProfit, refreshProfit } from './admin-profit.js';
+import { renderAnalytics, bindAnalytics, forgetAnalytics, refreshAnalytics } from './admin-analytics.js';
 import { renderExpenses, bindExpenses, forgetExpenses } from './admin-expenses.js';
 import { viewFor, money as money2, signedMoney } from '../lib/owner.js';
 import { initAmeex, renderAmeexView, openBulkSend, attentionCount } from './admin-ameex.js';
@@ -198,8 +199,8 @@ function signOut() {
   panel.innerHTML = '';
   $('[data-app]').hidden = true;
   ['[data-rows]', '[data-cards]', '[data-board]', '[data-view="team"]', '[data-view="print"]', '[data-view="dashboard"]', '[data-view="customers"]', '[data-view="archive"]',
-    '[data-view="products"]', '[data-view="settings"]', '[data-view="profit"]', '[data-view="expenses"]'].forEach((s) => { $(s).innerHTML = ''; $(s)._html = ''; });
-  forgetArchive(); forgetProducts(); forgetSettings(); forgetProfit(); forgetExpenses();
+    '[data-view="products"]', '[data-view="settings"]', '[data-view="profit"]', '[data-view="analytics"]', '[data-view="expenses"]'].forEach((s) => { $(s).innerHTML = ''; $(s)._html = ''; });
+  forgetArchive(); forgetProducts(); forgetSettings(); forgetProfit(); forgetAnalytics(); forgetExpenses();
   $$('dialog.pdlg, dialog.xdlg').forEach((d) => { if (d.open) d.close(); d.innerHTML = ''; d._html = ''; });
   renderBulk();
   gate({ text: 'You are signed out.' });
@@ -419,7 +420,7 @@ function route() {
   const view = currentView();
   $$('[data-view]').forEach((v) => (v.hidden = v.dataset.view !== view));
   $$('[data-tab]').forEach((a) => (a.dataset.tab === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
-  document.title = `${id || { team: 'Team', print: 'Print queue', list: 'Orders', dashboard: 'Dashboard', customers: 'Customers', archive: 'Archive', products: 'Products', ameex: 'Ameex', settings: 'Settings', profit: 'Profit', expenses: 'Expenses' }[view]} · Postry admin`;
+  document.title = `${id || { team: 'Team', print: 'Print queue', list: 'Orders', dashboard: 'Dashboard', customers: 'Customers', archive: 'Archive', products: 'Products', ameex: 'Ameex', settings: 'Settings', profit: 'Profit', analytics: 'Analytics', expenses: 'Expenses' }[view]} · Postry admin`;
   renderAll();
   if (id) openPanel(id, { push: false });
   else if (panel.open) closePanel({ fromHistory: true });
@@ -459,7 +460,8 @@ bindProducts($('[data-view="products"]'), productsCtx);
 const ownerCtx = (view) => ({ state, esc, svg, when, call, toast, problem, rerender: () => { if (currentView() === view) renderAll(); }, reloadOrders: () => load({ quiet: true }) });
 bindSettings($('[data-view="settings"]'), () => ownerCtx('settings'));
 bindProfit($('[data-view="profit"]'), () => ({ ...ownerCtx('profit'), openOrder: (id) => openPanel(id) }));
-bindExpenses($('[data-view="expenses"]'), () => ({ ...ownerCtx('expenses'), changed: () => refreshProfit() }));
+bindAnalytics($('[data-view="analytics"]'), () => ownerCtx('analytics'));
+bindExpenses($('[data-view="expenses"]'), () => ({ ...ownerCtx('expenses'), changed: () => { refreshProfit(); refreshAnalytics(); } }));
 // Ameex (src/scripts/admin-ameex.js): the bulk review table and the Ameex page.
 initAmeex({
   state, esc, mad, svg, when, call, problem, toast: (...a) => toast(...a),
@@ -524,7 +526,8 @@ function renderAll() {
   else if (view === 'products') renderProducts($('[data-view="products"]'), productsCtx());
   else if (view === 'settings') renderSettings($('[data-view="settings"]'), ownerCtx('settings'));
   else if (view === 'profit') renderProfit($('[data-view="profit"]'), { ...ownerCtx('profit'), openOrder: (id) => openPanel(id) });
-  else if (view === 'expenses') renderExpenses($('[data-view="expenses"]'), { ...ownerCtx('expenses'), changed: () => refreshProfit() });
+  else if (view === 'analytics') renderAnalytics($('[data-view="analytics"]'), ownerCtx('analytics'));
+  else if (view === 'expenses') renderExpenses($('[data-view="expenses"]'), { ...ownerCtx('expenses'), changed: () => { refreshProfit(); refreshAnalytics(); } });
   else if (view === 'ameex') renderAmeexView($('[data-view="ameex"]'));
   else renderTeam();
   renderNavCounts();
@@ -1814,6 +1817,7 @@ async function ownerCost(o, op, extra, done) {
     Object.assign(o, r.order);
     o.status = s;
     refreshProfit();
+    refreshAnalytics();
     renderAll();
     toast(done);
   } catch (err) {

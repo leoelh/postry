@@ -295,8 +295,8 @@ function hideTip() {
   pinned = null;
 }
 
-/** @param {() => { call, problem, rerender, openOrder }} getCtx */
-export function bindProfit(box, getCtx) {
+/** Chart tooltips (data-tip): hover and focus show them; a tap pins one, a tap again or elsewhere hides it. Also used by the Analytics page. */
+export function bindTips(box) {
   box.addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse') return;
     const t = e.target.closest?.('[data-tip]');
@@ -313,11 +313,8 @@ export function bindProfit(box, getCtx) {
   });
   box.addEventListener('focusout', () => { if (!pinned) hideTip(); });
   addEventListener('scroll', () => hideTip(), { passive: true });
-
   box.addEventListener('click', (e) => {
-    const ctx = getCtx();
-    const t = e.target;
-    const tp = t.closest('[data-tip]');
+    const tp = e.target.closest?.('[data-tip]');
     if (tp && e.pointerType !== 'mouse') {
       // Touch: tap shows the exact numbers; tap again (or elsewhere) hides them.
       if (pinned === tp) hideTip();
@@ -325,6 +322,16 @@ export function bindProfit(box, getCtx) {
       return;
     }
     if (pinned && !tp) hideTip();
+  });
+}
+
+/** @param {() => { call, problem, rerender, openOrder }} getCtx */
+export function bindProfit(box, getCtx) {
+  bindTips(box);
+  box.addEventListener('click', (e) => {
+    const ctx = getCtx();
+    const t = e.target;
+    if (t.closest('[data-tip]') && e.pointerType !== 'mouse') return;
     const per = t.closest('[data-pf-period]');
     if (per) {
       period = per.dataset.pfPeriod;
