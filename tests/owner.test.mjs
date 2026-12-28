@@ -10,7 +10,7 @@ import { DEFAULT_SETTINGS } from '../src/data/defaults.js';
 import { priceCart } from '../src/lib/pricing.js';
 
 test('staff never open Settings, Profit, Expenses, Team or Archive; everyone opens Products', () => {
-  for (const v of ['settings', 'profit', 'expenses', 'team', 'archive']) {
+  for (const v of ['settings', 'profit', 'analytics', 'expenses', 'team', 'archive']) {
     assert.equal(viewFor(v, 'staff'), 'list', v);
     assert.equal(viewFor(v, undefined), 'list', v);
     assert.equal(viewFor(v, 'owner'), v, v);

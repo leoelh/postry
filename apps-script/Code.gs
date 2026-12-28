@@ -1078,6 +1078,8 @@ function admin_(body) {
   if (op === 'productAdd') return adminProductAdd_(user, body);
   // Profit and expenses (owner).
   if (op === 'profit') return adminProfit_(user, body);
+  if (op === 'analytics') return adminAnalytics_(user, body);
+  if (op === 'targetSave') return adminTargetSave_(user, body);
   if (op === 'expenses') return adminExpenses_(user);
   if (op === 'expenseSave') return adminExpenseSave_(user, body);
   if (op === 'expenseActive') return adminExpenseActive_(user, body);
@@ -4198,6 +4200,7 @@ function setupAdmin() {
   setupCosts_(settings, Session.getEffectiveUser().getEmail() + ' (setupAdmin)');
   settingsLogSheet_();
   expensesSheet_(true);
+  targetsSheet_(true);
   setupProductsAdmin_();
 
   if (!ss.getSheetByName(MESSAGES)) {
@@ -5082,20 +5085,31 @@ function normSource_(v) {
   return s;
 }
 
-/** An order's Source cell -> { source, campaign }. */
+/**
+ * An order's Source cell -> { source, campaign, content, lp, landing }.
+ * The cell: "facebook / cpc / spring | lp=fan | v=a | content: story-1 | landing: /lp/fan/".
+ */
 function sourceOf_(text) {
-  const label = String(text || '').split('|')[0].trim();
+  const all = String(text || '').split('|').map((x) => x.trim());
+  const label = all[0];
   const parts = label.split(' / ').map((x) => x.trim()).filter(Boolean);
   const source = normSource_(parts[0] || 'direct');
   let campaign = parts.length >= 3 ? parts[2] : parts.length === 2 && !MEDIUMS.test(parts[1]) ? parts[1] : '';
   campaign = campaign.toLowerCase();
-  return { source, campaign };
+  const tag = (k) => {
+    const hit = all.slice(1).filter((x) => x.toLowerCase().indexOf(k) === 0)[0];
+    return hit ? hit.slice(k.length).trim() : '';
+  };
+  return { source, campaign, content: tag('content:').toLowerCase(), lp: tag('lp=').toLowerCase(), landing: tag('landing:') };
 }
 
-/** An ad expense's Platform/Campaign ("Meta / spring-sale") -> { source, campaign }. */
+/**
+ * An ad expense's Platform / campaign / ad ("Meta / spring-sale / story-1",
+ * or with "·" as in the form's example "Meta · Winter sale") -> { source, campaign, content }.
+ */
 function adTarget_(text) {
-  const parts = String(text || '').split('/').map((x) => x.trim()).filter(Boolean);
-  return { source: parts.length ? normSource_(parts[0]) : '', campaign: (parts[1] || '').toLowerCase() };
+  const parts = String(text || '').split(/\s*[\/·]\s*/).map((x) => x.trim()).filter(Boolean);
+  return { source: parts.length ? normSource_(parts[0]) : '', campaign: (parts[1] || '').toLowerCase(), content: (parts[2] || '').toLowerCase() };
 }
 
 // ---------------------------------------------------------------- the Profit page
@@ -5130,8 +5144,14 @@ function profitOrder_(r, cols, rates, products, settings) {
   };
   o.lines = itemsOf_(r, cols, products).map((d) => {
     const p = d.type === 'catalog' && products ? products[String(d.id || d.name || '').toLowerCase()] || products[String(d.name || '').toLowerCase()] : null;
-    return { type: d.type, name: d.type === 'catalog' ? (p ? p.name.en : d.name) : d.type === 'design' ? 'Custom design' : d.name, id: d.id || (p ? p.id : ''), category: p ? p.category : d.type === 'iris' ? 'Iris' : d.type === 'design' ? 'Your design' : '', size: sizeOf_(d), qty: Math.max(1, Number(d.qty) || 1), total: Number(d.total) || 0 };
+    const line = { type: d.type, name: d.type === 'catalog' ? (p ? p.name.en : d.name) : d.type === 'design' ? 'Custom design' : d.name, id: d.id || (p ? p.id : ''), category: p ? p.category : d.type === 'iris' ? 'Iris' : d.type === 'design' ? 'Your design' : '', size: sizeOf_(d), qty: Math.max(1, Number(d.qty) || 1), total: Number(d.total) || 0 };
+    if (d.type === 'iris') {
+      const eyes = Math.max(1, Number(d.eyes) || 1);
+      line.format = ['solo', 'duo', 'family'].indexOf(d.format) >= 0 ? d.format : eyes === 1 ? 'solo' : eyes === 2 ? 'duo' : 'family';
+    }
+    return line;
   });
+  o.lang = langOf_(get('lang'), get('notes'));
   o.money = orderMoney_(o, snap, o.lines, rates);
   // Counted on the day it became Delivered / Returned.
   const at = snap && snap.at ? new Date(snap.at) : statusAt || date;
@@ -5213,6 +5233,26 @@ function bucketsOf_(range) {
   return { unit, list: out };
 }
 
+/**
+ * One order's revenue and profit split over its lines: revenue by each line's
+ * total; print and frame by each line's weight at today's unit costs (qty
+ * share if unknown); packaging and shipping by qty.
+ */
+function lineMoney_(o, rates) {
+  const m = o.money;
+  const lineSum = o.lines.reduce((n, l) => n + l.total, 0) || 1;
+  const qtySum = o.lines.reduce((n, l) => n + l.qty, 0) || 1;
+  const shared = m.parts.packaging + m.parts.shipping;
+  const weight = (l) => l.qty * ((rates.print[l.size] || 0) + (rates.frame[l.size] || 0));
+  const wSum = o.lines.reduce((n, l) => n + weight(l), 0);
+  return o.lines.map((l) => {
+    const lineShare = l.total / lineSum;
+    const qtyShare = l.qty / qtySum;
+    const pfShare = wSum ? weight(l) / wSum : qtyShare;
+    return { line: l, revenue: m.revenue * lineShare, profit: m.revenue * lineShare - (m.parts.print + m.parts.frame) * pfShare - shared * qtyShare };
+  });
+}
+
 /** op profit (owner): every number of the Profit page for a period (and the one before it). */
 function adminProfit_(user, body) {
   ownerOnly_(user);
@@ -5276,28 +5316,18 @@ function adminProfit_(user, body) {
   const posters = {};
   const cats = {};
   counted.forEach((o) => {
-    const m = o.money;
-    const lineSum = o.lines.reduce((n, l) => n + l.total, 0) || 1;
-    const qtySum = o.lines.reduce((n, l) => n + l.qty, 0) || 1;
-    const shared = m.parts.packaging + m.parts.shipping;
-    // Print and frame split by each line's weight at today's unit costs (qty share if unknown).
-    const weight = (l) => l.qty * ((rates.print[l.size] || 0) + (rates.frame[l.size] || 0));
-    const wSum = o.lines.reduce((n, l) => n + weight(l), 0);
-    o.lines.forEach((l) => {
-      const lineShare = l.total / lineSum;
-      const qtyShare = l.qty / qtySum;
-      const pfShare = wSum ? weight(l) / wSum : qtyShare;
-      const profit = m.revenue * lineShare - (m.parts.print + m.parts.frame) * pfShare - shared * qtyShare;
+    lineMoney_(o, rates).forEach((x) => {
+      const l = x.line;
       const pk = l.type === 'catalog' ? (l.id || l.name) : l.name;
       if (!posters[pk]) posters[pk] = { key: pk, name: l.name, qty: 0, revenue: 0, profit: 0 };
       posters[pk].qty += l.qty;
-      posters[pk].revenue += m.revenue * lineShare;
-      posters[pk].profit += profit;
+      posters[pk].revenue += x.revenue;
+      posters[pk].profit += x.profit;
       const ck = l.category || 'No category';
       if (!cats[ck]) cats[ck] = { key: ck, name: ck, qty: 0, revenue: 0, profit: 0 };
       cats[ck].qty += l.qty;
-      cats[ck].revenue += m.revenue * lineShare;
-      cats[ck].profit += profit;
+      cats[ck].revenue += x.revenue;
+      cats[ck].profit += x.profit;
     });
   });
   const top = (map, n) => Object.keys(map).map((k) => map[k]).map((x) => Object.assign(x, { revenue: r2_(x.revenue), profit: r2_(x.profit) }))
@@ -5371,6 +5401,278 @@ function adminProfit_(user, body) {
       profit: o.money.profit, missing: o.money.missing, frameReused: o.money.frameReused,
     })),
   };
+}
+
+// ================================================================ ANALYTICS (owner)
+// Targets, the simulator's starting numbers and "what sells best". The page
+// does the grouping and the what-if maths; every amount it starts from is
+// computed here with the same pricing (priceCart) and cost rules (orderCost_,
+// orderMoney_) as the Profit page. Owner only: staff never receive any of it.
+
+const TARGETS = 'Targets';
+const TARGET_HEAD = ['Id', 'From', 'To', 'Kind', 'Value', 'Saved at', 'Saved by', 'Assumptions'];
+const SIM_GROUPS = ['a4x1', 'a4x2', 'a4x3', 'a3x1', 'mix', 'iris', 'design'];
+// When a group has no order yet: what such an order holds (priced with priceCart).
+const SIM_RECIPES = {
+  a4x1: [{ type: 'catalog', size: 'a4', qty: 1 }],
+  a4x2: [{ type: 'catalog', size: 'a4', qty: 2 }],
+  a4x3: [{ type: 'catalog', size: 'a4', qty: 3 }],
+  a3x1: [{ type: 'catalog', size: 'a3', qty: 1 }],
+  mix: [{ type: 'catalog', size: 'a4', qty: 2 }, { type: 'catalog', size: 'a3', qty: 1 }],
+  iris: [{ type: 'iris', eyes: 2, qty: 1, format: 'duo' }],
+  design: [{ type: 'design', size: 'a4', qty: 1 }],
+};
+// Until there are 10 orders in the last 30 days: a labelled example, not data.
+const SIM_EXAMPLE = { mix: { a4x1: 30, a4x2: 15, a4x3: 30, a3x1: 5, mix: 5, iris: 10, design: 5 }, returnRate: 0.15, adsPerOrder: 30 };
+const SIM_MIN = 10;
+
+/**
+ * What an order holds: a4x1, a4x2, a4x3, a4x4p (4+ A4), a3x1, mix (A4 + A3,
+ * 2+ A3, or posters with an Iris), iris-solo / iris-duo / iris-family, design
+ * (any line with the customer's own design).
+ */
+function bundleOf_(lines) {
+  if (!lines || !lines.length) return '';
+  if (lines.some((l) => l.type === 'design')) return 'design';
+  const iris = lines.filter((l) => l.type === 'iris');
+  const posters = lines.filter((l) => l.type !== 'iris');
+  if (!posters.length) {
+    const rank = { solo: 1, duo: 2, family: 3 };
+    let best = 'solo';
+    let units = 0;
+    iris.forEach((l) => {
+      const f = rank[l.format] ? l.format : 'solo';
+      if (rank[f] > rank[best]) best = f;
+      units += Math.max(1, Number(l.qty) || 1);
+    });
+    return 'iris-' + (units > 1 ? 'family' : best);
+  }
+  if (iris.length) return 'mix';
+  let a4 = 0;
+  let a3 = 0;
+  posters.forEach((l) => { const q = Math.max(1, Number(l.qty) || 1); if (sizeOf_(l) === 'A3') a3 += q; else a4 += q; });
+  if (a3 && a4) return 'mix';
+  if (a3) return a3 === 1 ? 'a3x1' : 'mix';
+  return a4 === 1 ? 'a4x1' : a4 === 2 ? 'a4x2' : a4 === 3 ? 'a4x3' : 'a4x4p';
+}
+
+/** The simulator's group of a bundle: 4+ A4 counts with the 3-pack, every Iris together. */
+function simGroupOf_(bundle) {
+  if (bundle === 'a4x4p') return 'a4x3';
+  if (bundle.indexOf('iris') === 0) return 'iris';
+  return bundle;
+}
+
+/** Frames (and prints) by size in one order. */
+function unitsOf_(lines) {
+  const u = { A4: 0, A3: 0, A5: 0 };
+  lines.forEach((l) => (u[sizeOf_(l)] += Math.max(1, Math.floor(Number(l.qty) || 1))));
+  return u;
+}
+
+const counts_ = (o) => !o.test && o.status !== 'Cancelled' && (FINAL_STATUSES.indexOf(o.status) >= 0 || PIPELINE_STATUSES.indexOf(o.status) >= 0);
+
+/** One order, as the Analytics page gets it: no name, no phone, no address. */
+function analyticsOrder_(o, rates) {
+  const src = sourceOf_(o.source);
+  const final = FINAL_STATUSES.indexOf(o.status) >= 0 ? o.status : '';
+  return {
+    id: o.id, created: o.created, status: o.status, final, bundle: bundleOf_(o.lines), total: o.total,
+    city: o.city, lang: o.lang, source: src.source, campaign: src.campaign, content: src.content, lp: src.lp, landing: src.landing,
+    revenue: o.money.revenue, cost: o.money.cost, profit: o.money.profit, missing: o.money.missing.length > 0,
+    units: unitsOf_(o.lines),
+    lines: lineMoney_(o, rates).map((x) => ({
+      key: x.line.type === 'catalog' ? String(x.line.id || x.line.name) : x.line.type === 'design' ? 'design' : 'iris-' + (x.line.format || 'solo'),
+      type: x.line.type, name: x.line.name, category: x.line.category || 'No category', size: x.line.size, qty: x.line.qty,
+      revenue: r2_(x.revenue), profit: o.money.profit === null ? null : r2_(x.profit),
+    })),
+  };
+}
+
+/**
+ * The simulator's starting numbers, from the orders placed in the last 30 days
+ * (Delivered, Returned or on their way, not Test): for each group its share,
+ * what it brings in and what it costs at today's Settings (delivered and
+ * returned), and its frames; then the return rate, ads per order and the
+ * month's fixed expenses. Too few orders: the example mix, marked as such.
+ */
+function simBaseline_(orders, rules, rates, settings, usd, today) {
+  const from = addDays_(today, -29);
+  const recent = orders.filter((o) => counts_(o) && o.created >= from && o.created <= today);
+  const groups = {};
+  SIM_GROUPS.forEach((g) => (groups[g] = { n: 0, revenue: 0, costDelivered: 0, costReturned: 0, frames: { A4: 0, A3: 0, A5: 0 }, missing: [] }));
+  const missing = {};
+  recent.forEach((o) => {
+    const b = bundleOf_(o.lines);
+    if (!b) return;
+    const g = groups[simGroupOf_(b)];
+    const cd = orderCost_(o.lines, 'Delivered', rates);
+    const cr = orderCost_(o.lines, 'Returned', rates);
+    cd.missing.forEach((k) => (missing[k] = true));
+    const u = unitsOf_(o.lines);
+    g.n++;
+    g.revenue += o.total;
+    g.costDelivered += cd.print + cd.frame + cd.packaging + cd.shipping;
+    g.costReturned += cr.print + cr.frame + cr.packaging;
+    SIZES.forEach((z) => (g.frames[z] += u[z]));
+  });
+  const total = recent.length;
+  const real = total >= SIM_MIN;
+  const out = {};
+  SIM_GROUPS.forEach((key) => {
+    const g = groups[key];
+    if (g.n) {
+      out[key] = {
+        n: g.n, from: 'orders', revenue: r2_(g.revenue / g.n), costDelivered: r2_(g.costDelivered / g.n), costReturned: r2_(g.costReturned / g.n),
+        frames: { A4: r2_(g.frames.A4 / g.n), A3: r2_(g.frames.A3 / g.n), A5: r2_(g.frames.A5 / g.n) },
+      };
+    } else {
+      const items = SIM_RECIPES[key];
+      const cd = orderCost_(items, 'Delivered', rates);
+      const cr = orderCost_(items, 'Returned', rates);
+      cd.missing.forEach((k) => (missing[k] = true));
+      out[key] = {
+        n: 0, from: 'prices', revenue: priceCart(items, settings).total,
+        costDelivered: r2_(cd.print + cd.frame + cd.packaging + cd.shipping), costReturned: r2_(cr.print + cr.frame + cr.packaging),
+        frames: unitsOf_(items),
+      };
+    }
+    out[key].share = real ? Math.round((g.n / total) * 1000) / 10 : SIM_EXAMPLE.mix[key];
+  });
+  const finals = recent.filter((o) => FINAL_STATUSES.indexOf(o.status) >= 0);
+  const returned = finals.filter((o) => o.status === 'Returned');
+  const ads = expenseDays_(rules, from, today, usd).filter((d) => isAds_(d.category)).reduce((n, d) => n + d.mad, 0);
+  const month = { from: today.slice(0, 8) + '01', to: keyOf_(new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0))) };
+  const fixedMonth = r2_(expenseDays_(rules, month.from, month.to, usd).filter((d) => !isAds_(d.category)).reduce((n, d) => n + d.mad, 0));
+  return {
+    from, to: today, orders: total, example: !real, groups: out,
+    returnRate: finals.length >= SIM_MIN ? pctOf_(returned.length, finals.length) : SIM_EXAMPLE.returnRate,
+    returnRateFrom: finals.length >= SIM_MIN ? 'orders' : 'example',
+    returnedRevenue: returned.length ? r2_(returned.reduce((n, o) => n + revenueOf_(o), 0) / returned.length) : 0,
+    adsPerOrder: real && ads > 0 ? r2_(ads / total) : SIM_EXAMPLE.adsPerOrder,
+    adsFrom: real && ads > 0 ? 'orders' : 'example',
+    fixedMonth, month: today.slice(0, 7),
+    frame: { A4: rates.frame.A4, A3: rates.frame.A3, A5: rates.frame.A5 },
+    usd, missing: Object.keys(missing),
+  };
+}
+
+function targetsSheet_(create) {
+  const ss = SpreadsheetApp.getActive();
+  let sheet = ss.getSheetByName(TARGETS);
+  if (!sheet && create) {
+    sheet = ss.insertSheet(TARGETS);
+    sheet.getRange(1, 1, 1, TARGET_HEAD.length).setValues([TARGET_HEAD]).setFontWeight('bold');
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function readTargets_() {
+  const sheet = targetsSheet_(false);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  return sheet.getRange(2, 1, sheet.getLastRow() - 1, TARGET_HEAD.length).getValues().map((r) => {
+    let assumptions = null;
+    try { assumptions = r[7] ? JSON.parse(String(r[7])) : null; } catch (err) { assumptions = null; }
+    const at = asDate_(r[5]);
+    return {
+      id: String(r[0] || '').trim(), from: cellKey_(r[1]), to: cellKey_(r[2]),
+      kind: String(r[3] || '').trim().toLowerCase() === 'profit' ? 'profit' : 'orders',
+      value: Number(r[4]) || 0, savedAt: at ? at.toISOString() : '', savedBy: String(r[6] || ''), assumptions,
+    };
+  }).filter((x) => x.id && x.from && x.to && x.value > 0);
+}
+
+/** The target to track: the last one saved whose period holds today, else the last one saved. */
+function activeTarget_(targets, today) {
+  const live = targets.filter((x) => x.from <= today && x.to >= today);
+  return (live.length ? live : targets).slice(-1)[0] || null;
+}
+
+/** Where a target stands today: confirmed orders placed and profit made so far, days gone and left. */
+function targetProgress_(target, orders, rules, usd, today) {
+  if (!target) return null;
+  const end = target.to < today ? target.to : today;
+  const started = target.from <= today;
+  const range = { from: target.from, to: end, days: started ? daysBetween_(target.from, end) + 1 : 0 };
+  const done = started ? orders.filter((o) => counts_(o) && o.reached >= 1 && o.created >= target.from && o.created <= end).length : 0;
+  const totals = started ? periodTotals_(orders, expenseDays_(rules, target.from, end, usd), range) : null;
+  return {
+    orders: done, profit: totals ? totals.profit : 0,
+    days: daysBetween_(target.from, target.to) + 1, elapsed: range.days,
+    left: target.to < today ? 0 : daysBetween_(today, target.to) + (started ? 0 : 1),
+    finished: target.to < today,
+  };
+}
+
+/** op analytics (owner): the orders of a period (compact), its ad spend, the active posters, the simulator's baseline and the targets. */
+function adminAnalytics_(user, body) {
+  ownerOnly_(user);
+  const range = periodOf_(body.from, body.to);
+  const settings = readSettings_();
+  const rates = costRates_(settings);
+  COST_RATES = rates;
+  const usd = Number(settings.usd_to_mad) || COST_DEFAULTS.usd_to_mad;
+  const products = productsIndex_();
+  const values = withOrders_((t) => {
+    freezeMissing_(t);
+    return { cols: t.cols, rows: t.sheet.getDataRange().getValues().slice(1) };
+  });
+  const all = values.rows.map((r) => profitOrder_(r, values.cols, rates, products, settings)).filter(Boolean);
+  const rules = readExpenses_();
+  const today = today_();
+  const inRange = all.filter((o) => counts_(o) && o.created && o.created >= range.from && o.created <= range.to);
+  const ads = expenseDays_(rules, range.from, range.to, usd).filter((d) => isAds_(d.category)).map((d) => {
+    const t = adTarget_(d.platform);
+    return { day: d.day, mad: d.mad, source: t.source, campaign: t.campaign, content: t.content, name: d.name };
+  });
+  const targets = readTargets_();
+  const target = activeTarget_(targets, today);
+  return {
+    ok: true, period: range, today,
+    orders: inRange.map((o) => analyticsOrder_(o, rates)),
+    ads,
+    products: readProducts_().filter((p) => p.active).map((p) => ({ id: p.id, name: p.name.en, category: p.category })),
+    sim: simBaseline_(all, rules, rates, settings, usd, today),
+    target, progress: targetProgress_(target, all, rules, usd, today),
+    targets: targets.slice(-12).reverse(),
+    missingKeys: rates.missing,
+  };
+}
+
+/** op targetSave (owner): a goal for a period, orders or profit, with the simulator's assumptions. */
+function adminTargetSave_(user, body) {
+  ownerOnly_(user);
+  const t = body.target || {};
+  const range = periodOf_(t.from, t.to);
+  const kind = t.kind === 'profit' ? 'profit' : t.kind === 'orders' ? 'orders' : fail_('invalid');
+  const value = Number(t.value);
+  if (!isFinite(value) || value <= 0 || value > 10000000) fail_('invalid');
+  const keep = {};
+  const a = t.assumptions && typeof t.assumptions === 'object' ? t.assumptions : {};
+  ['returnRate', 'adsPerOrder', 'fixedMonth'].forEach((k) => { if (isFinite(Number(a[k]))) keep[k] = r2_(a[k]); });
+  if (a.mix && typeof a.mix === 'object') {
+    keep.mix = {};
+    SIM_GROUPS.forEach((g) => { if (isFinite(Number(a.mix[g]))) keep.mix[g] = r2_(a.mix[g]); });
+  }
+  if (a.frame && typeof a.frame === 'object') {
+    keep.frame = {};
+    SIZES.forEach((z) => { if (isFinite(Number(a.frame[z]))) keep.frame[z] = r2_(a.frame[z]); });
+  }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sheet = targetsSheet_(true);
+    const top = readTargets_().reduce((m, x) => Math.max(m, Number((x.id.match(/^TGT-(\d+)$/) || [])[1]) || 0), 0);
+    const id = 'TGT-' + (top + 1);
+    const v = kind === 'orders' ? Math.round(value) : r2_(value);
+    sheet.appendRow([id, range.from, range.to, kind === 'profit' ? 'Profit' : 'Orders', v, new Date(), String(user.email || ''), JSON.stringify(keep)]);
+    sheet.getRange(sheet.getLastRow(), 2, 1, 2).setNumberFormat('yyyy-mm-dd');
+    SpreadsheetApp.flush();
+    return { ok: true, id };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 // ---------------------------------------------------------------- setup (setupAdmin)

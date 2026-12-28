@@ -510,6 +510,17 @@ The sheet stays the database and the backup. The admin becomes the place to edit
 - **Auto-send from Printing** (`ameex_auto_stage` = Printing): an order sent to Ameex from Printing stays in **Printing**. Before, it went back to Courier success. Confirmed orders are in the print queue.
 - **Advance 0**: no advance is asked. The print queue no longer waits for an advance tick, and the order panel says "No advance asked".
 
+## 18. Analytics: targets, simulator and what sells best
+
+The admin's **Analytics** page (owner only) has two tabs.
+
+- **Target & simulator.** Set a goal for a period, either a number of orders or a profit in MAD. The page works out the money collected, costs, ads, profit, orders and ad budget per day, and frames to buy. It starts from your last 30 days: the order mix, return rate and ads per order. With fewer than 10 orders it uses a clearly marked example mix. Prices and costs always come from **Settings**. Move the sliders to try what-ifs. **Save target** writes the goal to a new **Targets** tab; the **Progress** card then tracks it against the pace.
+- **What sells best.** For a period: posters (top 10, bottom 10, categories, never sold), bundles (1 A4, 3 A4, mix, Iris…), sources (source, campaign, ad, landing page, language) and cities. The **Insights** box writes a finding only when at least 10 orders are behind it.
+
+**Ad spend by source:** in **Expenses**, give each ad expense a Platform / campaign / ad, e.g. `Meta / winter-sale / story-1` (`Meta · Winter sale` works too). The campaign must match the `utm_campaign` of your ad links (spaces and dashes count as the same).
+
+After pasting the new `Code.gs`, run **setupAdmin** once to add the **Targets** tab. The page also adds the tab itself when you first save a target.
+
 ## Day-to-day, in the sheet
 
 | You want to… | Do this |

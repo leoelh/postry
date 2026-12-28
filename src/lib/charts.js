@@ -1,4 +1,4 @@
-// Light SVG charts for the Profit page of /admin: plain strings, no library.
+// Light SVG charts for the Profit and Analytics pages of /admin: plain strings, no library.
 // Colours come from CSS (classes .ch-*), so dark and light follow the theme.
 // Every mark that matters carries data-tip (the tooltip text, lines split by
 // "\n"); the page shows it on hover, focus or tap. Profit and loss also carry
@@ -198,4 +198,30 @@ export function hBars(items, w = 640, { row = 28, labelW, valW = 96 } = {}) {
 export function miniBar(value, max, tone = '') {
   const w = max > 0 ? Math.max(value ? 2 : 0, Math.round((Math.abs(value) / max) * 100)) : 0;
   return `<span class="mbar${tone ? ` mbar--${tone}` : ''}" aria-hidden="true"><i style="width:${w}%"></i></span>`;
+}
+
+/**
+ * Analytics: a share (%) over time, 0–100, as a line with dots; buckets with
+ * no orders leave a gap. points: [{ key, end, share, n, packs }].
+ */
+export function shareLine(points, unit, w = 640, h = 200, label = '3-packs') {
+  const pad = { t: 14, r: 12, b: 24, l: 44 };
+  const scale = niceScale(0, 100, 4);
+  const { y, grid } = frame(w, h, pad, scale, (v) => `${short(v)}%`);
+  const slot = (w - pad.l - pad.r) / points.length;
+  const x = (i) => pad.l + slot * (i + 0.5);
+  const segs = [];
+  let cur = [];
+  points.forEach((p, i) => {
+    if (p.share === null || p.share === undefined) { if (cur.length) segs.push(cur); cur = []; return; }
+    cur.push([x(i), y(p.share)]);
+  });
+  if (cur.length) segs.push(cur);
+  const lines = segs.map((s) => (s.length > 1 ? `<polyline class="ch-line" points="${s.map(([a, b]) => `${n2(a)},${n2(b)}`).join(' ')}" />` : '')).join('');
+  const dots = points.length <= 45 ? segs.flat().map(([a, b]) => `<circle class="ch-dot" cx="${n2(a)}" cy="${n2(b)}" r="3.5" />`).join('') : '';
+  const hits = points.map((p, i) => `<rect class="ch-hit" x="${n2(pad.l + slot * i)}" y="${pad.t}" width="${n2(slot)}" height="${h - pad.t - pad.b}"${tip([
+    bucketLabel(p, unit, true), p.share === null ? 'No orders' : `${label}: ${pct(p.share)}`, p.n ? `${p.packs} of ${p.n} order${p.n === 1 ? '' : 's'}` : '',
+  ])} />`).join('');
+  return `<svg class="chart" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Share of ${escA(label)} per ${unit}">
+    ${grid}${lines}${dots}${xLabels(points, unit, x, w, h, pad)}${hits}</svg>`;
 }
