@@ -2407,3 +2407,11 @@ button.achip:active { transform: scale(0.96); }
   .nord__ctl { flex-wrap: wrap; }
   .nord__unit { flex: 1; }
 }
+
+/* Posters per order (Dashboard): the bars, with a dashed line at 3 posters (the 3-pack). */
+.bars-wrap { position: relative; }
+.bars__ref {
+  position: absolute; inset-inline: 0; bottom: calc(1.25rem + (100% - 1.25rem - var(--s2)) * var(--ref));
+  border-top: 1.5px dashed var(--text-2); pointer-events: none;
+}
+.bars__ref span { position: absolute; inset-inline-end: 0; bottom: 2px; padding-inline: 4px; font-size: 0.625rem; font-weight: 600; color: var(--text-2); background: var(--card); border-radius: 3px; }

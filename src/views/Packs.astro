@@ -32,7 +32,9 @@ const { products } = bakedCatalog();
         </div>
         <PriceStrip lang={lang} />
       </header>
-      <LpPack lang={lang} main n={3} mode="mix" themes={packThemes(products)} photoCta={P.photo} />
+      <div id="build" class="pks__build">
+        <LpPack lang={lang} main n={3} mode="a4" themes={packThemes(products)} photoCta={P.photo} />
+      </div>
     </div>
   </section>
 
@@ -55,6 +57,7 @@ const { products } = bakedCatalog();
   .pks__head { display: grid; gap: var(--s-5); }
   .pks__intro { display: grid; gap: var(--s-3); justify-items: start; }
   .pks :global(.pks__title) { font-size: clamp(2.2rem, 1.5rem + 2.8vw, 3.8rem); line-height: 1.08; text-wrap: balance; }
+  .pks__build { scroll-margin-top: calc(var(--header-h) + var(--s-4)); }
   .pks__lead { margin-block-start: var(--s-2); max-width: 46ch; }
   @media (min-width: 64rem) { .pks__head { grid-template-columns: 1fr minmax(0, 34rem); align-items: end; gap: var(--s-8); } }
 </style>

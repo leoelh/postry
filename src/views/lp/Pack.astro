@@ -10,6 +10,7 @@ import LpPick from '../../components/lp/LpPick.astro';
 import LpBuilder from '../../components/lp/LpBuilder.astro';
 import LpPacks from '../../components/lp/LpPacks.astro';
 import LpOpen from '../../components/lp/LpOpen.astro';
+import LpOffer3 from '../../components/lp/LpOffer3.astro';
 import LpPhotos from '../../components/lp/LpPhotos.astro';
 import Icon from '../../components/Icon.astro';
 import { lpT, rich } from '../../i18n/lp.js';
@@ -33,6 +34,7 @@ const trust = ['cash', 'truck', 'frame', 'whatsapp'] as const;
           <template data-pick={`v:${v}`}><h1 class="pkh__h">{P[v].h}</h1><p class="pkh__p">{P[v].p}</p></template>
         ))}
         <LpPick lp="pack" />
+        <LpOffer3 lang={lang} button={false} single={false} />
       </div>
       <div class="pkl">
         <div class="pkl__top"><span>{P.choose}</span>
@@ -40,7 +42,7 @@ const trust = ['cash', 'truck', 'frame', 'whatsapp'] as const;
         </div>
         <ul role="list" class="pkl__l">
           {rows.map((x) => (
-            <li><button type="button" data-ladder={x.n} data-set-pack={`${x.n}:`} data-lp-pack-btn data-hero-cta={x.n === 3 ? '' : undefined} aria-pressed="false">
+            <li><button type="button" data-ladder={x.n} data-set-pack={`${x.n}:`} data-lp-pack-btn data-hero-cta={x.n === 3 ? '' : undefined} class:list={[{ 'is-best': x.n === 3 }]} aria-pressed="false">
               <span class="pkl__n"><b class="num">{x.n}</b> <span>{x.n === 1 ? P.frame1 : P.frames}</span></span>
               <span class="pkl__e"><b class="num" data-ld-each>{money(x.each, lang)}</b> <small>{P.per}</small></span>
               <span class="pkl__s"><span class="num" data-ld-total>{money(x.goods, lang)}</span> · <span data-ld-ship set:html={x.free ? C.setShipFree : r(C.setShip)} /></span>
@@ -53,7 +55,7 @@ const trust = ['cash', 'truck', 'frame', 'whatsapp'] as const;
     </div>
   </section>
 
-  <LpBuilder lang={lang} id="pick" class="lpx-dark pkb" n={6} mode="mix" title={P.build} lead={P.buildLead} />
+  <LpBuilder lang={lang} id="pick" class="lpx-dark pkb" n={3} mode="a4" title={P.build} lead={P.buildLead} />
 
   <ul class="pktrust" role="list">{C.trust.map((x, i) => <li><Icon name={trust[i]} /><span set:html={r(x)} /></li>)}</ul>
 
@@ -83,6 +85,8 @@ const trust = ['cash', 'truck', 'frame', 'whatsapp'] as const;
   .pkl__l { display: grid; gap: var(--s-2); }
   .pkl__l button { display: grid; grid-template-columns: 1fr auto auto; gap: 0 var(--s-3); align-items: center; width: 100%; padding: 0.65rem var(--s-4); border: 1.5px solid var(--line-strong); border-radius: 8px; text-align: start; transition: transform var(--dur-press) var(--ease-out); }
   .pkl__l button:active { transform: scale(0.985); }
+  /* 3 frames: the best price per frame (and free delivery), so it is picked out. */
+  .pkl__l button.is-best { border-color: var(--green); box-shadow: inset 0 0 0 1px var(--green); }
   .pkl__l button[aria-pressed='true'] { border-color: var(--green); background: var(--cream-3); color: inherit !important; }
   .pkl__n { font-weight: 700; color: var(--ink-deep); }
   .pkl__n b { display: inline-block; min-width: 1.6rem; font-size: 1.6rem; line-height: 1.2; }

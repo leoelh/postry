@@ -6,13 +6,14 @@
  */
 import Frame from './Frame.astro';
 import Icon from './Icon.astro';
+import TierBar from './TierBar.astro';
+import CompleteSet from './CompleteSet.astro';
 import { t, href, fill } from '../i18n/index.js';
 import { money } from '../lib/format.js';
 import { SETTINGS as S } from '../lib/catalog-data.js';
 interface Props { lang: string }
 const { lang } = Astro.props;
 const T = t(lang, Astro.locals.dialect);
-const discountFrom = Number(S.discount_from);
 const advance = Number(S.advance_amount) || 0;
 ---
 <dialog class="drawer" data-cart aria-labelledby="cart-title">
@@ -26,20 +27,11 @@ const advance = Number(S.advance_amount) || 0;
     <div class="drawer__body">
       <p class="drawer__closed" data-store-closed hidden>{T.catalog.closed}</p>
 
-      <section class="tierbar" data-tierbar hidden aria-label={T.cart.stepsLabel}>
-        <p class="tierbar__nudge" data-nudge aria-live="polite"></p>
-        <div class="tierbar__track" data-track>
-          <span class="tierbar__rail" aria-hidden="true"><span class="tierbar__fill" data-fill></span></span>
-          <ol class="tierbar__steps" role="list">
-            <li data-step="1"><span class="dot"></span><span class="lbl num">1</span></li>
-            <li data-step="2"><span class="dot"></span><span class="lbl num">2</span></li>
-            <li data-step="3"><span class="dot"></span><span class="lbl num">3+</span><span class="sub">{T.catalog.strip.free}</span></li>
-            <li data-step={discountFrom} data-step-discount><span class="dot"></span><span class="lbl num" data-discount-from>{discountFrom}+</span><span class="sub" data-discount-pct>{T.catalog.strip.off.replace('{pct}', String(S.discount_percent))}</span></li>
-          </ol>
-        </div>
-      </section>
+      <TierBar lang={lang} />
 
       <ul class="lines" data-lines role="list"></ul>
+
+      <CompleteSet lang={lang} />
 
       <div class="drawer__empty" data-empty>
         <span class="drawer__empty-icon" aria-hidden="true"><Icon name="frame" /></span>
@@ -93,6 +85,7 @@ const advance = Number(S.advance_amount) || 0;
   import { state, T, lang, findProduct, catLabel, storeOpen, nameIn, imgAt } from '../lib/store.js';
   import { money, amount, currency, fill, plural } from '../lib/format.js';
   import { track } from '../lib/track.js';
+  import { mountBoost } from '../scripts/tier-boost.js';
   import { deleteFile } from '../lib/uploads.js';
   import { sizeLine } from '../lib/frames.js';
 
@@ -102,40 +95,10 @@ const advance = Number(S.advance_amount) || 0;
   const tpl = $('#line-tpl');
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let refocus: { key: string; sel: string } | null = null;
+  // The tier bar and "Complete your set" (src/scripts/tier-boost.js).
+  const boost = mountBoost($('.drawer__body'));
 
-  const strong = (s: string) => `<strong>${s}</strong>`;
   const esc = (s: string) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-
-  function nudgeText(r: ReturnType<typeof priceCart>) {
-    const n = r.nudge;
-    const N = T.cart.nudge;
-    if (!n) return r.irisCount ? esc(T.cart.freeIris) : '';
-    if (n.kind === 'tier') return fill(esc(n.unlocksFree ? N.tierFree : N.tier), { a4: strong(money(n.a4, lang)), a3: strong(money(n.a3, lang)) });
-    if (n.kind === 'discount') return plural(N.discount, n.add, lang, { pct: strong(String(n.pct)) });
-    return n.pct ? fill(esc(N.best), { pct: String(n.pct) }) : esc(N.bestNoPct);
-  }
-
-  function renderTiers(r: ReturnType<typeof priceCart>) {
-    const s = state.settings;
-    const from = Number(s.discount_from) || 0;
-    const discStep = $('[data-step-discount]');
-    discStep.hidden = !(from > 3);
-    discStep.dataset.step = String(from);
-    $('[data-discount-from]').textContent = `${from}+`;
-    $('[data-discount-pct]').textContent = fill(T.catalog.strip.off, { pct: String(s.discount_percent) });
-    const steps = [...dlg.querySelectorAll<HTMLElement>('[data-step]')].filter((li) => !li.hidden);
-    let reached = -1;
-    steps.forEach((li, i) => {
-      const on = r.posterCount >= Number(li.dataset.step);
-      li.classList.toggle('is-on', on);
-      if (on) reached = i;
-    });
-    const frac = steps.length > 1 ? Math.max(0, reached) / (steps.length - 1) : 0;
-    $('[data-fill]').style.transform = `scaleX(${frac})`;
-    $('[data-nudge]').innerHTML = nudgeText(r);
-    $('[data-tierbar]').hidden = r.posterCount === 0 && r.irisCount === 0;
-    $('[data-track]').hidden = r.posterCount === 0;
-  }
 
   function fillLine(li: HTMLElement, line: any) {
     const p = line.type === 'catalog' ? findProduct(line.id) : null;
@@ -182,7 +145,7 @@ const advance = Number(S.advance_amount) || 0;
     $('[data-cart-items]').textContent = n ? plural(T.cart.items, n, lang) : '';
     $('[data-empty]').hidden = n > 0;
     $('[data-summary]').hidden = n === 0;
-    renderTiers(r);
+    boost();
 
     // Keyed update keeps focus and avoids re-creating untouched lines.
     const old = new Map([...list.children].map((li) => [(li as HTMLElement).dataset.key, li as HTMLElement]));
@@ -365,37 +328,6 @@ const advance = Number(S.advance_amount) || 0;
     margin-block-end: var(--s-4); padding: var(--s-3) var(--s-4);
     font-size: var(--fs-sm); font-weight: 600; color: var(--cream-3); background: var(--green-2); border-radius: var(--radius);
   }
-
-  /* Tier progress: where this cart sits on the price ladder, and what's next. */
-  .tierbar { padding: var(--s-4); margin-block-end: var(--s-2); background: var(--cream-3); border: 1px solid var(--line); border-radius: var(--radius); }
-  .tierbar__nudge { font-size: var(--fs-sm); line-height: 1.5; color: var(--ink); }
-  .tierbar__nudge :global(strong) { color: var(--green); font-weight: 800; white-space: nowrap; }
-  .tierbar__track { position: relative; margin-block-start: var(--s-4); }
-  .tierbar__rail {
-    position: absolute; inset-inline: 0.45rem; top: 0.4rem; height: 2px;
-    background: var(--line-strong); border-radius: 2px; overflow: hidden;
-  }
-  .tierbar__fill {
-    position: absolute; inset: 0; background: var(--green);
-    transform: scaleX(0); transform-origin: left;
-    transition: transform 500ms var(--ease-out);
-  }
-  :global([dir='rtl']) .tierbar__fill { transform-origin: right; }
-  .tierbar__steps { position: relative; display: flex; justify-content: space-between; }
-  .tierbar__steps li { display: grid; justify-items: center; gap: 0.3rem; min-width: 0; }
-  .tierbar__steps li:first-child { justify-items: start; }
-  .tierbar__steps li:last-child { justify-items: end; }
-  .tierbar__steps li[hidden] { display: none; }
-  .dot {
-    width: 0.9rem; height: 0.9rem; border-radius: 50%;
-    background: var(--cream-3); border: 2px solid var(--line-strong);
-    transition: background-color 300ms ease, border-color 300ms ease;
-  }
-  .is-on .dot { background: var(--green); border-color: var(--green); }
-  .lbl { font-size: var(--fs-xs); font-weight: 800; color: var(--ink-2); }
-  .is-on .lbl { color: var(--ink-deep); }
-  .sub { font-size: 0.6875rem; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
-  .is-on .sub { color: var(--green); }
 
   /* ---- Lines ---- */
   .lines { display: grid; }

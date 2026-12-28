@@ -28,3 +28,14 @@ export function track(event, data = {}, { eventID } = {}) {
   try { if (typeof window.fbq === 'function') window.fbq('track', event, payload, eventID ? { eventID } : undefined); } catch {}
   try { if (window.ttq && TIKTOK_NAMES[event]) window.ttq.track(TIKTOK_NAMES[event], payload, eventID ? { event_id: eventID } : undefined); } catch {}
 }
+
+/**
+ * Events of our own (not a standard Pixel event): 'TierStep' { step: 1|2|3 }
+ * when a cart first reaches a step, 'CompleteSetAdd' when a suggestion from
+ * "Complete your set" goes into the cart. Meta: trackCustom; TikTok: as named.
+ */
+export function trackCustom(event, data = {}) {
+  const payload = { lang: globalThis.document?.documentElement.lang || undefined, ...data };
+  try { if (typeof window.fbq === 'function') window.fbq('trackCustom', event, payload); } catch {}
+  try { if (window.ttq) window.ttq.track(event, payload); } catch {}
+}

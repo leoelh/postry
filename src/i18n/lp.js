@@ -4,7 +4,8 @@
 import fr from './lp.fr.json';
 import ary from './lp.ary.json';
 import en from './lp.en.json'; // the packs of the store, and the couple and iris ad pages
-import { priceTag } from './index.js';
+import { priceTag, packTag } from './index.js';
+import { packOffer } from '../lib/tiers.js';
 import { fill } from '../lib/format.js';
 import { frameCm } from '../lib/frames.js';
 
@@ -32,6 +33,7 @@ export function rich(str, s, lang, extra = {}) {
     iris2: priceTag('iris_price_2', s.iris_price_2, lang),
     free: set('free_delivery_from'),
     n3: '<span class="num">3</span>', // the last price step (src/lib/pricing.js, tierKey)
+    pack3: packTag(packOffer('a4', s).total, lang, '3:a4'), // 3 A4 posters, delivery included
     cm_a4: cm('a4'), cm_a3: cm('a3'),
     wa: `<span class="num" dir="ltr" data-lp-phone>${localPhone(s.whatsapp)}</span>`,
     ...extra,

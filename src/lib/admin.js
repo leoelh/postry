@@ -698,6 +698,51 @@ export function dashboardStats(orders, [from, to] = [null, null], { now = new Da
   out.cities = ranked(cities, max);
   out.sources = ranked(sources, max);
   out.status = STATUSES.map((key) => ({ key, n: status.get(key) || 0 }));
+  out.basket = basketStats(list, { first, last, now });
+  return out;
+}
+
+/** Posters in an order: catalogue posters and own designs, by quantity (Iris left out). */
+export const postersIn = (o) =>
+  (o.lines || []).reduce((n, l) => n + (l.type === 'catalog' || l.type === 'design' ? Number(l.qty) || 1 : 0), 0);
+
+/** Monday of d's week, as a day key. */
+const weekKey = (d) => {
+  const m = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  m.setDate(m.getDate() - ((m.getDay() + 6) % 7));
+  return dayKey(m);
+};
+
+/**
+ * The 3-poster push, measured: of the orders with posters (cancelled and test
+ * orders left out), the share with 3 or more and the average number of
+ * posters, for the period and per week (per month past 4 months, per day up to
+ * 2 weeks). { orders, pack3, share, avg, unit, series: [{ key, orders, pack3, share, avg }] }
+ */
+export function basketStats(list, { first, last, now = new Date() } = {}) {
+  const withPosters = list.filter((o) => o.status !== 'Cancelled').map((o) => ({ o, n: postersIn(o) })).filter((x) => x.n > 0);
+  const sum = (xs) => ({
+    orders: xs.length,
+    pack3: xs.filter((x) => x.n >= 3).length,
+    share: xs.length ? xs.filter((x) => x.n >= 3).length / xs.length : null,
+    avg: xs.length ? Math.round((xs.reduce((n, x) => n + x.n, 0) / xs.length) * 100) / 100 : null,
+  });
+  const out = sum(withPosters);
+  const a = first || (withPosters.length ? new Date(Math.min(...withPosters.map((x) => +new Date(x.o.date)))) : new Date(now));
+  const b = last || new Date(now);
+  const days = (b - a) / 864e5;
+  const unit = days > 120 ? 'month' : days > 14 ? 'week' : 'day';
+  const keyOf = unit === 'month' ? monthKey : unit === 'week' ? weekKey : dayKey;
+  const slots = new Map();
+  const cur = new Date(a.getFullYear(), a.getMonth(), unit === 'month' ? 1 : a.getDate());
+  for (let i = 0; cur <= b && i < 400; i++) {
+    const k = keyOf(cur);
+    if (!slots.has(k)) slots.set(k, []);
+    if (unit === 'month') cur.setMonth(cur.getMonth() + 1); else cur.setDate(cur.getDate() + 1);
+  }
+  withPosters.forEach((x) => { const k = keyOf(new Date(x.o.date)); if (slots.has(k)) slots.get(k).push(x); });
+  out.unit = unit;
+  out.series = [...slots].map(([key, xs]) => ({ key, ...sum(xs) }));
   return out;
 }
 

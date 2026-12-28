@@ -6,6 +6,7 @@ import LpCard from '../../components/lp/LpCard.astro';
 import LpBuilder from '../../components/lp/LpBuilder.astro';
 import LpPacks from '../../components/lp/LpPacks.astro';
 import LpOpen from '../../components/lp/LpOpen.astro';
+import LpOffer3 from '../../components/lp/LpOffer3.astro';
 import LpPhotos from '../../components/lp/LpPhotos.astro';
 import Icon from '../../components/Icon.astro';
 import { lpT, rich } from '../../i18n/lp.js';
@@ -35,8 +36,7 @@ const hero = { a: { src: '/photos/wall-hero.webp', h: 800, pos: '50% 40%', alt: 
             <p class="lph2__eye">{P.eyebrow}</p>
             <h1 class="lph2__h">{P[v].h}</h1>
             <p class="lph2__p">{P[v].p}</p>
-            <p class="lph2__offer" set:html={`${r(C.from)}<br>${r(C.ship)}`} />
-            <LpOpen lang={lang} hero />
+            <LpOffer3 lang={lang} />
             <p class="lph2__adv" data-lp-adv set:html={r(C.advTitle)} />
           </div>
         </template>

@@ -32,6 +32,8 @@ export function renderDashboard(box, { state, esc, mad, svg }) {
     tile('Orders', s.orders, `${s.confirmed} confirmed · ${s.cancelled} cancelled`),
     tile('Confirmation rate', pct(s.confirmRate), 'of orders past the first call'),
     tile('Delivery rate', pct(s.deliveryRate), `${s.delivered} delivered · ${s.returned} returned`),
+    tile('Orders with 3+ posters', pct(s.basket.share), `${s.basket.pack3} of ${s.basket.orders} order${s.basket.orders === 1 ? '' : 's'} with posters`),
+    tile('Posters per order', s.basket.avg === null ? '—' : s.basket.avg.toFixed(1), 'average, orders with posters'),
   ];
   if (owner) {
     tiles.unshift(tile('Revenue (delivered)', mad(s.revenue ?? 0), state.costsSet ? `est. profit ${mad(s.profit ?? 0)}` : 'add costs in Settings for profit'));
@@ -48,6 +50,19 @@ export function renderDashboard(box, { state, esc, mad, svg }) {
       <span class="bar__x${i % step ? ' bar__x--hide' : ''}">${esc(s.unit === 'month' ? label : label.split(' ').slice(1).join(' '))}</span>
       <span class="visually-hidden">${esc(label)}: ${x.n}</span></li>`;
   }).join('');
+
+  // Posters per order over time: one series (bars), a dashed line at 3 (the
+  // 3-pack); the share with 3+ is in the tooltip and the table.
+  const B = s.basket;
+  const bTop = Math.max(3.5, ...B.series.map((x) => x.avg || 0));
+  const bStep = B.series.length > 16 ? Math.ceil(B.series.length / 8) : 1;
+  const bLabel = (key) => (B.unit === 'week' ? `Week of ${dayLabel(key, 'day')}` : dayLabel(key, B.unit));
+  const bShort = (key) => (B.unit === 'month' ? dayLabel(key, 'month') : dayLabel(key, 'day').split(' ').slice(1).join(' '));
+  const bTip = (x) => (x.orders ? `${x.avg.toFixed(1)} posters per order · ${pct(x.share)} with 3+ (${x.pack3} of ${x.orders})` : 'no orders with posters');
+  const bBars = B.series.map((x, i) => `<li class="bar${x.avg >= 3 ? ' bar--pack' : ''}" title="${esc(bLabel(x.key))}: ${esc(bTip(x))}">
+      <span class="bar__track"><span class="bar__fill" style="height:${((x.avg || 0) / bTop) * 100}%"></span></span>
+      <span class="bar__x${i % bStep ? ' bar__x--hide' : ''}">${esc(bShort(x.key))}</span>
+      <span class="visually-hidden">${esc(bLabel(x.key))}: ${esc(bTip(x))}</span></li>`).join('');
 
   const list = (title, rows, { tone = false, empty = 'Nothing yet' } = {}) => {
     const max = Math.max(1, ...rows.map((r) => r.n));
@@ -71,6 +86,15 @@ export function renderDashboard(box, { state, esc, mad, svg }) {
         <table class="mini"><thead><tr><th>${s.unit === 'month' ? 'Month' : 'Day'}</th><th class="r">Orders</th></tr></thead>
         <tbody>${s.series.map((x) => `<tr><td>${esc(dayLabel(x.key, s.unit))}</td><td class="r num">${x.n}</td></tr>`).join('')}</tbody></table>
       </details>
+    </section>`}
+    ${range === 'today' ? '' : `<section class="dcard dash__chart dash__basket">
+      <h2 class="dcard__t">Posters per order, by ${B.unit}</h2>
+      ${B.orders ? `<div class="bars-wrap"><ol class="bars" role="list" style="--n:${B.series.length}">${bBars}</ol>
+        <span class="bars__ref" style="--ref:${(3 / bTop).toFixed(4)}" aria-hidden="true"><span>3</span></span></div>
+      <details class="dash__table"><summary>Show as a table</summary>
+        <table class="mini"><thead><tr><th>${B.unit === 'month' ? 'Month' : B.unit === 'week' ? 'Week' : 'Day'}</th><th class="r">Orders</th><th class="r">Posters / order</th><th class="r">3+ posters</th></tr></thead>
+        <tbody>${B.series.map((x) => `<tr><td>${esc(bLabel(x.key))}</td><td class="r num">${x.orders}</td><td class="r num">${x.orders ? x.avg.toFixed(1) : '—'}</td><td class="r num">${pct(x.share)}</td></tr>`).join('')}</tbody></table>
+      </details>` : '<p class="dcard__empty">No orders with posters in this period</p>'}
     </section>`}
     <div class="dash__grid">
       ${list('Best-selling posters', s.posters.map((r) => ({ key: r.key, n: r.n })), { empty: 'No catalogue posters in this period' })}

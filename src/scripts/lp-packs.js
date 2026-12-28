@@ -9,6 +9,7 @@ import { putFile, newId } from '../lib/uploads.js';
 import { track } from '../lib/track.js';
 import { packSizes, packPrice, mixable, nextCount, fillFrom, resizePack, photoPlaces } from '../lib/lp.js';
 import { openPicker, closePicker, say } from './lp-picker.js';
+import { packOffer } from '../lib/tiers.js';
 
 const UI = JSON.parse(document.getElementById('lp-ui').textContent);
 const K = UI.pk;
@@ -74,6 +75,13 @@ function render(pack, { slots = true } = {}) {
     r.discount ? fill(K.disc, { pct: String(state.settings.discount_percent) }) : '',
     r.free ? UI.setShipFree : fill(UI.setShip, { fee: money(r.delivery, lang) }),
   ].filter(Boolean).join(' · ');
+  // "One at a time: 482 MAD · you save 185 MAD": the 1-poster price for each, delivery once.
+  const save = el.querySelector('[data-pk-save]');
+  if (save) {
+    const o = packOffer(packSizes(n, mode), state.settings);
+    save.hidden = !(n > 1 && o.save > 0);
+    save.innerHTML = fill(K.save, { single: money(o.single, lang), save: `<b>${money(o.save, lang)}</b>` });
+  }
   const left = pack.slots.filter((x) => !x).length;
   if (!pack.done) el.querySelector('[data-pk-add] [data-l]').textContent = left ? plural(K.more, left, lang) : K.add;
 }

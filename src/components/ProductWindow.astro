@@ -21,6 +21,8 @@ import Icon from './Icon.astro';
 import EmptyPhoto from './EmptyPhoto.astro';
 import { t, href, fill, enAttrs } from '../i18n/index.js';
 import { SETTINGS as S } from '../lib/catalog-data.js';
+import { tierRows } from '../lib/tiers.js';
+import { money } from '../lib/format.js';
 import { frameCm } from '../lib/frames.js';
 
 interface Props { lang: string }
@@ -28,6 +30,7 @@ const { lang } = Astro.props;
 const T = t(lang, Astro.locals.dialect);
 const W = T.win;
 const C = T.cart;
+const TW = W.tiers;
 // Strings the script needs (this component's own; the shared bundle has cart/catalog only).
 const winT = {
   ...W,
@@ -113,6 +116,21 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
             <output class="num" data-pw-qty>1</output>
             <button type="button" data-pw-inc aria-label={C.increase}><Icon name="plus" /></button>
           </div>
+        </div>
+
+        <div class="pw__tiers" data-pw-tiers>
+          <p class="pw__label" id="pw-tiers">{TW.title}</p>
+          <ol class="ptier" role="list" aria-labelledby="pw-tiers">
+            {tierRows('a4', S).map((r) => (
+              <li class:list={['ptier__r', { 'is-best': r.n === 3 }]} data-pw-tier={r.n}>
+                <span class="ptier__n">{TW[`n${r.n}`]}</span>
+                <span class="ptier__p num" data-pw-tier-each>{r.n === 1 ? money(r.each, lang) : fill(TW.each, { price: money(r.each, lang) })}</span>
+                <span class="ptier__free" data-pw-tier-free hidden={!r.free}>{TW.free}</span>
+              </li>
+            ))}
+          </ol>
+          <p class="ptier__note">{TW.note}</p>
+          <button type="button" class="btn btn--outline btn--block pw__pack" data-pw-pack>{TW.pack3}</button>
         </div>
 
         <div class="pw__finish">
@@ -231,7 +249,8 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
   import { money, fill, plural } from '../lib/format.js';
   import { frameCm } from '../lib/frames.js';
   import { putFile, getFile, deleteFile, newId } from '../lib/uploads.js';
-  import { track } from '../lib/track.js';
+  import { track, trackCustom } from '../lib/track.js';
+  import { tierRows, PACK_N } from '../lib/tiers.js';
 
   const W = JSON.parse(document.getElementById('pw-t')!.textContent!);
   const C = T.cart;
@@ -453,6 +472,24 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     extras.forEach(paintExtra);
   }
 
+  // ---------- Price per poster (1 · 2 · 3+) and "Make it a 3-pack" ----------
+  function paintTiers(p: any) {
+    const s = settings();
+    const TW = W.tiers;
+    const rows = tierRows(st.size, s);
+    rows.forEach((r) => {
+      const li = $(`[data-pw-tier="${r.n}"]`);
+      if (!li) return;
+      $('[data-pw-tier-each]', li).textContent = r.n === 1 ? money(r.each, lang) : fill(TW.each, { price: money(r.each, lang) });
+      $('[data-pw-tier-free]', li).hidden = !r.free;
+    });
+    const inCart = priceCart(cart.read(), s).posterCount;
+    const pack = $('[data-pw-pack]');
+    // With 2 in the cart already, "Add to cart" makes the third: no pack to start.
+    pack.hidden = inCart >= PACK_N - 1;
+    pack.disabled = !storeOpen() || !p || st.busy;
+  }
+
   // ---------- Bottom bar ----------
   function paintBar() {
     const s = settings();
@@ -486,6 +523,8 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     $('[data-pw-total]').textContent = !items.length ? ''
       : r.delivery ? fill(W.total, { sub: money(sub, lang), fee: money(r.delivery, lang), total: money(r.total, lang) })
       : fill(W.totalFree, { total: money(r.total, lang) });
+
+    paintTiers(p);
 
     const open = storeOpen();
     const add = $('[data-pw-add]');
@@ -707,6 +746,22 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     track('AddToCart', { content_ids: p.id ? [p.id] : [], content_type: p.type === 'design' ? 'design' : 'product', value: unitPrice(p.size, before + p.qty, settings()) * p.qty });
     close();
     // Show the cart, with its tier progress, right after adding.
+    document.dispatchEvent(new CustomEvent('cart:open'));
+  });
+
+  // "Make it a 3-pack": this poster goes in the cart, then the cart opens on
+  // "Complete your set" (posters of the same category, one tap each) for 2 more.
+  $('[data-pw-pack]').addEventListener('click', async () => {
+    const p = pending();
+    if (!p || !storeOpen()) return;
+    const before = priceCart(cart.read(), settings()).posterCount;
+    if (p.type === 'design') {
+      const fileId = await fileFor(st.upload!);
+      cart.add({ ...p, key: `d:${fileId}`, fileId });
+    } else cart.add(p);
+    track('AddToCart', { content_ids: p.id ? [p.id] : [], content_type: p.type === 'design' ? 'design' : 'product', value: unitPrice(p.size, before + p.qty, settings()) * p.qty });
+    trackCustom('PackStart', { from: 'product', posters: before + p.qty });
+    close();
     document.dispatchEvent(new CustomEvent('cart:open'));
   });
 
@@ -1238,6 +1293,24 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
   :root[data-theme='dark'] :is(.pw__orient, .tile .seg) button[aria-pressed='true'] { background: var(--ink-deep); color: var(--cream); }
   :root[data-theme='dark'] :is(.pw__cat, .pchip--dash, .tile__in) { color: var(--pw-gold); }
   .pw__qty { flex: none; height: 3.1rem; margin-inline-start: auto; }
+  /* Price per poster: 1 · 2 · 3+, the 3+ row picked out (it is the best price). */
+  .pw__tiers { display: grid; min-width: 0; }
+  .pw__tiers .pw__label { margin-block-end: var(--s-2); }
+  .ptier { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+  .ptier__r {
+    display: grid; align-content: start; gap: 0.15rem; min-width: 0; padding: var(--s-2) var(--s-3);
+    border: 1px solid var(--line); border-radius: 8px; background: var(--cream-3);
+    transition: border-color var(--dur-hover) ease;
+  }
+  .ptier__n { font-size: var(--fs-xs); font-weight: 700; color: var(--ink-2); }
+  .ptier__p { font-size: var(--fs-sm); font-weight: 800; color: var(--ink-deep); overflow-wrap: anywhere; }
+  .ptier__free { font-size: 0.6875rem; font-weight: 800; color: var(--green); }
+  .ptier__free[hidden] { display: none; }
+  .ptier__r.is-best { border-color: var(--green); box-shadow: inset 0 0 0 1px var(--green); background: color-mix(in srgb, var(--green) 7%, var(--cream-3)); }
+  .ptier__r.is-best .ptier__p { color: var(--green); }
+  .ptier__note { margin-block-start: var(--s-2); font-size: var(--fs-xs); color: var(--ink-2); }
+  .pw__pack { margin-block-start: var(--s-3); }
+  .pw__pack[hidden] { display: none; }
   /* Finish: fit the frame / white margin */
   .pw__finish .pw__label { margin-block-end: var(--s-2); }
   .pw__fins { display: flex; gap: var(--s-2); min-width: 0; }

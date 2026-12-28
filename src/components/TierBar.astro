@@ -1,0 +1,63 @@
+---
+/**
+ * Where the cart stands on the poster tiers: 1 → 2 → 3+ ({each} each + free
+ * delivery), with the line that says what the next poster brings. Painted in
+ * the browser by src/scripts/tier-boost.js (mountBoost) from priceCart.
+ */
+import { t } from '../i18n/index.js';
+interface Props { lang: string }
+const { lang } = Astro.props;
+const T = t(lang, Astro.locals.dialect);
+---
+<section class="tb" data-tb hidden aria-label={T.cart.tiers.label}>
+  <p class="tb__msg" data-tb-msg aria-live="polite"></p>
+  <div class="tb__track" data-tb-track>
+    <span class="tb__rail" aria-hidden="true"><span class="tb__fill" data-tb-fill></span></span>
+    <ol class="tb__steps" role="list">
+      <li data-tb-step="1"><span class="tb__dot" aria-hidden="true"></span><span class="tb__n num">1</span></li>
+      <li data-tb-step="2"><span class="tb__dot" aria-hidden="true"></span><span class="tb__n num">2</span></li>
+      <li data-tb-step="3"><span class="tb__dot" aria-hidden="true"><span class="tb__tick">✓</span></span><span class="tb__n num">3+</span><span class="tb__sub" data-tb-sub3></span></li>
+    </ol>
+  </div>
+</section>
+
+<style>
+  .tb { padding: var(--s-4); margin-block-end: var(--s-2); background: var(--cream-3); border: 1px solid var(--line); border-radius: var(--radius); }
+  .tb[hidden] { display: none; }
+  .tb__msg { font-size: var(--fs-sm); line-height: 1.5; color: var(--ink); text-wrap: pretty; }
+  .tb__msg :global(strong) { color: var(--green); font-weight: 800; white-space: nowrap; }
+  /* Two posters: the third one is the cart's best move, so it reads first. */
+  .tb[data-kind='two'] .tb__msg { font-size: var(--fs-md); font-weight: 700; line-height: 1.35; color: var(--ink-deep); }
+  .tb[data-kind='two'] .tb__msg :global(strong) { font-size: 1.15em; }
+  .tb[data-kind='best'] .tb__msg { font-weight: 700; color: var(--green); }
+  .tb__track { position: relative; margin-block-start: var(--s-4); }
+  .tb__track[hidden] { display: none; }
+  .tb__rail { position: absolute; inset-inline: 0.55rem; top: 0.5rem; height: 2px; background: var(--line-strong); border-radius: 2px; overflow: hidden; }
+  .tb__fill { position: absolute; inset: 0; background: var(--green); transform: scaleX(0); transform-origin: left; transition: transform 500ms var(--ease-out); }
+  :global([dir='rtl']) .tb__fill { transform-origin: right; }
+  .tb__steps { position: relative; display: flex; justify-content: space-between; }
+  .tb__steps li { display: grid; justify-items: center; gap: 0.3rem; min-width: 0; }
+  .tb__steps li:first-child { justify-items: start; }
+  .tb__steps li:last-child { justify-items: end; text-align: end; }
+  .tb__dot {
+    display: grid; place-items: center; width: 1.1rem; height: 1.1rem; border-radius: 50%;
+    background: var(--cream-3); border: 2px solid var(--line-strong);
+    transition: background-color 300ms ease, border-color 300ms ease;
+  }
+  .tb__tick { font-size: 0.6rem; font-weight: 900; line-height: 1; color: var(--cream-3); opacity: 0; }
+  .is-on .tb__dot { background: var(--green); border-color: var(--green); }
+  .is-on .tb__tick { opacity: 1; }
+  .tb__n { font-size: var(--fs-xs); font-weight: 800; color: var(--ink-2); }
+  .is-on .tb__n { color: var(--ink-deep); }
+  .tb__sub { font-size: 0.6875rem; font-weight: 700; color: var(--ink-2); }
+  .is-on .tb__sub { color: var(--green); }
+  /* A step just reached: the dot pops once, the line settles in. */
+  .is-up .tb__dot { animation: tb-pop 520ms var(--ease-out); }
+  .tb__msg.is-up { animation: tb-in 420ms var(--ease-out); }
+  @keyframes tb-pop { 0% { transform: scale(1); } 40% { transform: scale(1.45); box-shadow: 0 0 0 6px color-mix(in srgb, var(--green) 18%, transparent); } 100% { transform: scale(1); } }
+  @keyframes tb-in { from { opacity: 0.2; transform: translateY(4px); } }
+  @media (prefers-reduced-motion: reduce) {
+    .tb__fill, .tb__dot { transition: none; }
+    .is-up .tb__dot, .tb__msg.is-up { animation: none; }
+  }
+</style>

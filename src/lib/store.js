@@ -9,6 +9,7 @@ import { amount, money, fill } from './format.js';
 import { keepCatalog } from './cart.js';
 import { frameCm } from './frames.js';
 import { bakedCatalog, normalizeProducts, posterUrl, posterSources } from './catalog-data.js';
+import { packOffer, tierRows } from './tiers.js';
 import { LIVE_KEY, readLive, validCatalog, sameCatalog } from './swr.js';
 
 const el = document.getElementById('postry-data');
@@ -35,6 +36,12 @@ export const findProduct = (id) => state.products.find((p) => p.id === id);
 export const imgAt = (src, w) => posterUrl(src, w);
 
 /** Put a poster into an <img>, and into the AVIF/WebP sources of its <picture> if it has one. */
+/** Pictures rendered with PosterImage `later`: their addresses go in now. */
+export function wakeImages(root) {
+  root.querySelectorAll('[data-srcset]').forEach((el) => { el.srcset = el.dataset.srcset; delete el.dataset.srcset; });
+  root.querySelectorAll('img[data-src]').forEach((el) => { el.src = el.dataset.src; delete el.dataset.src; });
+}
+
 export function paintPoster(img, p) {
   const s = posterSources(p);
   img.closest('picture')?.querySelectorAll('source').forEach((el) => {
@@ -62,6 +69,15 @@ export function paintPrices(root = document) {
     const num = n.querySelector('.num');
     if (num && v !== undefined && v !== '') num.textContent = amount(v, lang);
   });
+  // A pack's total ("3:a4"), computed with priceCart from the same Settings.
+  root.querySelectorAll('[data-pack-total]').forEach((n) => {
+    const [k, size] = n.dataset.packTotal.split(':');
+    const num = n.querySelector('.num');
+    if (num) num.textContent = amount(packOffer(Array.from({ length: Number(k) || 3 }, () => size || 'a4'), state.settings).total, lang);
+  });
+  // "Free delivery" next to a 3-pack only while Settings gives it.
+  root.querySelectorAll('[data-if-free3]').forEach((n) => { n.hidden = !tierRows('a4', state.settings)[2].free; });
+  root.querySelectorAll('[data-if-not-free3]').forEach((n) => { n.hidden = tierRows('a4', state.settings)[2].free; });
 }
 
 /** Refresh visible prices and links from the current settings. */
