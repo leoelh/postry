@@ -123,6 +123,7 @@
     "best": "Most chosen"
   },
   "featured": {
+    "with3": "with 3 posters",
     "eyebrow": "Catalog",
     "title": "Studio favourites",
     "link": "The full catalog",
@@ -290,6 +291,25 @@
     "retry": "Try again"
   },
   "cart": {
+    "tiers": {
+        "start": "3 posters: {each} each + free delivery",
+        "one": "Add {n} more → {each} each + free delivery",
+        "oneNoFree": "Add {n} more → {each} each",
+        "two": "Add 1 more poster for only {x} more and get free delivery",
+        "twoNoFree": "Add 1 more poster for only {x} more: {each} each",
+        "best": "You unlocked the best price ✓",
+        "bestNext": "You unlocked the best price ✓ · {n} more for an extra −{pct}%",
+        "bestDiscount": "Best price unlocked ✓ + an extra −{pct}% on your posters",
+        "step3": "{each} each + free delivery",
+        "step3NoFree": "{each} each",
+        "label": "Price per poster",
+        "setTitle": "Complete your set",
+        "setLead": "3 posters: {each} each + free delivery",
+        "setLeadNoFree": "3 posters: {each} each",
+        "setAdd": "Add",
+        "setAddA": "Add “{name}” ({size})",
+        "setAdded": "Added"
+      },
     "title": "Your cart",
     "items": {
       "one": "{n} item",
@@ -790,6 +810,16 @@
     "wa": "Message us on WhatsApp"
   },
   "win": {
+    "tiers": {
+        "title": "Price per poster",
+        "n1": "1 poster",
+        "n2": "2 posters",
+        "n3": "3+ posters",
+        "each": "{price} each",
+        "free": "free delivery",
+        "note": "A4 and A3 count together.",
+        "pack3": "Make it a 3-pack"
+      },
     "how": "How do you want it?",
     "finish": "Finish",
     "fit": "Fit the frame",
@@ -885,6 +915,9 @@
     "smallNoAdv": "A5 framed · free delivery"
   },
   "packs": {
+    "buildOwn": "Build your own 3-pack",
+    "buildOwnD": "Any 3 posters, or your own photos.",
+    "buildOwnCta": "Start my pack",
     "eyebrow": "Packs",
     "title": "Several frames, one wall.",
     "lead": "Start from a theme or from your own photos, then tap any frame to change its picture. The more frames, the lower the price of each.",

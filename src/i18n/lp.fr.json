@@ -137,7 +137,8 @@
         "cats": "Le trio de chats",
         "gamer": "La chambre de gamer",
         "motivation": "Deux rappels en grand"
-      }
+      },
+      "save": "À l'unité : {single} · vous économisez {save}"
     },
     "pick": {
       "open": "Voir les {n} designs",
@@ -162,7 +163,11 @@
       "bad": "« {name} » n'a pas pu être ouverte. Essayez en JPEG ou PNG.",
       "storage": "Votre navigateur n'a pas pu garder la photo. Réessayez, ou écrivez-nous sur WhatsApp.",
       "photoLong": "Mettre ma photo"
-    }
+    },
+    "pack3": "3 affiches encadrées · {pack3} · livraison offerte",
+    "pack3NoFree": "3 affiches encadrées · {pack3}",
+    "pack3Cta": "Choisir mes 3 affiches",
+    "single": "Ou une seule affiche :"
   },
   "gift": {
     "title": "Un cadeau encadré, prêt à accrocher",

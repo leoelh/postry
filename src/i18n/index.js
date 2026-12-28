@@ -83,3 +83,10 @@ import { currency, amount } from '../lib/format.js';
  */
 export const priceTag = (key, value, lang) =>
   `<span class="price" data-price="${key}"><span class="num">${amount(value, lang)}</span> <span class="cur">${currency(lang)}</span></span>`;
+
+/**
+ * Total of a pack, delivery included, as HTML the browser refreshes from the
+ * live Settings (store.js hydrate): packTag(297, 'fr', '3:a4').
+ */
+export const packTag = (total, lang, spec = '3:a4') =>
+  `<span class="price" data-pack-total="${spec}"><span class="num">${amount(total, lang)}</span> <span class="cur">${currency(lang)}</span></span>`;

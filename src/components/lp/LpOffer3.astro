@@ -1,0 +1,36 @@
+---
+/**
+ * The 3-pack, first in an ad page's hero: "3 framed posters · 297 MAD · free
+ * delivery" (priced from the Settings, live), a big button that sets the page's
+ * builder to 3 A4 frames and goes to it, and, smaller, the one-poster ways in
+ * (own photo, every design). button: false keeps the line only (the Photo page,
+ * whose hero is the builder itself).
+ */
+import './packs.css';
+import LpOpen from './LpOpen.astro';
+import Icon from '../Icon.astro';
+import { lpT, rich } from '../../i18n/lp.js';
+import { tierRows, PACK_N } from '../../lib/tiers.js';
+import { SETTINGS as S } from '../../lib/catalog-data.js';
+interface Props { lang: string; first?: 'photo' | 'designs'; button?: boolean; single?: boolean }
+const { lang, first = 'photo', button = true, single = true } = Astro.props;
+const C = lpT(lang).common;
+const free3 = tierRows('a4', S)[2].free;
+---
+<div class="lp3">
+  <p class="lp3__offer">
+    <span data-if-free3 hidden={!free3} set:html={rich(C.pack3, S, lang)} />
+    <span data-if-not-free3 hidden={free3} set:html={rich(C.pack3NoFree, S, lang)} />
+  </p>
+  {button && (
+    <button type="button" class="btn btn--solid btn--block lp3__cta" data-set-pack={`${PACK_N}:a4`} data-lp-pack-btn data-hero-cta>
+      <span>{C.pack3Cta}</span> <Icon name="arrow" />
+    </button>
+  )}
+  {single && (
+    <div class="lp3__one">
+      <p class="lp3__or">{C.single}</p>
+      <LpOpen lang={lang} first={first} small />
+    </div>
+  )}
+</div>

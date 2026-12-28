@@ -12,7 +12,8 @@ import Choices from '../components/Choices.astro';
 import ProductWindow from '../components/ProductWindow.astro';
 import LpPack from '../components/lp/LpPack.astro';
 import LpPackKit from '../components/lp/LpPackKit.astro';
-import { lpT } from '../i18n/lp.js';
+import { lpT, rich } from '../i18n/lp.js';
+import { tierRows } from '../lib/tiers.js';
 import { readyPacks } from '../lib/ready-packs.js';
 import { PAGE_PACKS } from '../data/lp-posters.js';
 import { bakedCatalog, favourites, SETTINGS as S } from '../lib/catalog-data.js';
@@ -32,7 +33,9 @@ const FAVS = 8;
 const { products } = bakedCatalog();
 const favs = favourites(products, FAVS);
 const packs = readyPacks(PAGE_PACKS.home, products);
-const packNames = lpT(lang).common.pk.packs as Record<string, string>;
+const LC = lpT(lang).common;
+const packNames = LC.pk.packs as Record<string, string>;
+const free3 = tierRows('a4', S)[2].free; // 3 posters bring free delivery (Settings)
 const catNames = lang === 'ar' ? t('en').cat : T.cat;
 const styles = [...new Set(products.map((x) => x.category))].filter(Boolean).map((c) => ({ c, label: catNames[c] ?? c }));
 const favSizes = '(min-width: 60rem) 14vw, 38vw';
@@ -153,6 +156,43 @@ const story = [
   <!-- ============ WHAT WOULD YOU LIKE TO FRAME? the four ways in, right after the video ============ -->
   <Choices lang={lang} />
 
+  <!-- ============ PACKS, right after the four ways in: build your own 3-pack, or a ready one ============ -->
+  <section class="section tone-plum tone-alt" aria-labelledby="packs-title" data-store-packs>
+    <div class="container row">
+      <div class="section-head section-head--row">
+        <div class="head-stack">
+          <p class="eyebrow" data-reveal>{T.packs.eyebrow}</p>
+          <SplitText as="h2" id="packs-title" text={T.packs.home} lang={lang} />
+          <p>{T.packs.homeLead}</p>
+        </div>
+        <a class="btn btn--outline" href={href(lang, 'packs')} data-reveal>{T.packs.all} <Icon name="arrow" /></a>
+      </div>
+      <div class="side" data-side>
+        <ul class="lpks" role="list">
+          {/* Any 3 posters: the best price per poster, on the Packs page builder. */}
+          <li class="lpk lpk--slim lpk--own">
+            <h3 class="lpk__t">{T.packs.buildOwn}</h3>
+            <a class="lpk__stage lpk__ownwall" href={`${href(lang, 'packs')}#build`} tabindex="-1" aria-hidden="true">
+              <span class="lpk__wall" data-n="3">{[0, 1, 2].map(() => <span class="lpk__ghost"><Icon name="plus" /></span>)}</span>
+            </a>
+            <p class="lpk__ownd">{T.packs.buildOwnD}</p>
+            <div class="lpk__buy">
+              <p class="lpk__price lpk__ownp">
+                <span data-if-free3 hidden={!free3} set:html={rich(LC.pack3, S, lang)} />
+                <span data-if-not-free3 hidden={free3} set:html={rich(LC.pack3NoFree, S, lang)} />
+              </p>
+              <a class="lpk__add" href={`${href(lang, 'packs')}#build`}>{T.packs.buildOwnCta} <Icon name="arrow" /></a>
+            </div>
+          </li>
+          {packs.map((x) => <LpPack lang={lang} slim later title={packNames[x.k]} n={x.n} mode={x.mode} own={x.own} pool={x.pool} />)}
+        </ul>
+        {/* With a mouse only: fingers swipe. Each one shows while there is something on its side. */}
+        <button type="button" class="side__b side__b--prev" data-side-prev aria-label={T.packs.prev}><Icon name="arrow" /></button>
+        <button type="button" class="side__b side__b--next is-on" data-side-next aria-label={T.packs.next}><Icon name="arrow" /></button>
+      </div>
+    </div>
+  </section>
+
   <!-- ============ CUSTOMER PROOF: story highlights ============ -->
   {HIGHLIGHTS.length > 0 && (
     <section class="proof tone-orange" aria-labelledby="reviews-title">
@@ -237,28 +277,6 @@ const story = [
           </button>
         </li>
       </template>
-    </div>
-  </section>
-
-  <!-- ============ PACKS (every picture can be changed) ============ -->
-  <section class="section tone-plum tone-alt" aria-labelledby="packs-title" data-store-packs>
-    <div class="container row">
-      <div class="section-head section-head--row">
-        <div class="head-stack">
-          <p class="eyebrow" data-reveal>{T.packs.eyebrow}</p>
-          <SplitText as="h2" id="packs-title" text={T.packs.home} lang={lang} />
-          <p>{T.packs.homeLead}</p>
-        </div>
-        <a class="btn btn--outline" href={href(lang, 'packs')} data-reveal>{T.packs.all} <Icon name="arrow" /></a>
-      </div>
-      <div class="side" data-side>
-        <ul class="lpks" role="list">
-          {packs.map((x) => <LpPack lang={lang} slim title={packNames[x.k]} n={x.n} mode={x.mode} own={x.own} pool={x.pool} />)}
-        </ul>
-        {/* With a mouse only: fingers swipe. Each one shows while there is something on its side. */}
-        <button type="button" class="side__b side__b--prev" data-side-prev aria-label={T.packs.prev}><Icon name="arrow" /></button>
-        <button type="button" class="side__b side__b--next is-on" data-side-next aria-label={T.packs.next}><Icon name="arrow" /></button>
-      </div>
     </div>
   </section>
 
@@ -445,7 +463,7 @@ const story = [
 
   // ---------- Favourites + style links, from the Products sheet ----------
   import * as cart from '../lib/cart.js';
-  import { state, links, catLabel, findProduct, retryLive, productName, builtIn } from '../lib/store.js';
+  import { state, links, catLabel, findProduct, retryLive, productName, builtIn, wakeImages } from '../lib/store.js';
   import { favourites } from '../lib/catalog-data.js';
   import { fillCard } from '../lib/card.js';
   import { fill } from '../lib/format.js';
@@ -501,13 +519,15 @@ const story = [
   paintProducts();
   document.querySelector('[data-retry]')!.addEventListener('click', () => retryLive());
 
-  // The packs' script is only fetched when the visitor comes near them.
+  // The packs come right after the four tiles: their pictures and script wait
+  // until the visitor comes near, so the first screen loads alone.
   const packsEl = document.querySelector('[data-store-packs]');
   if (packsEl) new IntersectionObserver(([e], io) => {
     if (!e.isIntersecting) return;
     io.disconnect();
+    wakeImages(packsEl);
     import('../scripts/store-packs.js');
-  }, { rootMargin: '900px 0px' }).observe(packsEl);
+  }, { rootMargin: '300px 0px' }).observe(packsEl);
 
   // Arrows on the sides of the packs row: one click, as many packs as fit.
   const side = document.querySelector<HTMLElement>('[data-side]');

@@ -10,6 +10,9 @@
  *   alt      alt text (defaults to the English poster name)
  *   sizes    the sizes attribute (default: a grid cell on a phone)
  *   eager    first row only: no lazy loading, fetchpriority="high"
+ *   later    nothing is fetched until a page script moves data-srcset/data-src
+ *            in (wakeImages, src/lib/store.js): for rows a phone would otherwise
+ *            fetch with the first screen (the home page's packs)
  *   width    intrinsic width used for the box (height follows the orientation)
  *   class    passed to the <img>
  * The <picture> has no box of its own (display: contents, global.css).
@@ -21,10 +24,11 @@ interface Props {
   alt?: string;
   sizes?: string;
   eager?: boolean;
+  later?: boolean;
   width?: number;
   class?: string;
 }
-const { product, alt, sizes = '(min-width: 64rem) 22vw, 45vw', eager = false, width = 640, class: cls } = Astro.props;
+const { product, alt, sizes = '(min-width: 64rem) 22vw, 45vw', eager = false, later = false, width = 640, class: cls } = Astro.props;
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 const src = product ? posterSources(product) : null;
 const land = product?.orient === 'landscape';
@@ -32,11 +36,12 @@ const w = width;
 const h = Math.round(land ? (w * 3) / 4 : (w * 4) / 3);
 ---
 <picture>
-  {(src || !product) && <source type="image/avif" srcset={src?.avif} sizes={sizes} />}
-  {(src || !product) && <source type="image/webp" srcset={src?.webp} sizes={sizes} />}
+  {(src || !product) && <source type="image/avif" srcset={later ? undefined : src?.avif} data-srcset={later ? src?.avif : undefined} sizes={sizes} />}
+  {(src || !product) && <source type="image/webp" srcset={later ? undefined : src?.webp} data-srcset={later ? src?.webp : undefined} sizes={sizes} />}
   <img
     class={cls}
-    src={product ? src?.fallback ?? posterUrl(product, 640) : BLANK}
+    src={later && product ? BLANK : product ? src?.fallback ?? posterUrl(product, 640) : BLANK}
+    data-src={later && product ? src?.fallback ?? posterUrl(product, 640) : undefined}
     alt={alt ?? (product?.name?.en || '')}
     width={w}
     height={h}

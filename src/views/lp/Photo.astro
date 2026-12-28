@@ -9,6 +9,7 @@ import LpShell from '../../components/lp/LpShell.astro';
 import LpPick from '../../components/lp/LpPick.astro';
 import LpPack from '../../components/lp/LpPack.astro';
 import LpOpen from '../../components/lp/LpOpen.astro';
+import LpOffer3 from '../../components/lp/LpOffer3.astro';
 import LpPhotos from '../../components/lp/LpPhotos.astro';
 import { lpT, rich } from '../../i18n/lp.js';
 import { href } from '../../i18n/index.js';
@@ -31,8 +32,9 @@ const frames = (v: string) => Number(v.split(':')[0]);
           <template data-pick={`v:${v}`}><h1 class="lph2__h">{P[v].h}</h1><p class="lph2__p">{P[v].p}</p></template>
         ))}
         <LpPick lp="photo" />
+        <LpOffer3 lang={lang} button={false} single={false} />
       </div>
-      <LpPack lang={lang} main n={1} mode="a4" photoCta={P.cta} />
+      <LpPack lang={lang} main n={3} mode="a4" photoCta={P.cta} />
       <p class="ph__adv" data-lp-adv set:html={r(C.advTitle)} />
     </div>
   </section>

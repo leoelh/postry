@@ -171,7 +171,7 @@ test('texts: same keys in French and Darija, no typed prices, no deadline promis
     assert.doesNotMatch(bare, /\d+\s*(MAD|DH|درهم|%)/i, k);
     assert.doesNotMatch(bare, /\b\d{1,2}\s*(h\b|h\d|:\d)|demain|aujourd'hui|le jour même|24\s*h|غدا|غدّا|اليوم|نهار الثاني/i, k);
     assert.doesNotMatch(bare, /marrak|مراكش/i, k);
-    for (const [, name] of v.matchAll(/\{(\w+)\}/g)) assert.match(name, /^(a4_from|a3_from|a4_one|a3_one|advance|fee|iris2|free|n3|cm_a4|cm_a3|wa|name|size|n|total|price|pct|q|max|iris1|iris_extra)$/, k);
+    for (const [, name] of v.matchAll(/\{(\w+)\}/g)) assert.match(name, /^(a4_from|a3_from|a4_one|a3_one|advance|fee|iris2|free|n3|cm_a4|cm_a3|wa|name|size|n|total|price|pct|q|max|iris1|iris_extra|pack3|single|save)$/, k);
   }
 });
 

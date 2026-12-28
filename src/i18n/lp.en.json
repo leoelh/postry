@@ -137,7 +137,8 @@
         "cats": "The cat trio",
         "gamer": "The gamer's room",
         "motivation": "Two large reminders"
-      }
+      },
+      "save": "One at a time: {single} · you save {save}"
     },
     "pick": {
       "open": "See the {n} designs",
@@ -162,7 +163,11 @@
       "bad": "“{name}” could not be opened. Try a JPEG or PNG.",
       "storage": "Your browser could not keep the photo. Try again, or write to us on WhatsApp.",
       "photoLong": "Use my photo"
-    }
+    },
+    "pack3": "3 framed posters · {pack3} · free delivery",
+    "pack3NoFree": "3 framed posters · {pack3}",
+    "pack3Cta": "Choose my 3 posters",
+    "single": "Or just one poster:"
   },
   "couple": {
     "title": "A framed gift for your other half",

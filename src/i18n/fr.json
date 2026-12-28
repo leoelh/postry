@@ -123,6 +123,7 @@
     "best": "Le plus choisi"
   },
   "featured": {
+    "with3": "avec 3 affiches",
     "eyebrow": "Catalogue",
     "title": "Les favoris de l'atelier",
     "link": "Tout le catalogue",
@@ -290,6 +291,25 @@
     "retry": "Réessayer"
   },
   "cart": {
+    "tiers": {
+        "start": "3 affiches : {each} l'unité + livraison offerte",
+        "one": "Ajoutez-en {n} → {each} l'unité + livraison offerte",
+        "oneNoFree": "Ajoutez-en {n} → {each} l'unité",
+        "two": "Ajoutez 1 affiche pour seulement {x} de plus et la livraison est offerte",
+        "twoNoFree": "Ajoutez 1 affiche pour seulement {x} de plus : {each} l'unité",
+        "best": "Meilleur prix débloqué ✓",
+        "bestNext": "Meilleur prix débloqué ✓ · encore {n} pour −{pct}% en plus",
+        "bestDiscount": "Meilleur prix débloqué ✓ + −{pct}% en plus sur vos affiches",
+        "step3": "{each} l'unité + livraison offerte",
+        "step3NoFree": "{each} l'unité",
+        "label": "Prix par affiche",
+        "setTitle": "Complétez votre série",
+        "setLead": "3 affiches : {each} l'unité + livraison offerte",
+        "setLeadNoFree": "3 affiches : {each} l'unité",
+        "setAdd": "Ajouter",
+        "setAddA": "Ajouter « {name} » ({size})",
+        "setAdded": "Ajoutée"
+      },
     "title": "Votre panier",
     "items": {
       "one": "{n} article",
@@ -793,6 +813,16 @@
     "wa": "Nous écrire sur WhatsApp"
   },
   "win": {
+    "tiers": {
+        "title": "Prix par affiche",
+        "n1": "1 affiche",
+        "n2": "2 affiches",
+        "n3": "3 affiches et +",
+        "each": "{price} l'unité",
+        "free": "livraison offerte",
+        "note": "A4 et A3 comptent ensemble.",
+        "pack3": "En faire un pack de 3"
+      },
     "how": "Comment la voulez-vous ?",
     "finish": "Finition",
     "fit": "Bord à bord",
@@ -888,6 +918,9 @@
     "smallNoAdv": "A5 encadré · livraison offerte"
   },
   "packs": {
+    "buildOwn": "Composez votre pack de 3",
+    "buildOwnD": "3 affiches au choix, ou vos propres photos.",
+    "buildOwnCta": "Commencer mon pack",
     "eyebrow": "Packs",
     "title": "Plusieurs cadres, un seul mur.",
     "lead": "Partez d'un thème ou de vos photos, puis touchez un cadre pour changer son image. Plus il y a de cadres, moins chacun coûte.",

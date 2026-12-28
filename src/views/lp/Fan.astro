@@ -11,6 +11,7 @@ import LpCard from '../../components/lp/LpCard.astro';
 import LpBuilder from '../../components/lp/LpBuilder.astro';
 import LpPacks from '../../components/lp/LpPacks.astro';
 import LpOpen from '../../components/lp/LpOpen.astro';
+import LpOffer3 from '../../components/lp/LpOffer3.astro';
 import LpPhotos from '../../components/lp/LpPhotos.astro';
 import Frame from '../../components/Frame.astro';
 import PosterImage from '../../components/PosterImage.astro';
@@ -51,8 +52,7 @@ const trust = ['cash', 'truck', 'frame', 'whatsapp'] as const;
           </div>
           <div class="lph2__text">
             <h1 class="lph2__h">{(P.c as any)[t][v]}</h1>
-            <p class="lph2__offer" set:html={`${r(C.from)}<br>${r(C.ship)}`} />
-            <LpOpen lang={lang} hero first="designs" />
+            <LpOffer3 lang={lang} first="designs" />
             <p class="lph2__adv" data-lp-adv set:html={r(C.advTitle)} />
           </div>
         </template>

@@ -1,6 +1,8 @@
 ---
 import Frame from './Frame.astro';
 import Icon from './Icon.astro';
+import TierBar from './TierBar.astro';
+import CompleteSet from './CompleteSet.astro';
 import { t, href, fill } from '../i18n/index.js';
 import { CITIES } from '../data/cities.js';
 import { SETTINGS as DEFAULT_SETTINGS } from '../lib/catalog-data.js';
@@ -97,7 +99,9 @@ const pageT = {
         <button type="button" class="sumcard__edit" data-cart-open>{C.edit}</button>
       </div>
       {landing && <p class="olines__empty" data-lp-empty>{emptyText ?? T.lp?.orderEmpty}</p>}
+      <TierBar lang={lang} />
       <ul class="olines" role="list" data-lines></ul>
+      <CompleteSet lang={lang} />
       <dl class="sum">
         <div><dt>{T.cart.subtotal}</dt><dd class="num" data-sum="subtotal"></dd></div>
         <div data-row="discount" hidden><dt data-discount-label></dt><dd class="num sum__off" data-sum="discount"></dd></div>
@@ -146,6 +150,7 @@ const pageT = {
   import { normalizePhone, buildOrder, uploadsFor, whatsappText } from '../lib/order.js';
   import { getSource, sourceLabel } from '../lib/source.js';
   import { track } from '../lib/track.js';
+  import { mountBoost } from '../scripts/tier-boost.js';
 
   const C = JSON.parse(document.getElementById('co-t')!.textContent!);
   const $ = (sel: string, root: ParentNode = document): any => root.querySelector(sel);
@@ -154,10 +159,12 @@ const pageT = {
   const tpl = $('#oline-tpl') as HTMLTemplateElement;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let busy = false;
+  const boost = mountBoost(form);
 
   // ---------- Summary ----------
   const landing = form.hasAttribute('data-landing');
   function render() {
+    boost();
     const items = cart.read();
     const empty = items.length === 0;
     const emptyBox = $('[data-empty]');
