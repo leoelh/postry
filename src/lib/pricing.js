@@ -14,8 +14,8 @@
  *  - Iris (A5) is priced by number of eyes: 1, 2, 3, 4, then +iris_extra_eye
  *    per eye beyond 4. Iris counts toward free delivery only (not the tiers).
  *  - Delivery is free from `free_delivery_from` prints (posters + Iris), or
- *    whenever the cart holds an Iris and `iris_free_delivery` is TRUE.
- *    Otherwise `delivery_fee`.
+ *    whenever the cart holds an Iris and `iris_free_delivery` is TRUE, or a
+ *    photo gift and `template_free_delivery` is TRUE. Otherwise `delivery_fee`.
  */
 
 const num = (v, d = 0) => {
@@ -38,6 +38,10 @@ export const templatePrice = (id, size, count, s) => {
   const z = size === 'a3' ? 'a3' : 'a4';
   return num(((s.template_prices || {})[id] || {})[z]) || num(s[`template_price_${z}`]) || unitPrice(z, count, s);
 };
+
+/** A photo gift with its own price: it costs the same however many posters are in the cart. */
+export const hasOwnPrice = (item, s) => item?.type === 'template'
+  && templatePrice(item.id, item.size, 1, { ...s, a4_price_1: 0, a3_price_1: 0 }) > 0;
 
 /** Price of one Iris print with `eyes` eyes. */
 export const irisPrice = (eyes, s) => {
@@ -77,7 +81,8 @@ export function priceCart(items, s) {
   const freeFrom = num(s.free_delivery_from);
   const freeByCount = freeFrom > 0 && posterCount + irisCount >= freeFrom;
   const freeByIris = irisCount > 0 && yes(s.iris_free_delivery);
-  const freeDelivery = freeByCount || freeByIris;
+  const freeByGift = yes(s.template_free_delivery) && list.some((i) => i.type === 'template');
+  const freeDelivery = freeByCount || freeByIris || freeByGift;
   const delivery = list.length === 0 || freeDelivery ? 0 : num(s.delivery_fee);
 
   return {

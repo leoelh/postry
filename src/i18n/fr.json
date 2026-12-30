@@ -344,6 +344,7 @@
       "bestNoPct": "Meilleur prix atteint."
     },
     "stepsLabel": "Paliers de prix",
+    "freeGift": "Livraison offerte sur votre commande",
     "freeIris": "Livraison offerte avec Iris",
     "design": "Votre design",
     "iris": "Iris",
@@ -972,6 +973,8 @@
     "cart": "Panier"
   },
   "gift": {
+    "free": "Livraison offerte avec chaque cadeau photo.",
+    "freeAlso": "La livraison est aussi offerte pour toute commande avec un cadeau photo.",
     "nav": "Cadeaux photo",
     "eyebrow": "Cadeaux photo",
     "title": "Créez votre cadeau",
@@ -1078,6 +1081,7 @@
       "tooMany": "Il ne restait que {n} places : les autres photos n'ont pas été ajoutées.",
       "lost": "Certaines photos ne sont plus dans ce navigateur. Ajoutez-les à nouveau.",
       "offline": "Pas de connexion : l'écriture n'a pas pu être chargée.",
+      "free": "livraison offerte",
       "each": "avec votre panier",
       "toCart": "Ajouter au panier",
       "save": "Enregistrer",

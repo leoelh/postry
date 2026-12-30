@@ -530,6 +530,7 @@ Customers pick a design, add their photos and a message, and order it like a pos
 3. In the admin, open **Templates** ▸ **Try the page** and place a test order. When you are happy (and the Canva licences are checked), switch on **On the shop**.
 
 - **Templates page** (owner): each design on or off, Featured (shown first), order with ← →, name, category and its own price. It writes to a **Templates** tab, made by itself. Prices left empty follow the posters.
+- **Free delivery:** any order with a photo gift is delivered free, the posters in it included. Switch it off or on with **Free delivery** on the Templates page (`template_free_delivery` in **Settings**; **setupAdmin** adds it, on).
 - **In an order:** the customer's message as text (check the spelling), the preview, **Download print file** and **Open in editor**. The print file is made in your browser (300 dpi, PNG and PDF, a few seconds) and a copy goes to the order's Drive folder. Use a computer with Chrome for this.
 - **Print queue:** a photo gift shows **Render print file** until its file exists. After that, the zip includes it like any poster. Saving a change in the editor removes the old print file, so render it again.
 - **Files in the folder:** `NN-photo-…` (the customer's originals), `NN-project.json` (the design, needed by the editor), `NN-preview.png`, `NN-print-A4.png` / `.pdf`. Don't rename them.

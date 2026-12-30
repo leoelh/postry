@@ -30,6 +30,8 @@ export const DEFAULT_SETTINGS = {
   // Photo gifts (templates): 0 = the poster prices. Shown on the shop once templates_open is TRUE.
   template_price_a4: 0,
   template_price_a3: 0,
+  // Only when the sheet says TRUE: the site must never promise a free delivery the server would charge.
+  template_free_delivery: false,
   templates_open: false,
 };
 

@@ -223,6 +223,27 @@ test('price: Settings, then the design’s own price, come first', () => {
   assert.equal(templatePrice('birthday-letter', 'a3', 1, s), S.a3_price_1);
 });
 
+test('delivery: free with a photo gift when the sheet says so, for the whole order; never promised otherwise', () => {
+  const free = { ...S, template_free_delivery: 'TRUE' };
+  assert.equal(priceCart([gift()], S).delivery, S.delivery_fee, 'not in the sheet: not free');
+  const r = priceCart([gift()], free);
+  assert.deepEqual([r.delivery, r.freeDelivery, r.total], [0, true, S.a4_price_1]);
+  assert.equal(priceCart([gift(), poster()], free).delivery, 0);
+  assert.equal(priceCart([poster()], free).delivery, S.delivery_fee, 'a poster alone pays');
+  assert.equal(cartTier([gift()], free).freeNow, true);
+  assert.equal(cartTier([gift()], free).free3, false, 'does not promise what is already there');
+});
+
+test('cart bar: no "add 2 more, 99 each" for a photo gift that keeps its own price', () => {
+  const own = { ...S, template_price_a4: 199 };
+  assert.equal(cartTier([gift()], own).kind, 'gift');
+  assert.equal(cartTier([gift('a4', 3)], own).kind, 'gift');
+  assert.equal(cartTier([gift()], S).kind, 'one', 'poster prices: the ladder is true');
+  assert.equal(cartTier([gift('a3')], own).kind, 'one', 'only A4 has its own price');
+  assert.equal(cartTier([gift('a4', 1, 'love-letter')], { ...S, template_prices: { 'love-letter': { a4: 210 } } }).kind, 'gift');
+  assert.equal(cartTier([gift(), poster()], own).kind, 'two');
+});
+
 test('order: project, originals and preview are uploaded; the size chosen in the cart wins', () => {
   const items = [{ ...poster(), name: { en: 'Atlas' } }, lineOf(project(), { size: 'a4' })];
   const up = uploadsFor(items);
@@ -321,6 +342,19 @@ test('server: a design switched off or unknown is refused; its own price is used
   assert.equal(order([lineOf(project(), { id: 'love-letter' })]).error, 'unavailable');
   assert.equal(order([lineOf(project(), { id: '../x' })]).error, 'invalid');
   assert.equal(order(Array.from({ length: 11 }, (_, i) => lineOf(project(), { key: `t:${i}` }))).error, 'too-many-designs');
+});
+
+test('server: setupAdmin turns the free delivery on; the Templates page switches it', () => {
+  const { env, admin, order } = shop({ template_free_delivery: undefined });
+  env.sheets.Settings.rows.splice(env.sheets.Settings.rows.findIndex((r) => r[0] === 'template_free_delivery'), 1);
+  assert.equal(admin('owner', 'templates').shop.free, false);
+  env.ctx.setupAdmin();
+  assert.equal(admin('owner', 'templates').shop.free, true);
+  assert.equal(String(env.get('catalog').settings.template_free_delivery).toUpperCase(), 'TRUE');
+  assert.equal(order([lineOf()]).total, S.a3_price_1);
+  assert.equal(admin('staff', 'templateShop', { free: false }).error, 'owner-only');
+  assert.equal(admin('owner', 'templateShop', { free: false }).shop.free, false);
+  assert.equal(order([lineOf()]).total, S.a3_price_1 + S.delivery_fee);
 });
 
 test('server: uploads can’t pass for a print file, and a project must be one', () => {

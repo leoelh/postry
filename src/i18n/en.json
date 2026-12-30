@@ -344,6 +344,7 @@
       "bestNoPct": "Best price reached."
     },
     "stepsLabel": "Price tiers",
+    "freeGift": "Free delivery on your order",
     "freeIris": "Free delivery with Iris",
     "design": "Your design",
     "iris": "Iris",
@@ -969,6 +970,8 @@
     "cart": "Cart"
   },
   "gift": {
+    "free": "Free delivery with every photo gift.",
+    "freeAlso": "It is also free for any order with a photo gift.",
     "nav": "Photo gifts",
     "eyebrow": "Photo gifts",
     "title": "Design your gift",
@@ -1075,6 +1078,7 @@
       "tooMany": "Only {n} spots were empty: the other photos were not added.",
       "lost": "Some photos are no longer in this browser. Add them again.",
       "offline": "No connection: the writing style could not be loaded.",
+      "free": "free delivery",
       "each": "with your cart",
       "toCart": "Add to cart",
       "save": "Save changes",

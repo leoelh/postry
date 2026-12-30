@@ -20,6 +20,7 @@ export function tierText(t) {
   const W = T.cart.tiers;
   const { key, vars } = tierMessage(t);
   if (key === 'iris') return esc(T.cart.freeIris);
+  if (key === 'gift') return esc(T.cart.freeGift);
   return fill(esc(W[key] ?? ''), {
     n: String(vars.n ?? ''), pct: String(vars.pct ?? ''),
     each: vars.each !== undefined ? strong(money(vars.each, lang)) : '',
@@ -59,12 +60,12 @@ export function mountBoost(root) {
   let last = null; // step shown last time: a higher one plays the unlock
 
   function paintBar(t) {
-    bar.hidden = t.posters === 0 && t.iris === 0;
+    bar.hidden = (t.posters === 0 && t.iris === 0) || (t.kind === 'gift' && !t.freeNow);
     if (bar.hidden) return;
     const msg = bar.querySelector('[data-tb-msg]');
     msg.innerHTML = tierText(t);
     bar.dataset.kind = t.kind;
-    bar.querySelector('[data-tb-track]').hidden = t.posters === 0;
+    bar.querySelector('[data-tb-track]').hidden = t.posters === 0 || t.kind === 'gift';
     bar.querySelector('[data-tb-sub3]').innerHTML = fill(esc(t.free3 || t.freeNow ? W.step3 : W.step3NoFree), { each: money(t.each3, lang) });
     const lis = [...bar.querySelectorAll('[data-tb-step]')];
     lis.forEach((li) => li.classList.toggle('is-on', t.step >= Number(li.dataset.tbStep)));
@@ -84,7 +85,7 @@ export function mountBoost(root) {
 
   function paintSet(items, t) {
     if (!set) return;
-    const picks = t.posters >= 1 && t.posters <= 2 ? setPicks(items, state.products) : [];
+    const picks = t.posters >= 1 && t.posters <= 2 && t.kind !== 'gift' ? setPicks(items, state.products) : [];
     set.hidden = picks.length < 2;
     if (set.hidden) return;
     set.querySelector('[data-cs-lead]').innerHTML = fill(esc(t.free3 || t.freeNow ? W.setLead : W.setLeadNoFree), { each: strong(money(t.each3, lang)) });
