@@ -151,6 +151,7 @@ const pageT = {
   import { normalizePhone, buildOrder, uploadsFor, whatsappText } from '../lib/order.js';
   import { getSource, sourceLabel } from '../lib/source.js';
   import { track } from '../lib/track.js';
+  import { step } from '../lib/steps.js';
   import { mountBoost } from '../scripts/tier-boost.js';
 
   const C = JSON.parse(document.getElementById('co-t')!.textContent!);
@@ -336,6 +337,7 @@ const pageT = {
     const steps = 1 + uploads.length;
     progress(C.sending, 0.5 / steps);
     track('InitiateCheckout', { value: priceCart(items, state.settings).total, num_items: items.length });
+    step('checkout_start');
 
     const src = getSource();
     const body = {
@@ -398,6 +400,7 @@ const pageT = {
   form.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
   form.addEventListener('focusin', () => {
     const items = cart.read();
+    if (items.length) step('checkout_start');
     if (items.length) warm(items.filter((i: any) => i.type === 'catalog').map((i: any) => String(i.id)));
   });
   $('[data-retry]').addEventListener('click', () => submit());

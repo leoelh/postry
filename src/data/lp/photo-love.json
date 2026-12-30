@@ -1,0 +1,69 @@
+{
+  "templates": [
+    "love-typography",
+    "romantic-cutouts",
+    "the-moment",
+    "love-letter",
+    "together",
+    "happy-engagement",
+    "celebrating-love",
+    "polaroid-strips"
+  ],
+  "chosen": "love-typography",
+  "hero": {
+    "a": "love-letter",
+    "b": "romantic-cutouts"
+  },
+  "deadline": {
+    "date": "2027-02-09",
+    "text": {
+      "fr": "Commandez avant le 9 février pour une livraison avant la Saint-Valentin.",
+      "en": "Order before 9 February for delivery before Valentine's Day.",
+      "ar": "طلبو قبل 9 فبراير باش توصلكم قبل عيد الحب."
+    }
+  },
+  "delivery": {
+    "fr": "2 à 5 jours",
+    "en": "2 to 5 days",
+    "ar": "2 حتى 5 أيام"
+  },
+  "fr": {
+    "name": "Saint-Valentin",
+    "title": "Un cadeau photo encadré pour votre moitié",
+    "description": "Vos photos à deux dans un vrai cadre : choisissez un modèle, ajoutez vos photos, on imprime, on encadre et on livre partout au Maroc.",
+    "eyebrow": "Saint-Valentin · Anniversaire de couple",
+    "h": {
+      "a": "Vos plus belles photos, encadrées pour elle, pour lui",
+      "b": "Votre histoire mérite mieux qu'une galerie de téléphone"
+    },
+    "heroAlt": "Cadeau photo Postry encadré : un collage de photos de couple",
+    "pick": "Choisissez votre modèle",
+    "final": "Il ne manque que vos photos"
+  },
+  "en": {
+    "name": "Valentine's Day",
+    "title": "A framed photo gift for your other half",
+    "description": "Your photos together in a real frame: pick a design, add your photos, we print it, frame it and deliver it all over Morocco.",
+    "eyebrow": "Valentine's Day · Anniversary",
+    "h": {
+      "a": "Your best photos together, framed for the one you love",
+      "b": "Your story deserves more than a phone gallery"
+    },
+    "heroAlt": "Framed Postry photo gift: a collage of a couple's photos",
+    "pick": "Choose your design",
+    "final": "All it needs is your photos"
+  },
+  "ar": {
+    "name": "عيد الحب",
+    "title": "كادو بتصاوركم للي كتبغيو",
+    "description": "تصاوركم بجوج فكادر حقيقي: ختارو ديزاين، زيدو التصاور، وحنا نطبعو ونكادريو ونوصلو لكل المغرب.",
+    "eyebrow": "عيد الحب · ذكرى الزواج",
+    "h": {
+      "a": "أحسن تصاوركم بجوج، مكادرين للي كتبغيو",
+      "b": "قصتكم تستاهل كتر من تيليفون"
+    },
+    "heroAlt": "هدية Postry بالتصاور مكادرية: كولاج ديال تصاور كوبل",
+    "pick": "ختارو الديزاين ديالكم",
+    "final": "ما بقى خاص غير تصاوركم"
+  }
+}

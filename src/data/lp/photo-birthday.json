@@ -1,0 +1,58 @@
+{
+  "templates": [
+    "birthday-letter",
+    "happy-birthday-kraft",
+    "birthday-collage-bw",
+    "birthday-film"
+  ],
+  "chosen": "birthday-letter",
+  "hero": {
+    "a": "happy-birthday-kraft",
+    "b": "birthday-letter"
+  },
+  "deadline": null,
+  "delivery": {
+    "fr": "2 à 5 jours",
+    "en": "2 to 5 days",
+    "ar": "2 حتى 5 أيام"
+  },
+  "fr": {
+    "name": "Anniversaire",
+    "title": "Un cadeau d'anniversaire avec vos photos, encadré",
+    "description": "Vos meilleurs moments réunis dans un vrai cadre : choisissez un modèle, ajoutez vos photos, on imprime, on encadre et on livre partout au Maroc.",
+    "eyebrow": "Cadeau d'anniversaire",
+    "h": {
+      "a": "Un anniversaire à accrocher au mur",
+      "b": "Offrez-lui ses plus beaux souvenirs, encadrés"
+    },
+    "heroAlt": "Cadeau photo Postry encadré : un collage de photos d'anniversaire",
+    "pick": "Choisissez votre modèle",
+    "final": "Il ne manque que vos photos"
+  },
+  "en": {
+    "name": "Birthday",
+    "title": "A birthday gift made of your photos, framed",
+    "description": "Your best moments in one real frame: pick a design, add your photos, we print it, frame it and deliver it all over Morocco.",
+    "eyebrow": "Birthday gift",
+    "h": {
+      "a": "A birthday worth hanging on the wall",
+      "b": "Give them their best memories, framed"
+    },
+    "heroAlt": "Framed Postry photo gift: a collage of birthday photos",
+    "pick": "Choose your design",
+    "final": "All it needs is your photos"
+  },
+  "ar": {
+    "name": "عيد ميلاد",
+    "title": "كادو ديال عيد الميلاد بتصاوركم، مكادري",
+    "description": "أحسن اللحظات ديالكم فكادر واحد: ختارو ديزاين، زيدو التصاور، وحنا نطبعو ونكادريو ونوصلو لكل المغرب.",
+    "eyebrow": "كادو ديال عيد الميلاد",
+    "h": {
+      "a": "عيد ميلاد كيتعلق فالحيط",
+      "b": "هديو أحسن الذكريات، مكادرين"
+    },
+    "heroAlt": "هدية Postry بالتصاور مكادرية: كولاج ديال تصاور عيد ميلاد",
+    "pick": "ختارو الديزاين ديالكم",
+    "final": "ما بقى خاص غير تصاوركم"
+  }
+}

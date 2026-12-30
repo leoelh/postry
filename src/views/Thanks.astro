@@ -49,6 +49,7 @@ const K = T.thanks;
   import { money, fill, plural } from '../lib/format.js';
   import { sizeLine } from '../lib/frames.js';
   import { track } from '../lib/track.js';
+  import { step } from '../lib/steps.js';
 
   const K = JSON.parse(document.getElementById('ty-t')!.textContent!);
   const $ = (s: string): any => document.querySelector(s);
@@ -99,6 +100,7 @@ const K = T.thanks;
     const seen = `postry-tracked-${o.id}`;
     if (!sessionStorage.getItem(seen)) {
       track('Purchase', { value: o.total, num_items: o.num }, { eventID: o.id });
+      step('order_placed');
       sessionStorage.setItem(seen, '1');
     }
   } else {

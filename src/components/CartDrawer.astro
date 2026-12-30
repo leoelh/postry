@@ -89,6 +89,7 @@ const advance = Number(S.advance_amount) || 0;
   import { mountBoost } from '../scripts/tier-boost.js';
   import { cleanup, deleteFile } from '../lib/uploads.js';
   import { sizeLine } from '../lib/frames.js';
+  import { withQuery } from '../lib/keep-query.js';
 
   const dlg = document.querySelector<HTMLDialogElement>('[data-cart]')!;
   const $ = (sel: string, root: ParentNode = dlg): any => root.querySelector(sel);
@@ -127,7 +128,12 @@ const advance = Number(S.advance_amount) || 0;
     $('[data-stepper]', li).hidden = isIris;
     const edit = $('[data-edit]', li);
     edit.hidden = line.type !== 'template';
-    if (line.type === 'template') edit.href = `${links.gift}?t=${encodeURIComponent(line.id)}&line=${encodeURIComponent(line.key)}`;
+    if (line.type === 'template') {
+      edit.href = `${links.gift}?t=${encodeURIComponent(line.id)}&line=${encodeURIComponent(line.key)}`;
+      // From a photo gift ad page: the editor comes back to it.
+      const ad = (window as any).postryLp;
+      if (document.querySelector('[data-photo-lp]')) edit.href = withQuery(`${edit.getAttribute('href')}&lp=${ad.lp}&v=${ad.v}`, location.search);
+    }
     $('[data-qty]', li).textContent = String(line.qty);
     $('[data-dec]', li).disabled = line.qty <= 1;
     $('[data-inc]', li).disabled = line.qty >= cart.MAX_QTY;

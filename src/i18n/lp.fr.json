@@ -484,5 +484,70 @@
     "approve": "Vous validez avant l'impression",
     "final": "Prêt à voir votre œil encadré ?",
     "orderEmpty": "Créez votre Iris plus haut, puis terminez votre commande ici."
+  },
+  "gifts": {
+    "line": "Choisissez un modèle, ajoutez vos photos, on imprime, on encadre et on livre.",
+    "from": "dès {price}",
+    "framed": "cadre compris",
+    "free": "Livraison offerte",
+    "trust": [
+      "Paiement à la livraison",
+      "Encadré, prêt à accrocher",
+      "Livraison partout au Maroc"
+    ],
+    "cta": "Créer le mien",
+    "bar": "{cta} · dès {price}",
+    "pickLead": "Touchez un modèle pour y mettre vos photos.",
+    "most": "Le plus choisi",
+    "open": "Personnaliser le modèle {name}",
+    "how": "Comment ça marche",
+    "steps": [
+      {
+        "t": "Vous choisissez un modèle",
+        "d": "Touchez celui qui vous plaît, il s'ouvre tout de suite."
+      },
+      {
+        "t": "Vous ajoutez vos photos",
+        "d": "Elles se placent toutes seules. Vous pouvez les déplacer et zoomer."
+      },
+      {
+        "t": "On imprime, on encadre, on livre",
+        "d": "Vous payez à la livraison."
+      }
+    ],
+    "live": "Regardez, c'est tout simple",
+    "liveLead": "L'éditeur, en vrai, sur un téléphone.",
+    "liveAlt": "L'éditeur Postry : des photos se placent dans un modèle, puis on zoome sur l'une d'elles",
+    "play": "Lire la vidéo",
+    "pause": "Mettre la vidéo en pause",
+    "reviews": "Ce qu'en disent nos clients",
+    "offer": "Ajoutez des affiches, elles coûtent moins cher",
+    "offerText": "Un cadeau photo compte comme une affiche. Avec lui, chaque affiche A4 du site passe à :",
+    "offer2": "1 affiche en plus",
+    "offer3": "2 affiches ou plus",
+    "each": "l'affiche",
+    "faq": {
+      "photo": {
+        "q": "Mes photos sont-elles assez bonnes ?",
+        "a": "Une photo de votre téléphone suffit en général. Prenez l'originale plutôt qu'une capture d'écran. Si une photo risque d'être floue une fois imprimée, l'éditeur vous prévient."
+      },
+      "delay": {
+        "q": "Quand vais-je le recevoir ?",
+        "a": "En {days}, partout au Maroc, une fois la commande confirmée avec vous.",
+        "free": "La livraison est offerte avec un cadeau photo.",
+        "paid": "La livraison coûte {fee}, elle est offerte dès {free} affiches."
+      },
+      "change": {
+        "q": "Puis-je changer quelque chose après la commande ?",
+        "a": "Oui, tant que l'impression n'a pas commencé. Écrivez-nous vite sur WhatsApp : {wa}."
+      }
+    },
+    "wa": "Bonjour, j'ai une question sur les cadeaux photo (page {page}).",
+    "waModel": "Bonjour, j'ai une question sur le modèle {name} (page {page}).",
+    "waCta": "Une question ? WhatsApp",
+    "off": "Écrivez-nous sur WhatsApp",
+    "offText": "La création en ligne est en pause. Envoyez-nous vos photos sur WhatsApp, on s'occupe du reste.",
+    "orderEmpty": "Choisissez un modèle plus haut, puis terminez votre commande ici.",
+    "orderFinal": "Votre cadeau est prêt"
   }
 }

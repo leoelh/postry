@@ -312,5 +312,70 @@
     "approve": "You approve it before we print",
     "final": "Ready to see your eye framed?",
     "orderEmpty": "Create your Iris above, then finish your order here."
+  },
+  "gifts": {
+    "line": "Pick a design, add your photos, we print it, frame it and deliver it.",
+    "from": "from {price}",
+    "framed": "frame included",
+    "free": "Free delivery",
+    "trust": [
+      "Cash on delivery",
+      "Framed, ready to hang",
+      "Delivery all over Morocco"
+    ],
+    "cta": "Create mine",
+    "bar": "{cta} · from {price}",
+    "pickLead": "Tap a design to put your photos in it.",
+    "most": "Most chosen",
+    "open": "Personalise the design {name}",
+    "how": "How it works",
+    "steps": [
+      {
+        "t": "You pick a design",
+        "d": "Tap the one you like, it opens straight away."
+      },
+      {
+        "t": "You add your photos",
+        "d": "We place them for you. You can move them and zoom in."
+      },
+      {
+        "t": "We print, frame and deliver",
+        "d": "You pay on delivery."
+      }
+    ],
+    "live": "See how easy it is",
+    "liveLead": "The real editor, on a phone.",
+    "liveAlt": "The Postry editor: photos drop into a design, then one of them is zoomed",
+    "play": "Play the video",
+    "pause": "Pause the video",
+    "reviews": "What our customers say",
+    "offer": "Add posters, they cost less",
+    "offerText": "A photo gift counts as a poster. With it, every A4 poster from the shop goes down to:",
+    "offer2": "1 extra poster",
+    "offer3": "2 or more posters",
+    "each": "per poster",
+    "faq": {
+      "photo": {
+        "q": "Are my photos good enough?",
+        "a": "A photo from your phone is usually enough. Choose the original rather than a screenshot. If a photo may print blurry, the editor warns you."
+      },
+      "delay": {
+        "q": "When will I get it?",
+        "a": "In {days}, anywhere in Morocco, once the order is confirmed with you.",
+        "free": "Delivery is free with a photo gift.",
+        "paid": "Delivery costs {fee}, and it is free from {free} posters."
+      },
+      "change": {
+        "q": "Can I change something after ordering?",
+        "a": "Yes, as long as we have not started printing. Write to us quickly on WhatsApp: {wa}."
+      }
+    },
+    "wa": "Hello, I have a question about the photo gifts ({page} page).",
+    "waModel": "Hello, I have a question about the design {name} ({page} page).",
+    "waCta": "A question? WhatsApp",
+    "off": "Write to us on WhatsApp",
+    "offText": "Creating online is paused. Send us your photos on WhatsApp and we take care of the rest.",
+    "orderEmpty": "Pick a design above, then finish your order here.",
+    "orderFinal": "Your gift is ready"
   }
 }

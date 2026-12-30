@@ -16,7 +16,7 @@ import { LANGS, LANG_META, href, t } from '../i18n/index.js';
 // and cart only, footer only the legal links) and the order form on the page.
 // langPaths: the page's address in each language, for an ad page with a language switch.
 // preloadImage: the picture that fills the first screen (the largest thing shown).
-interface Props { lang: string; slug?: string; title?: string; description?: string; headerBg?: string; noindex?: boolean; landing?: boolean; path?: string; wa?: boolean; preloadImage?: string; langPaths?: Record<string, string> }
+interface Props { lang: string; slug?: string; title?: string; description?: string; headerBg?: string; noindex?: boolean; landing?: boolean; path?: string; wa?: boolean | string; preloadImage?: string; langPaths?: Record<string, string> }
 const { lang, slug = '', title, description, headerBg, noindex = false, landing = false, path, wa = false, preloadImage, langPaths } = Astro.props;
 // One font is preloaded: the headline's. The Arabic shop pages have English
 // headlines (owner's choice); the Arabic landing pages have Arabic ones.

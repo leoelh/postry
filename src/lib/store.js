@@ -95,7 +95,7 @@ export function hydrate(root = document) {
   });
   paintClosed();
   paintGifts(root);
-  if (s.whatsapp) root.querySelectorAll('[data-wa-link]').forEach((a) => (a.href = `https://wa.me/${s.whatsapp}`));
+  if (s.whatsapp) root.querySelectorAll('[data-wa-link]').forEach((a) => (a.href = `https://wa.me/${s.whatsapp}${a.dataset.waText ? `?text=${encodeURIComponent(a.dataset.waText)}` : ''}`));
   root.querySelectorAll('[data-setting-href]').forEach((a) => {
     const v = s[a.dataset.settingHref];
     if (v) a.href = v;
@@ -115,6 +115,7 @@ function paintGifts(root = document) {
   root.querySelectorAll('[data-gift-link]').forEach((n) => { n.hidden = !on; });
   const free = on && giftsFree(state.settings);
   root.querySelectorAll('[data-gift-free]').forEach((n) => { n.hidden = !free; });
+  root.querySelectorAll('[data-gift-paid]').forEach((n) => { n.hidden = free; });
 }
 
 const changed = () => document.dispatchEvent(new CustomEvent('store:update'));

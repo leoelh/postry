@@ -3,7 +3,10 @@
 const TIKTOK_NAMES = { ViewContent: 'ViewContent', AddToCart: 'AddToCart', InitiateCheckout: 'InitiateCheckout', Purchase: 'CompletePayment' };
 
 // The ad pages whose events all carry the page's name (content_name).
-const LP_NAMES = { couple: 'lp_couple', iris: 'lp_iris' };
+const LP_NAMES = {
+  couple: 'lp_couple', iris: 'lp_iris',
+  'photo-love': 'lp_photo_love', 'photo-birthday': 'lp_photo_birthday', 'photo-friends': 'lp_photo_friends', 'vision-board': 'lp_vision_board',
+};
 
 // Once per page: starting checkout (a retried order must not count twice) and
 // seeing the same product.

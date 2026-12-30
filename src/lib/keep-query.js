@@ -13,3 +13,8 @@ export function withQuery(href, search) {
   const all = [...mine, ...rest].join('&');
   return path + (all ? `?${all}` : '') + hash;
 }
+/** A query string without some of its names; the rest is left exactly as it is. */
+export function withoutNames(search, names) {
+  const rest = search.replace(/^\?/, '').split('&').filter((x) => x && !names.includes(x.split('=')[0]));
+  return rest.length ? `?${rest.join('&')}` : '';
+}

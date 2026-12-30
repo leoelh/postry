@@ -10,6 +10,9 @@
  * window.postryPick() further down, copies the matching one into the page.
  * The couple and iris pages have no ?v= headlines: they set window.postryLp
  * themselves, and exist in three languages (`langs`: EN · FR · ع in the header).
+ * The photo gift pages bring their own texts (`page`: title, description, cta,
+ * final, orderEmpty, faq), the WhatsApp message (`wa`) and a last call to action
+ * (slot "final") that gives way to the order form once something is in the cart.
  */
 import Base from '../../layouts/Base.astro';
 import ProductWindow from '../ProductWindow.astro';
@@ -22,16 +25,17 @@ import { LANGS } from '../../i18n/index.js';
 import { SETTINGS as S } from '../../lib/catalog-data.js';
 
 // cards: the page shows poster cards, which open the large view (ProductWindow).
-interface Props { lang: string; lp: 'gift' | 'fan' | 'photo' | 'pack' | 'couple' | 'iris'; faq: string[]; cards?: boolean; langs?: boolean; designs?: boolean; bar?: string }
-const { lang, lp, faq, cards = false, langs = false, designs = true, bar } = Astro.props;
+interface Props { lang: string; lp: string; faq: string[]; cards?: boolean; langs?: boolean; designs?: boolean; bar?: string; page?: any; wa?: string }
+const { lang, lp, faq, cards = false, langs = false, designs = true, bar, page, wa = '' } = Astro.props;
 const T = lpT(lang);
 const C = T.common;
-const P = T[lp] as any;
+const P = page ?? (T as any)[lp];
+const last = Astro.slots.has('final');
 const r = (s: string) => rich(s, S, lang);
 const langPaths = langs ? Object.fromEntries(LANGS.map((l) => [l, lpPath(l, lp)])) : undefined;
 const advance = Number(S.advance_amount) > 0;
 ---
-<Base lang={lang} path={lpPath(lang, lp)} langPaths={langPaths} title={P.title} description={P.description} landing noindex wa>
+<Base lang={lang} path={lpPath(lang, lp)} langPaths={langPaths} title={P.title} description={P.description} landing noindex wa={wa || true}>
   <div class="lpx" data-lp={lp}>
     <slot />
 
@@ -39,7 +43,7 @@ const advance = Number(S.advance_amount) > 0;
       <div class="container lpx__narrow">
         <h2 id="faq-title" class="lpx__h">{C.faqTitle}</h2>
         {faq.filter((k) => k !== 'advance' || advance).map((k) => {
-          const it = (C.faq as any)[k];
+          const it = P.faq?.[k] ?? (C.faq as any)[k];
           return (
             <details class="lpx__q">
               <summary><span set:html={r(it.q)} /><Icon name="plus" /></summary>
@@ -50,7 +54,9 @@ const advance = Number(S.advance_amount) > 0;
       </div>
     </section>
 
-    <section id="order" class="section tone-plum" aria-labelledby="order-title">
+    <slot name="final" />
+
+    <section id="order" class="section tone-plum" aria-labelledby="order-title" data-order-later={last || undefined} hidden={last}>
       <div class="container">
         <p class="lpx__final">{P.final}</p>
         <h2 id="order-title" class="lpx__h">{C.orderTitle}</h2>
