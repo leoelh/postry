@@ -4,13 +4,16 @@
 //
 // A project:
 //   { v: 1, template, title, size: 'a4'|'a3', theme, texts: { year }, message: { text, font, ink },
-//     photos: { '<slot>': { id, name, w, h, zoom, x, y, rot, fit } } }
+//     photos: { '<slot>': { id, name, w, h, zoom, x, y, rot, fit, bw? } }, tray?: [{ id, name, w, h }] }
 // id is where the original photo waits (IndexedDB on the customer's phone, the
 // file's name in the order's Drive folder in the admin). x and y move the photo
-// from the middle of its slot, in slot widths and heights.
+// from the middle of its slot, in slot widths and heights. tray holds every photo
+// added, used or not, in the customer's browser only: it never goes with the order.
 
 export const PROJECT_V = 1;
-export const MAX_ZOOM = 5;
+export const MAX_ZOOM = 5;  // what a saved project may hold
+export const EDIT_ZOOM = 4; // how far the editor goes
+export const MAX_TRAY = 40; // photos waiting in one gift
 export const MIN_DPI = 150;
 export const PRINT_PX = { a4: [2480, 3508], a3: [3508, 4961] }; // 300 dpi
 const PAGE_MM = { a4: 210, a3: 297 };
@@ -79,6 +82,66 @@ export function dpiOf(photo, slot, view, size) {
   return 25.4 / mm;
 }
 export const isBlurry = (photo, slot, view, size) => dpiOf(photo, slot, view, size) < MIN_DPI;
+
+/** A photo as it is first put in a slot: filling it, centred. */
+export const fresh = ({ id, name, w, h }, bw = false) => ({ id, name, w, h, zoom: 1, x: 0, y: 0, rot: 0, fit: 'fill', ...(bw ? { bw: true } : {}) });
+
+/** Every photo of a project: the tray, and any used one it does not hold (a project saved before the tray). */
+export function trayOf(project) {
+  const out = (project.tray ?? []).map(({ id, name, w, h }) => ({ id, name, w, h }));
+  const known = new Set(out.map((p) => p.id));
+  for (const { id, name, w, h } of Object.values(project.photos)) if (!known.has(id)) { known.add(id); out.push({ id, name, w, h }); }
+  return out;
+}
+
+const areaOf = (s) => Math.abs(s.m[0] * s.m[3] - s.m[1] * s.m[2]) * s.box[2] * s.box[3];
+/** How far a photo's shape is from its slot's (0 = the same: nothing is cut off). */
+function shapeGap(photo, slot) {
+  const side = uprightTurn(slot.m) % 180 !== 0;
+  return Math.abs(Math.log((side ? photo.h / photo.w : photo.w / photo.h) / (slot.box[2] / slot.box[3])));
+}
+
+/**
+ * Puts the photos not used yet in the empty slots, the biggest slot first: the
+ * photo whose shape fits best, and one that would print blurry only when no
+ * other is left (then the sharpest). Returns { photos, placed: [slots] }.
+ */
+export function autoFill(project, view, size = project.size) {
+  const photos = { ...project.photos };
+  const used = new Set(Object.values(photos).map((p) => p.id));
+  const placed = [];
+  for (const s of view.slots.filter((x) => !photos[x.n]).sort((a, b) => areaOf(b) - areaOf(a) || a.n - b.n)) {
+    const free = trayOf(project).filter((p) => !used.has(p.id));
+    if (!free.length) break;
+    const sharp = free.filter((p) => !isBlurry(fresh(p), s, view, size));
+    const best = sharp.length
+      ? sharp.reduce((a, b) => (shapeGap(b, s) < shapeGap(a, s) - 1e-9 ? b : a))
+      : free.reduce((a, b) => (dpiOf(fresh(b), s, view, size) > dpiOf(fresh(a), s, view, size) + 1e-9 ? b : a));
+    used.add(best.id);
+    photos[s.n] = fresh(best);
+    placed.push(s.n);
+  }
+  return { photos, placed };
+}
+
+/**
+ * Puts a photo in slot n. When it is already in another slot, the two change
+ * places (each spot keeps its black and white). Returns { photos, swapped: the other slot or null }.
+ */
+export function putPhoto(project, n, photo) {
+  const photos = { ...project.photos };
+  const was = photos[n];
+  if (was?.id === photo.id) return { photos, swapped: null };
+  const other = Object.keys(photos).map(Number).find((k) => k !== n && photos[k].id === photo.id);
+  photos[n] = fresh(photo, was?.bw);
+  if (other === undefined) return { photos, swapped: null };
+  if (was) photos[other] = fresh(was, photos[other].bw); else delete photos[other];
+  return { photos, swapped: was ? other : null };
+}
+
+/** Would this photo print blurry in slot n (in every slot when n is not given)? */
+export const tooSmall = (photo, view, size, n = null) =>
+  view.slots.filter((s) => n === null || s.n === n).every((s) => isBlurry(fresh(photo), s, view, size));
 
 /** The slots still waiting for a photo, in reading order. */
 export const emptySlots = (project, view) => view.slots.map((s) => s.n).sort((a, b) => a - b).filter((n) => !project.photos[n]);
@@ -188,8 +251,12 @@ export function readProject(raw, view) {
     out.photos[s.n] = {
       id: p.id, name: String(p.name ?? '').slice(0, 80), w: num(p.w), h: num(p.h),
       zoom: clamp(num(p.zoom, 1), 1, MAX_ZOOM), x: num(p.x), y: num(p.y),
-      rot: ((Math.round(num(p.rot) / 90) * 90) % 360 + 360) % 360, fit: p.fit === 'fit' ? 'fit' : 'fill',
+      rot: ((Math.round(num(p.rot) / 90) * 90) % 360 + 360) % 360, fit: p.fit === 'fit' ? 'fit' : 'fill', ...(p.bw === true ? { bw: true } : {}),
     };
+  }
+  if (Array.isArray(raw.tray)) {
+    out.tray = raw.tray.filter((p) => p && typeof p.id === 'string' && num(p.w) > 0 && num(p.h) > 0).slice(0, MAX_TRAY)
+      .map((p) => ({ id: p.id, name: String(p.name ?? '').slice(0, 80), w: num(p.w), h: num(p.h) }));
   }
   return out;
 }
@@ -206,12 +273,14 @@ export const previewFile = (pos) => `${nn(pos)}-preview.png`;
 
 /**
  * project.json: the project with each photo named by its file in the folder.
- * The size is the cart line's (it can change in the cart). fromFile(toFile(p)) gives p back.
+ * The size is the cart line's (it can change in the cart). Photos the customer added
+ * but did not use stay out of it.
  */
 export function toFile(project, fileOf, size = project.size) {
   const photos = {};
   for (const [n, p] of Object.entries(project.photos)) photos[n] = { ...p, id: fileOf(Number(n), p) };
-  return { ...project, size, photos };
+  const { tray, ...rest } = project;
+  return { ...rest, size, photos };
 }
 
 /** The photos, project and preview of one cart line, to upload: [{ fileId | json, name, mime }]. */

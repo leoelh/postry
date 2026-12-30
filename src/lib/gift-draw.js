@@ -4,11 +4,12 @@ import { place, layoutMessage, lineDir, yearBox } from './gift.js';
 import playfair400 from '../assets/fonts/gift/playfair-display-latin-400-normal.woff2?url';
 import playfair800 from '../assets/fonts/gift/playfair-display-latin-800-normal.woff2?url';
 import poppins500 from '../assets/fonts/gift/poppins-latin-500-normal.woff2?url';
-import caveat from '../assets/fonts/gift/caveat-latin-500-normal.woff2?url';
+import playfairItalic from '../assets/fonts/gift/playfair-display-latin-500-italic.woff2?url';
+import caveat from '../assets/fonts/gift/caveat-latin-600-normal.woff2?url';
+import manrope from '../assets/fonts/gift/manrope-latin-600-normal.woff2?url';
 import ruqaa from '../assets/fonts/gift/aref-ruqaa-arabic-400-normal.woff2?url';
 import amiri from '../assets/fonts/gift/amiri-arabic-400-normal.woff2?url';
 import anton from '@fontsource/anton/files/anton-latin-400-normal.woff2?url';
-import plexLatin from '@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-latin-400-normal.woff2?url';
 import plexArabic from '@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-400-normal.woff2?url';
 
 const ARABIC = 'U+0600-06FF, U+0750-077F, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC';
@@ -17,8 +18,8 @@ const LATIN = 'U+0000-05FF, U+2000-200B, U+2010-20FF';
 // from a face (some Darija ones) come from "Simple", never from the device.
 const MESSAGE_FACES = {
   handwritten: [['Postry Hand', caveat, LATIN], ['Postry Hand', ruqaa, ARABIC]],
-  elegant: [['Postry Elegant', playfair400, LATIN], ['Postry Elegant', amiri, ARABIC]],
-  simple: [['Postry Simple', plexLatin, LATIN], ['Postry Simple', plexArabic, ARABIC]],
+  elegant: [['Postry Elegant', playfairItalic, LATIN], ['Postry Elegant', amiri, ARABIC]],
+  simple: [['Postry Simple', manrope, LATIN], ['Postry Simple', plexArabic, ARABIC]],
 };
 export const FAMILY = {
   handwritten: '"Postry Hand", "Postry Simple", sans-serif',
@@ -169,7 +170,7 @@ export async function loadView(t) {
   return { ...view, name: t.name, over, masks };
 }
 
-const EMPTY = '#d9d2c7';
+const EMPTY = '#d3cabc';
 
 /**
  * The live preview. One canvas, redrawn from ready-made layers: only the photo
@@ -224,7 +225,8 @@ export class Stage {
     return made;
   }
 
-  draw(project, images) {
+  /** `ghost`: what an empty message shows, faint, while it is being written. Never in a snapshot or a print. */
+  draw(project, images, { ghost = '' } = {}) {
     const { view, canvas } = this;
     const sum = this.sum.getContext('2d');
     sum.globalCompositeOperation = 'source-over';
@@ -243,7 +245,12 @@ export class Stage {
     ctx.drawImage(this.sum, 0, 0);
     const k = canvas.width / view.vb[2];
     if (view.texts.year) drawYear(ctx, view, project.texts.year, k, view.masks.get('year'));
-    if (view.texts.message) drawMessage(ctx, view, project.message, k);
+    if (view.texts.message && project.message.text.trim()) drawMessage(ctx, view, project.message, k);
+    else if (view.texts.message && ghost) {
+      ctx.globalAlpha = 0.4;
+      drawMessage(ctx, view, { ...project.message, text: ghost }, k);
+      ctx.globalAlpha = 1;
+    }
   }
 }
 

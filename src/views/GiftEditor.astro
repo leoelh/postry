@@ -2,10 +2,10 @@
 /**
  * One photo template, being filled in: /cadeau-photo/creer?t=<template>
  * (&line=<cart line> to change one that is in the cart). The editor itself is
- * src/scripts/gift-editor.js, loaded here only.
+ * src/scripts/gift-editor.js, loaded here only. It has its own top bar: the
+ * site's header and footer are left out (Base.astro).
  */
 import Base from '../layouts/Base.astro';
-import Icon from '../components/Icon.astro';
 import { t, href } from '../i18n/index.js';
 interface Props { lang: string }
 const { lang } = Astro.props;
@@ -14,19 +14,14 @@ const G = T.gift;
 const E = G.ed;
 ---
 <Base lang={lang} slug="cadeau-photo/creer" title={E.title} description={G.lead} noindex>
-  <section class="mk tone-plum" data-mk>
-    <header class="mk__head">
-      <a class="mk__back" href={href(lang, 'cadeau-photo')}><Icon name="arrow" /><span>{E.back}</span></a>
-      <h1 class="mk__name" data-name>{E.title}</h1>
-    </header>
-    <div class="mk__wait" data-wait role="status"><p data-wait-t>{E.loading}</p><button type="button" class="btn btn--outline" data-retry hidden>{E.retry}</button></div>
+  <section class="mk" data-mk>
+    <div class="mk__wait" data-wait>
+      <p data-wait-t role="status">{E.loading}</p>
+      <button type="button" class="btn btn--solid" data-retry hidden>{E.retry}</button>
+      <a class="mk__back" href={href(lang, 'cadeau-photo')}>{E.back}</a>
+    </div>
     <div class="mk__ed" data-ed hidden></div>
-    <footer class="mk__foot" data-foot hidden>
-      <p class="mk__price"><b class="num" data-price-now></b> <span data-price-size></span></p>
-      <button type="button" class="btn btn--solid" data-go></button>
-    </footer>
   </section>
-  <p class="mk__small" data-saved hidden>{E.saved} {E.privacy}</p>
 </Base>
 
 <script type="application/json" id="mk-t" set:html={JSON.stringify(E).replace(/</g, '\\u003c')}></script>
@@ -35,13 +30,14 @@ const E = G.ed;
   import * as cart from '../lib/cart.js';
   import { state, lang, links, giftTemplates, nudgeClosed, storeOpen } from '../lib/store.js';
   import { giftsFree, giftsShown } from '../lib/gift-open.js';
-  import { MAX_GIFTS, newProject, readProject } from '../lib/gift.js';
+  import { MAX_GIFTS, newProject, readProject, trayOf } from '../lib/gift.js';
+  import { frameCm } from '../lib/frames.js';
   import { clearDraft, readDraft, saveDraft } from '../lib/gift-draft.js';
   import { loadView, toBlob } from '../lib/gift-draw.js';
   import { mountEditor } from '../scripts/gift-editor.js';
   import { cleanup, deleteFile, getFile, newId, putFile } from '../lib/uploads.js';
   import { priceCart, templatePrice } from '../lib/pricing.js';
-  import { money, fill, plural } from '../lib/format.js';
+  import { money, fill } from '../lib/format.js';
   import { track } from '../lib/track.js';
 
   const K = JSON.parse(document.getElementById('mk-t')!.textContent!);
@@ -68,17 +64,8 @@ const E = G.ed;
     return r.lines.find((l: any) => l.key === 'now')?.unit ?? templatePrice(id, size, 1, state.settings);
   };
 
-  function paint() {
-    if (!ed) return;
-    const { size } = ed.project;
-    const left = ed.missing.length;
-    $('[data-price-now]').textContent = money(priceOf(size), lang);
-    $('[data-price-size]').textContent = `${size.toUpperCase()} · ${giftsFree(state.settings) ? K.free : K.each}`;
-    const go = $('[data-go]');
-    go.textContent = left ? plural(K.missing, left, lang) : line ? K.save : K.toCart;
-    go.classList.toggle('is-waiting', left > 0);
-    go.disabled = adding || ed.busy;
-  }
+  const saved = (ok: boolean) => ed?.setSaved(line ? K.savedLine : !ok ? K.notSaved : !ed.project.tray.length ? K.savedAuto
+    : matchMedia('(pointer: coarse)').matches ? K.savedPhone : K.savedHere, ok && !line);
 
   /** The original photo waits in the browser as it is. Only what the shop can't take (HEIC, over 18 MB) becomes a JPEG. */
   const files = {
@@ -107,7 +94,7 @@ const E = G.ed;
   const flush = (p: any) => {
     clearTimeout(timer);
     if (adding || line) return; // a cart line is only changed with "Save changes"
-    if (!saveDraft(id, p)) $('[data-saved]').textContent = K.notSaved;
+    saved(saveDraft(id, p));
   };
 
   let opening = false;
@@ -123,35 +110,32 @@ const E = G.ed;
     try {
       const view = await loadView(built);
       document.title = `${built.name} · Postry`;
-      $('[data-name]').textContent = built.name;
-      $('[data-name]').lang = 'en';
-      const saved = line ? line.project : readDraft(id);
-      const project = readProject(saved, view) ?? newProject(view, q.get('size') === 'a3' ? 'a3' : 'a4');
+      const project = readProject(line ? line.project : readDraft(id), view) ?? newProject(view, q.get('size') === 'a3' ? 'a3' : 'a4');
       if (line) project.size = line.size;
+      // A photo always fills its spot here ("Fit" is gone from the editor).
+      Object.values(project.photos).forEach((p: any) => { if (p.fit === 'fit') Object.assign(p, { fit: 'fill', zoom: 1, x: 0, y: 0 }); });
       $('[data-wait]').hidden = true;
-      $('[data-ed]').hidden = $('[data-foot]').hidden = $('[data-saved]').hidden = false;
+      $('[data-ed]').hidden = false;
       let lost = false;
       ed = await mountEditor($('[data-ed]'), {
-        view, project, files, t: K, lang,
+        view, project, files, t: K, lang, title: built.name, back: links.gifts,
         sizeText: (size: string) => money(priceOf(size), lang),
-        onChange: (p: any) => { save(p); paint(); },
+        frameText: (size: string) => frameCm(size as any, 'portrait', state.settings),
+        cta: () => ({ text: line ? K.save : `${K.toCart} · ${money(priceOf(ed?.project.size ?? project.size), lang)}`, disabled: adding }),
+        extras: () => (giftsFree(state.settings) ? [K.free] : []),
+        onAdd: add,
+        // Undo brings everything back: the photos leave the browser with the next visit's cleanup.
+        onReset: () => { ed.setProject({ ...newProject(view, ed.project.size) }); ed.note(K.cleared, { stay: true }); },
+        onChange: (p: any) => save(p),
         onLost: () => { if (!lost) { lost = true; setTimeout(() => ed.note(K.lost, { stay: true })); } },
       } as any);
-      addEventListener('pagehide', () => flush(ed.project));
-      $('[data-ed]').addEventListener('gift:reset', () => {
-        if (!confirm(K.resetAsk)) return;
-        clearDraft(id);
-        ed.setProject(newProject(view, ed.project.size), { fresh: true });
-        if (!line) clearDraft(id);
-        cleanup(cart.read());
-      });
-      const tick = setInterval(() => { paint(); if (!ed.busy) clearInterval(tick); }, 300);
-      paint();
+      addEventListener('pagehide', () => { if (ed) flush(ed.project); });
+      saved(true);
       track('ViewContent', { content_type: 'template', content_ids: [id], value: priceOf(project.size) });
-      cleanup(cart.read(), Object.values(project.photos).map((x: any) => x.id));
+      cleanup(cart.read(), trayOf(project).map((x: any) => x.id));
     } catch {
       ed = null;
-      $('[data-ed]').hidden = $('[data-foot]').hidden = true;
+      $('[data-ed]').hidden = true;
       wait(K.fail, true);
     } finally {
       opening = false;
@@ -159,16 +143,16 @@ const E = G.ed;
   }
   $('[data-retry]').addEventListener('click', open);
 
-  $('[data-go]').addEventListener('click', async () => {
+  async function add() {
     if (!ed || adding) return;
     if (ed.missing.length) return ed.focusMissing();
     if (!storeOpen()) return nudgeClosed();
     if (!ed.ready) return;
     if (!line && cart.read().filter((i: any) => i.type === 'template').length >= MAX_GIFTS) return ed.note(fill(K.max, { n: MAX_GIFTS }), { stay: true });
     adding = true;
-    paint();
+    ed.refresh();
     try {
-      const project = JSON.parse(JSON.stringify(ed.project));
+      const { tray, ...project } = JSON.parse(JSON.stringify(ed.project)); // photos not used stay out of the order
       const shot = await ed.snapshot(1200);
       const previewId = `g-${newId()}`;
       await putFile(previewId, await toBlob(shot, 'image/png'));
@@ -208,37 +192,28 @@ const E = G.ed;
       ed.note(K.storage, { stay: true });
     }
     adding = false;
-    paint();
-  });
+    ed.refresh();
+  }
 
-  document.addEventListener('cart:change', () => { ed?.refresh(); paint(); });
-  document.addEventListener('store:update', () => { if (ed) { ed.refresh(); paint(); } else open(); });
+  document.addEventListener('cart:change', () => ed?.refresh());
+  document.addEventListener('store:update', () => { if (ed) ed.refresh(); else open(); });
   open();
 </script>
 
 <style>
-  .mk { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: calc(100svh - var(--header-h)); }
+  /* One phone screen, all of it; a card of the same shape on a computer. */
+  :global(html:has([data-mk])) { scrollbar-gutter: auto; }
+  .mk { display: grid; height: 100svh; min-height: 32rem; background: #f3eee6; }
+  :global([data-theme='dark']) .mk { background: var(--cream); }
   .mk [hidden] { display: none !important; }
-  .mk__head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 2.75rem; padding-inline: var(--s-4); border-block-start: 1px solid var(--line); }
-  .mk__back { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 2.75rem; font-size: var(--fs-sm); font-weight: 700; color: var(--ink-deep); }
-  .mk__back :global(.icon) { transform: scaleX(-1); }
-  :global([dir='rtl']) .mk__back :global(.icon) { transform: none; }
-  .mk__name { overflow: hidden; font-family: var(--sans); font-size: var(--fs-sm); font-weight: 600; letter-spacing: 0; text-transform: none; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
   .mk__wait { display: grid; place-content: center; justify-items: center; gap: var(--s-4); padding: var(--s-7) var(--s-4); text-align: center; }
+  .mk__back { display: inline-grid; align-items: center; min-height: 2.75rem; font-size: var(--fs-sm); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; color: var(--ink-deep); }
   .mk__ed { min-height: 0; }
-  .mk__foot { position: sticky; inset-block-end: 0; z-index: 5; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.15rem var(--s-4); padding: var(--s-2) var(--s-4) calc(var(--s-2) + env(safe-area-inset-bottom)); background: var(--cream-3); border-block-start: 1px solid var(--line); }
-  .mk__price { display: grid; max-width: none; font-size: var(--fs-xs); color: var(--ink-2); }
-  .mk__price b { font-size: 1.15rem; line-height: 1.2; color: var(--green); }
-  .mk__foot .btn { min-height: 3rem; padding-inline: var(--s-5); }
-  .mk__foot .btn.is-waiting { color: var(--ink-deep); background: var(--cream-2); border-color: var(--line-strong); }
-  .mk__small { padding: var(--s-4); font-size: var(--fs-xs); text-align: center; color: var(--ink-2); }
-  @media (max-width: 55.99rem) {
-    /* The whole editor in one phone screen: the preview takes what the tools leave. */
-    .mk { height: calc(100svh - var(--header-h)); min-height: 34rem; }
+  @media (min-width: 30rem) and (min-height: 43.01rem) {
+    .mk { padding-block: clamp(0rem, 4svh - 1rem, 2rem); background: var(--cream-2); }
+    .mk > * { width: min(28.75rem, 100%); max-height: 56rem; margin: auto; }
+    .mk__ed { height: 100%; }
+    .mk__ed:global(.ge) { border-radius: 20px; box-shadow: 0 24px 60px -30px rgb(40 30 20 / 0.5), 0 0 0 1px var(--line); }
   }
-  @media (min-width: 56rem) {
-    .mk { height: calc(100svh - var(--header-h)); min-height: 40rem; }
-    .mk__foot { grid-template-columns: 1fr auto; padding-inline: var(--s-5); }
-    .mk__price { text-align: end; }
-  }
+  @media (min-width: 30rem) and (max-height: 43rem) { .mk { background: var(--cream-2); } .mk > * { width: min(28.75rem, 100%); margin-inline: auto; } }
 </style>

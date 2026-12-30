@@ -260,6 +260,12 @@ async function editGift(o, i) {
     let left = [];
     mine.ed = await mountEditor(box.firstElementChild, {
       view: g.view, project: g.project, t: strings.gift.ed, lang: 'en', sizes: false, keepLost: true,
+      onReset: () => {
+        if (!confirm('Go back to the last saved version?')) return;
+        mine.ed.setProject(readProject(JSON.parse(mine.saved), g.view));
+        mine.dirty = false;
+        bar();
+      },
       files: {
         get: (id) => mine.fresh.get(id) ?? (mine.byName.has(id) ? blobOf(o, i, mine.byName.get(id)) : null),
         async put(file) {
@@ -271,12 +277,9 @@ async function editGift(o, i) {
       onChange: () => { mine.dirty = true; if (open === mine) bar(); },
       onLost: (n) => { left = [...left, n]; setTimeout(() => mine.ed?.note(`Photo ${left.join(', ')} could not be loaded: replace it, or close and try again.`, { stay: true })); },
     });
-    box.firstElementChild.addEventListener('gift:reset', async () => {
-      if (!confirm('Go back to the last saved version?')) return;
-      mine.ed.setProject(readProject(JSON.parse(mine.saved), g.view));
-      mine.dirty = false;
-      bar();
-    });
+    box.firstElementChild.classList.add('ge--wide');
+    mine.ed.refresh();
+    mine.ed.setSaved('Drag, zoom or change anything, then save.', false);
     mine.saved = JSON.stringify(g.project);
     bar();
   } catch (err) {
