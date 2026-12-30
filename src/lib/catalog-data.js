@@ -13,6 +13,7 @@
 import RAW from '../data/catalog.json';
 import { DEFAULT_PRODUCTS, DEFAULT_SETTINGS } from '../data/defaults.js';
 import { toOrient } from './frames.js';
+import { templatePrices } from './gift.js';
 import { posterFiles, googleUrl } from './posters.js';
 
 // Written by scripts/posters.mjs and not committed. Without it (a fresh copy,
@@ -42,12 +43,13 @@ export function normalizeProducts(list) {
     .sort((a, b) => a.position - b.position);
 }
 
-export const SETTINGS = { ...DEFAULT_SETTINGS, ...(RAW.settings || {}) };
+const TEMPLATES = Array.isArray(RAW.templates) ? RAW.templates : [];
+export const SETTINGS = { ...DEFAULT_SETTINGS, ...(RAW.settings || {}), template_prices: templatePrices(TEMPLATES) };
 
 let products = null;
 export function bakedCatalog() {
   products ??= normalizeProducts(RAW.products);
-  return { fetchedAt: RAW.fetchedAt || '', settings: { ...SETTINGS }, products };
+  return { fetchedAt: RAW.fetchedAt || '', settings: { ...SETTINGS }, products, templates: TEMPLATES };
 }
 
 /** Home favourites: the posters ticked in the sheet's Featured column, or the first n. */

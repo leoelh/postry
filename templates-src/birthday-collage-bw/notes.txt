@@ -1,0 +1,9 @@
+Name: Birthday collage B&W
+Category: friends-birthdays
+Size: A4 (prints at A3 too, same shape)
+Photos: 9
+Black and white photos: yes
+Editable text: none (all design text is fixed)
+Main colours: #cccccc, #242424, #e4e4e4, #0c0c0c, #3c3c3c
+Notes: Black and white birthday collage. Striking, good at A3.
+Licence: made in Canva; some elements may be Canva Pro (owner checks before launch).

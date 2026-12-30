@@ -1,0 +1,223 @@
+{
+ "id": "vision-board-classic",
+ "name": "Vision board",
+ "category": "minimal-text",
+ "viewBox": [
+  0.0,
+  0.0,
+  1190.25,
+  1683.75
+ ],
+ "shape": "A4",
+ "photoSlots": [
+  {
+   "n": 1,
+   "box": [
+    376.55,
+    42.1,
+    436.2,
+    330.9
+   ],
+   "imageLocal": [
+    350.43,
+    0,
+    737.61,
+    559.24
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 2,
+   "box": [
+    838.02,
+    64.0,
+    303.19,
+    346.58
+   ],
+   "imageLocal": [
+    474.39,
+    0.11,
+    490.08,
+    559.25
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 3,
+   "box": [
+    40.15,
+    513.1,
+    315.27,
+    316.06
+   ],
+   "imageLocal": [
+    439.7,
+    0.0,
+    558.61,
+    559.21
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 4,
+   "box": [
+    832.54,
+    513.1,
+    315.28,
+    316.06
+   ],
+   "imageLocal": [
+    439.7,
+    0.0,
+    558.62,
+    559.21
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 5,
+   "box": [
+    40.15,
+    854.0,
+    315.27,
+    310.53
+   ],
+   "imageLocal": [
+    435.03,
+    0.1,
+    568.77,
+    559.9
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 6,
+   "box": [
+    834.01,
+    854.0,
+    313.8,
+    310.53
+   ],
+   "imageLocal": [
+    436.35,
+    0.1,
+    566.12,
+    559.9
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 7,
+   "box": [
+    376.55,
+    1106,
+    436.17,
+    176
+   ],
+   "imageLocal": [
+    26.31,
+    0.32,
+    1385.48,
+    558.74
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 8,
+   "box": [
+    45.62,
+    1183.21,
+    303.19,
+    346.65
+   ],
+   "imageLocal": [
+    474.39,
+    0.0,
+    490.08,
+    559.36
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 9,
+   "box": [
+    838.02,
+    1183.21,
+    303.19,
+    346.65
+   ],
+   "imageLocal": [
+    474.39,
+    0.0,
+    490.08,
+    559.36
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 10,
+   "box": [
+    376.55,
+    1309.27,
+    436.4,
+    331.73
+   ],
+   "imageLocal": [
+    350.85,
+    0,
+    737.1,
+    559.99
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 11,
+   "box": [
+    45.1,
+    63.99,
+    302.79,
+    345.9
+   ],
+   "imageLocal": [
+    -151.4,
+    -172.95,
+    302.79,
+    345.9
+   ],
+   "rotation": 0.6,
+   "bw": false,
+   "addedOnTop": true
+  }
+ ],
+ "textFields": [
+  {
+   "id": "year",
+   "kind": "line",
+   "label": "Year",
+   "default": "2027",
+   "maxChars": 4,
+   "allowed": "digits",
+   "svgElement": "#text-year",
+   "font": "Playfair Display 400",
+   "color": "rgb(30, 30, 29)",
+   "box": [
+    502.78,
+    899.19,
+    203.76,
+    92.96
+   ],
+   "fitWidth": true
+  }
+ ],
+ "note": "Photo slots are <image data-slot=\"N\" id=\"slot-N\"> elements in design.svg (N in reading order). Each slot image already covers exactly its visible area and uses preserveAspectRatio=\"xMidYMid slice\": put the customer photo in its href and it fills the slot, centred. For move/zoom, change x/y/width/height of that image (box = the visible area in the image's own coordinates, imageLocal). Keep every clip-path, mask and transform. rotation is the slot's on-page angle in degrees: when it is about 90 or -90, rotate the photo by the same amount the other way before placing it so it looks upright. bw: true means show the photo in black and white. viewBox is [x, y, width, height]; the page is A4 (1 : 1.414). All design text is drawn as shapes and cannot change, except the textFields listed here."
+}

@@ -1,0 +1,118 @@
+{
+ "id": "birthday-film",
+ "name": "Birthday film",
+ "category": "friends-birthdays",
+ "viewBox": [
+  0.0,
+  0.0,
+  1190.25,
+  1683.75
+ ],
+ "shape": "A4",
+ "photoSlots": [
+  {
+   "n": 1,
+   "box": [
+    46.27,
+    0.41,
+    342.07,
+    401.51
+   ],
+   "imageLocal": [
+    459.97,
+    12.57,
+    513.4,
+    586.23
+   ],
+   "rotation": -5.4,
+   "bw": false
+  },
+  {
+   "n": 2,
+   "box": [
+    88.03,
+    402.09,
+    342.07,
+    439.34
+   ],
+   "imageLocal": [
+    459.97,
+    -38.53,
+    518.26,
+    637.33
+   ],
+   "rotation": -5.4,
+   "bw": false
+  },
+  {
+   "n": 3,
+   "box": [
+    544.07,
+    287.13,
+    539.48,
+    598.09
+   ],
+   "imageLocal": [
+    414.92,
+    -50.56,
+    607.99,
+    660.84
+   ],
+   "rotation": 5.9,
+   "bw": false
+  },
+  {
+   "n": 4,
+   "box": [
+    129.79,
+    841.67,
+    342.07,
+    439.34
+   ],
+   "imageLocal": [
+    459.97,
+    -38.54,
+    518.26,
+    637.33
+   ],
+   "rotation": -5.4,
+   "bw": false
+  },
+  {
+   "n": 5,
+   "box": [
+    520.95,
+    1023.25,
+    549.61,
+    614.68
+   ],
+   "imageLocal": [
+    437.07,
+    -31.06,
+    563.7,
+    621.85
+   ],
+   "rotation": 3.6,
+   "bw": false
+  },
+  {
+   "n": 6,
+   "box": [
+    171.54,
+    1281.19,
+    342.07,
+    401.9
+   ],
+   "imageLocal": [
+    464.78,
+    -38.54,
+    513.45,
+    586.76
+   ],
+   "rotation": -5.4,
+   "bw": false
+  }
+ ],
+ "textFields": [],
+ "note": "Photo slots are <image data-slot=\"N\" id=\"slot-N\"> elements in design.svg (N in reading order). Each slot image already covers exactly its visible area and uses preserveAspectRatio=\"xMidYMid slice\": put the customer photo in its href and it fills the slot, centred. For move/zoom, change x/y/width/height of that image (box = the visible area in the image's own coordinates, imageLocal). Keep every clip-path, mask and transform. rotation is the slot's on-page angle in degrees: when it is about 90 or -90, rotate the photo by the same amount the other way before placing it so it looks upright. bw: true means show the photo in black and white. viewBox is [x, y, width, height]; the page is A4 (1 : 1.414). All design text is drawn as shapes and cannot change, except the textFields listed here."
+}

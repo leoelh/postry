@@ -1,0 +1,222 @@
+{
+ "id": "photo-dump-travel",
+ "name": "Photo dump 2026",
+ "category": "friends-birthdays",
+ "viewBox": [
+  -68.48,
+  14.4,
+  946.96,
+  1339.2
+ ],
+ "shape": "A4",
+ "photoSlots": [
+  {
+   "n": 1,
+   "box": [
+    60.3,
+    320.36,
+    202.49,
+    229.35
+   ],
+   "imageLocal": [
+    471.52,
+    0.0,
+    494.13,
+    559.92
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 2,
+   "box": [
+    256.35,
+    376.04,
+    209.55,
+    285.68
+   ],
+   "imageLocal": [
+    513.99,
+    0.0,
+    410.4,
+    560.0
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 3,
+   "box": [
+    128.59,
+    543.28,
+    197.94,
+    226.54
+   ],
+   "imageLocal": [
+    474.34,
+    0.0,
+    488.89,
+    560.0
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 4,
+   "box": [
+    461.06,
+    420.0,
+    307.07,
+    242.0
+   ],
+   "imageLocal": [
+    364.23,
+    0.36,
+    710.35,
+    559.49
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 5,
+   "box": [
+    320.27,
+    646.44,
+    226.37,
+    257.32
+   ],
+   "imageLocal": [
+    472.96,
+    0.0,
+    492.15,
+    560.0
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 6,
+   "box": [
+    541.15,
+    635.99,
+    248.14,
+    268.0
+   ],
+   "imageLocal": [
+    460.23,
+    0.3,
+    518.49,
+    558.96
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 7,
+   "box": [
+    60.3,
+    763.02,
+    265.89,
+    215.97
+   ],
+   "imageLocal": [
+    374.25,
+    0,
+    689.46,
+    559.7
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 8,
+   "box": [
+    465.9,
+    898.99,
+    251.7,
+    181.82
+   ],
+   "imageLocal": [
+    332.52,
+    1.36,
+    773.78,
+    558.64
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 9,
+   "box": [
+    95.18,
+    973.02,
+    175.71,
+    208.5
+   ],
+   "imageLocal": [
+    483.08,
+    0,
+    471.96,
+    559.6
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 10,
+   "box": [
+    262.79,
+    898.99,
+    210.4,
+    326.39
+   ],
+   "imageLocal": [
+    538.83,
+    0.76,
+    360.56,
+    558.78
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 11,
+   "box": [
+    465.9,
+    1073.39,
+    161.49,
+    200.59
+   ],
+   "imageLocal": [
+    493.87,
+    0.0,
+    450.59,
+    559.99
+   ],
+   "rotation": 0,
+   "bw": false
+  }
+ ],
+ "textFields": [
+  {
+   "id": "year",
+   "kind": "line",
+   "label": "Year",
+   "default": "2026",
+   "maxChars": 4,
+   "allowed": "digits",
+   "svgElement": "#text-year",
+   "font": "Anton 400",
+   "color": "rgb(19, 57, 106)",
+   "box": [
+    281.78,
+    112.63,
+    482.86,
+    209.92
+   ],
+   "fitWidth": true
+  }
+ ],
+ "note": "Photo slots are <image data-slot=\"N\" id=\"slot-N\"> elements in design.svg (N in reading order). Each slot image already covers exactly its visible area and uses preserveAspectRatio=\"xMidYMid slice\": put the customer photo in its href and it fills the slot, centred. For move/zoom, change x/y/width/height of that image (box = the visible area in the image's own coordinates, imageLocal). Keep every clip-path, mask and transform. rotation is the slot's on-page angle in degrees: when it is about 90 or -90, rotate the photo by the same amount the other way before placing it so it looks upright. bw: true means show the photo in black and white. viewBox is [x, y, width, height]; the page is A4 (1 : 1.414). All design text is drawn as shapes and cannot change, except the textFields listed here."
+}

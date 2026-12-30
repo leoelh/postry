@@ -291,6 +291,8 @@
     "retry": "Réessayer"
   },
   "cart": {
+    "gift": "Cadeau photo",
+    "edit": "Modifier",
     "tiers": {
         "start": "3 affiches : {each} l'unité + livraison offerte",
         "one": "Ajoutez-en {n} → {each} l'unité + livraison offerte",
@@ -963,5 +965,125 @@
     "photo": "Ma photo",
     "iris": "Iris",
     "cart": "Panier"
+  },
+  "gift": {
+    "nav": "Cadeaux photo",
+    "eyebrow": "Cadeaux photo",
+    "title": "Créez votre cadeau",
+    "lead": "Choisissez un modèle, ajoutez vos photos et vos mots. On l'imprime, on l'encadre et on vous le livre.",
+    "all": "Tous",
+    "filter": "Filtrer les modèles",
+    "cats": {
+      "couples": "Couples",
+      "family-baby": "Famille & bébé",
+      "friends-birthdays": "Amis & anniversaires",
+      "calendars": "Calendriers",
+      "minimal-text": "Minimaliste"
+    },
+    "photos": {
+      "one": "{n} photo",
+      "other": "{n} photos"
+    },
+    "message": "votre message",
+    "year": "votre année",
+    "price": "Dès {price}, encadré",
+    "go": "Personnaliser",
+    "goA": "Personnaliser « {name} »",
+    "steps": [
+      "Choisissez un modèle",
+      "Ajoutez vos photos",
+      "On imprime et on encadre"
+    ],
+    "none": "Pas encore de modèle ici.",
+    "soon": {
+      "t": "Les cadeaux photo arrivent bientôt",
+      "d": "En attendant, envoyez-nous une photo : on l'imprime et on l'encadre.",
+      "cta": "Encadrer ma photo"
+    },
+    "card": {
+      "t": "Plusieurs photos ? Créez un cadeau",
+      "d": "Collages, anniversaires, lettres d'amour : choisissez un modèle et remplissez-le avec vos photos.",
+      "cta": "Voir les modèles"
+    },
+    "ed": {
+      "title": "Votre cadeau",
+      "back": "Tous les modèles",
+      "loading": "Ouverture du modèle…",
+      "fail": "Le modèle n'a pas pu s'ouvrir. Vérifiez votre connexion.",
+      "retry": "Réessayer",
+      "gone": "Ce modèle n'est plus disponible.",
+      "tabs": {
+        "photos": "Photos",
+        "message": "Message",
+        "year": "Année",
+        "size": "Taille"
+      },
+      "add": "Ajouter vos photos",
+      "addMore": {
+        "one": "Ajouter encore 1 photo",
+        "other": "Ajouter encore {n} photos"
+      },
+      "addHint": "Choisissez-en plusieurs à la fois : elles remplissent les places vides dans l'ordre.",
+      "progress": "{n} photos sur {total}",
+      "busy": "Préparation de vos photos…",
+      "slot": "Photo {n}",
+      "empty": "vide",
+      "tap": "Touchez une photo pour la déplacer, zoomer ou la changer.",
+      "move": "Glissez pour déplacer, pincez pour zoomer.",
+      "keys": "Les flèches la déplacent, plus et moins zooment.",
+      "zoom": "Zoom",
+      "zoomInA": "Agrandir",
+      "zoomOutA": "Réduire",
+      "zoomIn": "Voir de près",
+      "zoomMsg": "Zoom sur le message",
+      "seeAll": "Tout voir",
+      "rotate": "Tourner",
+      "frame": "Cadrage",
+      "fill": "Remplir",
+      "fit": "Entière",
+      "replace": "Changer",
+      "remove": "Retirer",
+      "undo": "Annuler",
+      "reset": "Recommencer",
+      "resetAsk": "Recommencer ? Les photos et les textes de ce modèle seront effacés.",
+      "blurry": "Cette photo risque d'être floue à l'impression",
+      "blurryN": {
+        "one": "1 photo risque d'être floue à l'impression.",
+        "other": "{n} photos risquent d'être floues à l'impression."
+      },
+      "bw": "Cette place s'imprime en noir et blanc.",
+      "msg": "Votre message",
+      "optional": "(facultatif)",
+      "msgPh": "Écrivez votre message ici",
+      "font": "Écriture",
+      "fonts": {
+        "handwritten": "Manuscrite",
+        "elegant": "Élégante",
+        "simple": "Simple"
+      },
+      "ink": "Couleur de l'encre",
+      "inkN": "Couleur {n}",
+      "long": "Trop long pour cet emplacement",
+      "emoji": "Les emojis ne s'impriment pas : on les a retirés.",
+      "spell": "On imprime votre texte exactement comme vous l'écrivez : vérifiez l'orthographe.",
+      "year": "Année sur le modèle",
+      "size": "Taille",
+      "badFile": "« {name} » n'a pas pu s'ouvrir. Essayez un JPEG ou un PNG.",
+      "storage": "Votre navigateur n'a pas pu garder la photo. Libérez de la place ou écrivez-nous sur WhatsApp.",
+      "tooMany": "Il ne restait que {n} places : les autres photos n'ont pas été ajoutées.",
+      "lost": "Certaines photos ne sont plus dans ce navigateur. Ajoutez-les à nouveau.",
+      "offline": "Pas de connexion : l'écriture n'a pas pu être chargée.",
+      "each": "avec votre panier",
+      "toCart": "Ajouter au panier",
+      "save": "Enregistrer",
+      "missing": {
+        "one": "Il manque 1 photo",
+        "other": "Il manque {n} photos"
+      },
+      "max": "Vous pouvez commander jusqu'à {n} cadeaux photo à la fois.",
+      "saved": "Enregistré au fur et à mesure dans ce navigateur.",
+      "notSaved": "Ce navigateur ne garde pas votre travail : terminez avant de fermer la page.",
+      "privacy": "Vos photos servent uniquement à imprimer votre commande."
+    }
   }
 }

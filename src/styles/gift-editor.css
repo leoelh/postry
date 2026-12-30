@@ -1,0 +1,97 @@
+/* The photo gift editor (src/scripts/gift-editor.js), in the shop and in the admin.
+   On a phone it fills the screen: the preview on top, the tools under the thumb. */
+.ge {
+  --g-card: var(--cream-3, var(--card)); --g-back: var(--cream-2, var(--raised)); --g-text: var(--ink-deep, var(--text)); --g-dim: var(--ink-2, var(--muted));
+  --g-line: var(--line-strong, var(--border-2)); --g-on: var(--green, var(--accent)); --g-on-text: var(--cream-3, var(--on-accent)); --g-warn: #a4520b; --g-warn-bg: #fdf0dc; --g-field: var(--field, var(--card));
+  display: grid; grid-template-rows: minmax(14rem, 1fr) auto; min-width: 0; height: 100%; color: var(--g-text);
+}
+:root[data-theme='dark'] .ge { --g-warn: #ffc98a; --g-warn-bg: #3d2700; }
+.ge [hidden] { display: none !important; }
+.ge button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ge button:disabled { opacity: 0.4; cursor: default; }
+.ge :focus-visible { outline: 2px solid var(--focus, var(--hl)); outline-offset: 2px; }
+
+.ge__stage { position: relative; display: grid; place-items: center; min-height: 0; overflow: hidden; background: var(--g-back); user-select: none; -webkit-user-select: none; }
+.ge__paper { position: relative; box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(0 0 0 / 0.08); background: #fff; transform-origin: center; transition: transform 260ms cubic-bezier(0.23, 1, 0.32, 1); touch-action: manipulation; cursor: pointer; }
+.ge__paper.is-editing { touch-action: none; cursor: grab; }
+.ge__paper.is-editing:active { cursor: grabbing; }
+.ge__paper canvas { display: block; width: 100%; height: 100%; }
+.ge__marks { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.ge__marks polygon { fill: none; stroke: none; }
+.ge__marks .is-sel polygon { stroke: #2f7bff; stroke-width: calc(2.5 * var(--line, 1)); }
+.ge__marks [data-badge] { display: none; }
+.ge__marks .is-empty [data-badge] { display: block; }
+.ge__marks circle { fill: #163d33; stroke: #fff; stroke-width: 1.4; }
+.ge__marks path { stroke: #fff; stroke-width: 1.8; stroke-linecap: round; }
+.ge__spot { fill: none; stroke: none; }
+.ge__spot.is-on { stroke: #2f7bff; stroke-width: calc(1.5 * var(--line, 1)); stroke-dasharray: calc(5 * var(--line, 1)); }
+.ge__loupe { position: absolute; inset-block-end: 0.6rem; inset-inline-end: 0.6rem; display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.75rem; padding: 0 0.9rem; font-size: 0.8125rem !important; font-weight: 700 !important; color: #1b1a17 !important; background: #fff; border: 1px solid rgb(0 0 0 / 0.15); border-radius: 999px; box-shadow: 0 4px 14px -6px rgb(0 0 0 / 0.4); }
+
+.ge__side { display: grid; align-content: start; grid-auto-rows: max-content; gap: 0.6rem; min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; padding: 0.35rem 1rem 0.6rem; background: var(--g-card); border-block-start: 1px solid var(--g-line); }
+.ge__bar { display: flex; align-items: center; gap: 0.25rem; }
+.ge__count { flex: 1; min-width: 0; margin: 0; font-size: 0.8125rem; font-weight: 700; }
+.ge__tool { display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; min-height: 2.75rem; padding: 0 0.6rem; font-size: 0.8125rem !important; font-weight: 600 !important; background: none; border: 0; border-radius: 6px; }
+.ge__tool svg { flex: none; font-size: 1.15rem; }
+.ge__tabs { display: flex; gap: 0.25rem; padding: 3px; background: var(--g-back); border-radius: 8px; }
+.ge__tabs button { flex: 1 1 auto; min-height: 2.5rem; padding: 0 0.5rem; font-size: 0.8125rem; font-weight: 700; background: none; border: 0; border-radius: 6px; }
+.ge__tabs [aria-selected='true'] { background: var(--g-card); box-shadow: 0 1px 3px rgb(0 0 0 / 0.18); }
+.ge__note, .ge__warn { margin: 0; padding: 0.6rem 0.75rem; font-size: 0.8125rem; font-weight: 600; line-height: 1.4; color: var(--g-warn); background: var(--g-warn-bg); border-radius: 6px; }
+.ge__warn { display: flex; align-items: center; gap: 0.5rem; }
+.ge__warn svg { flex: none; font-size: 1.1rem; }
+.ge__warn span { flex: 1; }
+.ge__warn button { min-height: 2rem; padding: 0 0.25rem; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; }
+.ge__panel { display: grid; gap: 0.6rem; min-width: 0; min-height: 8.6rem; align-content: start; grid-auto-rows: max-content; }
+.ge__hint { margin: 0; font-size: 0.8125rem; line-height: 1.45; color: var(--g-dim); }
+
+.ge__strip { position: relative; display: flex; gap: 0.5rem; margin-inline: -1rem; padding: 3px 1rem; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.ge__strip::-webkit-scrollbar { display: none; }
+.ge__chip { position: relative; flex: none; width: 3rem; height: 3rem; padding: 0; overflow: hidden; background: var(--g-back); border: 1px solid var(--g-line); border-radius: 6px; }
+.ge__chip canvas { display: block; width: 100%; height: 100%; }
+.ge__chip b { position: absolute; inset-block-end: 2px; inset-inline-start: 2px; min-width: 1.05rem; padding: 0 0.2rem; font-size: 0.6875rem; line-height: 1.05rem; text-align: center; color: #fff; background: rgb(20 20 20 / 0.72); border-radius: 4px; }
+.ge__chip.is-empty { border-style: dashed; }
+.ge__chip.is-empty b { inset: 0; display: grid; place-items: center; font-size: 0.9375rem; color: var(--g-text); background: none; }
+.ge__chip.is-soft::after { content: '!'; position: absolute; inset-block-start: 2px; inset-inline-end: 2px; width: 1rem; font-size: 0.6875rem; font-weight: 800; line-height: 1rem; text-align: center; color: #fff; background: #c2560a; border-radius: 50%; }
+.ge__chip[aria-pressed='true'] { outline: 2px solid #2f7bff; outline-offset: 1px; }
+.ge__none, .ge__edit { display: grid; gap: 0.6rem; }
+.ge__add { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 3rem; padding: 0 1.25rem; font-size: 0.9375rem !important; font-weight: 700 !important; color: var(--g-on-text) !important; background: var(--g-on); border: 0; border-radius: 6px; }
+.ge__add svg { font-size: 1.2rem; }
+
+.ge__zoom { display: flex; align-items: center; gap: 0.25rem; }
+.ge__zoom button { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; font-size: 1.2rem; background: none; border: 0; border-radius: 50%; }
+.ge__zoom input { flex: 1; min-width: 0; height: 2.75rem; margin: 0; accent-color: var(--g-on); touch-action: pan-x; }
+.ge__acts { display: flex; align-items: center; justify-content: space-between; gap: 0.25rem; }
+.ge__seg { display: inline-flex; padding: 3px; background: var(--g-back); border-radius: 8px; }
+.ge__seg button { min-height: 2.4rem; padding: 0 0.7rem; font-size: 0.8125rem; font-weight: 600; background: none; border: 0; border-radius: 6px; }
+.ge__seg button[data-font] { font-size: 0.9375rem; }
+.ge__seg [aria-pressed='true'] { background: var(--g-card); box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); }
+
+.ge__label { display: flex; align-items: baseline; gap: 0.4rem; font-size: 0.8125rem; font-weight: 700; }
+.ge__label small { font-weight: 500; color: var(--g-dim); }
+.ge__left { margin-inline-start: auto; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--g-dim); }
+.ge__left.is-near { color: var(--g-warn); }
+.ge textarea, .ge__year { width: 100%; padding: 0.6rem 0.75rem; font: inherit; font-size: 1rem; line-height: 1.45; color: var(--g-text); background: var(--g-field); border: 1px solid var(--g-line); border-radius: 6px; }
+.ge textarea { resize: none; }
+.ge__year { max-width: 9rem; min-height: 3rem; font-weight: 700; letter-spacing: 0.08em; }
+.ge__ideas { display: flex; gap: 0.4rem; margin-inline: -1rem; padding-inline: 1rem; overflow-x: auto; scrollbar-width: none; }
+.ge__ideas button { flex: none; min-height: 2.4rem; padding: 0 0.8rem; font-size: 0.8125rem; font-weight: 600; background: none; border: 1px solid var(--g-line); border-radius: 999px; }
+.ge__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem; }
+.ge__inks { display: flex; gap: 0.35rem; }
+.ge__inks button { width: 2.5rem; height: 2.5rem; padding: 0; background: radial-gradient(circle, var(--ink) 0 0.8rem, transparent calc(0.8rem + 1px)); border: 2px solid transparent; border-radius: 50%; }
+.ge__inks [aria-pressed='true'] { border-color: var(--g-text); }
+.ge__sizes { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.ge__sizes button { display: grid; gap: 0.15rem; justify-items: center; padding: 0.8rem 0.5rem; background: var(--g-field); border: 1px solid var(--g-line); border-radius: 6px; }
+.ge__sizes b { font-size: 1.05rem; }
+.ge__sizes span { font-size: 0.8125rem; color: var(--g-dim); }
+.ge__sizes [aria-pressed='true'] { border-color: var(--g-on); box-shadow: inset 0 0 0 1px var(--g-on); }
+
+@media (max-width: 55.99rem) {
+  .ge__acts .ge__tool { flex-direction: column; gap: 0.1rem; min-width: 3.4rem; min-height: 3rem; padding: 0 0.2rem; font-size: 0.6875rem !important; }
+  .ge__acts .ge__tool svg { font-size: 1.25rem; }
+}
+@media (min-width: 56rem) {
+  .ge { grid-template: minmax(0, 1fr) / minmax(0, 1fr) 25rem; }
+  .ge__side { padding: 1.25rem 1.5rem; gap: 1rem; border-block-start: 0; border-inline-start: 1px solid var(--g-line); }
+  .ge__strip { flex-wrap: wrap; margin-inline: 0; padding-inline: 2px; }
+  .ge__ideas { flex-wrap: wrap; margin-inline: 0; padding-inline: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .ge__paper { transition: none; } }

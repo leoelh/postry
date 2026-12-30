@@ -1,0 +1,19 @@
+# Postry photo templates (source files)
+
+21 templates made in Canva by Mohamed, already prepared for the "Design your gift" editor.
+Everything here is A4 shaped (1 : 1.414). A3 uses the same files, rendered bigger.
+
+Each folder has:
+- `design.svg`: the design. Photo slots are `<image data-slot="N" id="slot-N">` (reading order) showing a grey placeholder. Put the customer photo in the slot's `href`: it fills the slot, centred (`preserveAspectRatio="xMidYMid slice"`). Keep all clip-paths, masks and transforms.
+- `map.json`: the page box (`viewBox` = x, y, width, height), each photo slot (box on the page, `imageLocal` = the slot image's own box for move and zoom, `rotation`, `bw`), and the editable text fields.
+- `preview.png`: the empty template, 849 × 1200.
+- `notes.txt`: category, photo count, editable text, main colours, notes.
+
+Editable text:
+- `message` (Birthday kraft tag, Birthday letter note): the customer's own message. Box, rotation, max characters and lines, inks and fonts are in `map.json`. Draw it as SVG text inside the box and shrink it to fit.
+- `year` (both vision boards, Photo dump 2026, Photo dump October): an SVG `<text id="text-year">` already in `design.svg`. Change its text; `textLength` keeps it the same width. Fonts: see `font` in `map.json` (Google Fonts: Playfair Display, Anton, Poppins); bundle them.
+
+All other text in the designs is drawn as shapes and can't be changed.
+
+`index.json` lists all templates with their category, photo count and text fields.
+Categories used: couples, friends-birthdays, family-baby, minimal-text.

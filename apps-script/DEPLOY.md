@@ -521,6 +521,20 @@ The admin's **Analytics** page (owner only) has two tabs.
 
 After pasting the new `Code.gs`, run **setupAdmin** once to add the **Targets** tab. The page also adds the tab itself when you first save a target.
 
+## 19. Photo gifts ("Design your gift")
+
+Customers pick a design, add their photos and a message, and order it like a poster. The page stays **hidden** until you switch it on.
+
+1. Paste the latest `Code.gs`, choose **setupAdmin**, click **▷ Run** (it adds the new rows to **Settings**).
+2. **Deploy ▸ Manage deployments ▸ ✏️ Edit ▸ Version: New version ▸ Deploy** (same URL).
+3. In the admin, open **Templates** ▸ **Try the page** and place a test order. When you are happy (and the Canva licences are checked), switch on **On the shop**.
+
+- **Templates page** (owner): each design on or off, Featured (shown first), order with ← →, name, category and its own price. It writes to a **Templates** tab, made by itself. Prices left empty follow the posters.
+- **In an order:** the customer's message as text (check the spelling), the preview, **Download print file** and **Open in editor**. The print file is made in your browser (300 dpi, PNG and PDF, a few seconds) and a copy goes to the order's Drive folder. Use a computer with Chrome for this.
+- **Print queue:** a photo gift shows **Render print file** until its file exists. After that, the zip includes it like any poster. Saving a change in the editor removes the old print file, so render it again.
+- **Files in the folder:** `NN-photo-…` (the customer's originals), `NN-project.json` (the design, needed by the editor), `NN-preview.png`, `NN-print-A4.png` / `.pdf`. Don't rename them.
+- **Add a design:** a new folder in `templates-src/` (`design.svg`, `map.json`, `mockup.webp`), then `npm run templates` and commit.
+
 ## Day-to-day, in the sheet
 
 | You want to… | Do this |

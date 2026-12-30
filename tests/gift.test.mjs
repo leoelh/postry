@@ -1,0 +1,372 @@
+// Photo gifts ("Design your gift"): the rules of a project (src/lib/gift.js),
+// the files made for each template, prices, and the server's side of it
+// (Templates tab, order lines, uploads, print files) in the Code.gs sandbox.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import * as G from '../src/lib/gift.js';
+import { crc32, pdfFromJpeg, pngChunks, pngWithDpi } from '../src/lib/gift-files.js';
+import { mul, parseTransform, readDesign, rebuild } from '../src/lib/gift-svg.js';
+import { buildOrder, uploadsFor, whatsappText } from '../src/lib/order.js';
+import { priceCart, templatePrice } from '../src/lib/pricing.js';
+import { cartTier } from '../src/lib/tiers.js';
+import { DEFAULT_SETTINGS } from '../src/data/defaults.js';
+import { makeEnv } from './support/gas-sandbox.mjs';
+
+const LIST = JSON.parse(readFileSync(new URL('../src/data/templates.json', import.meta.url)));
+const viewOf = (id) => JSON.parse(readFileSync(new URL(`../public/gift/${id}/view.json`, import.meta.url)));
+const SPEC = { box: [0, 0, 300, 200], center: [150, 100], rotation: 0, maxChars: 140, maxLines: 6, size: 30, inks: ['#111111', '#222222'], fonts: G.FONTS };
+const wide = (text) => [...text].length * 0.5; // a made-up font: half the size per letter
+
+// ---------------------------------------------------------------- templates
+
+test('every template: files, numbered slots, one mask each, photos not stretched', () => {
+  assert.equal(LIST.length, 21);
+  for (const t of LIST) {
+    const v = viewOf(t.id);
+    assert.equal(v.id, t.id);
+    assert.ok(existsSync(new URL(`../public/gift/${t.id}/over.webp`, import.meta.url)), t.id);
+    assert.ok(G.CATEGORIES.includes(t.category), t.id);
+    assert.deepEqual(v.slots.map((s) => s.n).sort((a, b) => a - b), Array.from({ length: t.photos }, (_, i) => i + 1), t.id);
+    v.slots.forEach((s) => {
+      const [a, b, c, d] = s.m;
+      const [sx, sy] = [Math.hypot(a, b), Math.hypot(c, d)];
+      assert.ok(Math.abs(sx / sy - 1) < 0.02, `${t.id} slot ${s.n}: stretched`);
+      assert.ok(Math.abs((a * c + b * d) / (sx * sy)) < 0.02, `${t.id} slot ${s.n}: skewed`);
+      assert.ok(a * d - b * c > 0, `${t.id} slot ${s.n}: mirrored`);
+      assert.match(s.mask.src, /^data:image\/(webp|png);base64,/);
+    });
+    assert.ok(Math.abs(v.vb[3] / v.vb[2] - 3508 / 2480) < 0.01, `${t.id}: A4 shape`);
+  }
+});
+
+test('templates: message and year spots carry what the editor needs', () => {
+  const withMsg = LIST.filter((t) => t.text.includes('message')).map((t) => viewOf(t.id));
+  assert.ok(withMsg.length >= 2);
+  withMsg.forEach((v) => {
+    const m = v.texts.message;
+    assert.ok(m.maxChars <= 140 && m.maxLines <= 6 && m.inks.length >= 2 && m.inks.length <= 3);
+    // Centred on `center`, inside the paper.
+    assert.ok(Math.abs(m.box[0] + m.box[2] / 2 - m.center[0]) < 0.1 && Math.abs(m.box[1] + m.box[3] / 2 - m.center[1]) < 0.1);
+  });
+  LIST.filter((t) => t.text.includes('year')).forEach((t) => assert.match(viewOf(t.id).texts.year.default, /^20\d\d$/));
+});
+
+test('svg: transforms add up, slots are filled in place', () => {
+  assert.deepEqual(mul([1, 0, 0, 1, 5, 6], [2, 0, 0, 2, 0, 0]), [2, 0, 0, 2, 5, 6]);
+  assert.deepEqual(parseTransform('translate(5 6) scale(2)'), [2, 0, 0, 2, 5, 6]);
+  assert.equal(typeof readDesign, 'function');
+  assert.equal(typeof rebuild, 'function');
+});
+
+// ---------------------------------------------------------------- photos
+
+const SLOT = { n: 1, m: [1, 0, 0, 1, 0, 0], box: [10, 20, 100, 200] };
+const PHOTO = { id: 'a', name: 'a.jpg', w: 1000, h: 1000, zoom: 1, x: 0, y: 0, rot: 0, fit: 'fill' };
+const cover = (p, slot) => { // the photo's rectangle, upright turns only
+  const q = G.place(p, slot);
+  const [w, h] = q.turn % 180 ? [p.h, p.w] : [p.w, p.h];
+  return [q.cx - (w * q.scale) / 2, q.cy - (h * q.scale) / 2, q.cx + (w * q.scale) / 2, q.cy + (h * q.scale) / 2];
+};
+
+test('a photo that fills never leaves a gap, however it is dragged, zoomed or turned', () => {
+  let seed = 3;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2 ** 31; return seed / 2 ** 31; };
+  for (let i = 0; i < 500; i++) {
+    let p = { ...PHOTO, w: 200 + rnd() * 4000, h: 200 + rnd() * 4000, rot: [0, 90, 180, 270][i % 4] };
+    p = G.zoomed(p, SLOT, rnd() * 7);
+    p = G.moved(p, SLOT, (rnd() - 0.5) * 900, (rnd() - 0.5) * 900);
+    const [x0, y0, x1, y1] = cover(p, SLOT);
+    assert.ok(x0 <= 10 + 1e-6 && y0 <= 20 + 1e-6 && x1 >= 110 - 1e-6 && y1 >= 220 - 1e-6, JSON.stringify(p));
+  }
+});
+
+test('"fit" shows the whole photo inside its slot', () => {
+  const [x0, y0, x1, y1] = cover({ ...PHOTO, w: 3000, h: 1000, fit: 'fit' }, SLOT);
+  assert.ok(x0 >= 10 - 1e-6 && y0 >= 20 - 1e-6 && x1 <= 110 + 1e-6 && y1 <= 220 + 1e-6);
+});
+
+test('a slot lying on its side still shows the photo upright; dragging follows the finger', () => {
+  assert.equal(G.uprightTurn([0, 1, -1, 0, 0, 0]), 270);
+  assert.equal(G.uprightTurn([0.99, 0.1, -0.1, 0.99, 0, 0]), 0);
+  const side = { ...SLOT, m: [0, 1, -1, 0, 0, 0] };
+  const p = G.zoomed(PHOTO, side, 3);
+  const q = G.moved(p, side, 10, 0); // 10 to the right on the page = -10 along the slot's own y
+  assert.ok(Math.abs((q.y - p.y) * 200 + 10) < 1e-6 && Math.abs(q.x - p.x) < 1e-6);
+});
+
+test('sharpness: the warning starts under 150 dpi, and A3 asks for more than A4', () => {
+  const view = { vb: [0, 0, 210, 297] }; // 1 unit = 1 mm on A4
+  const slot = { ...SLOT, box: [0, 0, 101.6, 101.6] }; // 4 inches
+  const at = (px) => ({ ...PHOTO, w: px, h: px });
+  assert.ok(Math.abs(G.dpiOf(at(600), slot, view, 'a4') - 150) < 0.01);
+  assert.equal(G.isBlurry(at(601), slot, view, 'a4'), false);
+  assert.equal(G.isBlurry(at(599), slot, view, 'a4'), true);
+  assert.equal(G.isBlurry(at(700), slot, view, 'a3'), true);
+  assert.equal(G.isBlurry({ ...at(1000), zoom: 2 }, slot, view, 'a4'), true, 'zooming in counts');
+});
+
+// ---------------------------------------------------------------- texts
+
+test('message: limits, line direction, no emoji, French and Darija letters kept', () => {
+  assert.equal([...G.cleanMessage('x'.repeat(300), SPEC).text].length, 140);
+  assert.equal(G.cleanMessage('a\nb\nc\nd\ne\nf\ng\nh', SPEC).text.split('\n').length, 6);
+  assert.deepEqual(G.cleanMessage('Bravo 🎉!', SPEC), { text: 'Bravo !', dropped: true });
+  const kept = 'Noël, cœur, ça « été » … à toi ! ڭلبي پاپا ڤيلا چاي ٢٠٢٧؟';
+  assert.deepEqual(G.cleanMessage(kept, SPEC), { text: kept, dropped: false });
+  assert.equal(G.lineDir('عيد ميلاد سعيد Sara'), 'rtl');
+  assert.equal(G.lineDir('Sara عيد ميلاد'), 'ltr');
+  assert.equal(G.lineDir('2027 : عيد'), 'rtl');
+  assert.equal(G.lineDir('« Été »'), 'ltr');
+});
+
+test('message: shrinks to fit, never outside its spot, never under the smallest size', () => {
+  const short = G.layoutMessage('Happy birthday', SPEC, wide);
+  assert.equal(short.size, 30);
+  for (const text of ['x '.repeat(70), 'عيد ميلاد سعيد يا حبيبتي '.repeat(5), 'a\nb\nc\nd\ne\nf']) {
+    const l = G.layoutMessage(text, SPEC, wide);
+    assert.equal(l.fits, true, text);
+    assert.ok(l.lines.length <= 6 && l.lines.length * l.lineHeight <= 200 + 1e-6);
+    l.lines.forEach((line) => assert.ok(wide(line) * l.size <= 300 + 1e-6));
+  }
+  const long = G.layoutMessage('W'.repeat(140), SPEC, wide);
+  assert.equal(long.fits, false, 'one endless word: "Too long for this spot"');
+  assert.ok(long.size >= 30 * G.MIN_TEXT - 1e-9);
+});
+
+test('message: "!" and "»" stay with their word; a cut Arabic line stays right to left', () => {
+  const l = G.layoutMessage('Joyeux anniversaire maman !', { ...SPEC, box: [0, 0, 75, 400] }, (s) => wide(s) / 3);
+  assert.ok(l.lines.includes('maman\u00A0!'), l.lines.join('|'));
+  const ar = G.layoutMessage('Sara\nعيد ميلاد سعيد 2027 !', { ...SPEC, box: [0, 0, 80, 400] }, (s) => wide(s) / 3);
+  assert.equal(ar.dirs.length, ar.lines.length);
+  assert.deepEqual([ar.dirs[0], ar.dirs.at(-1)], ['ltr', 'rtl']);
+});
+
+test('year: digits only, Arabic digits too, empty = the design’s own', () => {
+  assert.equal(G.cleanYear('٢٠٢٧ !'), '2027');
+  const y = { default: '2026', x: 0, len: 40, maxChars: 4 };
+  assert.deepEqual(G.yearBox('', y), { text: '2026', len: 40, x: 0 });
+  assert.deepEqual(G.yearBox('27', y), { text: '27', len: 20, x: 10 }, 'two digits are not stretched');
+});
+
+// ---------------------------------------------------------------- the project file
+
+const VIEW = { id: 'birthday-letter', name: 'Birthday letter', vb: [0, 0, 100, 141], slots: [{ ...SLOT, n: 1 }, { ...SLOT, n: 2 }], texts: { message: SPEC } };
+function project() {
+  const p = G.newProject(VIEW, 'a3');
+  p.message = { text: 'Joyeux anniversaire !\nعيد ميلاد سعيد', font: 'elegant', ink: '#222222' };
+  p.photos = { 1: { ...PHOTO, id: 'k1', name: 'Plage été.JPG', zoom: 1.234567, x: 0.1, y: -0.2, rot: 90 }, 2: { ...PHOTO, id: 'k2', name: 'IMG 2.png', fit: 'fit' } };
+  return p;
+}
+const lineOf = (p = project(), extra = {}) => ({
+  key: 't:1', type: 'template', id: 'birthday-letter', name: 'Birthday letter', size: 'a3', qty: 1, theme: '', orient: 'portrait', project: p, previewId: 'pv',
+  files: [{ slot: 1, fileId: 'k1', name: 'Plage été.JPG', mime: 'image/jpeg' }, { slot: 2, fileId: 'k2', name: 'IMG 2.png', mime: 'image/png' }], ...extra,
+});
+
+test('project.json: saved, read again, the same project', () => {
+  const p = project();
+  assert.deepEqual(G.readProject(JSON.parse(JSON.stringify(p)), VIEW), p);
+  const [, , file] = G.giftUploads(lineOf(p), 2);
+  const back = G.readProject(JSON.parse(JSON.stringify(file.json)), VIEW);
+  assert.equal(back.photos[1].id, '02-photo-01-Plage-ete.jpg');
+  back.photos[1].id = 'k1'; back.photos[2].id = 'k2';
+  assert.deepEqual(back, p);
+});
+
+test('a damaged or foreign project is refused or cleaned', () => {
+  assert.equal(G.readProject(null, VIEW), null);
+  assert.equal(G.readProject({ ...project(), template: 'other' }, VIEW), null);
+  const p = project();
+  p.photos[9] = p.photos[1]; p.photos[2].w = 0; p.message.ink = 'url(x)'; p.photos[1].zoom = 900; p.photos[1].rot = 91;
+  const r = G.readProject(p, VIEW);
+  assert.deepEqual(Object.keys(r.photos), ['1']);
+  assert.equal(r.message.ink, '#111111');
+  assert.equal(r.photos[1].zoom, G.MAX_ZOOM);
+  assert.equal(r.photos[1].rot, 90);
+});
+
+test('print files: exact PNG density, sRGB, valid checksums; PDF at the paper size', () => {
+  assert.equal(crc32(new TextEncoder().encode('IEND')), 0xae426082);
+  const chunk = (type, data) => { const b = Buffer.alloc(12 + data.length); b.writeUInt32BE(data.length); b.write(type, 4); Buffer.from(data).copy(b, 8); b.writeUInt32BE(crc32(b.subarray(4, 8 + data.length)), 8 + data.length); return b; };
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10]), chunk('IHDR', Buffer.alloc(13)), chunk('pHYs', Buffer.alloc(9)), chunk('IDAT', [1, 2]), chunk('IEND', [])]);
+  const out = Buffer.from(pngWithDpi(new Uint8Array(png)));
+  const list = pngChunks(out);
+  assert.deepEqual(list.map((c) => c.type), ['IHDR', 'sRGB', 'pHYs', 'IDAT', 'IEND']);
+  assert.equal(out.readUInt32BE(list[2].start + 8), 11811); // 300 dpi in pixels per metre
+  list.forEach((c) => assert.equal(out.readUInt32BE(c.end - 4), crc32(out.subarray(c.start + 4, c.end - 4)), c.type));
+  const pdf = Buffer.from(pdfFromJpeg(new Uint8Array([255, 216, 255, 217]), { width: 2480, height: 3508, size: 'a4', title: 'Été (1)' })).toString('latin1');
+  assert.match(pdf, /MediaBox \[0 0 595\.276 841\.89\]/);
+  assert.match(pdf, /Title \(Ete 1\)/);
+  const start = Number(pdf.match(/startxref\n(\d+)/)[1]);
+  assert.equal(pdf.slice(start, start + 4), 'xref');
+  [...pdf.matchAll(/^(\d{10}) 00000 n/gm)].forEach((m, i) => assert.ok(pdf.slice(Number(m[1])).startsWith(`${i + 1} 0 obj`)));
+});
+
+// ---------------------------------------------------------------- price and order
+
+const S = { ...DEFAULT_SETTINGS };
+const gift = (size = 'a4', qty = 1, id = 'birthday-letter') => ({ type: 'template', id, size, qty });
+const poster = (size = 'a4', qty = 1) => ({ type: 'catalog', id: 'atlas', size, qty });
+
+test('price: a photo gift is a poster for the tiers and free delivery, at the poster price by default', () => {
+  assert.equal(templatePrice('x', 'a4', 1, S), S.a4_price_1);
+  assert.equal(priceCart([gift(), poster('a4', 2)], S).total, priceCart([poster('a4', 3)], S).total);
+  assert.equal(priceCart([gift('a4', 3)], S).freeDelivery, priceCart([poster('a4', 3)], S).freeDelivery);
+  assert.equal(cartTier([gift('a3'), gift()], S).posters, 2);
+});
+
+test('price: Settings, then the design’s own price, come first', () => {
+  const s = { ...S, template_price_a4: 189, template_prices: { 'love-letter': { a4: 0, a3: 299 } } };
+  assert.equal(templatePrice('birthday-letter', 'a4', 3, s), 189);
+  assert.equal(templatePrice('love-letter', 'a4', 1, s), 189);
+  assert.equal(templatePrice('love-letter', 'a3', 1, s), 299);
+  assert.equal(templatePrice('birthday-letter', 'a3', 1, s), S.a3_price_1);
+});
+
+test('order: project, originals and preview are uploaded; the size chosen in the cart wins', () => {
+  const items = [{ ...poster(), name: { en: 'Atlas' } }, lineOf(project(), { size: 'a4' })];
+  const up = uploadsFor(items);
+  assert.deepEqual(up.map((u) => u.name), ['02-photo-01-Plage-ete.jpg', '02-photo-02-IMG-2.png', '02-project.json', '02-preview.png']);
+  assert.equal(up[2].json.size, 'a4');
+  assert.equal(up[1].mime, 'image/png');
+  const customer = { name: 'Sara', phone: '0612345678', city: 'Rabat', address: 'Agdal 1', note: '' };
+  const o = buildOrder({ items, customer, settings: S, lang: 'en', token: 't', source: {} });
+  assert.equal(o.files, 4);
+  assert.deepEqual([o.items[1].id, o.items[1].size, o.items[1].message, o.items[1].photos], ['birthday-letter', 'a4', project().message.text, 2]);
+  assert.match(whatsappText({ items, customer, settings: S, lang: 'en', strings: { gift: 'Photo gift' } }), /Photo gift “Birthday letter”, A4/);
+});
+
+test('gallery: the sheet switches off, features, orders and prices; a design without a row stays on', () => {
+  const list = [{ id: 'a', category: 'couples' }, { id: 'b', category: 'couples' }, { id: 'c', category: 'couples' }];
+  const rows = [{ id: 'a', active: false }, { id: 'c', active: true, featured: true, position: 5, category: 'nope', priceA4: 200 }];
+  assert.deepEqual(G.mergeTemplates(list, rows).map((t) => t.id), ['c', 'b']);
+  assert.equal(G.mergeTemplates(list, rows)[0].category, 'couples');
+  assert.equal(G.mergeTemplates(list, rows, { all: true }).length, 3);
+  assert.deepEqual(G.templatePrices(rows), { c: { a4: 200, a3: 0 } });
+});
+
+// ---------------------------------------------------------------- the server
+
+const CLIENT = '1234-abc.apps.googleusercontent.com';
+const claims = (email) => ({ aud: CLIENT, iss: 'https://accounts.google.com', email, email_verified: 'true', exp: String(Math.floor(Date.now() / 1000) + 3000) });
+const WHO = { owner: 'own.e.r', staff: 'sta.f.f', ghost: 'gho.s.t' };
+function shop(settings = {}) {
+  const env = makeEnv({ ...DEFAULT_SETTINGS, ...settings }, { props: { GOOGLE_CLIENT_ID: CLIENT }, idTokens: { 'own.e.r': claims('owner@example.com'), 'sta.f.f': claims('staff@example.com'), 'gho.s.t': claims('x@example.com') } });
+  env.ctx.setupAdmin();
+  env.sheets.Team.rows.push(['staff@example.com', 'Yasmine', 'staff', true]);
+  const admin = (who, op, extra = {}) => env.post({ action: 'admin', op, idToken: WHO[who], ...extra });
+  const customer = { name: 'Salma Bennani', phone: '0612345678', city: 'Rabat', address: 'Agdal, rue 12', note: '' };
+  const order = (items) => env.post({ ...buildOrder({ items, customer, settings: S, lang: 'fr', token: Math.random().toString(36), source: {} }) });
+  const send = (res, items, skip = () => false) => uploadsFor(items).filter((u) => !skip(u)).map((u) => env.post({
+    action: 'upload', id: res.id, key: res.uploadKey, name: u.name, item: u.item, mime: u.mime,
+    data: Buffer.from(u.json ? JSON.stringify(u.json) : `bytes of ${u.fileId}`).toString('base64'),
+  }));
+  let n = 0;
+  const put = (who, id, index, kind, name, text) => {
+    const uploadId = `upload${String(++n).padStart(6, '0')}`;
+    const up = admin(who, 'productUpload', { uploadId, index: 0, count: 1, data: Buffer.from(text).toString('base64') });
+    assert.equal(up.ok, true, JSON.stringify(up));
+    return admin(who, 'giftFile', { id, index, kind, name, uploadId, count: 1 });
+  };
+  const find = (id) => admin('owner', 'orders').orders.find((o) => o.id === id);
+  return { env, admin, order, send, put, find };
+}
+
+test('server: 2 photo gifts and a poster; prices are the server’s, files land in the order’s folder', () => {
+  const { env, admin, order, send, find } = shop({ template_price_a3: 219 });
+  const second = lineOf(project(), { key: 't:2', id: 'love-letter', name: 'Love letter', size: 'a4', qty: 1 });
+  const items = [lineOf(), { ...poster(), name: { en: 'Atlas Dusk' } }, second];
+  const res = order(items);
+  assert.equal(res.ok, true, JSON.stringify(res));
+  assert.equal(res.total, priceCart(items, { ...S, template_price_a3: 219 }).total);
+  assert.ok(send(res, items).every((r) => r.ok));
+  const o = find(res.id);
+  assert.match(o.items, /1 × Photo gift: Birthday letter · A3/);
+  const l = o.lines[0];
+  assert.deepEqual([l.type, l.id, l.name, l.size, l.photos, l.message], ['template', 'birthday-letter', 'Birthday letter', 'A3', 2, project().message.text]);
+  const { files } = admin('staff', 'itemFiles', { id: res.id, index: 0 });
+  assert.deepEqual(files.map((f) => f.kind), ['photo', 'photo', 'preview', 'project']);
+  const pf = files.find((f) => f.kind === 'project');
+  const chunk = admin('staff', 'fileChunk', { id: res.id, index: 0, fileId: pf.id });
+  const saved = JSON.parse(Buffer.from(chunk.data, 'base64').toString());
+  assert.deepEqual(saved, JSON.parse(JSON.stringify(uploadsFor(items)[2].json)));
+  // Only the team opens projects; a file of another order is refused.
+  assert.equal(admin('ghost', 'fileChunk', { id: res.id, index: 0, fileId: pf.id }).ok, false);
+  assert.equal(admin('staff', 'fileChunk', { id: res.id, index: 1, fileId: pf.id }).ok, false);
+  assert.ok(env.folders.some((f) => f.name.includes(res.id)));
+});
+
+test('server: a design switched off or unknown is refused; its own price is used', () => {
+  const { admin, order } = shop();
+  assert.equal(admin('owner', 'templateSave', { changes: [{ id: 'birthday-letter', name: 'Lettre', active: true, priceA3: '250' }, { id: 'love-letter', active: false }] }).ok, true);
+  const res = order([lineOf()]);
+  assert.equal(res.total, 250 + S.delivery_fee);
+  assert.equal(order([lineOf(project(), { id: 'love-letter' })]).error, 'unavailable');
+  assert.equal(order([lineOf(project(), { id: '../x' })]).error, 'invalid');
+  assert.equal(order(Array.from({ length: 11 }, (_, i) => lineOf(project(), { key: `t:${i}` }))).error, 'too-many-designs');
+});
+
+test('server: uploads can’t pass for a print file, and a project must be one', () => {
+  const { env, order } = shop();
+  const res = order([lineOf()]);
+  const up = (name, text) => env.post({ action: 'upload', id: res.id, key: res.uploadKey, name, data: Buffer.from(text).toString('base64') });
+  assert.equal(up('01-print-A3.png', 'x').error, 'invalid');
+  assert.equal(up('01-project.json', 'not json').error, 'invalid');
+  assert.equal(up('01-project.json', '{"v":1,"template":"<b>","photos":{}}').error, 'invalid');
+});
+
+test('print queue: no file until it is rendered; then the zip has it; an edit asks for a new one', () => {
+  const { admin, order, send, put, find } = shop();
+  const items = [lineOf()];
+  const res = order(items);
+  send(res, items);
+  const zip = () => admin('staff', 'buildZip', { ids: [res.id], size: '', selected: true });
+  assert.match(zip().missing[0].name, /render its print file first/);
+  assert.equal(put('staff', res.id, 0, 'print', 'print-A4.png', 'x').error, 'invalid', 'the wrong size');
+  assert.equal(put('staff', res.id, 0, 'print', 'print-A3.pdf', 'pdf').ok, true);
+  assert.equal(put('staff', res.id, 0, 'print', 'print-A3.png', 'png').ok, true);
+  assert.ok(find(res.id).lines[0].print);
+  const z = zip();
+  assert.deepEqual([z.files, z.missing.length], [1, 0], JSON.stringify(z));
+  // The text is corrected in the editor: message updated, the old print file gone.
+  const p = G.toFile(project(), (n) => `01-photo-0${n}.jpg`);
+  p.message.text = 'Bon anniversaire !';
+  const r = put('staff', res.id, 0, 'project', 'project.json', JSON.stringify(p));
+  assert.equal(r.order.lines[0].message, 'Bon anniversaire !');
+  assert.equal(r.order.lines[0].print, '');
+  assert.equal(zip().files || 0, 0);
+  assert.equal(admin('staff', 'itemFiles', { id: res.id, index: 0 }).files.filter((f) => f.kind === 'project').length, 1);
+  p.template = 'love-letter';
+  assert.equal(put('staff', res.id, 0, 'project', 'project.json', JSON.stringify(p)).error, 'invalid');
+  assert.equal(admin('ghost', 'giftFile', { id: res.id, index: 0, kind: 'photo', name: 'photo-01-x.jpg', uploadId: 'upload000001', count: 1 }).error, 'forbidden');
+});
+
+test('Templates page: owner only; the shop switch and prices are Settings rows; the catalog follows', () => {
+  const { env, admin } = shop();
+  assert.equal(env.get('catalog').settings.templates_open.toUpperCase(), 'FALSE');
+  assert.equal(admin('staff', 'templates').error, 'owner-only');
+  assert.equal(admin('staff', 'templateSave', { changes: [{ id: 'together', active: false }] }).error, 'owner-only');
+  assert.equal(admin('staff', 'templateShop', { open: true }).error, 'owner-only');
+  assert.deepEqual(admin('owner', 'templates').templates, []);
+  assert.equal(admin('owner', 'templateShop', { open: true, a4: '199' }).shop.open, true);
+  assert.equal(admin('owner', 'templateShop', { a4: '-5' }).error, 'invalid');
+  admin('owner', 'templateSave', { changes: [{ id: 'together', name: 'Together', featured: true, position: 1, category: 'couples' }, { id: 'the-moment', active: false }] });
+  admin('owner', 'templateSave', { changes: [{ id: 'together', priceA4: 210 }] });
+  const c = env.get('catalog');
+  assert.equal(String(c.settings.templates_open).toUpperCase(), 'TRUE');
+  assert.equal(Number(c.settings.template_price_a4), 199);
+  const t = c.templates.find((x) => x.id === 'together');
+  assert.deepEqual([t.active, t.featured, t.position, t.priceA4, t.category], [true, true, 1, 210, 'couples']);
+  assert.equal(c.templates.find((x) => x.id === 'the-moment').active, false);
+  assert.equal(env.sheets.Templates.rows.length, 3, 'one row per design');
+});
+
+test('privacy: no photo, message or file name in the logs, the alerts to other screens or the public catalog', () => {
+  const { env, order, send, put } = shop();
+  const items = [lineOf()];
+  const res = order(items);
+  send(res, items);
+  put('staff', res.id, 0, 'photo', 'photo-01-secret.jpg', 'x');
+  const outside = JSON.stringify([env.logs, env.sent.pusher, env.sent.github, env.get('catalog')]);
+  for (const word of ['Plage', 'secret', 'anniversaire', 'ميلاد', '-photo-']) assert.equal(outside.includes(word), false, word);
+});

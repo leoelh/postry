@@ -1,0 +1,161 @@
+[
+ {
+  "id": "birthday-collage-bw",
+  "name": "Birthday collage B&W",
+  "category": "friends-birthdays",
+  "photos": 9,
+  "text": []
+ },
+ {
+  "id": "birthday-film",
+  "name": "Birthday film",
+  "category": "friends-birthdays",
+  "photos": 6,
+  "text": []
+ },
+ {
+  "id": "birthday-letter",
+  "name": "Birthday letter",
+  "category": "friends-birthdays",
+  "photos": 3,
+  "text": [
+   "message"
+  ]
+ },
+ {
+  "id": "celebrating-love",
+  "name": "Celebrating love",
+  "category": "couples",
+  "photos": 15,
+  "text": []
+ },
+ {
+  "id": "friendship-polaroids",
+  "name": "Friendship polaroids",
+  "category": "friends-birthdays",
+  "photos": 6,
+  "text": []
+ },
+ {
+  "id": "happy-birthday-kraft",
+  "name": "Happy Birthday kraft",
+  "category": "friends-birthdays",
+  "photos": 6,
+  "text": [
+   "message"
+  ]
+ },
+ {
+  "id": "happy-engagement",
+  "name": "Happy Engagement",
+  "category": "couples",
+  "photos": 3,
+  "text": []
+ },
+ {
+  "id": "life-lately",
+  "name": "Life lately",
+  "category": "friends-birthdays",
+  "photos": 7,
+  "text": []
+ },
+ {
+  "id": "love-letter",
+  "name": "Love letter",
+  "category": "couples",
+  "photos": 3,
+  "text": []
+ },
+ {
+  "id": "love-typography",
+  "name": "Love typography",
+  "category": "couples",
+  "photos": 3,
+  "text": []
+ },
+ {
+  "id": "neutral-photo-grid",
+  "name": "Neutral photo grid",
+  "category": "family-baby",
+  "photos": 13,
+  "text": [
+   "year"
+  ]
+ },
+ {
+  "id": "photo-dump-bw",
+  "name": "Photo dump B&W",
+  "category": "friends-birthdays",
+  "photos": 8,
+  "text": []
+ },
+ {
+  "id": "photo-dump-october",
+  "name": "Photo dump October",
+  "category": "friends-birthdays",
+  "photos": 9,
+  "text": [
+   "year"
+  ]
+ },
+ {
+  "id": "photo-dump-travel",
+  "name": "Photo dump 2026",
+  "category": "friends-birthdays",
+  "photos": 11,
+  "text": [
+   "year"
+  ]
+ },
+ {
+  "id": "polaroid-strips",
+  "name": "Polaroid strips",
+  "category": "couples",
+  "photos": 8,
+  "text": []
+ },
+ {
+  "id": "romantic-cutouts",
+  "name": "Romantic cutouts",
+  "category": "couples",
+  "photos": 7,
+  "text": []
+ },
+ {
+  "id": "scrapbook-hearts",
+  "name": "Scrapbook hearts",
+  "category": "friends-birthdays",
+  "photos": 8,
+  "text": []
+ },
+ {
+  "id": "the-moment",
+  "name": "The moment",
+  "category": "couples",
+  "photos": 3,
+  "text": []
+ },
+ {
+  "id": "together",
+  "name": "Together",
+  "category": "couples",
+  "photos": 5,
+  "text": []
+ },
+ {
+  "id": "unforgettable-moments",
+  "name": "Unforgettable moments",
+  "category": "friends-birthdays",
+  "photos": 5,
+  "text": []
+ },
+ {
+  "id": "vision-board-classic",
+  "name": "Vision board",
+  "category": "minimal-text",
+  "photos": 11,
+  "text": [
+   "year"
+  ]
+ }
+]

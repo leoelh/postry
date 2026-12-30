@@ -167,7 +167,7 @@ const categories = [...new Set(products.map((x) => x.category))].filter(Boolean)
 
 <script>
   import * as cart from '../lib/cart.js';
-  import { unitPrice } from '../lib/pricing.js';
+  import { isPoster, unitPrice } from '../lib/pricing.js';
   import { state, catLabel, findProduct, retryLive, productName, builtIn } from '../lib/store.js';
   import { cardSig, fillCard } from '../lib/card.js';
   import { whenVideoFits, setVideoSource } from '../lib/video.js';
@@ -278,7 +278,7 @@ const categories = [...new Set(products.map((x) => x.category))].filter(Boolean)
     if (!b) return;
     const p = findProduct(b.dataset.lpAdd!);
     if (!p) return;
-    const posters = cart.read().filter((i: any) => i.type === 'catalog' || i.type === 'design').reduce((n: number, i: any) => n + (i.qty || 1), 0);
+    const posters = cart.read().filter((i: any) => isPoster(i)).reduce((n: number, i: any) => n + (i.qty || 1), 0);
     cart.add({ type: 'catalog', id: p.id, size, qty: 1, name: p.name, image: p.image, category: p.category, orient: p.orient });
     track('AddToCart', { content_ids: [p.id], content_type: 'product', value: unitPrice(size, posters + 1, state.settings) });
   });

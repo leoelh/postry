@@ -7,6 +7,7 @@
 // /admin/orders/?view=archive archived orders: restore or delete for good (owner)
 // /admin/orders/?view=products the posters: edit, add, reorder, publish (owner and staff; delete and publish: owner)
 // /admin/orders/?view=profit   profit, charts and the orders of a period (owner)
+// /admin/orders/?view=templates photo gift designs: on/off, order, featured, prices (owner)
 // /admin/orders/?view=analytics  target simulator, progress, what sells best (owner)
 // /admin/orders/?view=expenses ads and other expenses (owner)
 // /admin/orders/?view=settings prices and shop settings, with their history (owner)
@@ -20,6 +21,7 @@ const icon = {
   dashboard: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   archive: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>',
   products: '<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M7 17l3.5-4.5 2.5 3 1.5-2L17 17M15 8h.01"/>',
+  templates: '<rect x="4" y="3" width="16" height="18" rx="1"/><rect x="7" y="6" width="4.5" height="5"/><rect x="13" y="8.5" width="4" height="5"/><path d="M7 14.5h4.5M7 17.5h10"/>',
   cash: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
   truck: '<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/>',
   download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
@@ -76,6 +78,9 @@ const KEYS = ['New', 'No answer', 'Awaiting advance', 'Confirmed', 'Printing', '
         <a class="side__link side__link--wide" href="/admin/orders/?view=products" data-nav data-tab="products">
           <Fragment set:html={svg('products', 20)} /><span class="side__label">Products</span>
         </a>
+        <a class="side__link side__link--wide" href="/admin/orders/?view=templates" data-nav data-tab="templates" data-owner hidden>
+          <Fragment set:html={svg('templates', 20)} /><span class="side__label">Templates</span>
+        </a>
         <a class="side__link side__link--wide" href="/admin/orders/?view=profit" data-nav data-tab="profit" data-owner hidden>
           <Fragment set:html={svg('profit', 20)} /><span class="side__label">Profit</span>
         </a>
@@ -114,6 +119,7 @@ const KEYS = ['New', 'No answer', 'Awaiting advance', 'Confirmed', 'Printing', '
         <button class="iconbtn" type="button" popovertarget="more-menu" aria-label="More pages" title="More"><Fragment set:html={svg('more')} /></button>
         <div class="mmenu" id="more-menu" popover>
           <a class="mmenu__link" href="/admin/orders/?view=products" data-nav data-tab="products"><Fragment set:html={svg('products')} />Products</a>
+          <a class="mmenu__link" href="/admin/orders/?view=templates" data-nav data-tab="templates" data-owner hidden><Fragment set:html={svg('templates')} />Templates</a>
           <a class="mmenu__link" href="/admin/orders/?view=profit" data-nav data-tab="profit" data-owner hidden><Fragment set:html={svg('profit')} />Profit</a>
           <a class="mmenu__link" href="/admin/orders/?view=analytics" data-nav data-tab="analytics" data-owner hidden><Fragment set:html={svg('analytics')} />Analytics</a>
           <a class="mmenu__link" href="/admin/orders/?view=expenses" data-nav data-tab="expenses" data-owner hidden><Fragment set:html={svg('expenses')} />Expenses</a>
@@ -228,6 +234,8 @@ const KEYS = ['New', 'No answer', 'Awaiting advance', 'Confirmed', 'Printing', '
       <section data-view="archive" hidden></section>
       <!-- Products (owner): publish the catalog on the shop -->
       <section data-view="products" hidden></section>
+      <!-- Templates (owner): the photo gift designs -->
+      <section data-view="templates" hidden></section>
       <section data-view="profit" hidden></section>
       <section data-view="analytics" hidden></section>
       <section data-view="expenses" hidden></section>

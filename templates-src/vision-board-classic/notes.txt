@@ -1,0 +1,9 @@
+Name: Vision board
+Category: minimal-text
+Size: A4 (prints at A3 too, same shape)
+Photos: 11
+Black and white photos: no
+Editable text: year (Playfair Display 400)
+Main colours: #cccccc, #e4e4e4, #b4b4b4, #e4e4cc, #ccccb4
+Notes: Vision board with labels. Year is editable text (default 2027).
+Licence: made in Canva; some elements may be Canva Pro (owner checks before launch).

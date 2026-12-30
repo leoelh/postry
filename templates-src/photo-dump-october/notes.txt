@@ -1,0 +1,9 @@
+Name: Photo dump October
+Category: friends-birthdays
+Size: A4 (prints at A3 too, same shape)
+Photos: 9
+Black and white photos: no
+Editable text: year (Poppins 500)
+Main colours: #cccccc, #9c846c, #9c8454, #e4cccc, #b49c84
+Notes: Photo dump grid (story size resized to A4, side margins in the background colour). The small "< 2026" is editable.
+Licence: made in Canva; some elements may be Canva Pro (owner checks before launch).

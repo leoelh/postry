@@ -1,0 +1,146 @@
+{
+ "id": "happy-birthday-kraft",
+ "name": "Happy Birthday kraft",
+ "category": "friends-birthdays",
+ "viewBox": [
+  -0.0,
+  46.78,
+  567.0,
+  801.86
+ ],
+ "shape": "A4",
+ "photoSlots": [
+  {
+   "n": 1,
+   "box": [
+    23.69,
+    131,
+    162.64,
+    204
+   ],
+   "imageLocal": [
+    496.51,
+    0.96,
+    444.6,
+    558.42
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 2,
+   "box": [
+    202.17,
+    212,
+    162.64,
+    204
+   ],
+   "imageLocal": [
+    496.5,
+    1.15,
+    444.6,
+    558.42
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 3,
+   "box": [
+    380.69,
+    282.02,
+    162.64,
+    204.58
+   ],
+   "imageLocal": [
+    496.51,
+    0.0,
+    444.6,
+    560.0
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 4,
+   "box": [
+    23.67,
+    359,
+    162.64,
+    204
+   ],
+   "imageLocal": [
+    496.5,
+    1.36,
+    444.6,
+    558.42
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 5,
+   "box": [
+    202.15,
+    434,
+    162.64,
+    204
+   ],
+   "imageLocal": [
+    496.51,
+    1.06,
+    444.6,
+    558.42
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 6,
+   "box": [
+    380.67,
+    504.06,
+    162.64,
+    204.57
+   ],
+   "imageLocal": [
+    496.5,
+    0.01,
+    444.6,
+    559.99
+   ],
+   "rotation": 0,
+   "bw": false
+  }
+ ],
+ "textFields": [
+  {
+   "id": "message",
+   "kind": "message",
+   "center": [
+    145.29,
+    722.92
+   ],
+   "box": [
+    56.7,
+    641.42,
+    212.62,
+    141.75
+   ],
+   "rotation": 2.5,
+   "maxChars": 80,
+   "maxLines": 4,
+   "defaultSize": 24.1,
+   "inks": [
+    "#2E231C",
+    "#7A1C2B"
+   ],
+   "fonts": [
+    "handwritten",
+    "elegant",
+    "simple"
+   ]
+  }
+ ],
+ "note": "Photo slots are <image data-slot=\"N\" id=\"slot-N\"> elements in design.svg (N in reading order). Each slot image already covers exactly its visible area and uses preserveAspectRatio=\"xMidYMid slice\": put the customer photo in its href and it fills the slot, centred. For move/zoom, change x/y/width/height of that image (box = the visible area in the image's own coordinates, imageLocal). Keep every clip-path, mask and transform. rotation is the slot's on-page angle in degrees: when it is about 90 or -90, rotate the photo by the same amount the other way before placing it so it looks upright. bw: true means show the photo in black and white. viewBox is [x, y, width, height]; the page is A4 (1 : 1.414). All design text is drawn as shapes and cannot change, except the textFields listed here."
+}

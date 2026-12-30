@@ -1,6 +1,7 @@
 ---
 import { t, href, fill } from '../i18n/index.js';
-import { bakedCatalog } from '../lib/catalog-data.js';
+import { bakedCatalog, SETTINGS } from '../lib/catalog-data.js';
+import { giftsOpen } from '../lib/gift-open.js';
 import Icon from './Icon.astro';
 import { DEFAULT_SETTINGS } from '../data/defaults.js';
 import LangSwitch from './LangSwitch.astro';
@@ -11,8 +12,10 @@ const links = [
   { slug: 'catalogue', label: T.nav.catalog },
   { slug: 'packs', label: T.nav.packs },
   { slug: 'votre-design', label: T.nav.design },
+  { slug: 'cadeau-photo', label: T.gift.nav, gift: true },
   { slug: 'iris', label: T.nav.iris },
 ];
+const gifts = giftsOpen(SETTINGS); // hidden until the owner opens them (store.js follows the live sheet)
 // The phone's menu: a picture and one line for each.
 const n = String(bakedCatalog().products.length);
 const menu = ([['votre-design', 'photo'], ['catalogue', 'posters'], ['iris', 'iris'], ['packs', 'packs']] as const)
@@ -42,7 +45,7 @@ const menu = ([['votre-design', 'photo'], ['catalogue', 'posters'], ['iris', 'ir
 
     <nav class="header__nav" aria-label={T.nav.menu}>
       {links.map((l) => (
-        <a href={href(lang, l.slug)} aria-current={slug === l.slug ? 'page' : undefined}>{l.label}</a>
+        <a href={href(lang, l.slug)} aria-current={slug === l.slug ? 'page' : undefined} data-gift-link={l.gift ? '' : undefined} hidden={l.gift && !gifts}>{l.label}</a>
       ))}
       <a href={`${href(lang)}#faq`}>{T.nav.faq}</a>
     </nav>
@@ -69,6 +72,7 @@ const menu = ([['votre-design', 'photo'], ['catalogue', 'posters'], ['iris', 'ir
         </a>
       ))}
       <div class="mnav__more">
+        <a href={href(lang, 'cadeau-photo')} data-gift-link hidden={!gifts}>{T.gift.nav}</a>
         <a href={`${href(lang)}#faq`}>{T.nav.faq}</a>
         <a href={`https://wa.me/${DEFAULT_SETTINGS.whatsapp}`} target="_blank" rel="noopener" data-wa-link><Icon name="whatsapp" /> WhatsApp</a>
       </div>
@@ -169,7 +173,8 @@ const menu = ([['votre-design', 'photo'], ['catalogue', 'posters'], ['iris', 'ir
   .mnav__row[aria-current] b { color: var(--green); }
   .mnav.is-open .mnav__row { transform: none; opacity: 1; transition-delay: calc(var(--i) * 35ms); }
   .mnav__more { display: flex; gap: var(--s-6); padding-block: var(--s-4) 0; font-weight: 700; color: var(--ink-deep); }
-  .mnav__more a { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 2.75rem; }
+  .mnav__more a[hidden], .header__nav a[hidden] { display: none; }
+  .mnav__more a:not([hidden]) { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 2.75rem; }
   .mnav__more :global(.icon) { font-size: 1.25rem; }
   :global(.mnav__lang) { margin-block-start: var(--s-5); }
   @media (prefers-reduced-motion: reduce) { .mnav, .mnav__row { transform: none !important; } }

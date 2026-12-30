@@ -8,6 +8,8 @@ dist/
 public/p/
 public/catalog-version.json
 src/data/posters.json
+# The photo gifts' print designs (85 MB), made from templates-src/ by scripts/templates.mjs
+public/gift/*/print.svg
 .DS_Store
 
 # Raw files from the owner (processed copies go to public/)

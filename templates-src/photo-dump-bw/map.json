@@ -1,0 +1,152 @@
+{
+ "id": "photo-dump-bw",
+ "name": "Photo dump B&W",
+ "category": "friends-birthdays",
+ "viewBox": [
+  -68.48,
+  84.0,
+  946.96,
+  1339.2
+ ],
+ "shape": "A4",
+ "photoSlots": [
+  {
+   "n": 1,
+   "box": [
+    109.76,
+    0,
+    401.64,
+    302.65
+   ],
+   "imageLocal": [
+    234.64,
+    -97.9,
+    962.97,
+    789.78
+   ],
+   "rotation": -9.9,
+   "bw": true
+  },
+  {
+   "n": 2,
+   "box": [
+    472.61,
+    70.57,
+    325.76,
+    325.76
+   ],
+   "imageLocal": [
+    355.47,
+    -83.54,
+    727.17,
+    726.96
+   ],
+   "rotation": -8.7,
+   "bw": true
+  },
+  {
+   "n": 3,
+   "box": [
+    22.63,
+    240.35,
+    325.5,
+    395.94
+   ],
+   "imageLocal": [
+    445.24,
+    -26.02,
+    531.04,
+    625.53
+   ],
+   "rotation": 5.1,
+   "bw": true
+  },
+  {
+   "n": 4,
+   "box": [
+    313.98,
+    338.12,
+    401.64,
+    318.6
+   ],
+   "imageLocal": [
+    234.64,
+    -131.73,
+    968.86,
+    823.61
+   ],
+   "rotation": -9.9,
+   "bw": true
+  },
+  {
+   "n": 5,
+   "box": [
+    39.03,
+    583.98,
+    325.76,
+    325.76
+   ],
+   "imageLocal": [
+    355.47,
+    -83.54,
+    727.17,
+    726.97
+   ],
+   "rotation": -8.7,
+   "bw": true
+  },
+  {
+   "n": 6,
+   "box": [
+    515.65,
+    858.63,
+    294.34,
+    311.37
+   ],
+   "imageLocal": [
+    386.88,
+    -49.02,
+    631.14,
+    661.03
+   ],
+   "rotation": 5.4,
+   "bw": true
+  },
+  {
+   "n": 7,
+   "box": [
+    38.8,
+    859.69,
+    322.34,
+    322.34
+   ],
+   "imageLocal": [
+    363.07,
+    -75.94,
+    711.97,
+    711.76
+   ],
+   "rotation": 7.9,
+   "bw": true
+  },
+  {
+   "n": 8,
+   "box": [
+    216.08,
+    1054.46,
+    325.5,
+    385.53
+   ],
+   "imageLocal": [
+    445.24,
+    -26.02,
+    529.66,
+    610.21
+   ],
+   "rotation": 5.1,
+   "bw": true
+  }
+ ],
+ "textFields": [],
+ "note": "Photo slots are <image data-slot=\"N\" id=\"slot-N\"> elements in design.svg (N in reading order). Each slot image already covers exactly its visible area and uses preserveAspectRatio=\"xMidYMid slice\": put the customer photo in its href and it fills the slot, centred. For move/zoom, change x/y/width/height of that image (box = the visible area in the image's own coordinates, imageLocal). Keep every clip-path, mask and transform. rotation is the slot's on-page angle in degrees: when it is about 90 or -90, rotate the photo by the same amount the other way before placing it so it looks upright. bw: true means show the photo in black and white. viewBox is [x, y, width, height]; the page is A4 (1 : 1.414). All design text is drawn as shapes and cannot change, except the textFields listed here."
+}

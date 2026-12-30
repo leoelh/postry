@@ -1,0 +1,135 @@
+{
+ "id": "romantic-cutouts",
+ "name": "Romantic cutouts",
+ "category": "couples",
+ "viewBox": [
+  -0.0,
+  29.77,
+  567.0,
+  801.86
+ ],
+ "shape": "A4",
+ "photoSlots": [
+  {
+   "n": 1,
+   "box": [
+    59.21,
+    68,
+    203.28,
+    108
+   ],
+   "imageLocal": [
+    193.51,
+    1.37,
+    1049.46,
+    557.88
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 2,
+   "box": [
+    341.1,
+    99.88,
+    182.74,
+    274.66
+   ],
+   "imageLocal": [
+    515.98,
+    -5.4,
+    394.84,
+    577.29
+   ],
+   "rotation": 2.0,
+   "bw": false
+  },
+  {
+   "n": 3,
+   "box": [
+    58.82,
+    195.42,
+    203.76,
+    105.58
+   ],
+   "imageLocal": [
+    179.19,
+    0,
+    1079.52,
+    557.6
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 4,
+   "box": [
+    56.83,
+    318.24,
+    204.16,
+    106.76
+   ],
+   "imageLocal": [
+    185.72,
+    0.0,
+    1066.09,
+    559.66
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 5,
+   "box": [
+    42.63,
+    472.11,
+    197.36,
+    172.69
+   ],
+   "imageLocal": [
+    399.22,
+    0.0,
+    640.36,
+    560.0
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 6,
+   "box": [
+    219.59,
+    472.11,
+    186.94,
+    297.7
+   ],
+   "imageLocal": [
+    510.55,
+    -15.35,
+    389.74,
+    593.41
+   ],
+   "rotation": 2.8,
+   "bw": false
+  },
+  {
+   "n": 7,
+   "box": [
+    322.02,
+    475.88,
+    200.46,
+    299.12
+   ],
+   "imageLocal": [
+    524.7,
+    -19.08,
+    415.38,
+    596.25
+   ],
+   "rotation": 2.8,
+   "bw": false
+  }
+ ],
+ "textFields": [],
+ "note": "Photo slots are <image data-slot=\"N\" id=\"slot-N\"> elements in design.svg (N in reading order). Each slot image already covers exactly its visible area and uses preserveAspectRatio=\"xMidYMid slice\": put the customer photo in its href and it fills the slot, centred. For move/zoom, change x/y/width/height of that image (box = the visible area in the image's own coordinates, imageLocal). Keep every clip-path, mask and transform. rotation is the slot's on-page angle in degrees: when it is about 90 or -90, rotate the photo by the same amount the other way before placing it so it looks upright. bw: true means show the photo in black and white. viewBox is [x, y, width, height]; the page is A4 (1 : 1.414). All design text is drawn as shapes and cannot change, except the textFields listed here."
+}

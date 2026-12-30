@@ -10,6 +10,8 @@ import { keepCatalog } from './cart.js';
 import { frameCm } from './frames.js';
 import { bakedCatalog, normalizeProducts, posterUrl, posterSources } from './catalog-data.js';
 import { packOffer, tierRows } from './tiers.js';
+import { mergeTemplates, templatePrices } from './gift.js';
+import { giftsShown } from './gift-open.js';
 import { LIVE_KEY, readLive, validCatalog, sameCatalog } from './swr.js';
 
 const el = document.getElementById('postry-data');
@@ -24,6 +26,7 @@ export const builtIn = baked.products;
 export const state = {
   settings: { ...baked.settings, ...DATA.settings },
   products: baked.products,
+  templates: baked.templates, // the Templates tab: the owner's choices for the photo gifts
   live: false,   // the sheet itself has answered (now, or less than 10 minutes ago)
   ready: baked.products.length > 0,
   failed: false, // no built-in catalog, and the sheet could not be reached
@@ -32,6 +35,8 @@ export const state = {
 const yes = (v) => v === true || String(v).trim().toUpperCase() === 'TRUE';
 export const storeOpen = () => state.settings.store_open === undefined || yes(state.settings.store_open);
 export const findProduct = (id) => state.products.find((p) => p.id === id);
+/** The photo templates as the shop shows them (on, in the owner's order), from the built-in list. */
+export const giftTemplates = (list) => mergeTemplates(list, state.templates);
 /** A poster's picture at about a given width (our own file, or Google's copy); other images as they are. */
 export const imgAt = (src, w) => posterUrl(src, w);
 
@@ -89,6 +94,7 @@ export function hydrate(root = document) {
     n.textContent = frameCm(n.dataset.frameCm, n.dataset.orient, s);
   });
   paintClosed();
+  paintGifts(root);
   if (s.whatsapp) root.querySelectorAll('[data-wa-link]').forEach((a) => (a.href = `https://wa.me/${s.whatsapp}`));
   root.querySelectorAll('[data-setting-href]').forEach((a) => {
     const v = s[a.dataset.settingHref];
@@ -101,6 +107,12 @@ export function hydrate(root = document) {
     const t = n.querySelector('[data-advance-text]') || n;
     if (adv > 0 && T?.cart?.advance) t.textContent = fill(T.cart.advance, { amount: money(adv, lang) });
   });
+}
+
+/** Links to the photo gifts: hidden until the owner opens them (Settings templates_open). */
+function paintGifts(root = document) {
+  const on = giftsShown(state.settings);
+  root.querySelectorAll('[data-gift-link]').forEach((n) => { n.hidden = !on; });
 }
 
 const changed = () => document.dispatchEvent(new CustomEvent('store:update'));
@@ -146,14 +158,15 @@ export function markClosed() {
 
 /** The sheet's answer (fresh, or less than 10 minutes old) becomes what the page shows. */
 function apply(data) {
-  const settings = data.settings && typeof data.settings === 'object' ? { ...state.settings, ...data.settings } : state.settings;
+  const templates = Array.isArray(data.templates) ? data.templates : state.templates;
+  const settings = { ...state.settings, ...(data.settings && typeof data.settings === 'object' ? data.settings : {}), template_prices: templatePrices(templates) };
   const products = normalizeProducts(data.products);
-  const same = state.ready && sameCatalog(settings, state.settings) && sameCatalog(products, state.products);
-  if (!same) Object.assign(state, { settings, products });
+  const same = state.ready && sameCatalog(settings, state.settings) && sameCatalog(products, state.products) && sameCatalog(templates, state.templates);
+  if (!same) Object.assign(state, { settings, products, templates });
   Object.assign(state, { live: true, ready: true, failed: false });
   // Posters switched off or deleted in the sheet leave the cart too. Only the
   // sheet's answer decides this: the built-in catalog may not know a new poster yet.
-  keepCatalog(new Set(products.map((p) => p.id)));
+  keepCatalog(new Set(products.map((p) => p.id)), new Set(templates.filter((t) => t.active === false).map((t) => t.id)));
   if (!same) hydrate();
   changed();
 }
@@ -189,4 +202,4 @@ export function retryLive() {
 }
 
 // The built-in settings may already say closed: the strip shows before the sheet answers.
-if (typeof document !== 'undefined') paintClosed();
+if (typeof document !== 'undefined') { paintClosed(); paintGifts(); }

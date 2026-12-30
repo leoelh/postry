@@ -1,0 +1,135 @@
+{
+ "id": "life-lately",
+ "name": "Life lately",
+ "category": "friends-birthdays",
+ "viewBox": [
+  -0.0,
+  21.26,
+  567.0,
+  801.86
+ ],
+ "shape": "A4",
+ "photoSlots": [
+  {
+   "n": 1,
+   "box": [
+    392.04,
+    125.04,
+    132.23,
+    157.54
+   ],
+   "imageLocal": [
+    484.37,
+    0,
+    470.15,
+    560
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 2,
+   "box": [
+    91.8,
+    190.37,
+    314.37,
+    398.63
+   ],
+   "imageLocal": [
+    498.47,
+    0.0,
+    441.4,
+    559.34
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 3,
+   "box": [
+    375.12,
+    338,
+    154.92,
+    181
+   ],
+   "imageLocal": [
+    480.15,
+    1.04,
+    477.47,
+    558.3
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 4,
+   "box": [
+    39.84,
+    486.26,
+    146.47,
+    151.62
+   ],
+   "imageLocal": [
+    448.8,
+    -0.0,
+    540.58,
+    560.0
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 5,
+   "box": [
+    406.17,
+    540.32,
+    118.1,
+    108.68
+   ],
+   "imageLocal": [
+    415.34,
+    0,
+    608.12,
+    559.27
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 6,
+   "box": [
+    168.27,
+    552,
+    213.47,
+    225.5
+   ],
+   "imageLocal": [
+    454.2,
+    1.01,
+    528.93,
+    558.82
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 7,
+   "box": [
+    390.38,
+    659.07,
+    139.56,
+    88.65
+   ],
+   "imageLocal": [
+    278.03,
+    0.0,
+    882.07,
+    560.0
+   ],
+   "rotation": 0,
+   "bw": false
+  }
+ ],
+ "textFields": [],
+ "note": "Photo slots are <image data-slot=\"N\" id=\"slot-N\"> elements in design.svg (N in reading order). Each slot image already covers exactly its visible area and uses preserveAspectRatio=\"xMidYMid slice\": put the customer photo in its href and it fills the slot, centred. For move/zoom, change x/y/width/height of that image (box = the visible area in the image's own coordinates, imageLocal). Keep every clip-path, mask and transform. rotation is the slot's on-page angle in degrees: when it is about 90 or -90, rotate the photo by the same amount the other way before placing it so it looks upright. bw: true means show the photo in black and white. viewBox is [x, y, width, height]; the page is A4 (1 : 1.414). All design text is drawn as shapes and cannot change, except the textFields listed here."
+}

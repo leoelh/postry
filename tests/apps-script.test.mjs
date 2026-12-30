@@ -18,11 +18,11 @@ test('server pricing is identical to the site pricing (random carts)', () => {
   const { ctx } = makeEnv();
   let seed = 7;
   const rnd = (n) => { seed = (seed * 1103515245 + 12345) % 2 ** 31; return seed % n; };
-  const settingsSets = [DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, iris_free_delivery: 'FALSE', discount_from: '0', free_delivery_from: '4', a3_price_2: '155' }];
+  const settingsSets = [DEFAULT_SETTINGS, { ...DEFAULT_SETTINGS, iris_free_delivery: 'FALSE', discount_from: '0', free_delivery_from: '4', a3_price_2: '155' }, { ...DEFAULT_SETTINGS, template_price_a3: '219' }];
   for (const s of settingsSets) {
     for (let k = 0; k < 400; k++) {
       const cart = Array.from({ length: rnd(6) }, () => {
-        const t = ['catalog', 'design', 'iris'][rnd(3)];
+        const t = ['catalog', 'design', 'iris', 'template'][rnd(4)];
         return t === 'iris' ? { type: t, eyes: 1 + rnd(6), qty: 1 + rnd(3) } : { type: t, size: rnd(2) ? 'a3' : 'a4', qty: 1 + rnd(4) };
       });
       const a = priceCart(cart, s);

@@ -2,13 +2,12 @@
 // bar, its encouragement line, the product window's tier table and the 3-pack
 // offers. Every number comes from priceCart and the Settings prices: nothing
 // here knows a price. Pure, so tests/tiers.test.mjs covers it.
-import { priceCart, unitPrice } from './pricing.js';
+import { isPoster, priceCart, unitPrice } from './pricing.js';
 
 /** The pack the site pushes: 3 posters (price tier 3+, free delivery when free_delivery_from ≤ 3). */
 export const PACK_N = 3;
 
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
-const isPoster = (i) => i && (i.type === 'catalog' || i.type === 'design');
 const poster = (size) => ({ type: 'catalog', size: size === 'a3' ? 'a3' : 'a4', qty: 1 });
 
 /**

@@ -191,10 +191,11 @@ const pageT = {
         const name =
           l.type === 'iris' ? C.irisNames?.[l.format] ?? 'Iris'
           : l.type === 'design' ? C.design
+          : l.type === 'template' ? l.name
           : nameIn(p?.name) || nameIn(l.name) || l.id;
         const meta =
           l.type === 'iris' ? plural(C.eyes, l.eyes, lang)
-          : [sizeLine(l, state.settings, C), l.type === 'design' ? l.fileName ?? '' : catLabel(p?.category ?? l.category ?? '')].filter(Boolean).join(' · ');
+          : [sizeLine(l, state.settings, C), l.type === 'design' ? l.fileName ?? '' : l.type === 'template' ? C.gift : catLabel(p?.category ?? l.category ?? '')].filter(Boolean).join(' · ');
         $('[data-name]', li).textContent = name;
         $('[data-meta]', li).textContent = meta;
         $('[data-total]', li).textContent = money(l.total, lang);
@@ -338,7 +339,7 @@ const pageT = {
     const src = getSource();
     const body = buildOrder({
       items, customer: c, settings: state.settings, lang,
-      token: tokenFor(JSON.stringify([items.map((i: any) => [i.key, i.qty, i.size]), c])),
+      token: tokenFor(JSON.stringify([items.map((i: any) => [i.key, i.qty, i.size, i.previewId]), c])),
       source: { ...src, label: sourceLabel(src) },
     });
 
@@ -363,10 +364,10 @@ const pageT = {
       const u = uploads[i];
       progress(fill(C.uploading, { n: i + 1, total: uploads.length }), (1 + i + 0.5) / steps);
       try {
-        const blob = await getFile(u.fileId);
+        const blob = u.json ? new Blob([JSON.stringify(u.json)], { type: 'application/json' }) : await getFile(u.fileId);
         if (!blob) throw new Error('missing');
         await post(
-          { action: 'upload', id: res.id, key: res.uploadKey, name: u.name, item: u.item, index: i + 1, of: uploads.length, mime: 'image/jpeg', data: await toBase64(blob) },
+          { action: 'upload', id: res.id, key: res.uploadKey, name: u.name, item: u.item, index: i + 1, of: uploads.length, mime: u.mime || 'image/jpeg', data: await toBase64(blob) },
           { timeout: 120000, retries: 2 },
         );
       } catch {
@@ -383,7 +384,7 @@ const pageT = {
         // What was ordered, for the thanks page (names, sizes in cm, orientation).
         lines: priceCart(items, state.settings).lines.map((l: any) => ({
           type: l.type, qty: l.qty, total: l.total, size: l.size, orient: l.orient, mat: l.mat, format: l.format, eyes: l.eyes,
-          name: l.type === 'catalog' ? nameIn(findProduct(l.id)?.name) || nameIn(l.name) || l.id : '',
+          name: l.type === 'catalog' ? nameIn(findProduct(l.id)?.name) || nameIn(l.name) || l.id : l.type === 'template' ? l.name : '',
         })),
       }));
       sessionStorage.removeItem('postry-token');

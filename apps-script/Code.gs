@@ -31,6 +31,7 @@ const DEFAULT_COURIER = 'Ameex';
 
 const MAX_QTY = 20;        // per cart line (same as the site)
 const MAX_LINES = 40;
+const MAX_GIFTS = 10;      // photo templates per order
 const MAX_EYES = 6;        // Iris Family: up to 6 people
 const MAX_UPLOAD_B64 = 28 * 1024 * 1024; // ~20 MB image
 const TOKEN_TTL = 6 * 3600; // seconds (CacheService maximum)
@@ -153,7 +154,8 @@ function catalog_() {
     delete out.file; // internal only
     return out;
   });
-  const out = { ok: true, settings: publicSettings_(settings), products };
+  // templates: the Templates tab's choices for the photo gifts (the designs are part of the site).
+  const out = { ok: true, settings: publicSettings_(settings), products, templates: readTemplates_() };
   catalogToCache_(cache, out, 60);
   return out;
 }
@@ -339,10 +341,12 @@ function placeOrder_(body, settings, admin) {
   }
 
   const customer = cleanCustomer_(body.customer || {});
-  const items = cleanItems_(body.items, settings);
+  const templates = (Array.isArray(body.items) ? body.items : []).some((i) => i && i.type === 'template') ? readTemplates_() : [];
+  settings.template_prices = templatePrices_(templates);
+  const items = cleanItems_(body.items, settings, templates);
   const priced = priceCart(items, settings);
   const lang = ['fr', 'en', 'ar'].indexOf(body.lang) >= 0 ? body.lang : 'fr';
-  const needsFiles = items.some((i) => i.type === 'design' || i.type === 'iris');
+  const needsFiles = items.some((i) => i.type === 'design' || i.type === 'iris' || i.type === 'template');
   const amxCity = ameexCityIdFor_(customer.city); // before the lock: a read of the "Ameex cities" tab
 
   let res;
@@ -480,7 +484,7 @@ function cleanCustomer_(c) {
 }
 
 /** Keep only what the price depends on and what the workshop needs, within limits. */
-function cleanItems_(raw, settings) {
+function cleanItems_(raw, settings, templates) {
   if (!Array.isArray(raw) || raw.length === 0) fail_('empty');
   if (raw.length > MAX_LINES) fail_('invalid');
   const qty = (q) => Math.min(MAX_QTY, Math.max(1, Math.floor(Number(q) || 1)));
@@ -503,6 +507,17 @@ function cleanItems_(raw, settings) {
         mat: it.mat === true,
         fileName: text_(it.fileName, 80),
         width: Number(it.width) || 0, height: Number(it.height) || 0,
+      };
+    }
+    if (it.type === 'template') {
+      const id = String(it.id || '');
+      if (!TEMPLATE_ID.test(id)) fail_('invalid');
+      const row = (templates || []).filter((t) => t.id === id)[0];
+      if (row && !row.active) fail_('unavailable'); // switched off in the admin
+      return {
+        type: 'template', id, name: (row && row.name) || text_(it.name, 60) || id, size: size(it.size), qty: qty(it.qty),
+        orient: 'portrait', theme: text_(it.theme, 40), message: multiline_(it.message, 300), year: text_(it.year, 4),
+        photos: Math.min(40, Math.max(0, Math.floor(Number(it.photos) || 0))),
       };
     }
     if (it.type === 'iris') {
@@ -528,6 +543,7 @@ function cleanItems_(raw, settings) {
   const designs = items.filter((i) => i.type === 'design').length;
   const maxUploads = Number(settings.max_uploads) || 6;
   if (designs > maxUploads) fail_('too-many-designs');
+  if (items.filter((i) => i.type === 'template').length > MAX_GIFTS) fail_('too-many-designs');
   return items;
 }
 
@@ -540,6 +556,7 @@ const IRIS_NAMES = { solo: 'Iris Solo', duo: 'Iris Duo', family: 'Iris Family' }
 function lineLabel_(l, s) {
   const frame = () => l.size.toUpperCase() + ' · ' + frameCm_(l.size, l.orient, s) + ' cm · ' + (ORIENT_WORD[l.orient] || 'vertical') + (l.mat ? ' · white margin' : '');
   if (l.type === 'catalog') return l.name + ' · ' + frame();
+  if (l.type === 'template') return 'Photo gift: ' + l.name + ' · ' + frame() + (l.theme ? ' · ' + l.theme : '');
   if (l.type === 'design') return 'Custom design · ' + frame() + (l.fit === 'contain' ? ' · whole image' : '');
   const text = [l.names, l.date].filter(Boolean).join(' · ');
   return IRIS_NAMES[l.format] + ' · ' + l.eyes + (l.eyes > 1 ? ' eyes' : ' eye') + ' · ' + l.bg + ' background' +
@@ -567,7 +584,7 @@ function itemsData_(priced, s) {
   return priced.lines.map((l, i) => {
     const d = {
       pos: i + 1, type: l.type,
-      name: l.type === 'catalog' ? l.name : l.type === 'design' ? 'Custom design' : IRIS_NAMES[l.format],
+      name: l.type === 'catalog' || l.type === 'template' ? l.name : l.type === 'design' ? 'Custom design' : IRIS_NAMES[l.format],
       size: l.type === 'iris' ? 'A5' : l.size.toUpperCase(),
       qty: l.qty, unit: l.unit, total: l.total, label: lineLabel_(l, s),
     };
@@ -575,6 +592,13 @@ function itemsData_(priced, s) {
     if (l.type !== 'iris') { d.orient = ORIENT_WORD[l.orient] || 'vertical'; d.cm = frameCm_(l.size, l.orient, s); if (l.mat) d.mat = true; }
     if (l.type === 'catalog') { d.id = l.id; if (l.image) d.image = l.image; }
     if (l.type === 'iris') { d.eyes = l.eyes; d.format = l.format; }
+    if (l.type === 'template') {
+      d.id = l.id;
+      d.photos = l.photos;
+      if (l.theme) d.theme = l.theme;
+      if (l.message) d.message = l.message; // shown in the order panel, to check the spelling
+      if (l.year) d.year = l.year;
+    }
     return d;
   });
 }
@@ -871,6 +895,12 @@ function upload_(body) {
   const folder = folderFor_(id);
   if (folder.getFilesByName(name).hasNext()) return { ok: true, duplicate: true }; // a retry
 
+  if (/^\d+-print-/i.test(name)) fail_('invalid'); // print files are only made in the admin
+  if (/^\d{2}-project\.json$/.test(name)) {
+    if (data.length > 200000) fail_('too-large');
+    folder.createFile(Utilities.newBlob(cleanProjectJson_(Utilities.base64Decode(data)), 'application/json', name));
+    return { ok: true };
+  }
   const mime = /^image\/(jpeg|png|webp)$/.test(body.mime) ? body.mime : 'image/jpeg';
   folder.createFile(Utilities.newBlob(Utilities.base64Decode(data), mime, name));
   return { ok: true };
@@ -969,6 +999,9 @@ const SETTINGS_ADD = [
   ['a4_frame_cm', '23 × 30', 'Outside size of the A4 frame in cm, short side first (a horizontal frame swaps them)'],
   ['a3_frame_cm', '30 × 40', 'Outside size of the A3 frame in cm, short side first (a horizontal frame swaps them)'],
   ['ameex_auto_send', 'FALSE', 'TRUE: an order moved to ameex_auto_stage in the admin goes to Ameex by itself, 10 s later (Undo meanwhile)'],
+  ['template_price_a4', 0, 'Price of an A4 photo gift (template) in MAD. 0 = the same prices as the posters'],
+  ['template_price_a3', 0, 'Price of an A3 photo gift (template) in MAD. 0 = the same prices as the posters'],
+  ['templates_open', 'FALSE', 'TRUE: the photo gifts are on the shop. FALSE: hidden (the owner can still try them)'],
   ['ameex_auto_stage', 'Confirmed', 'The stage that sends an order to Ameex when ameex_auto_send is TRUE (Confirmed or Printing)'],
 ];
 const DEFAULT_ADVANCE = 80;
@@ -1051,6 +1084,12 @@ function admin_(body) {
   if (op === 'merge') return liveUpdated_(user, body, adminMerge_(user, body));
   if (op === 'itemFiles') return adminItemFiles_(user, body);
   if (op === 'fileChunk') return adminFileChunk_(user, body);
+  // Photo gifts: a file of the project, saved in the order's folder (owner and staff).
+  if (op === 'giftFile') return liveUpdated_(user, body, adminGiftFile_(user, body));
+  // Photo templates (owner): on or off, order, featured, category, prices.
+  if (op === 'templates') return adminTemplates_(user);
+  if (op === 'templateSave') return adminTemplateSave_(user, body);
+  if (op === 'templateShop') return adminTemplateShop_(user, body);
   if (op === 'buildZip') return adminBuildZip_(user, body);
   if (op === 'zipChunk') return adminZipChunk_(user, body);
   if (op === 'publishCatalog') return adminPublishCatalog_(user);
@@ -1300,14 +1339,15 @@ function orderFromRow_(r, cols, costs, ctx) {
   o.lines = itemsOf_(r, cols, products).map((d) => {
     const p = d.type === 'catalog' && products ? products[String(d.id || d.name || '').toLowerCase()] || products[String(d.name || '').toLowerCase()] : null;
     const image = d.image || (p && p.imageLink) || '';
-    return {
+    return Object.assign({
       pos: d.pos, type: d.type, name: d.name, size: d.size, qty: d.qty, total: d.total, label: d.label,
       orient: d.orient || '', cm: d.cm || '', mat: d.mat === true,
       thumb: d.type === 'catalog' && image ? imageUrl_(image).replace(/=w\d+$/, '=w400') : '',
       // The print file in Drive (Open file / Download in the order panel).
       image: d.type === 'catalog' ? image : '',
       from: d.from || '',
-    };
+      // Photo gifts: the message (to check the spelling), and since when the print file is in the folder.
+    }, d.type === 'template' ? { id: d.id, theme: d.theme || '', message: d.message || '', year: d.year || '', photos: d.photos || 0, print: d.print || '' } : {});
   });
   // Flags: duplicates found when the order arrived (Flags column), minus the
   // pairs marked "Not a duplicate", plus "test" in the name or address.
@@ -2016,6 +2056,7 @@ function adminMerge_(user, body) {
   const into = cleanId_(body.into);
   if (id === into) fail_('invalid');
   const settings = readSettings_();
+  settings.template_prices = templatePrices_(readTemplates_());
   const products = productsIndex_();
   return withOrders_((t) => {
     needCols_(t.cols, ['flags', 'itemsData', 'adminNotes'].concat(STATUS_KEYS));
@@ -2025,7 +2066,7 @@ function adminMerge_(user, body) {
     const lines = itemsOf_(a.r, t.cols, products)
       .concat(itemsOf_(b.r, t.cols, products).map((d) => Object.assign({}, d, { from: d.from || id })));
     if (!lines.length) fail_('invalid');
-    const priced = priceCart(lines.map((d) => ({ type: d.type, size: String(d.size || 'A4').toLowerCase(), qty: d.qty, eyes: d.eyes || 1 })), settings);
+    const priced = priceCart(lines.map((d) => ({ type: d.type, id: d.id, size: String(d.size || 'A4').toLowerCase(), qty: d.qty, eyes: d.eyes || 1 })), settings);
     lines.forEach((d, i) => { d.unit = priced.lines[i].unit; d.total = priced.lines[i].total; });
     const now = new Date();
     const stamp = Utilities.formatDate(now, TZ, 'yyyy-MM-dd HH:mm') + ' · ' + user.email;
@@ -2144,6 +2185,11 @@ function lineFiles_(orderId, d) {
   let folder;
   try { folder = folderFor_(d.from || orderId); } catch (err) { return []; }
   const prefix = String(d.pos).padStart(2, '0') + '-';
+  // A photo gift prints from its rendered print file (made in the admin): none yet, nothing to print.
+  if (d.type === 'template') {
+    const png = newestNamed_(folder, prefix + 'print-' + d.size + '.png') || newestNamed_(folder, prefix + 'print-' + d.size + '.pdf');
+    return png ? [{ file: png, name: base + extOf_(png.getName()) }] : [];
+  }
   const found = [];
   const it = folder.getFiles();
   while (it.hasNext()) {
@@ -2158,7 +2204,7 @@ function lineFiles_(orderId, d) {
 }
 
 /** The files of line `index` of an order, checked against the sheet. */
-function orderLineFiles_(id, index) {
+function orderLineFiles_(id, index, all) {
   const sheet = ordersSheet_();
   const cols = orderCols_(sheet);
   const row = rowsById_(sheet, cols)[id];
@@ -2166,13 +2212,13 @@ function orderLineFiles_(id, index) {
   const r = sheet.getRange(row, 1, 1, sheet.getLastColumn()).getValues()[0];
   const d = itemsOf_(r, cols, productsIndex_())[Math.floor(Number(index))];
   if (!d) fail_('not-found');
-  return lineFiles_(id, d);
+  return all && d.type === 'template' ? giftFiles_(id, d) : lineFiles_(id, d);
 }
 
 function adminItemFiles_(user, body) {
-  const files = orderLineFiles_(cleanId_(body.id), body.index);
+  const files = orderLineFiles_(cleanId_(body.id), body.index, true);
   // id: the Drive file, for Open file / Download in the order panel (the uploads have no link in the sheet).
-  return { ok: true, files: files.map((f) => ({ name: f.name, size: f.file.getSize(), id: f.file.getId() })) };
+  return { ok: true, files: files.map((f) => Object.assign({ name: f.name, size: f.file.getSize(), id: f.file.getId() }, f.kind ? { kind: f.kind } : {})) };
 }
 
 const CHUNK = 5 * 1024 * 1024; // bytes per answer (about 7 MB once in base64)
@@ -2186,8 +2232,9 @@ function chunkOf_(file, name, offset) {
 }
 
 function adminFileChunk_(user, body) {
-  const files = orderLineFiles_(cleanId_(body.id), body.index);
-  const f = files[Math.floor(Number(body.file) || 0)];
+  const files = orderLineFiles_(cleanId_(body.id), body.index, true);
+  // By id when the page gives one: the list may have changed since it was read.
+  const f = body.fileId ? files.filter((x) => x.file.getId() === String(body.fileId))[0] : files[Math.floor(Number(body.file) || 0)];
   if (!f) fail_('not-found');
   return chunkOf_(f.file, f.name, body.offset);
 }
@@ -2271,7 +2318,7 @@ function adminBuildZip_(user, body) {
     itemsOf_(r, cols, products).forEach((d) => {
       if (size && d.size !== size) return;
       const files = lineFiles_(id, d);
-      if (!files.length) return missing.push({ orderId: id, name: d.name + ' ' + d.size });
+      if (!files.length) return missing.push({ orderId: id, name: d.name + ' ' + d.size + (d.type === 'template' ? ' (render its print file first)' : '') });
       const copies = d.type === 'iris' ? 1 : Math.max(1, Number(d.qty) || 1);
       files.forEach((f) => {
         for (let k = 1; k <= copies; k++) {
@@ -3982,9 +4029,13 @@ function num(v, d) {
 }
 function yes(v) { return v === true || String(v).trim().toUpperCase() === 'TRUE'; }
 function qtyOf(item) { return Math.max(1, Math.floor(num(item.qty, 1))); }
-function isPoster(item) { return item.type === 'catalog' || item.type === 'design'; }
+function isPoster(item) { return item.type === 'catalog' || item.type === 'design' || item.type === 'template'; }
 function tierKey(count) { return count >= 3 ? '3plus' : count === 2 ? '2' : '1'; }
 function unitPrice(size, count, s) { return num(s[(size === 'a3' ? 'a3' : 'a4') + '_price_' + tierKey(Math.max(1, count))]); }
+function templatePrice(id, size, count, s) {
+  const z = size === 'a3' ? 'a3' : 'a4';
+  return num(((s.template_prices || {})[id] || {})[z]) || num(s['template_price_' + z]) || unitPrice(z, count, s);
+}
 function irisPrice(eyes, s) {
   const e = Math.max(1, Math.floor(num(eyes, 1)));
   if (e === 1) return num(s.iris_price_1);
@@ -3999,7 +4050,9 @@ function priceCart(items, s) {
   const irisCount = list.filter((i) => i.type === 'iris').reduce((n, i) => n + qtyOf(i), 0);
 
   const lines = list.map((i) => {
-    const unit = i.type === 'iris' ? irisPrice(i.eyes, s) : unitPrice(i.size, posterCount, s);
+    const unit = i.type === 'iris' ? irisPrice(i.eyes, s)
+      : i.type === 'template' ? templatePrice(i.id, i.size, posterCount, s)
+      : unitPrice(i.size, posterCount, s);
     return Object.assign({}, i, { qty: qtyOf(i), unit, total: unit * qtyOf(i) });
   });
 
@@ -4303,6 +4356,7 @@ const PUBLIC_KEYS = [
   'delivery_fee', 'free_delivery_from', 'discount_from', 'discount_percent', 'whatsapp', 'instagram',
   'max_uploads', 'store_open', 'iris_price_1', 'iris_price_2', 'iris_price_3', 'iris_price_4plus',
   'iris_extra_eye', 'iris_free_delivery', 'advance_amount', 'a4_frame_cm', 'a3_frame_cm',
+  'template_price_a4', 'template_price_a3', 'templates_open',
 ];
 const SETTINGS_GROUPS = ['Prices', 'Delivery & discounts', 'Iris', 'Advance', 'Frames', 'Store', 'Ameex', 'Costs', 'Other'];
 // type: money (a price, ≥ 0), int (whole number ≥ 0), percent (0 to 100), rate (> 0), bool, text, textarea, url, phone, select.
@@ -4313,6 +4367,8 @@ const SETTINGS_SCHEMA = [
   { key: 'a3_price_1', group: 'Prices', label: 'A3, 1 poster', type: 'money' },
   { key: 'a3_price_2', group: 'Prices', label: 'A3, each of 2 posters', type: 'money' },
   { key: 'a3_price_3plus', group: 'Prices', label: 'A3, each of 3 or more', type: 'money' },
+  { key: 'template_price_a4', group: 'Prices', label: 'Photo gift, A4', type: 'money', help: '0 = same prices as the posters' },
+  { key: 'template_price_a3', group: 'Prices', label: 'Photo gift, A3', type: 'money', help: '0 = same prices as the posters' },
   { key: 'delivery_fee', group: 'Delivery & discounts', label: 'Delivery fee', type: 'money' },
   { key: 'free_delivery_from', group: 'Delivery & discounts', label: 'Free delivery from (prints)', type: 'int', help: '0 = never free' },
   { key: 'discount_from', group: 'Delivery & discounts', label: 'Discount from (posters)', type: 'int', help: '0 = no discount' },
@@ -4328,6 +4384,7 @@ const SETTINGS_SCHEMA = [
   { key: 'a4_frame_cm', group: 'Frames', label: 'A4 frame, outside size (cm)', type: 'text', help: 'Short side first, e.g. 23 × 30' },
   { key: 'a3_frame_cm', group: 'Frames', label: 'A3 frame, outside size (cm)', type: 'text', help: 'Short side first, e.g. 30 × 40' },
   { key: 'store_open', group: 'Store', label: 'Shop open', type: 'bool', help: 'Off: the site shows a notice and orders are paused' },
+  { key: 'templates_open', group: 'Store', label: 'Photo gifts on the shop', type: 'bool', help: 'Off: the page is hidden from customers' },
   { key: 'whatsapp', group: 'Store', label: 'WhatsApp number', type: 'phone', help: 'International, e.g. 212703530147' },
   { key: 'instagram', group: 'Store', label: 'Instagram link', type: 'url' },
   { key: 'max_uploads', group: 'Store', label: 'Most photos per order', type: 'int' },
@@ -5144,7 +5201,7 @@ function profitOrder_(r, cols, rates, products, settings) {
   };
   o.lines = itemsOf_(r, cols, products).map((d) => {
     const p = d.type === 'catalog' && products ? products[String(d.id || d.name || '').toLowerCase()] || products[String(d.name || '').toLowerCase()] : null;
-    const line = { type: d.type, name: d.type === 'catalog' ? (p ? p.name.en : d.name) : d.type === 'design' ? 'Custom design' : d.name, id: d.id || (p ? p.id : ''), category: p ? p.category : d.type === 'iris' ? 'Iris' : d.type === 'design' ? 'Your design' : '', size: sizeOf_(d), qty: Math.max(1, Number(d.qty) || 1), total: Number(d.total) || 0 };
+    const line = { type: d.type, name: d.type === 'catalog' ? (p ? p.name.en : d.name) : d.type === 'design' ? 'Custom design' : d.name, id: d.id || (p ? p.id : ''), category: p ? p.category : d.type === 'iris' ? 'Iris' : d.type === 'design' ? 'Your design' : d.type === 'template' ? 'Photo gifts' : '', size: sizeOf_(d), qty: Math.max(1, Number(d.qty) || 1), total: Number(d.total) || 0 };
     if (d.type === 'iris') {
       const eyes = Math.max(1, Number(d.eyes) || 1);
       line.format = ['solo', 'duo', 'family'].indexOf(d.format) >= 0 ? d.format : eyes === 1 ? 'solo' : eyes === 2 ? 'duo' : 'family';
@@ -5429,11 +5486,11 @@ const SIM_MIN = 10;
 /**
  * What an order holds: a4x1, a4x2, a4x3, a4x4p (4+ A4), a3x1, mix (A4 + A3,
  * 2+ A3, or posters with an Iris), iris-solo / iris-duo / iris-family, design
- * (any line with the customer's own design).
+ * (any line with the customer's own design or a photo gift).
  */
 function bundleOf_(lines) {
   if (!lines || !lines.length) return '';
-  if (lines.some((l) => l.type === 'design')) return 'design';
+  if (lines.some((l) => l.type === 'design' || l.type === 'template')) return 'design';
   const iris = lines.filter((l) => l.type === 'iris');
   const posters = lines.filter((l) => l.type !== 'iris');
   if (!posters.length) {
@@ -5482,7 +5539,7 @@ function analyticsOrder_(o, rates) {
     revenue: o.money.revenue, cost: o.money.cost, profit: o.money.profit, missing: o.money.missing.length > 0,
     units: unitsOf_(o.lines),
     lines: lineMoney_(o, rates).map((x) => ({
-      key: x.line.type === 'catalog' ? String(x.line.id || x.line.name) : x.line.type === 'design' ? 'design' : 'iris-' + (x.line.format || 'solo'),
+      key: x.line.type === 'catalog' ? String(x.line.id || x.line.name) : x.line.type === 'design' ? 'design' : x.line.type === 'template' ? 'gift-' + x.line.id : 'iris-' + (x.line.format || 'solo'),
       type: x.line.type, name: x.line.name, category: x.line.category || 'No category', size: x.line.size, qty: x.line.qty,
       revenue: r2_(x.revenue), profit: o.money.profit === null ? null : r2_(x.profit),
     })),
@@ -6183,4 +6240,276 @@ function setupProductsAdmin_() {
   registerProductIds_(missing);
   if (!reg && !missing.length) registerProductIds_([]);
   return missing.length;
+}
+
+// ================================================================ PHOTO GIFTS ("Design your gift")
+// The designs are part of the site (templates-src/, src/data/templates.json).
+// The Templates tab only holds the owner's choices for them: on or off, order,
+// featured, category, own prices. A template without a row is on, at the usual
+// price. The tab is made the first time something is changed in the admin.
+//
+// An order's folder holds, for line NN of the order: NN-photo-SS-name.jpg (the
+// original photos), NN-project.json (which photo goes where, the texts),
+// NN-preview.png, and once rendered in the admin NN-print-A4.png / .pdf.
+// Customer photos stay in that folder: never in the logs or the live messages.
+
+const TEMPLATES = 'Templates';
+const TEMPLATE_HEAD = ['Active', 'ID', 'Name', 'Category', 'Position', 'Featured', 'Price A4', 'Price A3'];
+const TEMPLATE_ID = /^[a-z0-9-]{2,60}$/;
+const TEMPLATE_CATEGORIES = ['couples', 'family-baby', 'friends-birthdays', 'calendars', 'minimal-text'];
+
+/** Templates tab -> [{ id, name, active, category, position, featured, priceA4, priceA3 }]. [] while there is no tab. */
+function readTemplates_() {
+  const sheet = SpreadsheetApp.getActive().getSheetByName(TEMPLATES);
+  if (!sheet) return [];
+  const rows = sheet.getDataRange().getValues();
+  if (!rows.length) return [];
+  const head = rows[0].map(headerKey_);
+  const get = (r, name) => { const i = head.indexOf(headerKey_(name)); return i >= 0 ? r[i] : ''; };
+  const seen = {};
+  return rows.slice(1).map((r) => {
+    const id = String(get(r, 'ID') || '').trim();
+    if (!TEMPLATE_ID.test(id) || seen[id]) return null;
+    seen[id] = true;
+    const category = String(get(r, 'Category') || '').trim();
+    const active = get(r, 'Active');
+    return {
+      id, name: text_(get(r, 'Name'), 60), active: active === '' ? true : yes(active),
+      category: TEMPLATE_CATEGORIES.indexOf(category) >= 0 ? category : '',
+      position: Math.max(0, num(get(r, 'Position'))), featured: yes(get(r, 'Featured')),
+      priceA4: Math.max(0, num(get(r, 'Price A4'))), priceA3: Math.max(0, num(get(r, 'Price A3'))),
+    };
+  }).filter(Boolean);
+}
+
+/** The own prices of the templates, as priceCart reads them: { id: { a4, a3 } }. */
+function templatePrices_(rows) {
+  const out = {};
+  rows.forEach((t) => { if (t.priceA4 || t.priceA3) out[t.id] = { a4: t.priceA4, a3: t.priceA3 }; });
+  return out;
+}
+
+function templatesSheet_() {
+  const ss = SpreadsheetApp.getActive();
+  let sheet = ss.getSheetByName(TEMPLATES);
+  if (!sheet) {
+    sheet = ss.insertSheet(TEMPLATES);
+    sheet.getRange(1, 1, 1, TEMPLATE_HEAD.length).setValues([TEMPLATE_HEAD]).setFontWeight('bold');
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function templatesAnswer_() {
+  const s = readSettings_();
+  return {
+    ok: true, templates: readTemplates_(),
+    shop: { open: yes(s.templates_open), a4: num(s.template_price_a4), a3: num(s.template_price_a3) },
+    posters: { a4: num(s.a4_price_1), a3: num(s.a3_price_1) },
+  };
+}
+
+/** op templates (owner): the choices saved so far, and the shop switch and prices. */
+function adminTemplates_(user) {
+  ownerOnly_(user);
+  return templatesAnswer_();
+}
+
+/**
+ * op templateSave (owner): { changes: [{ id, name, active, featured, category, position, priceA4, priceA3 }] }.
+ * Only the fields given are written. A template without a row gets one.
+ */
+function adminTemplateSave_(user, body) {
+  ownerOnly_(user);
+  const list = Array.isArray(body.changes) ? body.changes : [];
+  if (!list.length || list.length > 200) fail_('invalid');
+  const price = (v) => {
+    const n = v === '' || v === null ? 0 : Number(String(v).replace(',', '.'));
+    if (!isFinite(n) || n < 0 || n > 10000) fail_('invalid');
+    return Math.round(n * 100) / 100;
+  };
+  const changes = list.map((c) => {
+    if (!c || !TEMPLATE_ID.test(String(c.id || ''))) fail_('invalid');
+    const set = {};
+    if (c.name !== undefined) set.name = safe_(text_(c.name, 60));
+    if (c.active !== undefined) set.active = c.active === true;
+    if (c.featured !== undefined) set.featured = c.featured === true;
+    if (c.category !== undefined) {
+      if (TEMPLATE_CATEGORIES.indexOf(c.category) < 0) fail_('invalid');
+      set.category = c.category;
+    }
+    if (c.position !== undefined) {
+      const n = Math.floor(Number(c.position));
+      if (!(n >= 1 && n <= 9999)) fail_('invalid');
+      set.position = n;
+    }
+    if (c.priceA4 !== undefined) set['price a4'] = price(c.priceA4);
+    if (c.priceA3 !== undefined) set['price a3'] = price(c.priceA3);
+    return { id: String(c.id), set };
+  });
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sheet = templatesSheet_();
+    const values = sheet.getDataRange().getValues();
+    const head = values[0].map(headerKey_);
+    const idCol = head.indexOf('id');
+    if (idCol < 0) fail_('server');
+    const rowOf = {};
+    values.slice(1).forEach((r, i) => { const id = String(r[idCol]).trim(); if (id && !rowOf[id]) rowOf[id] = i + 2; });
+    let next = values.length + 1;
+    changes.forEach((c) => {
+      if (!rowOf[c.id]) {
+        rowOf[c.id] = next++;
+        sheet.getRange(rowOf[c.id], idCol + 1).setValue(c.id);
+        if (c.set.active === undefined) c.set.active = true;
+      }
+      Object.keys(c.set).forEach((k) => {
+        const col = head.indexOf(k);
+        if (col >= 0) sheet.getRange(rowOf[c.id], col + 1).setValue(c.set[k]);
+      });
+    });
+    CacheService.getScriptCache().remove(CATALOG_KEY);
+    SpreadsheetApp.flush();
+    return templatesAnswer_();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** op templateShop (owner): { open?, a4?, a3? }: the Settings rows of the photo gifts (added when missing), logged like the others. */
+function adminTemplateShop_(user, body) {
+  ownerOnly_(user);
+  const set = {};
+  if (body.open !== undefined) set.templates_open = body.open === true;
+  if (body.a4 !== undefined) set.template_price_a4 = body.a4;
+  if (body.a3 !== undefined) set.template_price_a3 = body.a3;
+  const keys = Object.keys(set);
+  if (!keys.length) fail_('invalid');
+  keys.forEach((k) => {
+    const check = checkSetting_(SCHEMA_BY_KEY[k], set[k] === '' ? 0 : set[k]);
+    if (check.error) fail_('invalid');
+    set[k] = check.value;
+  });
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sheet = settingsSheet_();
+    const rows = {};
+    settingsRows_().forEach((x) => { if (!(x.key in rows)) rows[x.key] = x; });
+    const log = [];
+    keys.forEach((k) => {
+      if (rows[k]) sheet.getRange(rows[k].row, 2).setValue(set[k]);
+      else sheet.appendRow([k, set[k], (SETTINGS_ADD.filter((x) => x[0] === k)[0] || [])[2] || '']);
+      const was = rows[k] ? rows[k].value : '';
+      if (logCell_(was) !== logCell_(set[k])) log.push({ who: user.email, key: k, was, now: set[k] });
+    });
+    logSettings_(log);
+    CacheService.getScriptCache().remove(CATALOG_KEY);
+    SpreadsheetApp.flush();
+    return templatesAnswer_();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// ---------------------------------------------------------------- a gift's files in the order's folder
+
+/** The latest file of that exact name in a folder (null if none). */
+function newestNamed_(folder, name) {
+  let best = null;
+  const it = folder.getFiles();
+  while (it.hasNext()) {
+    const f = it.next();
+    if (f.getName() === name && !f.isTrashed() && (!best || f.getDateCreated().getTime() >= best.getDateCreated().getTime())) best = f;
+  }
+  return best;
+}
+
+/** Every file of a photo gift, with what it is: project, preview, photo or print. */
+function giftFiles_(orderId, d) {
+  let folder;
+  try { folder = folderFor_(d.from || orderId); } catch (err) { return []; }
+  const prefix = String(d.pos).padStart(2, '0') + '-';
+  const out = [];
+  const it = folder.getFiles();
+  while (it.hasNext()) {
+    const f = it.next();
+    const m = f.getName().indexOf(prefix) === 0 && !f.isTrashed() && f.getName().slice(prefix.length).match(/^(photo|project|preview|print)\b/);
+    if (m) out.push({ file: f, name: f.getName(), kind: m[1] });
+  }
+  return out.sort((x, y) => (x.name < y.name ? -1 : 1));
+}
+
+/** project.json as received: it must be one of our projects. Returns its text. */
+function cleanProjectJson_(bytes) {
+  let p = null;
+  try { p = JSON.parse(Utilities.newBlob(bytes).getDataAsString('UTF-8')); } catch (err) { /* not JSON */ }
+  if (!p || typeof p !== 'object' || p.v !== 1 || !TEMPLATE_ID.test(String(p.template || '')) || typeof p.photos !== 'object') fail_('invalid');
+  return JSON.stringify(p, null, 1);
+}
+
+const GIFT_NAMES = {
+  photo: /^photo-\d{2}-[\p{L}\p{N}._-]{1,70}\.(jpg|png|webp)$/u,
+  project: /^project\.json$/,
+  preview: /^preview\.png$/,
+  print: /^print-(A4|A3)\.(png|pdf)$/,
+};
+const GIFT_MIME = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', pdf: 'application/pdf', json: 'application/json' };
+
+/**
+ * op giftFile (owner and staff): one file of a photo gift, from the admin's
+ * editor or print render: { id, index, kind, name, uploadId, count } once its
+ * chunks are in (op productUpload). It replaces the file of the same name.
+ * A new project makes the old print file wrong: it goes to the bin, and the
+ * print queue asks for a new one. Returns the order.
+ */
+function adminGiftFile_(user, body) {
+  const id = cleanId_(body.id);
+  const kind = String(body.kind || '');
+  const name = String(body.name || '');
+  const uploadId = String(body.uploadId || '');
+  const count = Number(body.count);
+  if (!GIFT_NAMES[kind] || !GIFT_NAMES[kind].test(name)) fail_('invalid');
+  if (!UPLOAD_ID.test(uploadId) || !(count >= 1 && count <= UPLOAD_MAX_CHUNKS)) fail_('invalid');
+  const up = assembleUpload_(uploadId, count);
+  if (up.bytes.length > UPLOAD_MAX) fail_('too-large');
+  const data = kind === 'project' ? cleanProjectJson_(up.bytes) : up.bytes;
+  const products = productsIndex_();
+  const order = withOrders_((t) => {
+    needCols_(t.cols, ['itemsData']);
+    const a = orderRow_(t, id);
+    const lines = itemsOf_(a.r, t.cols, products);
+    const d = lines[Math.floor(Number(body.index))];
+    if (!d || d.type !== 'template') fail_('not-found');
+    if (kind === 'print' && name.indexOf('print-' + d.size + '.') !== 0) fail_('invalid');
+    const folder = folderFor_(d.from || id);
+    const prefix = String(d.pos).padStart(2, '0') + '-';
+    const project = kind === 'project' ? JSON.parse(data) : null;
+    if (project && project.template !== d.id) fail_('invalid');
+    // The new file first: if saving it fails, the old one is still there.
+    const made = folder.createFile(Utilities.newBlob(data, GIFT_MIME[name.split('.').pop()], prefix + name));
+    const it = folder.getFiles();
+    while (it.hasNext()) {
+      const f = it.next();
+      const same = f.getName() === prefix + name && f.getId() !== made.getId();
+      if (same || (project && f.getName().indexOf(prefix + 'print-') === 0)) f.setTrashed(true);
+    }
+    if (project) {
+      delete d.print;
+      const message = multiline_(project.message && project.message.text, 300);
+      const year = text_(project.texts && project.texts.year, 4);
+      if (message) d.message = message; else delete d.message;
+      if (year) d.year = year; else delete d.year;
+    }
+    if (kind === 'print' && /\.png$/.test(name)) d.print = new Date().toISOString(); // the print queue reads this
+    if (project || kind === 'print') {
+      a.r[t.cols.itemsData] = JSON.stringify(lines);
+      a.save(['itemsData']);
+      SpreadsheetApp.flush();
+    }
+    return shape_(a.r, t.cols, user, { products });
+  });
+  up.files.forEach((f) => f.setTrashed(true));
+  return { ok: true, order };
 }

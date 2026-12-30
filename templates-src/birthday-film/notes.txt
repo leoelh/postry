@@ -1,0 +1,9 @@
+Name: Birthday film
+Category: friends-birthdays
+Size: A4 (prints at A3 too, same shape)
+Photos: 6
+Black and white photos: no
+Editable text: none (all design text is fixed)
+Main colours: #cccccc, #fcfcfc, #fcfce4, #e4e4e4, #e4cccc
+Notes: Film strip and two tilted photos.
+Licence: made in Canva; some elements may be Canva Pro (owner checks before launch).

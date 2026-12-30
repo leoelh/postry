@@ -1,0 +1,141 @@
+---
+/**
+ * "Design your gift": the gallery of photo templates (src/data/templates.json,
+ * made by scripts/templates.mjs from templates-src/). What is on, featured, in
+ * which order and at what price comes from the sheet (Templates tab, Settings).
+ */
+import Base from '../layouts/Base.astro';
+import Frame from '../components/Frame.astro';
+import Icon from '../components/Icon.astro';
+import SplitText from '../components/SplitText.astro';
+import LIST from '../data/templates.json';
+import { bakedCatalog, SETTINGS as S } from '../lib/catalog-data.js';
+import { CATEGORIES, mergeTemplates, mockOf } from '../lib/gift.js';
+import { giftsOpen } from '../lib/gift-open.js';
+import { templatePrice } from '../lib/pricing.js';
+import { t, href, fill, money, plural } from '../i18n/index.js';
+interface Props { lang: string }
+const { lang } = Astro.props;
+const T = t(lang, Astro.locals.dialect);
+const G = T.gift;
+const open = giftsOpen(S);
+// Every template is in the page; the ones switched off are hidden (the sheet may switch them on before the next build).
+const list = mergeTemplates(LIST, bakedCatalog().templates, { all: true });
+const cats = CATEGORIES.filter((c) => list.some((x) => x.active && x.category === c));
+const from = (id: string) => money(templatePrice(id, 'a4', 1, S), lang);
+---
+<Base lang={lang} slug="cadeau-photo" title={G.title} description={G.lead} noindex={!open}>
+  <section class="gifts tone-plum" data-gifts hidden={!open}>
+    <div class="container">
+      <header class="gifts__head">
+        <p class="eyebrow">{G.eyebrow}</p>
+        <SplitText as="h1" text={G.title} lang={lang} onload class="gifts__title" />
+        <p class="gifts__lead">{G.lead}</p>
+        <ol class="gifts__steps" role="list">{G.steps.map((s: string, i: number) => <li><b class="num">{i + 1}</b>{s}</li>)}</ol>
+      </header>
+
+      <div class="gifts__cats" role="group" aria-label={G.filter} data-cats>
+        <button type="button" data-cat="" aria-pressed="true">{G.all}</button>
+        {CATEGORIES.map((c) => <button type="button" data-cat={c} aria-pressed="false" hidden={!cats.includes(c)}>{G.cats[c]}</button>)}
+      </div>
+
+      <ul class="gifts__grid" role="list" data-grid>
+        {list.map((x, i) => (
+          <li data-id={x.id} data-category={x.category} hidden={!x.active}>
+            <a class="gift lift-host" href={`${href(lang, 'cadeau-photo/creer')}?t=${x.id}`} aria-label={fill(G.goA, { name: x.name })}>
+              <Frame src={mockOf(x)} alt="" eager={i < 4} />
+              <span class="gift__name" lang="en" dir="ltr">{x.name}</span>
+              <span class="gift__what">{[plural(G.photos, x.photos, lang), ...x.text.map((k: string) => G[k])].join(' · ')}</span>
+              <span class="gift__price" data-from>{fill(G.price, { price: from(x.id) })}</span>
+              <span class="btn btn--outline gift__go">{G.go}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <p class="gifts__none" data-none hidden>{G.none}</p>
+    </div>
+  </section>
+
+  <section class="gifts gifts--soon tone-plum" data-soon hidden={open}>
+    <div class="container">
+      <h1 class="gifts__title">{G.soon.t}</h1>
+      <p class="gifts__lead">{G.soon.d}</p>
+      <a class="btn btn--solid" href={href(lang, 'votre-design')}>{G.soon.cta} <Icon name="arrow" /></a>
+    </div>
+  </section>
+</Base>
+
+<script type="application/json" id="gifts-t" set:html={JSON.stringify({ price: G.price }).replace(/</g, '\\u003c')}></script>
+<script>
+  import LIST from '../data/templates.json';
+  import { state, lang, giftTemplates } from '../lib/store.js';
+  import { giftsShown } from '../lib/gift-open.js';
+  import { templatePrice } from '../lib/pricing.js';
+  import { money, fill } from '../lib/format.js';
+
+  const K = JSON.parse(document.getElementById('gifts-t')!.textContent!);
+  const $ = (s: string): any => document.querySelector(s);
+  const grid = $('[data-grid]') as HTMLElement;
+  const cards = new Map([...grid.children].map((li: any) => [li.dataset.id, li as HTMLElement]));
+  let cat = '';
+
+  function render() {
+    const shown = giftsShown(state.settings);
+    $('[data-gifts]').hidden = !shown;
+    $('[data-soon]').hidden = shown;
+    const list = giftTemplates(LIST);
+    const cats = new Set(list.map((t: any) => t.category));
+    if (cat && !cats.has(cat)) cat = '';
+    document.querySelectorAll<HTMLButtonElement>('[data-cat]').forEach((b) => {
+      b.hidden = b.dataset.cat !== '' && !cats.has(b.dataset.cat);
+      b.setAttribute('aria-pressed', String(b.dataset.cat === cat));
+    });
+    cards.forEach((li) => (li.hidden = true));
+    let n = 0;
+    // In the owner's order. Cards already in place are not moved (moving one loses the focus).
+    list.forEach((t: any, i: number) => {
+      const li = cards.get(t.id);
+      if (!li) return;
+      li.hidden = Boolean(cat) && t.category !== cat;
+      if (!li.hidden) n++;
+      li.querySelector('[data-from]')!.textContent = fill(K.price, { price: money(templatePrice(t.id, 'a4', 1, state.settings), lang) });
+      if (grid.children[i] !== li) grid.insertBefore(li, grid.children[i] ?? null);
+    });
+    $('[data-none]').hidden = n > 0;
+  }
+  $('[data-cats]').addEventListener('click', (e: Event) => {
+    const b = (e.target as Element).closest<HTMLButtonElement>('[data-cat]');
+    if (!b) return;
+    cat = b.dataset.cat!;
+    render();
+  });
+  document.addEventListener('store:update', render);
+  render();
+</script>
+
+<style>
+  .gifts { padding-block: var(--s-7) var(--s-9); min-height: 60svh; }
+  .gifts[hidden] { display: none; }
+  .gifts__head { display: grid; gap: var(--s-4); justify-items: start; margin-block-end: var(--s-6); }
+  .gifts :global(.gifts__title) { font-size: var(--fs-xl); line-height: 1.05; }
+  .gifts__lead { max-width: 54ch; color: var(--ink); }
+  .gifts__steps { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); font-size: var(--fs-sm); font-weight: 600; color: var(--ink-deep); }
+  .gifts__steps li { display: flex; align-items: center; gap: var(--s-2); }
+  .gifts__steps b { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; font-size: 0.75rem; color: var(--cream-3); background: var(--green); border-radius: 50%; }
+  .gifts__cats { display: flex; gap: var(--s-2); margin-inline: calc(-1 * var(--gutter)); margin-block-end: var(--s-6); padding: 2px var(--gutter); overflow-x: auto; scrollbar-width: none; }
+  .gifts__cats button { flex: none; min-height: 2.75rem; padding: 0 var(--s-4); font-size: var(--fs-sm); font-weight: 700; color: var(--ink-deep); border: 1px solid var(--line-strong); border-radius: var(--pill); }
+  .gifts__cats button[hidden] { display: none; }
+  .gifts__cats button[aria-pressed='true'] { color: var(--cream-3); background: var(--green); border-color: var(--green); }
+  .gifts__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-6) var(--s-4); }
+  .gifts__grid li[hidden] { display: none; }
+  @media (min-width: 48rem) { .gifts__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-7) var(--s-6); } }
+  @media (min-width: 72rem) { .gifts__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .gift { display: grid; align-content: start; gap: 0.2rem; height: 100%; }
+  .gift :global(.frame) { margin-block-end: var(--s-4); }
+  .gift__name { font-weight: 800; line-height: 1.25; color: var(--ink-deep); }
+  :global([dir='rtl']) .gift__name { text-align: right; }
+  .gift__what { font-size: var(--fs-xs); color: var(--ink-2); }
+  .gift__price { font-size: var(--fs-sm); font-weight: 700; color: var(--green); }
+  .gift__go { justify-self: start; min-height: 2.75rem; margin-block-start: var(--s-2); padding-inline: var(--s-4); }
+  .gifts--soon .container { display: grid; gap: var(--s-4); justify-items: start; }
+</style>

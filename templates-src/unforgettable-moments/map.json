@@ -1,0 +1,101 @@
+{
+ "id": "unforgettable-moments",
+ "name": "Unforgettable moments",
+ "category": "friends-birthdays",
+ "viewBox": [
+  -68.48,
+  100.8,
+  946.96,
+  1339.2
+ ],
+ "shape": "A4",
+ "photoSlots": [
+  {
+   "n": 1,
+   "box": [
+    83.3,
+    316.0,
+    305.94,
+    272.7
+   ],
+   "imageLocal": [
+    404.84,
+    0.41,
+    628.17,
+    559.59
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 2,
+   "box": [
+    422.58,
+    316.0,
+    306.41,
+    356.0
+   ],
+   "imageLocal": [
+    478.29,
+    0.31,
+    481.21,
+    558.92
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 3,
+   "box": [
+    83.3,
+    638.99,
+    306.41,
+    405.0
+   ],
+   "imageLocal": [
+    507.67,
+    0.67,
+    423.14,
+    558.95
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 4,
+   "box": [
+    422.58,
+    723.99,
+    306.41,
+    482.99
+   ],
+   "imageLocal": [
+    541.63,
+    0.37,
+    354.65,
+    559.34
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 5,
+   "box": [
+    83.3,
+    1086.09,
+    305.94,
+    272.89
+   ],
+   "imageLocal": [
+    404.84,
+    0,
+    628.17,
+    560
+   ],
+   "rotation": 0,
+   "bw": false
+  }
+ ],
+ "textFields": [],
+ "note": "Photo slots are <image data-slot=\"N\" id=\"slot-N\"> elements in design.svg (N in reading order). Each slot image already covers exactly its visible area and uses preserveAspectRatio=\"xMidYMid slice\": put the customer photo in its href and it fills the slot, centred. For move/zoom, change x/y/width/height of that image (box = the visible area in the image's own coordinates, imageLocal). Keep every clip-path, mask and transform. rotation is the slot's on-page angle in degrees: when it is about 90 or -90, rotate the photo by the same amount the other way before placing it so it looks upright. bw: true means show the photo in black and white. viewBox is [x, y, width, height]; the page is A4 (1 : 1.414). All design text is drawn as shapes and cannot change, except the textFields listed here."
+}

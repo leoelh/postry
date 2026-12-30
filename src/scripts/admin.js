@@ -23,6 +23,8 @@ import { initLive, liveLoaded, stopLive, liveConnected, liveSocketId, liveTyping
 import { renderDashboard, bindDashboard, renderCustomers, bindCustomers } from './admin-views.js';
 import { renderArchive, bindArchive, forgetArchive } from './admin-archive.js';
 import { renderProducts, bindProducts, forgetProducts } from './admin-products.js';
+import { renderTemplates, bindTemplates, forgetTemplates } from './admin-templates.js';
+import { initGifts, forgetGifts, isGift, loadGifts, giftHtml, giftQueueHtml, onGiftClick, printGift } from './admin-gifts.js';
 import { renderSettings, bindSettings, forgetSettings, settingsDirty } from './admin-settings.js';
 import { renderProfit, bindProfit, forgetProfit, refreshProfit } from './admin-profit.js';
 import { renderAnalytics, bindAnalytics, forgetAnalytics, refreshAnalytics } from './admin-analytics.js';
@@ -199,8 +201,8 @@ function signOut() {
   panel.innerHTML = '';
   $('[data-app]').hidden = true;
   ['[data-rows]', '[data-cards]', '[data-board]', '[data-view="team"]', '[data-view="print"]', '[data-view="dashboard"]', '[data-view="customers"]', '[data-view="archive"]',
-    '[data-view="products"]', '[data-view="settings"]', '[data-view="profit"]', '[data-view="analytics"]', '[data-view="expenses"]'].forEach((s) => { $(s).innerHTML = ''; $(s)._html = ''; });
-  forgetArchive(); forgetProducts(); forgetSettings(); forgetProfit(); forgetAnalytics(); forgetExpenses();
+    '[data-view="products"]', '[data-view="templates"]', '[data-view="settings"]', '[data-view="profit"]', '[data-view="analytics"]', '[data-view="expenses"]'].forEach((s) => { $(s).innerHTML = ''; $(s)._html = ''; });
+  forgetArchive(); forgetProducts(); forgetTemplates(); forgetGifts(); forgetSettings(); forgetProfit(); forgetAnalytics(); forgetExpenses();
   $$('dialog.pdlg, dialog.xdlg').forEach((d) => { if (d.open) d.close(); d.innerHTML = ''; d._html = ''; });
   renderBulk();
   gate({ text: 'You are signed out.' });
@@ -404,7 +406,7 @@ let shopCatalog = { settings: null, products: [] }; // active posters and shop p
 /** What the WhatsApp templates need besides the order: the Settings advance and where to send it. */
 const msgVars = () => ({ advance: state.advance.amount, info: state.advance.info });
 
-const thumbOf = (l) => l.thumb || (l.type === 'catalog' ? pictures.get(String(l.name || '').trim().toLowerCase()) : '') || '';
+const thumbOf = (l) => l.thumb || (isGift(l) && /^[a-z0-9-]+$/.test(l.id || '') ? `/gift/${l.id}/mock.webp` : '') || (l.type === 'catalog' ? pictures.get(String(l.name || '').trim().toLowerCase()) : '') || '';
 
 // ---------------------------------------------------------------- routing
 
@@ -420,7 +422,7 @@ function route() {
   const view = currentView();
   $$('[data-view]').forEach((v) => (v.hidden = v.dataset.view !== view));
   $$('[data-tab]').forEach((a) => (a.dataset.tab === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
-  document.title = `${id || { team: 'Team', print: 'Print queue', list: 'Orders', dashboard: 'Dashboard', customers: 'Customers', archive: 'Archive', products: 'Products', ameex: 'Ameex', settings: 'Settings', profit: 'Profit', analytics: 'Analytics', expenses: 'Expenses' }[view]} · Postry admin`;
+  document.title = `${id || { team: 'Team', print: 'Print queue', list: 'Orders', dashboard: 'Dashboard', customers: 'Customers', archive: 'Archive', products: 'Products', templates: 'Templates', ameex: 'Ameex', settings: 'Settings', profit: 'Profit', analytics: 'Analytics', expenses: 'Expenses' }[view]} · Postry admin`;
   renderAll();
   if (id) openPanel(id, { push: false });
   else if (panel.open) closePanel({ fromHistory: true });
@@ -455,6 +457,7 @@ bindArchive($('[data-view="archive"]'), archiveCtx);
 // Products (owner and staff, src/scripts/admin-products.js): edit, add and reorder posters; publish (owner).
 const productsCtx = () => ({ state, esc, svg, call, toast, problem, rerender: () => { if (currentView() === 'products') renderAll(); } });
 bindProducts($('[data-view="products"]'), productsCtx);
+bindTemplates($('[data-view="templates"]'), () => ownerCtx('templates'));
 // Settings, Profit, Expenses (owner, src/scripts/admin-settings.js, -profit.js, -expenses.js).
 // The server refuses these ops to staff; the page never asks for them unless the owner is signed in.
 const ownerCtx = (view) => ({ state, esc, svg, when, call, toast, problem, rerender: () => { if (currentView() === view) renderAll(); }, reloadOrders: () => load({ quiet: true }) });
@@ -462,17 +465,24 @@ bindSettings($('[data-view="settings"]'), () => ownerCtx('settings'));
 bindProfit($('[data-view="profit"]'), () => ({ ...ownerCtx('profit'), openOrder: (id) => openPanel(id) }));
 bindAnalytics($('[data-view="analytics"]'), () => ownerCtx('analytics'));
 bindExpenses($('[data-view="expenses"]'), () => ({ ...ownerCtx('expenses'), changed: () => { refreshProfit(); refreshAnalytics(); } }));
+/** The server's answer for one order, keeping a status change still on its way. */
+function applyOrder(order) {
+  const o = find(order.id);
+  if (!o) return;
+  const keep = queue.get(o.id) ?? inflight.get(o.id);
+  Object.assign(o, order);
+  o._saved = order.status;
+  if (keep) o.status = keep;
+}
+// Photo gifts (src/scripts/admin-gifts.js): the print file and the editor of an order's templates.
+initGifts({
+  esc, svg, call, problem, find: (id) => find(id), applyOrder, toast: (...a) => toast(...a), saveBlob: (...a) => saveBlob(...a), fetchChunks: (...a) => fetchChunks(...a),
+  redraw: (o) => { redrawItems(o); if (currentView() === 'print' && state.orders) renderPrint(); },
+});
 // Ameex (src/scripts/admin-ameex.js): the bulk review table and the Ameex page.
 initAmeex({
   state, esc, mad, svg, when, call, problem, toast: (...a) => toast(...a),
-  applyOrder: (order) => {
-    const o = find(order.id);
-    if (!o) return;
-    const keep = queue.get(o.id) ?? inflight.get(o.id);
-    Object.assign(o, order);
-    o._saved = order.status;
-    if (keep) o.status = keep;
-  },
+  applyOrder,
   reload: () => load({ quiet: true }),
   openOrder: (id) => openPanel(id),
   showReady: () => {
@@ -524,6 +534,7 @@ function renderAll() {
   else if (view === 'customers') renderCustomers($('[data-view="customers"]'), viewCtx());
   else if (view === 'archive') renderArchive($('[data-view="archive"]'), archiveCtx());
   else if (view === 'products') renderProducts($('[data-view="products"]'), productsCtx());
+  else if (view === 'templates') renderTemplates($('[data-view="templates"]'), ownerCtx('templates'));
   else if (view === 'settings') renderSettings($('[data-view="settings"]'), ownerCtx('settings'));
   else if (view === 'profit') renderProfit($('[data-view="profit"]'), { ...ownerCtx('profit'), openOrder: (id) => openPanel(id) });
   else if (view === 'analytics') renderAnalytics($('[data-view="analytics"]'), ownerCtx('analytics'));
@@ -1755,6 +1766,7 @@ panel.addEventListener('click', (e) => {
   if (e.target.closest('[data-adv-undo]')) return saveFields(o, { advancePaid: false }, 'Advance unticked');
   const cp = e.target.closest('[data-copy]');
   if (cp) return copyName(cp);
+  if (onGiftClick(e, o)) return;
   if (e.target.closest('[data-dl-all]')) return downloadAll(o);
   if (e.target.closest('[data-test]')) return saveFields(o, { test: !o.test }, o.test ? 'No longer a test order' : 'Marked as test');
   const nd = e.target.closest('[data-notdup]');
@@ -2398,6 +2410,7 @@ const uploadsOf = (o) => (i) => uploads.get(uploadKey(o, i))?.files ?? null;
 
 /** Asks for the uploads of the order's design and Iris lines (once each), then redraws the items. */
 function loadUploads(o) {
+  loadGifts(o);
   (o.lines || []).forEach((l, i) => {
     if (!isUploadLine(l)) return;
     const key = uploadKey(o, i);
@@ -2442,12 +2455,12 @@ function itemsHtml(o) {
   const all = orderFiles(lines, uploadsOf(o));
   const blocked = state.popupsBlocked === o.id;
   // Copy name: the poster's name for a catalog item; for an upload, the order id (its Drive folder is named after it).
-  const copyText = (l) => (isUploadLine(l) ? o.id : l.name);
+  const copyText = (l) => (isUploadLine(l) || isGift(l) ? o.id : l.name);
   return `<ul class="items" role="list">
     ${lines.map((l, i) => `<li class="item item--file">
-      <div class="item__row">${thumb(l)}<span class="item__main"><span class="item__name" dir="auto" title="${esc(l.name)}">${esc(l.name)}</span><span class="sub">${esc([l.size, l.cm && `${l.cm} cm`, l.orient, l.mat && 'white margin', `× ${l.qty}`].filter(Boolean).join(' · '))}${l.from ? ` · from ${esc(l.from)}` : ''}</span></span><span class="num strong">${mad(l.total)}</span>
+      <div class="item__row">${thumb(l)}<span class="item__main"><span class="item__name" dir="auto" title="${esc(l.name)}">${esc(l.name)}</span><span class="sub">${esc([l.size, l.cm && `${l.cm} cm`, l.orient, l.mat && 'white margin', l.theme, `× ${l.qty}`].filter(Boolean).join(' · '))}${l.from ? ` · from ${esc(l.from)}` : ''}</span></span><span class="num strong">${mad(l.total)}</span>
         <button class="act act--sm" type="button" data-copy="${esc(copyText(l))}" aria-label="Copy name: ${esc(copyText(l))}" title="Copy “${esc(copyText(l))}” to search Drive">${svg('copy', 15)}</button></div>
-      <div class="item__files">${fileButtons(o, l, i)}</div>
+      ${isGift(l) ? giftHtml(o, l, i) : `<div class="item__files">${fileButtons(o, l, i)}</div>`}
     </li>`).join('')}
     ${!lines.length && o.items ? `<li class="pre">${esc(o.items)}</li>` : ''}
   </ul>
@@ -2507,8 +2520,8 @@ function renderPrint() {
       <header class="pq__head"><h2 class="pq__title">${SIZE_LABEL[size]} <span class="pq__n num">${copies(list)}</span></h2>
         <button class="btn btn--ghost btn--sm" type="button" data-zip="${size}">${svg('download', 15)}Download ${size}</button></header>
       <ul class="pq__list" role="list">
-        ${list.map(({ order: o, line: l }) => `<li class="pq__line">${thumb(l)}
-          <span class="pq__main"><span class="item__name" dir="auto" title="${esc(l.name)}">${esc(l.name)}</span><span class="sub">${esc([SIZE_LABEL[size], l.cm && `${l.cm} cm`].filter(Boolean).join(' · '))} · × ${l.qty}</span>${l.orient ? `<span class="pq__orient" data-orient="${esc(l.orient)}"><i aria-hidden="true"></i>${esc(l.orient)}</span>` : ''}${l.mat ? '<span class="pq__orient pq__mat" title="Print with a white border inside the frame"><i aria-hidden="true"></i>White margin</span>' : ''}</span>
+        ${list.map(({ order: o, line: l, index }) => `<li class="pq__line">${thumb(l)}
+          <span class="pq__main"><span class="item__name" dir="auto" title="${esc(l.name)}">${esc(l.name)}</span><span class="sub">${esc([SIZE_LABEL[size], l.cm && `${l.cm} cm`].filter(Boolean).join(' · '))} · × ${l.qty}</span>${l.orient ? `<span class="pq__orient" data-orient="${esc(l.orient)}"><i aria-hidden="true"></i>${esc(l.orient)}</span>` : ''}${l.mat ? '<span class="pq__orient pq__mat" title="Print with a white border inside the frame"><i aria-hidden="true"></i>White margin</span>' : ''}${isGift(l) ? giftQueueHtml(o, l, index) : ''}</span>
           <a class="pq__order num" href="?id=${encodeURIComponent(o.id)}" data-ref="${esc(o.id)}">${esc(o.id)}</a>
           <span class="pq__cust" dir="auto" title="${esc(o.name)}">${esc(o.name)}</span></li>`).join('')}
       </ul>
@@ -2530,6 +2543,8 @@ function renderPrint() {
 $('[data-view="print"]').addEventListener('click', (e) => {
   const ref = e.target.closest('[data-ref]');
   if (ref) { e.preventDefault(); return openPanel(ref.dataset.ref); }
+  const gift = e.target.closest('[data-gift-render]');
+  if (gift) { const o = find(gift.dataset.giftRender); if (o) printGift(o, Number(gift.dataset.i)); return; }
   const box = $('[data-view="print"]');
   const ids = (box.dataset.ids || '').split(',').filter(Boolean);
   const zip = e.target.closest('[data-zip]');
