@@ -53,6 +53,8 @@ The URL stays the same, so the site needs no change.
 
 Each new order sends you an email and a Telegram message. Each alert has the order number, the total, the customer and items, and buttons: **WhatsApp the customer**, **Photos**, **Open the sheet**.
 
+They leave a few seconds after the order: the customer does not wait for them. If the customer closes the page at that very moment, they come within 5 minutes.
+
 **Email.** It goes to the Google account that owns the script; nothing to set up. To send it somewhere else, add a script property `NOTIFY_EMAIL` (see step b below).
 
 **Telegram (about 3 minutes):**

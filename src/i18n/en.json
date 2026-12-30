@@ -619,7 +619,7 @@
     "payText": "You pay the courier in cash. No online payment.",
     "submit": "Confirm order",
     "sending": "Sending your order…",
-    "uploading": "Sending your images {n}/{total}…",
+    "uploading": "Your order is saved. Sending your images {n}/{total}…",
     "keepOpen": "Keep this page open while it sends.",
     "empty": "Your cart is empty.",
     "emptyLink": "Browse the catalog",

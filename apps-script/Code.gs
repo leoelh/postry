@@ -42,6 +42,7 @@ function doGet(e) {
   const action = (e && e.parameter && e.parameter.action) || '';
   try {
     if (action === 'catalog') return json_(catalog_());
+    if (action === 'ready') return json_(ready_(e.parameter.ids));
     return json_({ ok: true, service: 'postry' });
   } catch (err) {
     console.error(err);
@@ -67,6 +68,7 @@ function doPost(e) {
   }
   try {
     if (body.action === 'order') return json_(order_(body));
+    if (body.action === 'after') return json_(after_(body));
     if (body.action === 'upload') return json_(upload_(body));
     if (body.action === 'admin') return json_(admin_(body));
     return json_({ ok: false, error: 'unknown-action' });
@@ -321,9 +323,96 @@ function tidyProperties_() {
 // ---------------------------------------------------------------- order
 
 function order_(body) {
+  const started = Date.now();
   const settings = readSettings_();
   if (settings.store_open !== undefined && settings.store_open !== '' && !yes(settings.store_open)) fail_('closed');
-  return placeOrder_(body, settings, null);
+  const res = placeOrder_(body, settings, null);
+  console.log('Order ' + res.id + ' answered in ' + (Date.now() - started) + ' ms');
+  return res;
+}
+
+// The customer waits for the answer to 'order', and every Google service used
+// before it costs them up to a second. So only the row (and the Drive folder)
+// is made first. The rest (live event, email, Telegram, the details file, the
+// Ameex city) is kept in a script property and done by a second request the
+// page sends without waiting for it: { action: 'after', id }. If that request
+// never comes, finishPending_ does it (every 5 minutes, see ameexAutoSync).
+// A page that does not ask for it (body.after) gets everything done at once.
+const AFTER_PREFIX = 'after:';
+const AFTER_LATE = 60000; // finishPending_ leaves younger ones to the page
+
+function after_(body) {
+  const id = String(body.id || '');
+  if (!/^PST-\d{6}-[A-Z0-9]{4}$/.test(id)) fail_('invalid');
+  finishOrder_(id);
+  return { ok: true }; // the same answer whether there was something to do or not
+}
+
+/** Keeps what is left to do for an order. False when it can't be kept (over 9 KB): then it is done at once. */
+function keepForLater_(id, job) {
+  try {
+    PropertiesService.getScriptProperties().setProperty(AFTER_PREFIX + id, JSON.stringify(job));
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
+
+/** Does what is left for one order, once: whoever takes the property does it. */
+function finishOrder_(id) {
+  const props = PropertiesService.getScriptProperties();
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return false; // still kept: finishPending_ takes it
+  let job = null;
+  try {
+    job = JSON.parse(props.getProperty(AFTER_PREFIX + id) || 'null');
+    if (job) props.deleteProperty(AFTER_PREFIX + id);
+  } finally {
+    lock.releaseLock();
+  }
+  if (!job) return false;
+  afterOrder_(id, job);
+  return true;
+}
+
+/** Each part on its own: one that fails never stops the others. */
+function afterOrder_(id, job) {
+  if (job.city) {
+    try { saveAmeexCity_(id, job.city); } catch (err) { console.warn('Order ' + id + ': Ameex city not saved'); }
+  }
+  pusherPublish_('order.created', job.live);
+  try { notify_(job.alert); } catch (err) { console.error('Order ' + id + ': alert failed'); }
+  if (job.folder) {
+    try { detailsFile_(DriveApp.getFolderById(job.folder), id, job.alert.customer, job.items, job.alert.lang); } catch (err) { console.warn('Order ' + id + ': details file not saved'); }
+  }
+}
+
+/** Orders whose page closed before asking for the rest. Returns how many it finished. */
+function finishPending_() {
+  let n = 0;
+  try {
+    const all = PropertiesService.getScriptProperties().getProperties();
+    Object.keys(all).filter((k) => k.indexOf(AFTER_PREFIX) === 0).forEach((k) => {
+      if (Date.now() - Number(JSON.parse(all[k]).at) > AFTER_LATE && finishOrder_(k.slice(AFTER_PREFIX.length))) n++;
+    });
+  } catch (err) {
+    console.warn('Orders left to finish: ' + (err && err.name || 'error'));
+  }
+  return n;
+}
+
+const detailsFile_ = (folder, id, customer, items, lang) =>
+  folder.createFile(Utilities.newBlob(JSON.stringify({ id, customer, items, lang }, null, 2), 'application/json', '00-order-details.json'));
+
+/** Writes the Ameex city found for a new order, unless someone chose one meanwhile. */
+function saveAmeexCity_(id, city) {
+  const found = ameexCityIdFor_(city);
+  if (!found) return;
+  withOrders_((t) => {
+    if (t.cols.amxCity < 0 || !t.rows[id]) return;
+    const cell = t.sheet.getRange(t.rows[id], t.cols.amxCity + 1);
+    if (String(cell.getValue()).trim() === '') cell.setValue(found);
+  });
 }
 
 /**
@@ -347,25 +436,30 @@ function placeOrder_(body, settings, admin) {
   const priced = priceCart(items, settings);
   const lang = ['fr', 'en', 'ar'].indexOf(body.lang) >= 0 ? body.lang : 'fr';
   const needsFiles = items.some((i) => i.type === 'design' || i.type === 'iris' || i.type === 'template');
-  const amxCity = ameexCityIdFor_(customer.city); // before the lock: a read of the "Ameex cities" tab
+  const later = !admin && body.after === true; // the page asks for the alerts itself, after the answer
+  const amxCity = later ? '' : ameexCityIdFor_(customer.city); // before the lock: a read of the "Ameex cities" tab
 
   let res;
   let alert = null;
   let live = null;
+  let folder = null;
   const lock = LockService.getScriptLock();
-  lock.waitLock(25000);
+  if (!lock.tryLock(25000)) fail_('busy'); // the page tries again by itself
   try {
     if (token) {
       const seen = cache.get('tok:' + token);
       if (seen) return JSON.parse(seen);
     }
+    // The whole tab in one read: headers, IDs already used, orders to compare with, the next free row.
     const sheet = SpreadsheetApp.getActive().getSheetByName(ORDERS);
-    const id = newOrderId_(sheet);
+    const all = sheet.getDataRange().getValues();
+    const cols = orderColsOf_(all[0]);
+    const id = newOrderId_(sheet, new Set(all.map((x) => String(x[0]))));
 
     let folderUrl = '';
     if (needsFiles) {
-      const folder = orderFolder_(id, customer.name);
-      folder.createFile(Utilities.newBlob(JSON.stringify({ id, customer, items, lang }, null, 2), 'application/json', '00-order-details.json'));
+      folder = orderFolder_(id, customer.name);
+      if (!later) detailsFile_(folder, id, customer, items, lang);
       folderUrl = folder.getUrl();
       cache.put('folder:' + id, folder.getId(), TOKEN_TTL);
     }
@@ -398,13 +492,12 @@ function placeOrder_(body, settings, admin) {
       safe_(admin ? admin.source : sourceText_(body.source)),
     ];
     // Admin columns (after Source), once setupAdmin() has added them.
-    const cols = orderCols_(sheet);
     const extra = [['lang', lang], ['courier', DEFAULT_COURIER], ['itemsData', JSON.stringify(itemsData_(priced, settings))], ['advPaid', false]];
     if (amxCity) extra.push(['amxCity', amxCity]);
     if (cols.flags >= 0) {
       const dups = findDuplicates_(
         { id, time: Date.now(), row: Infinity, phone: dupPhone_(customer.phone), name: normName_(customer.name), city: normName_(customer.city), ignore: [], merged: false },
-        dupEntries_(sheet.getDataRange().getValues().slice(1), cols));
+        dupEntries_(all.slice(1), cols));
       if (dups.length) extra.push(['flags', flagsText_({ possible: dups, notDup: [], merged: '' })]);
     }
     const base = row.length; // the 13 original columns; admin ones come after
@@ -422,7 +515,7 @@ function placeOrder_(body, settings, admin) {
       stampStatus_(row, cols, admin.status, admin.user.email, createdAt);
       autoMark_(row, cols, '', admin.status, autoSettings_(settings), createdAt);
     }
-    const r = sheet.getLastRow() + 1;
+    const r = all.length + 1;
     sheet.getRange(r, 4).setNumberFormat('@'); // phone stays text: 06… keeps its 0
     sheet.getRange(r, 1, 1, row.length).setValues([row]);
     if (cols.advPaid >= 0) sheet.getRange(r, cols.advPaid + 1).setDataValidation(SpreadsheetApp.newDataValidation().requireCheckbox().build());
@@ -435,11 +528,17 @@ function placeOrder_(body, settings, admin) {
       shaped = shape_(written, orderCols_(sheet), admin.user);
       res.order = shaped;
     }
-    if (token) cache.put('tok:' + token, JSON.stringify(res), TOKEN_TTL);
     if (!admin) alert = { id, customer, total, items: itemsText_(priced, settings), folderUrl, lang, source: sourceText_(body.source), photos: needsFiles };
     live = { id, createdAt: createdAt.toISOString() }; // nothing else: no name, phone, address or total
+    if (later) res.after = keepForLater_(id, { at: Date.now(), live, alert, city: customer.city, folder: folder ? folder.getId() : '', items: folder ? items : [] });
+    if (token) cache.put('tok:' + token, JSON.stringify(res), TOKEN_TTL);
   } finally {
     lock.releaseLock();
+  }
+  if (res.after) return res; // the page asks for the rest now: { action: 'after' }
+  if (later) { // too big to keep: done now, as for a page that does not ask
+    afterOrder_(res.id, { live, alert, city: customer.city, folder: folder ? folder.getId() : '', items });
+    return res;
   }
   // After the lock and the row: neither can hold up or break the order.
   // Added in the admin: the other open admin pages are told, not the page that added it.
@@ -484,13 +583,39 @@ function cleanCustomer_(c) {
 }
 
 /** Keep only what the price depends on and what the workshop needs, within limits. */
+// While the customer fills in the form, the page asks for the posters of the cart
+// to be read (?action=ready&ids=a,b): the order then finds them here for a few
+// minutes and does not wait for the whole Products tab. Prices and "store open"
+// are always read from the sheet.
+const READY_SECONDS = 180;
+
+function ready_(ids) {
+  const want = new Set(String(ids || '').split(',').filter(Boolean).slice(0, MAX_LINES));
+  const values = {};
+  if (want.size) readProducts_().forEach((p) => { if (want.has(p.id)) values['ready:' + p.id] = JSON.stringify(p); });
+  if (Object.keys(values).length) CacheService.getScriptCache().putAll(values, READY_SECONDS);
+  return { ok: true };
+}
+
+/** { id: poster } for an order: kept by ready_, or the Products tab when one of them is not. */
+function productsFor_(ids) {
+  const out = {};
+  if (!ids.length) return out;
+  try {
+    const got = CacheService.getScriptCache().getAll(ids.map((id) => 'ready:' + id));
+    ids.forEach((id) => { if (got['ready:' + id]) out[id] = JSON.parse(got['ready:' + id]); });
+    if (ids.every((id) => out[id])) return out;
+  } catch (err) { /* the tab, then */ }
+  readProducts_().forEach((p) => (out[p.id] = p));
+  return out;
+}
+
 function cleanItems_(raw, settings, templates) {
   if (!Array.isArray(raw) || raw.length === 0) fail_('empty');
   if (raw.length > MAX_LINES) fail_('invalid');
   const qty = (q) => Math.min(MAX_QTY, Math.max(1, Math.floor(Number(q) || 1)));
   const size = (s) => (s === 'a3' ? 'a3' : 'a4');
-  const products = {};
-  readProducts_().forEach((p) => (products[p.id] = p));
+  const products = productsFor_(raw.filter((it) => it && it.type === 'catalog').map((it) => String(it.id)));
 
   const items = raw.map((it) => {
     if (!it || typeof it !== 'object') fail_('invalid');
@@ -729,74 +854,89 @@ function productsFolder_() {
 
 /** Run by the 10-minute trigger (or by hand). Returns the names it added. */
 function importProducts() {
-  const lock = LockService.getScriptLock();
-  if (!lock.tryLock(5000)) return [];
-  try {
-    const sheet = SpreadsheetApp.getActive().getSheetByName(PRODUCTS);
-    const rows = sheet.getDataRange().getValues();
+  finishPending_();
+  // Looking through Drive, translating and reading pictures take from seconds to a
+  // minute: outside the lock, which new orders wait for. Only the writing takes it.
+  const sheet = SpreadsheetApp.getActive().getSheetByName(PRODUCTS);
+  const colsOf = (rows) => {
     const head = rows[0].map((h) => String(h).trim().toLowerCase());
     const col = (start) => head.findIndex((h) => h.indexOf(start) === 0);
-    const c = { id: col('id'), image: col('image'), position: col('position') };
-    // Files already in the sheet, by Drive file id (any link style).
-    const known = new Set(rows.slice(1).map((r) => driveId_(r[c.image])).filter(Boolean));
-    const ids = productIdsUsed_(); // every ID ever given (Products, its archive, the register): never reused
-    let position = rows.slice(1).reduce((m, r) => Math.max(m, Number(r[c.position]) || 0), 0);
+    return { head, image: col('image'), position: col('position') };
+  };
+  // Files already in the sheet, by Drive file id (any link style).
+  const knownIn = (rows, c) => new Set(rows.slice(1).map((r) => driveId_(r[c.image])).filter(Boolean));
+  const before = sheet.getDataRange().getValues();
+  const known = knownIn(before, colsOf(before));
 
-    const root = productsFolder_();
-    const sources = [{ folder: root, category: '' }];
-    const subs = root.getFolders();
-    while (subs.hasNext()) {
-      const f = subs.next();
-      sources.push({ folder: f, category: f.getName().trim() });
+  const root = productsFolder_();
+  const sources = [{ folder: root, category: '' }];
+  const subs = root.getFolders();
+  while (subs.hasNext()) {
+    const f = subs.next();
+    sources.push({ folder: f, category: f.getName().trim() });
+  }
+
+  const found = [];
+  sources.forEach((src) => {
+    const files = src.folder.getFiles();
+    while (files.hasNext()) {
+      const file = files.next();
+      const fileId = file.getId();
+      if (known.has(fileId)) continue;
+      if (!/^image\//.test(file.getMimeType())) continue;
+      const fr = titleFromFile_(file.getName());
+      if (!fr) continue;
+      known.add(fileId);
+      try {
+        file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+        markShared_(fileId);
+      } catch (err) {
+        console.warn('Could not share ' + file.getName() + ': ' + err);
+      }
+      found.push({ fileId, url: file.getUrl(), fr, en: translate_(fr, 'en'), ar: translate_(fr, 'ar'), category: src.category });
     }
+  });
 
-    const added = [];
-    sources.forEach((src) => {
-      const files = src.folder.getFiles();
-      while (files.hasNext()) {
-        const file = files.next();
-        if (!/^image\//.test(file.getMimeType())) continue;
-        if (known.has(file.getId())) continue;
-
-        const fr = titleFromFile_(file.getName());
-        if (!fr) continue;
-        const id = newProductId_(fr, ids);
+  const added = [];
+  if (found.length) {
+    const lock = LockService.getScriptLock();
+    if (!lock.tryLock(20000)) return []; // the next run adds them
+    try {
+      // Read again: the tab may have changed during the search (another run, the admin).
+      const rows = sheet.getDataRange().getValues();
+      const c = colsOf(rows);
+      const now = knownIn(rows, c);
+      const ids = productIdsUsed_(); // every ID ever given (Products, its archive, the register): never reused
+      let position = rows.slice(1).reduce((m, r) => Math.max(m, Number(r[c.position]) || 0), 0);
+      found.filter((p) => !now.has(p.fileId)).forEach((p) => {
+        const id = newProductId_(p.fr, ids);
         registerProductIds_([id]);
-        known.add(file.getId());
-        const en = translate_(fr, 'en');
-        const ar = translate_(fr, 'ar');
-        try {
-          file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-          markShared_(file.getId());
-        } catch (err) {
-          console.warn('Could not share ' + file.getName() + ': ' + err);
-        }
         position += 1;
-        const row = head.map((h) => {
+        sheet.appendRow(c.head.map((h) => {
           if (h.indexOf('active') === 0) return false; // unticked: the owner approves each poster first
           if (h.indexOf('id') === 0) return id;
-          if (h.indexOf('name en') === 0) return safe_(en);
-          if (h.indexOf('name fr') === 0) return safe_(fr);
-          if (h.indexOf('name ar') === 0) return safe_(ar);
-          if (h.indexOf('category') === 0) return safe_(src.category);
-          if (h.indexOf('image') === 0 && h !== 'image hash') return file.getUrl();
+          if (h.indexOf('name en') === 0) return safe_(p.en);
+          if (h.indexOf('name fr') === 0) return safe_(p.fr);
+          if (h.indexOf('name ar') === 0) return safe_(p.ar);
+          if (h.indexOf('category') === 0) return safe_(p.category);
+          if (h.indexOf('image') === 0 && h !== 'image hash') return p.url;
           if (h.indexOf('position') === 0) return position;
           return '';
-        });
-        sheet.appendRow(row);
-        added.push(fr + (src.category ? ' (' + src.category + ')' : ''));
-      }
-    });
-
-    if (added.length) {
-      CacheService.getScriptCache().remove('catalog');
-      notifyProducts_(added);
+        }));
+        added.push(p.fr + (p.category ? ' (' + p.category + ')' : ''));
+      });
+      SpreadsheetApp.flush();
+    } finally {
+      lock.releaseLock();
     }
-    hashProducts_(60000); // pictures of older posters, for the duplicate check (a minute a run)
-    return added;
-  } finally {
-    lock.releaseLock();
   }
+
+  if (added.length) {
+    CacheService.getScriptCache().remove('catalog');
+    notifyProducts_(added);
+  }
+  hashProducts_(60000); // pictures of older posters, for the duplicate check (a minute a run)
+  return added;
 }
 
 /** "nuit_au-sahara (1).JPG" -> "Nuit au sahara" */
@@ -840,14 +980,14 @@ function notifyProducts_(added) {
 
 const ID_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L
 
-function newOrderId_(sheet) {
+/** A new order ID. `taken`: the IDs already read from the sheet (else each try looks there). */
+function newOrderId_(sheet, taken) {
   const day = Utilities.formatDate(new Date(), TZ, 'yyMMdd');
   for (let tries = 0; tries < 10; tries++) {
     let tail = '';
     for (let i = 0; i < 4; i++) tail += ID_CHARS.charAt(Math.floor(Math.random() * ID_CHARS.length));
     const id = 'PST-' + day + '-' + tail;
-    const taken = sheet.getRange('A:A').createTextFinder(id).matchEntireCell(true).findNext();
-    if (!taken) return id;
+    if (!(taken ? taken.has(id) : sheet.getRange('A:A').createTextFinder(id).matchEntireCell(true).findNext())) return id;
   }
   fail_('server');
 }
@@ -1056,7 +1196,12 @@ const headerKey_ = (h) => String(h).trim().toLowerCase().replace(/\s*\(.*\)\s*$/
 
 function orderCols_(sheet) {
   const last = sheet.getLastColumn();
-  const head = last ? sheet.getRange(1, 1, 1, last).getValues()[0].map(headerKey_) : [];
+  return orderColsOf_(last ? sheet.getRange(1, 1, 1, last).getValues()[0] : []);
+}
+
+/** The same from a header row already read. */
+function orderColsOf_(headers) {
+  const head = headers.map(headerKey_);
   const out = {};
   Object.keys(ORDER_COLS).forEach((k) => {
     const i = head.indexOf(ORDER_COLS[k][0]);
@@ -3624,6 +3769,7 @@ function adminAmeexAuto_(user, body) {
  * before it sent them, or Ameex was down). Returns how many were sent.
  */
 function ameexAutoSync() {
+  finishPending_(); // new orders whose alerts were not asked for by the page
   const auto = autoSettings_();
   if (!auto.on) return 0;
   const sheet = ordersSheet_();
@@ -6197,20 +6343,31 @@ function hashProducts_(budget) {
   const start = Date.now();
   const t = readProductRows_();
   if (t.c.hash < 0) return 0;
-  let n = 0;
+  // Reading the pictures is slow: without the lock. Then all are written at once,
+  // each row found again by its ID (rows may have moved meanwhile).
+  const got = {};
   t.list.some((p) => {
     if (Date.now() - start > budget) return true;
     if (p.hash || !p.file) return false;
     try {
-      const bytes = DriveApp.getFileById(p.file).getBlob().getBytes();
-      t.sheet.getRange(p.row, t.c.hash + 1).setValue(sha256_(bytes));
-      n++;
+      got[p.id] = { file: p.file, hash: sha256_(DriveApp.getFileById(p.file).getBlob().getBytes()) };
     } catch (err) {
-      t.sheet.getRange(p.row, t.c.hash + 1).setValue('unreadable');
+      got[p.id] = { file: p.file, hash: '' };
     }
     return false;
   });
-  return n;
+  if (!Object.keys(got).length) return 0;
+  return withProducts_((now) => {
+    let n = 0;
+    now.list.forEach((p) => {
+      const g = got[p.id];
+      if (!g || p.hash || p.file !== g.file) return;
+      now.sheet.getRange(p.row, now.c.hash + 1).setValue(g.hash || 'unreadable');
+      if (g.hash) n++;
+    });
+    SpreadsheetApp.flush();
+    return n;
+  });
 }
 
 /** Temporary upload chunks older than a day go to the bin (run daily with cleanupZips). */

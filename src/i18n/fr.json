@@ -622,7 +622,7 @@
     "payText": "Vous payez en espèces au livreur. Aucun paiement en ligne.",
     "submit": "Confirmer la commande",
     "sending": "Envoi de la commande…",
-    "uploading": "Envoi de vos images {n}/{total}…",
+    "uploading": "Commande enregistrée. Envoi de vos images {n}/{total}…",
     "keepOpen": "Gardez cette page ouverte pendant l'envoi.",
     "empty": "Votre panier est vide.",
     "emptyLink": "Voir le catalogue",
