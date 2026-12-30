@@ -80,7 +80,8 @@ test('videos: not with "save data", nor on 2G or 3G', () => {
   assert.equal(videoFits(undefined), true, 'Safari does not say');
   assert.equal(videoFits({ effectiveType: '4g' }), true);
   assert.equal(videoFits({ effectiveType: '4g', saveData: true }), false);
-  for (const effectiveType of ['slow-2g', '2g', '3g']) assert.equal(videoFits({ effectiveType }), false);
+  assert.equal(videoFits({ effectiveType: '3g' }), true, 'ordinary 4G phones often say 3g');
+  for (const effectiveType of ['slow-2g', '2g']) assert.equal(videoFits({ effectiveType }), false);
 });
 
 test('build: posters sharing an id are named in a warning', () => {
