@@ -146,7 +146,8 @@ const pageT = {
   import { money, fill, plural } from '../lib/format.js';
   import { sizeLine } from '../lib/frames.js';
   import { getFile, cleanup } from '../lib/uploads.js';
-  import { post, toBase64, apiUrl } from '../lib/api.js';
+  import { post, tell, warm, toBase64, apiUrl } from '../lib/api.js';
+  import { sendFiles } from '../lib/send-files.js';
   import { normalizePhone, buildOrder, uploadsFor, whatsappText } from '../lib/order.js';
   import { getSource, sourceLabel } from '../lib/source.js';
   import { track } from '../lib/track.js';
@@ -337,11 +338,14 @@ const pageT = {
     track('InitiateCheckout', { value: priceCart(items, state.settings).total, num_items: items.length });
 
     const src = getSource();
-    const body = buildOrder({
-      items, customer: c, settings: state.settings, lang,
-      token: tokenFor(JSON.stringify([items.map((i: any) => [i.key, i.qty, i.size, i.previewId]), c])),
-      source: { ...src, label: sourceLabel(src) },
-    });
+    const body = {
+      after: true, // answer first: the alerts are asked for below
+      ...buildOrder({
+        items, customer: c, settings: state.settings, lang,
+        token: tokenFor(JSON.stringify([items.map((i: any) => [i.key, i.qty, i.size, i.previewId]), c])),
+        source: { ...src, label: sourceLabel(src) },
+      }),
+    };
 
     let res: any;
     try {
@@ -358,23 +362,19 @@ const pageT = {
       return;
     }
 
-    // The order is saved: now the images, one at a time.
-    let failed = 0;
-    for (let i = 0; i < uploads.length; i++) {
-      const u = uploads[i];
-      progress(fill(C.uploading, { n: i + 1, total: uploads.length }), (1 + i + 0.5) / steps);
-      try {
-        const blob = u.json ? new Blob([JSON.stringify(u.json)], { type: 'application/json' }) : await getFile(u.fileId);
-        if (!blob) throw new Error('missing');
-        await post(
-          { action: 'upload', id: res.id, key: res.uploadKey, name: u.name, item: u.item, index: i + 1, of: uploads.length, mime: u.mime || 'image/jpeg', data: await toBase64(blob) },
-          { timeout: 120000, retries: 2 },
-        );
-      } catch {
-        failed++;
-      }
-    }
-    progress(C.sending, 1);
+    // The order is saved. Its alerts go out meanwhile, and its images a few at a time.
+    if (res.after) tell({ action: 'after', id: res.id });
+    const sent = (n: number) => progress(fill(C.uploading, { n: Math.min(n + 1, uploads.length), total: uploads.length }), (1 + n) / steps);
+    if (uploads.length) sent(0);
+    const failed = await sendFiles(uploads, {
+      read: (u: any) => (u.json ? new Blob([JSON.stringify(u.json)], { type: 'application/json' }) : getFile(u.fileId)),
+      send: async (u: any, blob: Blob, i: number) => post(
+        { action: 'upload', id: res.id, key: res.uploadKey, name: u.name, item: u.item, index: i + 1, of: uploads.length, mime: u.mime || 'image/jpeg', data: await toBase64(blob) },
+        { timeout: 120000, retries: 2 },
+      ),
+      onDone: sent,
+    });
+    if (!uploads.length) progress(C.sending, 1);
 
     const hasIris = items.some((i: any) => i.type === 'iris');
     try {
@@ -396,6 +396,10 @@ const pageT = {
   }
 
   form.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
+  form.addEventListener('focusin', () => {
+    const items = cart.read();
+    if (items.length) warm(items.filter((i: any) => i.type === 'catalog').map((i: any) => String(i.id)));
+  });
   $('[data-retry]').addEventListener('click', () => submit());
 
   document.addEventListener('cart:change', render);

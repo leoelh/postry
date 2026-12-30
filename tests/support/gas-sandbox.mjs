@@ -84,6 +84,7 @@ export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
   const shared = [];
   const files = new Map(); // id -> fake Drive file
   const triggers = [];
+  const lock = { held: false, busy: false };
   const bytesOf = (data) => (Array.isArray(data) ? data : [...Buffer.from(String(data ?? ''))]);
   const makeBlob = (data, mime, name) => {
     const b = { data, mime, name, getBytes: () => bytesOf(b.data), getDataAsString: () => Buffer.from(bytesOf(b.data)).toString('utf8'), getName: () => b.name, setName: (n) => { b.name = n; return b; }, getContentType: () => b.mime };
@@ -165,13 +166,21 @@ export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
     PropertiesService: {
       getScriptProperties: () => ({
         getProperty: (k) => props.get(k) ?? null,
-        setProperty: (k, v) => props.set(k, String(v)),
+        setProperty: (k, v) => {
+          if (Buffer.byteLength(String(v), 'utf8') > 9 * 1024) throw new Error('Argument too large: value'); // Google's limit
+          props.set(k, String(v));
+        },
         setProperties: (o) => Object.entries(o).forEach(([k, v]) => props.set(k, String(v))),
         getProperties: () => Object.fromEntries(props),
         deleteProperty: (k) => props.delete(k),
       }),
     },
-    LockService: { getScriptLock: () => ({ waitLock() {}, tryLock: () => true, releaseLock() {} }) },
+    // lock.held: is it taken now (for the tests of what must not hold it); lock.busy: someone else has it.
+    LockService: { getScriptLock: () => ({
+      waitLock() { if (lock.busy) throw new Error('Lock timeout'); lock.held = true; },
+      tryLock: () => { if (lock.busy) return false; lock.held = true; return true; },
+      releaseLock() { lock.held = false; },
+    }) },
     LanguageApp: { translate: (t, from, to) => `[${to}] ${t}` },
     DriveApp: {
       Access: { ANYONE_WITH_LINK: 'link' }, Permission: { VIEW: 'view' },
@@ -255,6 +264,6 @@ export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
   // A raw doPost event: query/form parameters and a body (the Ameex webhook).
   const postRaw = (parameter, contents = '', type = 'application/x-www-form-urlencoded') =>
     JSON.parse(ctx.doPost({ parameter, postData: { contents, type } }).body);
-  return { ctx, sheets, folders, shared, cacheMap, props, sent, fail, post, postRaw, get, makeFolder, makeFile, files, triggers, idTokens, logs };
+  return { ctx, sheets, folders, shared, cacheMap, props, sent, fail, post, postRaw, get, makeFolder, makeFile, files, triggers, idTokens, logs, lock };
 }
 

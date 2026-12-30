@@ -9,6 +9,7 @@ import { CITIES } from '../data/cities.js';
 import { SETTINGS as BAKED_SETTINGS } from '../lib/catalog-data.js';
 import { prepareImage } from '../lib/images.js';
 import { post, toBase64 } from '../lib/api.js';
+import { sendFiles } from '../lib/send-files.js';
 import { priceCart } from '../lib/pricing.js';
 import {
   MANUAL_STATUSES, MANUAL_SOURCES, MAX_QTY, newLine, manualItems, manualPrice, manualErrors, manualBody, searchPosters,
@@ -313,19 +314,21 @@ async function submit() {
     ctx.toast(text ? `Not added. ${text}` : `Not added. ${ctx.problem(e)}`, { danger: true });
     return;
   }
-  // The order exists now. Photos next, one at a time, into its Drive folder.
+  // The order exists now. Photos next, a few at a time, into its Drive folder.
   let missed = 0;
   if (r.uploadKey && f.photos.length) {
-    for (let i = 0; i < f.photos.length; i++) {
-      f.progress = `Uploading photo ${i + 1} of ${f.photos.length}…`;
+    const total = f.photos.length;
+    const say = (n) => {
+      f.progress = `Uploading photo ${Math.min(n + 1, total)} of ${total}…`;
       const p = $('.amxb__prog span:last-child', dlg());
       if (p) p.textContent = f.progress;
-      try {
-        await post({ action: 'upload', id: r.id, key: r.uploadKey, name: `photo-${String(i + 1).padStart(2, '0')}.jpg`, item: 'Photo', index: i + 1, of: f.photos.length, mime: 'image/jpeg', data: await toBase64(f.photos[i].blob) }, { timeout: 120_000, retries: 2 });
-      } catch {
-        missed++;
-      }
-    }
+    };
+    say(0);
+    missed = await sendFiles(f.photos, {
+      read: (p) => p.blob,
+      send: async (p, blob, i) => post({ action: 'upload', id: r.id, key: r.uploadKey, name: `photo-${String(i + 1).padStart(2, '0')}.jpg`, item: 'Photo', index: i + 1, of: total, mime: 'image/jpeg', data: await toBase64(blob) }, { timeout: 120_000, retries: 2 }),
+      onDone: say,
+    });
   }
   f.done = true;
   f.saving = false;

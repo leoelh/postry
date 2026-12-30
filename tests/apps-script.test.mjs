@@ -170,6 +170,123 @@ test('alerts: no Telegram without a token; a failing email never loses the order
   assert.equal(env.sent.telegram.length, 0);
 });
 
+// ---------------------------------------------------------------- answer first, the rest after
+
+test('order: the page gets its answer before the alerts; "after" sends them once', () => {
+  const env = makeEnv(DEFAULT_SETTINGS, { props: { TELEGRAM_TOKEN: '123:abc', TELEGRAM_CHAT_ID: '4242', PUSHER_APP_ID: '1', PUSHER_KEY: 'k', PUSHER_SECRET: 's', PUSHER_CLUSTER: 'eu' } });
+  const res = env.post({ action: 'order', after: true, token: 'a1', lang: 'ar', customer, items });
+  assert.equal(res.ok, true);
+  assert.equal(res.after, true);
+  assert.equal(env.sheets.Orders.rows[1][0], res.id, 'the row is there');
+  assert.match(env.sheets.Orders.rows[1][11], /drive\.google\.com/, 'and its folder');
+  const quiet = () => [env.sent.mail.length, env.sent.telegram.length, env.sent.pusher.length];
+  assert.deepEqual(quiet(), [0, 0, 0], 'nothing the customer waits for');
+
+  // A double submit gets the same answer: still one order, and the page may ask again.
+  assert.deepEqual(env.post({ action: 'order', after: true, token: 'a1', lang: 'ar', customer, items }), res);
+
+  assert.deepEqual(env.post({ action: 'after', id: res.id }), { ok: true });
+  assert.deepEqual(quiet(), [1, 1, 1]);
+  assert.equal(env.sent.mail[0].subject, `New order ${res.id} · 616 MAD · Salma Bennani`);
+  assert.deepEqual(Object.keys(env.sent.pusher[0].data).sort(), ['createdAt', 'id']);
+  const folder = env.folders.find((f) => f.name.startsWith(res.id));
+  assert.deepEqual(folder.files.map((f) => f.name), ['00-order-details.json']);
+  const details = JSON.parse(folder.files[0].data);
+  assert.deepEqual([details.id, details.lang, details.items.length, details.customer.city], [res.id, 'ar', 3, 'Rabat']);
+
+  assert.deepEqual(env.post({ action: 'after', id: res.id }), { ok: true }, 'asked twice');
+  assert.deepEqual(quiet(), [1, 1, 1], 'sent once');
+  assert.equal(folder.files.length, 1);
+  assert.ok(![...env.props.keys()].some((k) => k.startsWith('after:')), 'no customer details stay behind');
+  assert.ok(!env.logs.join('\n').includes('Salma'), 'nor in the logs');
+});
+
+test('order: posters read while the form is filled in; prices, "closed" and unknown posters still come from the sheet', () => {
+  const env = makeEnv();
+  const cart = [{ type: 'catalog', id: 'majorelle', size: 'a4', qty: 1 }];
+  const order = (token, list = cart) => env.post({ action: 'order', after: true, token, lang: 'fr', customer, items: list });
+  let reads = 0;
+  const range = env.sheets.Products.getDataRange;
+  env.sheets.Products.getDataRange = (...a) => { reads++; return range(...a); };
+  assert.deepEqual(JSON.parse(env.ctx.doGet({ parameter: { action: 'ready', ids: 'majorelle,nope' } }).body), { ok: true });
+  assert.equal(reads, 1);
+  const first = order('r1');
+  assert.deepEqual([first.ok, first.total, reads], [true, 139 + 35, 1], 'the order does not read the tab');
+  assert.match(env.sheets.Orders.rows[1][6], /1 × Majorelle · A4/);
+  env.sheets.Settings.rows.find((r) => r[0] === 'a4_price_1')[1] = '150';
+  assert.equal(order('r2').total, 150 + 35, 'a new price counts at once');
+  assert.equal(order('r3', [...cart, { type: 'catalog', id: 'old', size: 'a4', qty: 1 }]).error, 'unavailable');
+  assert.equal(reads, 2, 'one that was not asked for: the tab is read');
+  env.sheets.Settings.rows.push(['store_open', 'FALSE', '']);
+  assert.equal(order('r4').error, 'closed');
+  const gift = makeEnv();
+  gift.sheets.Products.getDataRange = () => assert.fail('no poster in the order: no reason to read them');
+  assert.equal(gift.post({ action: 'order', after: true, token: 'g', customer, items: [items[1]] }).ok, true);
+});
+
+test('order: the page is closed too early: the 5-minute check sends the alerts, once', () => {
+  const env = makeEnv();
+  const res = env.post({ action: 'order', after: true, token: 'a2', lang: 'fr', customer, items: items.slice(0, 1) });
+  env.ctx.finishPending_();
+  assert.equal(env.sent.mail.length, 0, 'under a minute old: left to the page');
+  const key = `after:${res.id}`;
+  env.props.set(key, JSON.stringify({ ...JSON.parse(env.props.get(key)), at: Date.now() - 61000 }));
+  env.ctx.importProducts(); // one of the two jobs that check
+  assert.equal(env.sent.mail.length, 1);
+  assert.equal(env.ctx.finishPending_(), 0);
+  assert.equal(env.sent.mail.length, 1);
+  assert.equal(env.post({ action: 'after', id: 'PST-1' }).error, 'invalid');
+});
+
+test('order: too long to keep, or a page that does not ask: everything is done at once', () => {
+  const env = makeEnv();
+  const many = Array.from({ length: 30 }, (_, i) => ({ ...items[2], names: `Sara et Youssef ${i}`, date: '2026' }));
+  const big = env.post({ action: 'order', after: true, token: 'b1', lang: 'fr', customer, items: many });
+  assert.equal(big.ok, true);
+  assert.equal(big.after, false);
+  assert.equal(env.sent.mail.length, 1);
+  assert.equal(env.folders.find((f) => f.name.startsWith(big.id)).files.length, 1);
+  const old = env.post({ action: 'order', token: 'b2', lang: 'fr', customer, items: items.slice(0, 1) });
+  assert.equal(old.after, undefined);
+  assert.equal(env.sent.mail.length, 2);
+});
+
+test('order: someone else holds the lock for too long: "busy", nothing saved, the page can try again', () => {
+  const env = makeEnv();
+  env.lock.busy = true;
+  assert.deepEqual(env.post({ action: 'order', after: true, token: 'l1', customer, items }), { ok: false, error: 'busy' });
+  assert.equal(env.sheets.Orders.rows.length, 1);
+  env.lock.busy = false;
+  assert.equal(env.post({ action: 'order', after: true, token: 'l1', customer, items }).ok, true);
+  assert.equal(env.sheets.Orders.rows.length, 2);
+});
+
+test('products: looking through Drive, translating and reading pictures never hold up an order', () => {
+  const env = makeEnv(DEFAULT_SETTINGS);
+  env.sheets.Products.rows[0].push('Image hash');
+  env.sheets.Products.rows.slice(1).forEach((r) => r.push(''));
+  const root = env.makeFolder('Postry products');
+  env.props.set('productsFolderId', root.id);
+  const nature = root.createFolder('Nature');
+  nature.addPhoto('Nuit bleue.jpg');
+  const slow = [];
+  const watch = (o, k) => { const f = o[k]; o[k] = (...a) => { slow.push([k, env.lock.held]); return f(...a); }; };
+  watch(nature, 'getFiles');
+  watch(env.ctx.LanguageApp, 'translate');
+  watch(env.ctx.DriveApp, 'getFileById');
+  assert.deepEqual([...env.ctx.importProducts()], ['Nuit bleue (Nature)']);
+  assert.ok(slow.length >= 4, 'all of them were watched');
+  assert.deepEqual(slow.filter(([, held]) => held), []);
+  const row = env.sheets.Products.rows.at(-1);
+  assert.match(row.at(-1), /^[0-9a-f]{64}$/, 'its picture is known to the duplicate check');
+  // Orders have the lock: the photo waits for the next run, nothing is lost.
+  nature.addPhoto('Jour rouge.jpg');
+  env.lock.busy = true;
+  assert.deepEqual([...env.ctx.importProducts()], []);
+  env.lock.busy = false;
+  assert.deepEqual([...env.ctx.importProducts()], ['Jour rouge (Nature)']);
+});
+
 test('products: photos dropped in Drive become rows once, translated, waiting for approval', () => {
   const env = makeEnv(DEFAULT_SETTINGS, { props: { TELEGRAM_TOKEN: '123:abc', TELEGRAM_CHAT_ID: '4242' } });
   const root = env.makeFolder('Postry products');
