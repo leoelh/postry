@@ -573,6 +573,30 @@ test('make it yours: a saved one is made safe, and goes with the order', () => {
   assert.equal(G.shortened('x'.repeat(500)).length, 300);
 });
 
+test('make it yours: a photo behind everything, as strong as the customer wants', () => {
+  const pic = (id) => ({ id, name: `${id}.jpg`, w: 3000, h: 4000, zoom: 1, x: 0, y: 0, rot: 0, fit: 'fill' });
+  const p = { ...G.newProject(FREE, 'a4'), photos: { 0: { ...pic('sea'), show: 0.4 }, 1: pic('us') }, tray: [{ id: 'us', name: 'us.jpg', w: 3000, h: 4000 }] };
+  const r = G.readProject(JSON.parse(JSON.stringify(p)), FREE);
+  assert.deepEqual([r.photos[0].show, r.photos[0].id, 'show' in r.photos[1]], [0.4, 'sea', false]);
+  for (const [show, kept] of [[7, 1], [-1, 0.1], ['x', 0.35]]) assert.equal(G.readProject({ ...p, photos: { 0: { ...pic('sea'), show } } }, FREE).photos[0].show, kept);
+  // Never one of the photos to place, and never counted as a place.
+  assert.deepEqual(G.trayOf({ ...r, tray: [] }).map((x) => x.id), ['us']);
+  const view = { ...FREE, slots: F.freeSlots(r.free) };
+  assert.deepEqual(G.emptySlots(r, view), [2, 3, 4]);
+  const filled = G.autoFill(r, view).photos;
+  assert.deepEqual([filled[0].id, filled[2]], ['sea', undefined]);
+  // It goes with the order, under a name the server takes (GIFT_NAMES.photo in Code.gs).
+  const line = { project: r, size: 'a4', files: [{ slot: 0, fileId: 'sea', name: 'Mer été.jpg', mime: 'image/jpeg' }, { slot: 1, fileId: 'us', name: 'us.jpg', mime: 'image/jpeg' }] };
+  const up = G.giftUploads(line, 1);
+  assert.equal(up[0].name, '01-photo-00-Mer-ete.jpg');
+  assert.match(up[0].name, /^\d{2}-photo-\d{2}-[\p{L}\p{N}._-]{1,70}\.(jpg|png|webp)$/u);
+  assert.deepEqual([up[2].json.photos[0].id, up[2].json.photos[0].show], ['01-photo-00-Mer-ete.jpg', 0.4]);
+  // Moving it never leaves a gap; the other designs have no such photo.
+  const m = G.moved({ ...pic('sea'), zoom: 1 }, F.BEHIND, 5000, 5000);
+  assert.ok(Math.abs(m.x) < 0.5 && Math.abs(m.y) < 0.5);
+  assert.equal(G.readProject({ v: 1, template: 'x', photos: { 0: pic('a') } }, { id: 'x', texts: {}, slots: [{ n: 1 }] }).photos[0], undefined);
+});
+
 test('make it yours: texts can be read on every background, and stay on the page', () => {
   for (const bg of F.BACKGROUNDS) F.withBackground(F.newFree('en'), bg).texts.forEach((t) => assert.ok(F.contrast(t.ink, bg) >= 3.2, `${t.ink} on ${bg}`));
   const full = F.withLayout(F.newFree(), 'full');

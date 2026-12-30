@@ -11,7 +11,7 @@
 // from the middle of its slot, in slot widths and heights. tray holds every photo
 // added, used or not, in the customer's browser only: it never goes with the order.
 
-import { TEXT_CHARS, TEXT_LINES, newFree, readFree } from './gift-free.js';
+import { SHOW, TEXT_CHARS, TEXT_LINES, newFree, readFree } from './gift-free.js';
 
 export const PROJECT_V = 1;
 export const MAX_ZOOM = 5;  // what a saved project may hold
@@ -94,7 +94,11 @@ export const fresh = ({ id, name, w, h }, bw = false) => ({ id, name, w, h, zoom
 export function trayOf(project) {
   const out = (project.tray ?? []).map(({ id, name, w, h }) => ({ id, name, w, h }));
   const known = new Set(out.map((p) => p.id));
-  for (const { id, name, w, h } of Object.values(project.photos)) if (!known.has(id)) { known.add(id); out.push({ id, name, w, h }); }
+  for (const [n, { id, name, w, h }] of Object.entries(project.photos)) {
+    if (n === '0' || known.has(id)) continue; // 0: the photo behind everything, not one to place
+    known.add(id);
+    out.push({ id, name, w, h });
+  }
   return out;
 }
 
@@ -258,8 +262,8 @@ export function readProject(raw, view) {
     };
   }
   if (view.free) out.free = readFree(raw.free, cleanFree);
-  // The fully editable one has as many places as the customer chose.
-  const places = view.free ? Array.from({ length: out.free.n }, (_, i) => ({ n: i + 1 })) : view.slots;
+  // The fully editable one has as many places as the customer chose, and one behind everything (0).
+  const places = view.free ? Array.from({ length: out.free.n + 1 }, (_, n) => ({ n })) : view.slots;
   for (const s of places) {
     const p = raw.photos?.[s.n];
     if (!p || typeof p.id !== 'string' || !(num(p.w) > 0) || !(num(p.h) > 0)) continue;
@@ -267,6 +271,7 @@ export function readProject(raw, view) {
       id: p.id, name: String(p.name ?? '').slice(0, 80), w: num(p.w), h: num(p.h),
       zoom: clamp(num(p.zoom, 1), 1, MAX_ZOOM), x: num(p.x), y: num(p.y),
       rot: ((Math.round(num(p.rot) / 90) * 90) % 360 + 360) % 360, fit: p.fit === 'fit' ? 'fit' : 'fill', ...(p.bw === true ? { bw: true } : {}),
+      ...(s.n === 0 ? { show: clamp(num(p.show, SHOW[2]), SHOW[0], SHOW[1]) } : {}),
     };
   }
   if (Array.isArray(raw.tray)) {

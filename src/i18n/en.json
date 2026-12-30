@@ -1039,7 +1039,7 @@
           "polaroid": "Polaroid",
           "torn": "Torn"
         },
-        "bg": "Background",
+        "bg": "Background", "bgPhoto": "Background photo", "bgAdd": "Put a photo in the background", "show": "Opacity", "bgHint": "Drag the poster to move the background photo, pinch to zoom.", "bgRead": "A text is hard to read? Tap it in the next step and turn on “Strip behind the text”.", "bgSoft": "This background photo is small: it may print blurry. Lower the opacity or choose a bigger one.",
         "items": "Your texts",
         "itemsHint": "Tap a text or a decoration on the poster to change it, drag it to move it.",
         "addText": "Add a text",

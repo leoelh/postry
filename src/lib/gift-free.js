@@ -10,6 +10,8 @@
 // x, y: the middle of the thing on the page. Sizes and places are in page units:
 // 1 = 1 pt on an A4. The layout is made from n, layout and shape alone, so the
 // phone, the admin and the print file always agree.
+// A photo behind everything is project.photos[0]: a photo like the others, in
+// BEHIND, with `show`, how strongly it is seen over the background's colour.
 
 export const PAGE = [595.28, 841.89];
 const [W, H] = PAGE;
@@ -25,6 +27,12 @@ export const SHAPES = ['straight', 'round', 'arch', 'polaroid', 'torn'];
 export const BACKGROUNDS = ['#FAF5EA', '#FFFFFF', '#E9DCC5', '#C9D3C2', '#F3D9D6', '#17392F', '#6B1D2A', '#191817'];
 export const INKS = ['#1F3A2E', '#2E231C', '#7A1C2B', '#1F3557', '#A07C45', '#C8434A', '#D98E95', '#FAF5EA'];
 const [DARK, LIGHT] = [INKS[0], INKS[7]];
+
+/** The photo behind everything: its place is the whole page. */
+export const BEHIND = { n: 0, m: [1, 0, 0, 1, 0, 0], box: [0, 0, W, H], bw: false };
+export const SHOW = [0.1, 1, 0.35]; // from, to, at first
+/** Strong enough to be judged like a photo (sharpness), and to get in the way of a text. */
+export const isStrong = (photo) => (photo?.show ?? 0) >= 0.6;
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const num = (v, d) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : d);

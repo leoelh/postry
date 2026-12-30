@@ -2,7 +2,8 @@
 // the full design.svg with the original photos in it, at 300 dpi.
 //   A4 = 2480 × 3508 px, A3 = 3508 × 4961 px.
 import { PRINT_PX, yearBox } from './gift.js';
-import { canvasOf, drawFreeSlot, drawFreeTop, drawMessage, drawPhoto, freeView, giftUrl, loadImage, loadFonts, toBlob, toGrey, YEAR_FONTS } from './gift-draw.js';
+import { BEHIND } from './gift-free.js';
+import { canvasOf, drawBehind, drawFreeSlot, drawFreeTop, drawMessage, drawPhoto, freeView, giftUrl, loadImage, loadFonts, toBlob, toGrey, YEAR_FONTS } from './gift-draw.js';
 import { readDesign, rebuild, sized } from './gift-svg.js';
 import { pdfFromJpeg, pngWithDpi } from './gift-files.js';
 
@@ -41,6 +42,13 @@ async function renderFree({ view, project, photoBlob, w, h, k, say }) {
   ctx.fillRect(0, 0, w, h);
   // Centred, like the other designs: less than a pixel each side.
   ctx.setTransform(k, 0, 0, k, (w - view.vb[2] * k) / 2, (h - view.vb[3] * k) / 2);
+  const back = project.photos[0];
+  if (back) {
+    say('Placing the background photo…');
+    const pic = await bake(await photoBlob(0, back), back, BEHIND, false, k);
+    drawBehind(ctx, back, (c) => { c.imageSmoothingQuality = 'high'; c.drawImage(pic, ...BEHIND.box); });
+    pic.width = pic.height = 1;
+  }
   for (const [i, s] of view.slots.entries()) {
     say(`Placing photo ${i + 1} of ${view.slots.length}…`);
     const photo = project.photos[s.n];

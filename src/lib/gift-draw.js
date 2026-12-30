@@ -1,7 +1,7 @@
 // Drawing a "Design your gift" project on a canvas: the same photo, black and
 // white and text code serves the phone's preview and the admin's print file.
 import { place, layoutMessage, lineDir, yearBox } from './gift.js';
-import { DECO, PAGE, decoRatio, freeSlots } from './gift-free.js';
+import { BEHIND, DECO, PAGE, decoRatio, freeSlots } from './gift-free.js';
 import playfair400 from '../assets/fonts/gift/playfair-display-latin-400-normal.woff2?url';
 import playfair800 from '../assets/fonts/gift/playfair-display-latin-800-normal.woff2?url';
 import poppins500 from '../assets/fonts/gift/poppins-latin-500-normal.woff2?url';
@@ -134,15 +134,14 @@ export function toGrey(canvas) {
 }
 
 /** A photo in its slot, in the slot's own coordinates (the context is already there). White behind it. */
-export function drawPhoto(ctx, img, photo, slot) {
+export function drawPhoto(ctx, img, photo, slot, { white = true } = {}) {
   const [x, y, w, h] = slot.box;
   const p = place(photo, slot);
   ctx.save();
   ctx.beginPath();
   ctx.rect(x, y, w, h);
   ctx.clip();
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(x, y, w, h);
+  if (white) { ctx.fillStyle = '#fff'; ctx.fillRect(x, y, w, h); }
   ctx.translate(p.cx, p.cy);
   ctx.rotate((p.turn * Math.PI) / 180);
   ctx.scale(p.scale, p.scale);
@@ -390,6 +389,16 @@ export function drawFreeSlot(ctx, slot, k, paint) {
   paint(ctx);
   ctx.restore();
 }
+/** The photo behind everything, over the background's colour as strongly as the customer chose. */
+export function drawBehind(ctx, photo, paint) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(...BEHIND.box);
+  ctx.clip();
+  ctx.globalAlpha = photo.show;
+  paint(ctx);
+  ctx.restore();
+}
 export function drawFreeTop(ctx, free) {
   free.deco.forEach((d) => drawDeco(ctx, d));
   free.texts.forEach((t) => drawFreeText(ctx, t, free.bg));
@@ -417,6 +426,8 @@ export class FreeStage {
     ctx.fillStyle = free.bg;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(k, 0, 0, k, 0, 0);
+    const back = project.photos[0];
+    if (back && images.get(0)) drawBehind(ctx, back, (c) => drawPhoto(c, images.get(0), back, BEHIND, { white: false }));
     for (const slot of view.slots) {
       const photo = project.photos[slot.n];
       const img = images.get(slot.n);

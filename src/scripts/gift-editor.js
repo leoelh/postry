@@ -6,7 +6,7 @@
 import '../styles/gift-editor.css';
 import { autoFill, cleanMessage, cleanYear, emptySlots, fresh, isBlurry, moved, writtenText, putPhoto, tooSmall, trayOf, zoomed, EDIT_ZOOM, MAX_TRAY } from '../lib/gift.js';
 import { FAMILY, FreeStage, Stage, canvasOf, freeView, loadFonts, loadMessageFont, messageLayout, snapshot, toGrey, workingCopy } from '../lib/gift-draw.js';
-import { MAX_PHOTOS, examplesLeft, layoutsFor } from '../lib/gift-free.js';
+import { BEHIND, MAX_PHOTOS, SHOW, examplesLeft, isStrong, layoutsFor } from '../lib/gift-free.js';
 import { freeViews, mountFree } from './gift-free-ui.js';
 import { fill, plural } from '../lib/format.js';
 
@@ -158,7 +158,12 @@ export async function mountEditor(root, {
   const photoOf = (n) => project.photos[n] ?? null;
   const inTray = (id) => project.tray.find((p) => p.id === id);
   const filled = () => total - emptySlots(project, view).length;
-  const soft = (n) => !!photoOf(n) && isBlurry(photoOf(n), slotOf.get(n), view, project.size);
+  // The places, and the photo behind everything (0) of the fully editable gift.
+  const every = () => (free ? [0, ...order] : order);
+  const behind = { ...BEHIND, mask: { at: [0, 0, view.w, view.h] } };
+  const placeOf = (n) => (n === 0 ? behind : slotOf.get(n));
+  const soft = (n) => !!photoOf(n) && isBlurry(photoOf(n), placeOf(n), view, project.size);
+  const softBehind = () => free && isStrong(photoOf(0)) && soft(0);
 
   // ---------------------------------------------------------------- drawing
   const copies = new Map(); // photo id -> { img, grey, max, full }: what the preview draws, and its black and white
@@ -174,9 +179,9 @@ export async function mountEditor(root, {
 
   /** The preview's copy only needs what the screen shows, zoom included: phones have little canvas memory. */
   const need = (s) => Math.round(Math.min(1500, Math.max(640, 2.2 * Math.max(s.mask.at[2], s.mask.at[3]))));
-  const isGrey = (n) => slotOf.get(n).bw || photoOf(n)?.bw === true;
+  const isGrey = (n) => placeOf(n).bw || photoOf(n)?.bw === true;
   /** Is this copy good enough for that slot? */
-  const serves = (c, n) => !!c && (c.full || c.max >= need(slotOf.get(n)) * 0.7) && !!(isGrey(n) ? c.grey ?? c.img : c.img);
+  const serves = (c, n) => !!c && (c.full || c.max >= need(placeOf(n)) * 0.7) && !!(isGrey(n) ? c.grey ?? c.img : c.img);
   function picture(n) {
     const c = copies.get(photoOf(n)?.id);
     if (!c) return null;
@@ -185,7 +190,7 @@ export async function mountEditor(root, {
       const g = canvasOf(c.img.width, c.img.height);
       g.getContext('2d', { willReadFrequently: true }).drawImage(c.img, 0, 0);
       c.grey = toGrey(g);
-      if (slotOf.get(n).bw) c.img = null; // this design never shows its colours
+      if (placeOf(n).bw) c.img = null; // this design never shows its colours
     }
     return c.grey ?? c.img;
   }
@@ -199,7 +204,7 @@ export async function mountEditor(root, {
   }
   function show() {
     images.clear();
-    for (const n of order) { const c = picture(n); if (c) images.set(n, c); }
+    for (const n of every()) { const c = picture(n); if (c) images.set(n, c); }
     draw();
   }
 
@@ -208,14 +213,14 @@ export async function mountEditor(root, {
     const used = new Set(Object.values(project.photos).map((p) => p.id));
     for (const id of [...copies.keys()]) if (!used.has(id)) copies.delete(id);
     show();
-    for (const n of order) {
+    for (const n of every()) {
       const p = photoOf(n);
       if (!p || serves(copies.get(p.id), n) || opening.has(p.id) || gone.has(p.id)) continue;
       opening.add(p.id); pending++; refresh();
       try {
         const blob = await files.get(p.id);
         if (!blob) throw new Error('missing');
-        const max = need(slotOf.get(n));
+        const max = need(placeOf(n));
         const w = await workingCopy(blob, { max });
         if (dead) return;
         if (!thumbs.has(p.id)) thumb(p.id, w.img);
@@ -232,7 +237,7 @@ export async function mountEditor(root, {
     onReady();
   }
   function drop(id) {
-    for (const n of order) if (photoOf(n)?.id === id) delete project.photos[n];
+    for (const n of every()) if (photoOf(n)?.id === id) delete project.photos[n];
     project.tray = project.tray.filter((p) => p.id !== id);
     onChange(project);
   }
@@ -296,12 +301,12 @@ export async function mountEditor(root, {
     outlines.clear();
     alphas.clear();
     ringOf = '';
-    for (const n of Object.keys(project.photos).map(Number)) if (!slotOf.has(n)) delete project.photos[n]; // it stays in the tray
+    for (const n of Object.keys(project.photos).map(Number)) if (n && !slotOf.has(n)) delete project.photos[n]; // it stays in the tray
     if (selected && !slotOf.has(selected)) { selected = null; picking = false; }
     $$('[data-spot]').forEach((b) => b.remove());
     ring.insertAdjacentHTML('afterend', spots());
     images.clear();
-    for (const n of order) { const c = picture(n); if (c) images.set(n, c); }
+    for (const n of every()) { const c = picture(n); if (c) images.set(n, c); }
   }
   function reshape() { rebuild(); changed(); sync(); }
   /** How many photos on the poster. The layout stays unless that number does not have it. */
@@ -315,7 +320,7 @@ export async function mountEditor(root, {
     if (total < 2) return;
     keep();
     const rest = order.filter((n) => n !== k).map((n) => project.photos[n]);
-    project.photos = Object.fromEntries(rest.map((p, i) => [i + 1, p]).filter(([, p]) => p));
+    project.photos = Object.fromEntries([photoOf(0), ...rest].map((p, i) => [i, p]).filter(([, p]) => p));
     selected = null;
     picking = false;
     setCount(total - 1);
@@ -648,6 +653,7 @@ export async function mountEditor(root, {
           : { ok: 1, text: t.own.cTexts, fix: 'text', label: t.edit }] : []),
       ...(year ? [{ ok: 1, text: fill(t.cYear, { year: `\u2066${project.texts.year || year.default}\u2069` }), fix: 'text', label: t.edit }] : []),
       low.length ? { ok: -1, text: low.length === 1 ? fill(t.cSoft, { n: low[0], size }) : plural(t.cSoftN, low.length, lang, { size }), fix: `spot:${low[0]}`, label: t.fix } : { ok: 1, text: fill(t.cGood, { size }) },
+      ...(softBehind() ? [{ ok: -1, text: t.own.bgSoft, fix: 'look', label: t.fix }] : []),
       ...extras().map((text) => ({ ok: 1, text })),
     ];
     $('[data-checks]').innerHTML = rows.map((r) => `<li><i class="${r.ok > 0 ? 'is-ok' : r.ok < 0 ? 'is-bad' : ''}" aria-hidden="true">${r.ok > 0 ? '✓' : r.ok < 0 ? '!' : '–'}</i><span>${esc(r.text)}</span>${r.fix ? `<button type="button" class="ge__link" data-fix="${r.fix}">${esc(r.label)}</button>` : ''}</li>`).join('');
@@ -711,6 +717,44 @@ export async function mountEditor(root, {
   }
   input.addEventListener('change', () => addFiles(input.files));
 
+  /** The photo behind everything: { photo, thumb, soft, set(file), edit(key, fn), remove() }. */
+  const scene = {
+    get photo() { return free ? photoOf(0) : null; },
+    get thumb() { return thumbs.get(photoOf(0)?.id); },
+    get soft() { return softBehind(); },
+    busy: false,
+    async set(file) {
+      if (!file || scene.busy) return;
+      scene.busy = true;
+      refresh();
+      try {
+        const w = await workingCopy(file, { max: 1500 });
+        const kept = await files.put(file, { w: w.w, h: w.h });
+        if (dead) return;
+        const p = { id: kept.id, name: kept.name ?? file.name ?? '', w: kept.w ?? w.w, h: kept.h ?? w.h };
+        thumb(p.id, w.img);
+        copies.set(p.id, { img: w.img, grey: null, max: 1500, full: Math.max(w.w, w.h) <= 1500 });
+        keep();
+        project.photos[0] = { ...fresh(p), show: photoOf(0)?.show ?? SHOW[2] };
+        scene.busy = false;
+        changed();
+        sync();
+      } catch (err) {
+        if (!dead) say(err?.code === 'storage' ? t.storage : fill(t.badFile, { name: file.name }), 6000);
+      }
+      scene.busy = false;
+      refresh();
+    },
+    edit(key, fn) {
+      if (!photoOf(0)) return;
+      keep(key && `${key}0`);
+      project.photos[0] = fn(photoOf(0));
+      changed();
+    },
+    zoom: (z) => scene.edit('zoom', (p) => zoomTo(p, behind, z)),
+    remove() { keep(); delete project.photos[0]; changed(); sync(); },
+  };
+
   function usePhoto(id) {
     const n = selected ?? emptySlots(project, view)[0];
     if (!n) return say(t.tapFirst);
@@ -736,7 +780,7 @@ export async function mountEditor(root, {
   let tapped = 0;
   const unit = () => vw / stage.canvas.getBoundingClientRect().width;
   const mid = () => { const p = [...fingers.values()]; return { x: p.reduce((n, q) => n + q.x, 0) / p.length, y: p.reduce((n, q) => n + q.y, 0) / p.length, d: p.length > 1 ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) : 0 }; };
-  const grab = (on = false) => { g = { from: mid(), photo: copy(photoOf(selected)), slot: slotOf.get(selected), n: selected, on }; };
+  const grab = (on = false, n = selected, tapped = null) => { g = { from: mid(), photo: copy(photoOf(n)), slot: placeOf(n), n, on, tapped }; };
   function tap(n) {
     if (n === null) return;
     if (n === 'text') { if (step === 'text') area.focus(); else go('text'); return; }
@@ -749,9 +793,18 @@ export async function mountEditor(root, {
     if (fingers.size) { // the second finger, wherever it lands
       if (fingers.size > 1 || !g) return;
       fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      grab(g.on);
+      grab(g.on, g.n);
       return;
     }
+    // Style: a drag moves the photo behind everything; a tap is a tap, once the finger is up.
+    if (step === 'look' && photoOf(0)) {
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      grab(false, 0, e);
+      return;
+    }
+    press(e);
+  });
+  function press(e) {
     if (free && !selected && filled() === total) { // its texts and decorations are on top of the photos
       const it = step === 'text' ? null : ui.hit(e);
       if (it) { go('text'); ui.choose(it.id); }
@@ -761,10 +814,10 @@ export async function mountEditor(root, {
     if (n === null || n !== selected || !photoOf(n) || step !== 'photos') { tap(n); return; }
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     grab();
-  });
+  }
   stageBox.addEventListener('pointermove', (e) => {
     if (free && ui.move(e)) return;
-    if (!g || !fingers.has(e.pointerId) || g.n !== selected) return;
+    if (!g || !fingers.has(e.pointerId) || (g.n !== 0 && g.n !== selected)) return;
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const now = mid();
     const dx = now.x - g.from.x;
@@ -779,16 +832,16 @@ export async function mountEditor(root, {
     try { stageBox.setPointerCapture(e.pointerId); } catch {}
     let p = g.photo;
     if (g.from.d && now.d) p = zoomTo(p, g.slot, p.zoom * (now.d / g.from.d));
-    project.photos[selected] = moved(p, g.slot, dx * unit(), dy * unit());
+    project.photos[g.n] = moved(p, g.slot, dx * unit(), dy * unit());
     draw();
-    if (screenWas === 'adjust') paintAdjust();
+    if (screenWas === 'adjust') paintAdjust(); else if (screenWas === 'look') ui.paintLook();
   });
   const letGo = (e) => {
     if (free) ui.up(e);
     if (!fingers.delete(e.pointerId) || !g) return;
-    const was = g.on;
-    if (fingers.size && photoOf(selected)) grab(was); else { g = null; stageBox.classList.remove('is-moving'); }
-    if (was) changed();
+    const { on: was, n, tapped: at } = g;
+    if (fingers.size && photoOf(n)) grab(was, n); else { g = null; stageBox.classList.remove('is-moving'); }
+    if (was) { tapped = Date.now(); changed(); } else if (at && e.type === 'pointerup') { press(at); ui.up(e); fingers.clear(); g = null; }
   };
   addEventListener('pointerup', letGo);
   addEventListener('pointercancel', letGo);
@@ -799,6 +852,7 @@ export async function mountEditor(root, {
   });
   stageBox.addEventListener('wheel', (e) => {
     if (free && step === 'text' && ui.wheel(e)) return e.preventDefault();
+    if (step === 'look' && photoOf(0)) { e.preventDefault(); scene.zoom(photoOf(0).zoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.008 : 0.0015))); return; }
     if (step !== 'photos' || !photoOf(selected)) return;
     e.preventDefault();
     gotIt();
@@ -862,7 +916,7 @@ export async function mountEditor(root, {
   });
   // While the phone's keyboard is open, the poster and the text box share what is left of the screen.
   const ui = free ? mountFree({
-    root, poster, stageBox, t, keep, changed, draw, refresh, say, reshape, canvas: stage.canvas,
+    root, poster, stageBox, scene, t, keep, changed, draw, refresh, say, reshape, canvas: stage.canvas,
     get project() { return project; }, get step() { return step; },
   }) : null;
   const vv = globalThis.visualViewport;
@@ -929,7 +983,7 @@ export async function mountEditor(root, {
     get busy() { return !!adding || pending > 0; },
     get missing() { return emptySlots(project, view); },
     /** Every chosen photo is really there (a lost or loading one must not go to print). */
-    get ready() { return !adding && !pending && order.every((n) => photoOf(n) && images.has(n)); },
+    get ready() { return !adding && !pending && !scene.busy && order.every((n) => photoOf(n) && images.has(n)) && (!scene.photo || images.has(0)); },
     focusMissing() { step = 'photos'; select(emptySlots(project, view)[0] ?? null); },
     snapshot: (height) => snapshot(view, project, images, height),
     /** Opens another project. `fresh`: a new start, with nothing to undo. */

@@ -1042,7 +1042,7 @@
           "polaroid": "Polaroid",
           "torn": "Déchirée"
         },
-        "bg": "Fond",
+        "bg": "Fond", "bgPhoto": "Photo de fond", "bgAdd": "Mettre une photo en fond", "show": "Opacité", "bgHint": "Glissez l'affiche pour déplacer la photo de fond, pincez pour zoomer.", "bgRead": "Un texte se lit mal ? Touchez-le à l'étape suivante et activez « Bande derrière le texte ».", "bgSoft": "Cette photo de fond est petite : elle risque d'être floue. Baissez l'opacité ou prenez-en une plus grande.",
         "items": "Vos textes",
         "itemsHint": "Touchez un texte ou une décoration sur l'affiche pour le changer, glissez pour le déplacer.",
         "addText": "Ajouter un texte",

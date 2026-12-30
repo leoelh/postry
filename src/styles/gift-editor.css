@@ -178,6 +178,12 @@
 .ge__slide { display: grid; font-size: 0.75rem; font-weight: 800; }
 .ge .ge__slide input { min-width: 0; height: 2rem; }
 .ge .ge__tag { align-self: flex-start; min-height: 2.75rem; margin-block: 0.25rem 0.625rem; padding-inline: 14px; font-size: 0.75rem; font-weight: 800; border: 1.5px solid var(--e-line); border-radius: 22px; }
+.ge .ge__bgadd { display: inline-flex; align-items: center; gap: 0.5rem; flex: none; }
+.ge__bgp { flex: none; scroll-margin-block-end: 5rem; } /* above the button that stays at the bottom */
+.ge__bgp .ge__row { align-items: center; }
+.ge__bgp .ge__row h2 { flex: 1; }
+.ge__bgp .ge__row > .ge__bgt { flex: 0 0 34px; height: 42px; margin-inline-end: 0.5rem; overflow: hidden; border-radius: 6px; background: var(--e-line); }
+.ge__bgt canvas { display: block; width: 100%; height: 100%; }
 .ge .ge__tag[aria-pressed='true'] { color: var(--e-sheet); background: var(--e-ink); }
 .ge .ge__frame { position: absolute; z-index: 1; border: calc(1.5px * var(--inv, 1)) dashed #17392f; border-radius: calc(4px * var(--inv, 1)); box-shadow: 0 0 0 calc(1.5px * var(--inv, 1)) rgb(251 248 243 / 0.9); pointer-events: none; transition: none; }
 .ge[data-step='text'] .ge__spot { cursor: default; }

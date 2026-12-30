@@ -4,8 +4,8 @@
 // keeps what is common: photos, undo, saving, the last step.
 import { cleanMessage } from '../lib/gift.js';
 import {
-  BACKGROUNDS, DECO, DECO_KINDS, DECO_SIZE, FREE_FONTS, INKS, MAX_DECO, MAX_TEXTS, PAGE, SHAPES, TEXT_CHARS, TEXT_LINES, TEXT_SIZE,
-  freeId, freeSlots, inkOn, layoutsFor, onPage, sampleShape, turn, withBackground, withLayout,
+  BACKGROUNDS, DECO, DECO_KINDS, DECO_SIZE, FREE_FONTS, INKS, MAX_DECO, MAX_TEXTS, PAGE, SHAPES, SHOW, TEXT_CHARS, TEXT_LINES, TEXT_SIZE,
+  freeId, freeSlots, inkOn, isStrong, layoutsFor, onPage, sampleShape, turn, withBackground, withLayout,
 } from '../lib/gift-free.js';
 import { FAMILY, halfOf, loadMessageFont } from '../lib/gift-draw.js';
 import { fill } from '../lib/format.js';
@@ -14,6 +14,7 @@ const [W, H] = PAGE;
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const X = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>';
 
+const PIC = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg>';
 const decoSvg = (kind) => `<svg viewBox="-54 -54 108 108" width="30" height="30" aria-hidden="true">${DECO[kind].map((p) => `<path d="${p.d}" ${p.line ? `fill="none" stroke="currentColor" stroke-width="${p.line}" stroke-linecap="round" stroke-linejoin="round"` : `fill="${p.fill ?? 'currentColor'}"`}${p.alpha ? ` opacity="${p.alpha}"` : ''}/>`).join('')}</svg>`;
 const swatches = (list, name, t) => list.map((c, i) => `<button type="button" data-${name}="${c}" aria-label="${esc(fill(t.inkN, { n: i + 1 }))}"><i style="background:${c}"></i></button>`).join('');
 
@@ -30,6 +31,16 @@ export const freeViews = (t) => {
       }).join('')}</div>
       <h2>${esc(F.bg)}</h2>
       <div class="ge__inks ge__bgs" role="group" aria-label="${esc(F.bg)}">${swatches(BACKGROUNDS, 'bg', t)}</div>
+      <button type="button" class="ge__tag ge__bgadd" data-bgadd>${PIC}<span></span></button>
+      <div class="ge__bgp" data-bgp hidden>
+        <div class="ge__row"><span class="ge__bgt" data-bgthumb></span><h2>${esc(F.bgPhoto)}</h2>
+          <button type="button" class="ge__link ge__link--dim" data-bgdel>${esc(F.remove)}</button>
+          <button type="button" class="ge__link" data-bgadd>${esc(t.change)}</button></div>
+        <div class="ge__slides"><label class="ge__slide"><span>${esc(F.show)} <b class="num" data-bgpct dir="ltr"></b></span><input type="range" min="${SHOW[0] * 100}" max="${SHOW[1] * 100}" step="1" data-bgshow /></label>
+          <label class="ge__slide"><span>${esc(t.zoom)}</span><input type="range" min="100" max="400" step="1" data-bgzoom /></label></div>
+        <p class="ge__sub" data-bghint></p>
+      </div>
+      <input type="file" accept="image/jpeg,image/png,image/webp" data-bgfile hidden />
       <button type="button" class="ge__main" data-next></button>
     </div>
     <div class="ge__view" data-view="text">
@@ -57,7 +68,7 @@ export const freeViews = (t) => {
 };
 
 /**
- * ed: { root, poster, canvas, stageBox, t, get project, get step, keep, changed, draw, refresh, say, reshape }
+ * ed: { root, poster, canvas, stageBox, scene (the photo behind everything), t, get project, get step, keep, changed, draw, refresh, say, reshape }
  * The editor calls: paint() on each refresh, down/move/up/wheel for the fingers, enter() when the step opens.
  */
 export function mountFree(ed) {
@@ -220,6 +231,12 @@ export function mountFree(ed) {
   });
   size.addEventListener('input', () => change('size', (x) => ({ ...x, size: Number(size.value) })));
   rot.addEventListener('input', () => change('rot', (x) => ({ ...x, rot: Math.abs(Number(rot.value)) < 2 ? 0 : Number(rot.value) })));
+  const bgFile = $('[data-bgfile]');
+  const show = $('[data-bgshow]');
+  const bgZoom = $('[data-bgzoom]');
+  bgFile.addEventListener('change', () => ed.scene.set(bgFile.files[0]).then(() => { if (ed.scene.photo) $('[data-bgp]').scrollIntoView({ block: 'end' }); }));
+  show.addEventListener('input', () => ed.scene.edit('show', (p) => ({ ...p, show: Number(show.value) / 100 })));
+  bgZoom.addEventListener('input', () => ed.scene.zoom(Number(bgZoom.value) / 100));
   $$('[data-ffont]').forEach((b) => { b.style.fontFamily = FAMILY[b.dataset.ffont]; });
   // The keyboard stays open while the style is changed.
   root.addEventListener('mousedown', (e) => { if (e.target.closest('[data-ffont], [data-fink]')) e.preventDefault(); });
@@ -230,6 +247,8 @@ export function mountFree(ed) {
     if (d.layout) { ed.keep(); ed.project.free = withLayout(free(), d.layout); ed.reshape(); }
     else if (d.shape) { ed.keep(); ed.project.free = { ...free(), shape: d.shape }; ed.reshape(); }
     else if (d.bg) { ed.keep(); ed.project.free = withBackground(free(), d.bg); ed.changed(); }
+    else if ('bgadd' in d) { if (!ed.scene.busy) { bgFile.value = ''; bgFile.click(); } }
+    else if ('bgdel' in d) ed.scene.remove();
     else if ('addtext' in d) addText();
     else if (d.adddeco) addDeco(d.adddeco);
     else if (d.item) choose(d.item);
@@ -253,6 +272,18 @@ export function mountFree(ed) {
     press('[data-layout]', 'layout', free().layout);
     press('[data-shape]', 'shape', free().shape);
     press('[data-bg]', 'bg', free().bg);
+    const { photo, thumb, soft, busy } = ed.scene;
+    const first = $('.ge__bgadd');
+    first.hidden = !!photo;
+    first.setAttribute('aria-disabled', String(busy));
+    first.querySelector('span').textContent = busy ? t.adding : F.bgAdd;
+    $('[data-bgp]').hidden = !photo;
+    if (!photo) return;
+    if (thumb && $('[data-bgthumb]').firstChild !== thumb) $('[data-bgthumb]').replaceChildren(thumb);
+    show.value = String(Math.round(photo.show * 100));
+    $('[data-bgpct]').textContent = `${show.value}%`;
+    bgZoom.value = String(Math.round(photo.zoom * 100));
+    $('[data-bghint]').textContent = soft ? `${F.bgSoft} ${F.bgRead}` : isStrong(photo) ? F.bgRead : F.bgHint;
   }
   function paintSliders() {
     const x = item();
