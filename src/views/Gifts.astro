@@ -46,7 +46,7 @@ const from = (id: string) => money(templatePrice(id, 'a4', 1, S), lang);
             <a class="gift lift-host" href={`${href(lang, 'cadeau-photo/creer')}?t=${x.id}`} aria-label={fill(G.goA, { name: x.name })}>
               <Frame src={mockOf(x)} alt="" eager={i < 4} />
               <span class="gift__name" lang="en" dir="ltr">{x.name}</span>
-              <span class="gift__what">{[plural(G.photos, x.photos, lang), ...x.text.map((k: string) => G[k])].join(' · ')}</span>
+              <span class="gift__what">{[x.free ? G.freePhotos : plural(G.photos, x.photos, lang), ...x.text.map((k: string) => G[k])].join(' · ')}</span>
               <span class="gift__price" data-from>{fill(G.price, { price: from(x.id) })}</span>
               <span class="btn btn--outline gift__go">{G.go}</span>
             </a>

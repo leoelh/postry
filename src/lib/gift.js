@@ -4,11 +4,14 @@
 //
 // A project:
 //   { v: 1, template, title, size: 'a4'|'a3', theme, texts: { year }, message: { text, font, ink },
+//     free?: the fully editable gift's own choices (gift-free.js),
 //     photos: { '<slot>': { id, name, w, h, zoom, x, y, rot, fit, bw? } }, tray?: [{ id, name, w, h }] }
 // id is where the original photo waits (IndexedDB on the customer's phone, the
 // file's name in the order's Drive folder in the admin). x and y move the photo
 // from the middle of its slot, in slot widths and heights. tray holds every photo
 // added, used or not, in the customer's browser only: it never goes with the order.
+
+import { TEXT_CHARS, TEXT_LINES, newFree, readFree } from './gift-free.js';
 
 export const PROJECT_V = 1;
 export const MAX_ZOOM = 5;  // what a saved project may hold
@@ -20,10 +23,11 @@ const PAGE_MM = { a4: 210, a3: 297 };
 export const MAX_GIFTS = 10; // per order, like MAX_GIFTS in Code.gs
 export const FONTS = ['handwritten', 'elegant', 'simple'];
 
-export const newProject = (view, size = 'a4') => ({
+export const newProject = (view, size = 'a4', lang = 'en') => ({
   v: PROJECT_V, template: view.id, title: view.name ?? view.id, size: size === 'a3' ? 'a3' : 'a4', theme: '',
   texts: view.texts.year ? { year: view.texts.year.default } : {},
   ...(view.texts.message ? { message: { text: '', font: view.texts.message.fonts[0], ink: view.texts.message.inks[0] } } : {}),
+  ...(view.free ? { free: newFree(lang) } : {}),
   photos: {},
 });
 
@@ -206,13 +210,21 @@ export function layoutMessage(text, spec, measure) {
     }
     return { lines, dirs };
   };
-  const min = spec.size * MIN_TEXT;
+  const min = spec.size * (spec.min ?? MIN_TEXT);
   for (let size = spec.size; ; size = Math.max(min, size * 0.97)) {
     const { lines, dirs } = wrap(size);
     const fits = lines.length <= spec.maxLines && lines.length * lead * size <= bh && lines.every((l) => width(l) * size <= bw);
     if (fits || size <= min) return { size, lines, dirs, lineHeight: lead * size, fits };
   }
 }
+
+/** A text of the fully editable gift within its limits. */
+export const cleanFree = (raw) => cleanMessage(raw, { maxChars: TEXT_CHARS, maxLines: TEXT_LINES }).text;
+
+/** Everything the customer wrote: shown with the order, to check the spelling. */
+export const writtenText = (project) => (project?.free
+  ? project.free.texts.map((t) => t.text.trim()).filter(Boolean).join('\n')
+  : String(project?.message?.text ?? '').trim());
 
 /** "٢٠٢٧" or "2027 !" -> "2027": digits only, at most n. */
 export const cleanYear = (raw, n = 4) => String(raw ?? '')
@@ -245,7 +257,10 @@ export function readProject(raw, view) {
       ink: spec.inks.includes(m.ink) ? m.ink : spec.inks[0],
     };
   }
-  for (const s of view.slots) {
+  if (view.free) out.free = readFree(raw.free, cleanFree);
+  // The fully editable one has as many places as the customer chose.
+  const places = view.free ? Array.from({ length: out.free.n }, (_, i) => ({ n: i + 1 })) : view.slots;
+  for (const s of places) {
     const p = raw.photos?.[s.n];
     if (!p || typeof p.id !== 'string' || !(num(p.w) > 0) || !(num(p.h) > 0)) continue;
     out.photos[s.n] = {
@@ -260,6 +275,9 @@ export function readProject(raw, view) {
   }
   return out;
 }
+
+/** The order's line keeps 300 letters: the rest is in the project, one tap away in the admin. */
+export const shortened = (s) => (s.length > 300 ? `${s.slice(0, 299)}…` : s);
 
 const slug = (s) => String(s).replace(/\.[a-z0-9]+$/i, '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
   .replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 40) || 'photo';
@@ -280,7 +298,8 @@ export function toFile(project, fileOf, size = project.size) {
   const photos = {};
   for (const [n, p] of Object.entries(project.photos)) photos[n] = { ...p, id: fileOf(Number(n), p) };
   const { tray, ...rest } = project;
-  return { ...rest, size, photos };
+  // The server reads message.text again when the admin saves a project (Code.gs, adminGiftFile_).
+  return { ...rest, ...(rest.free ? { message: { text: shortened(writtenText(rest)) } } : {}), size, photos };
 }
 
 /** The photos, project and preview of one cart line, to upload: [{ fileId | json, name, mime }]. */

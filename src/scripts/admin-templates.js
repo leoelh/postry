@@ -55,7 +55,7 @@ function tile(t, i, list, { esc, svg }) {
     <button class="ptile__img ptile__img--gift" type="button" data-t-edit aria-label="Edit ${esc(t.name)}"><img src="${esc(mockOf(t))}" alt="" loading="lazy" decoding="async" /></button>
     <div class="ptile__body">
       <button class="ptile__name" type="button" data-t-edit title="${esc(t.name)}">${esc(t.name)}</button>
-      <span class="ptile__meta"><span class="ptile__cat">${esc(CAT[t.category] || t.category)}</span><span class="num">${plural(t.photos, 'photo')}</span></span>
+      <span class="ptile__meta"><span class="ptile__cat">${esc(CAT[t.category] || t.category)}</span><span class="num">${t.free ? `1 to ${t.photos} photos` : plural(t.photos, 'photo')}</span></span>
       ${own ? `<span class="ptile__meta"><span class="ptile__cat">Own price: ${esc(own)} MAD</span></span>` : ''}
       <span class="ptile__sw">${sw('active', 'On')}${sw('featured', 'Featured')}
         <span class="tmove"><button class="iconbtn iconbtn--ghost" type="button" data-t-move="-1" aria-label="Move ${esc(t.name)} earlier"${busy || !near(i - 1) ? ' disabled' : ''}>←</button><button class="iconbtn iconbtn--ghost" type="button" data-t-move="1" aria-label="Move ${esc(t.name)} later"${busy || !near(i + 1) ? ' disabled' : ''}>→</button></span></span>

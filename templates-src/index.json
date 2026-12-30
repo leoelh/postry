@@ -1,5 +1,14 @@
 [
  {
+  "id": "make-it-yours",
+  "name": "Make it yours",
+  "category": "minimal-text",
+  "photos": 12,
+  "text": [
+   "freeWhat"
+  ]
+ },
+ {
   "id": "birthday-collage-bw",
   "name": "Birthday collage B&W",
   "category": "friends-birthdays",

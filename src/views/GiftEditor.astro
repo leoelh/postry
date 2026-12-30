@@ -110,7 +110,7 @@ const E = G.ed;
     try {
       const view = await loadView(built);
       document.title = `${built.name} · Postry`;
-      const project = readProject(line ? line.project : readDraft(id), view) ?? newProject(view, q.get('size') === 'a3' ? 'a3' : 'a4');
+      const project = readProject(line ? line.project : readDraft(id), view) ?? newProject(view, q.get('size') === 'a3' ? 'a3' : 'a4', lang);
       if (line) project.size = line.size;
       // A photo always fills its spot here ("Fit" is gone from the editor).
       Object.values(project.photos).forEach((p: any) => { if (p.fit === 'fit') Object.assign(p, { fit: 'fill', zoom: 1, x: 0, y: 0 }); });
@@ -125,7 +125,7 @@ const E = G.ed;
         extras: () => (giftsFree(state.settings) ? [K.free] : []),
         onAdd: add,
         // Undo brings everything back: the photos leave the browser with the next visit's cleanup.
-        onReset: () => { ed.setProject({ ...newProject(view, ed.project.size) }); ed.note(K.cleared, { stay: true }); },
+        onReset: () => { ed.setProject({ ...newProject(view, ed.project.size, lang) }); ed.note(K.cleared, { stay: true }); },
         onChange: (p: any) => save(p),
         onLost: () => { if (!lost) { lost = true; setTimeout(() => ed.note(K.lost, { stay: true })); } },
       } as any);
@@ -184,7 +184,7 @@ const E = G.ed;
       if (!line) {
         // Ready for another one: the next gift on this design starts empty.
         clearDraft(id);
-        ed.setProject(newProject(ed.view, project.size), { fresh: true });
+        ed.setProject(newProject(ed.view, project.size, lang), { fresh: true });
         clearTimeout(timer);
       }
       document.dispatchEvent(new CustomEvent('cart:open'));

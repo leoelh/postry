@@ -136,7 +136,8 @@ export async function run({ force = false, only = '' } = {}) {
     const from = path.join(SRC, id);
     const dir = path.join(OUT, id);
     const map = read(path.join(from, 'map.json'));
-    const raw = fs.readFileSync(path.join(from, 'design.svg'));
+    // The fully editable gift has no design.svg: src/lib/gift-free.js draws it.
+    const raw = map.free ? Buffer.from('') : fs.readFileSync(path.join(from, 'design.svg'));
     const mockFile = path.join(from, 'mockup.webp');
     const mock = fs.existsSync(mockFile) ? fs.readFileSync(mockFile) : null;
     // Windows and Linux check text files out with different line ends: the hash must not care.
@@ -144,7 +145,8 @@ export async function run({ force = false, only = '' } = {}) {
     const v = createHash('sha256').update(`${VERSION}|${VIEW_W}`).update(flat(raw)).update(JSON.stringify(map)).digest('hex').slice(0, 10);
     const viewFile = path.join(dir, 'view.json');
     const svg = stripMetadata(raw.toString('utf8'));
-    const known = fs.existsSync(viewFile) && fs.existsSync(path.join(dir, 'over.webp')) ? read(viewFile).v : '';
+    fs.mkdirSync(dir, { recursive: true });
+    const known = map.free ? v : fs.existsSync(viewFile) && fs.existsSync(path.join(dir, 'over.webp')) ? read(viewFile).v : '';
     if ((force || known !== v) && (!only || only === id)) {
       const t = Date.now();
       const view = await build(id, map, svg, dir);
@@ -153,7 +155,7 @@ export async function run({ force = false, only = '' } = {}) {
       console.log(`templates: ${id} made (${((Date.now() - t) / 1000).toFixed(1)} s)`);
     }
     const printFile = path.join(dir, 'print.svg');
-    if (!fs.existsSync(printFile) || fs.statSync(printFile).size !== Buffer.byteLength(svg)) fs.writeFileSync(printFile, svg);
+    if (!map.free && (!fs.existsSync(printFile) || fs.statSync(printFile).size !== Buffer.byteLength(svg))) fs.writeFileSync(printFile, svg);
     if (mock) {
       const out = path.join(dir, 'mock.webp');
       const same = fs.existsSync(out) && fs.readFileSync(out).equals(mock);
@@ -162,8 +164,8 @@ export async function run({ force = false, only = '' } = {}) {
       if (!same || !fs.existsSync(thumb)) await sharp(mock).resize(280).webp({ quality: 80 }).toFile(thumb);
     } else console.warn(`::warning::templates: ${id} has no mockup.webp: the gallery shows the empty design`);
     list.push({
-      id, name: entry.name, category: entry.category, photos: map.photoSlots.length,
-      text: map.textFields.map((f) => f.id), v, mock: mock ? createHash('sha256').update(mock).digest('hex').slice(0, 8) : '',
+      id, name: entry.name, category: entry.category, photos: map.free ? map.free.photos : map.photoSlots.length, ...(map.free ? { free: true } : {}),
+      text: map.free ? ['freeWhat'] : map.textFields.map((f) => f.id), v, mock: mock ? createHash('sha256').update(mock).digest('hex').slice(0, 8) : '',
     });
   }
   const text = `${JSON.stringify(list, null, 1)}\n`;

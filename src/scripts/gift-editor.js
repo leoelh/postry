@@ -4,8 +4,10 @@
 // the texts; where photos are kept (files), what is saved (onChange) and what
 // the last button does (onAdd) belong to the page.
 import '../styles/gift-editor.css';
-import { autoFill, cleanMessage, cleanYear, emptySlots, fresh, isBlurry, moved, putPhoto, tooSmall, trayOf, zoomed, EDIT_ZOOM, MAX_TRAY } from '../lib/gift.js';
-import { FAMILY, Stage, canvasOf, loadFonts, loadMessageFont, messageLayout, snapshot, toGrey, workingCopy } from '../lib/gift-draw.js';
+import { autoFill, cleanMessage, cleanYear, emptySlots, fresh, isBlurry, moved, writtenText, putPhoto, tooSmall, trayOf, zoomed, EDIT_ZOOM, MAX_TRAY } from '../lib/gift.js';
+import { FAMILY, FreeStage, Stage, canvasOf, freeView, loadFonts, loadMessageFont, messageLayout, snapshot, toGrey, workingCopy } from '../lib/gift-draw.js';
+import { MAX_PHOTOS, examplesLeft, layoutsFor } from '../lib/gift-free.js';
+import { freeViews, mountFree } from './gift-free-ui.js';
 import { fill, plural } from '../lib/format.js';
 
 const IDEAS = ['Joyeux anniversaire !', 'Happy birthday', 'عيد ميلاد سعيد'];
@@ -43,18 +45,25 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
  *   onLost    a saved photo is gone      keepLost  leave it in the project (the admin)
  */
 export async function mountEditor(root, {
-  view, project, files, t, lang, title = '', back = '', sizeText = () => '', frameText = () => '', sizes = true,
+  view: given, project, files, t, lang, title = '', back = '', sizeText = () => '', frameText = () => '', sizes = true,
   cta = null, extras = () => [], onAdd = () => {}, onReset = () => {}, onChange = () => {}, onLost = () => {}, keepLost = false,
 }) {
-  const slotOf = new Map(view.slots.map((s) => [s.n, s]));
-  const order = [...slotOf.keys()].sort((a, b) => a - b);
-  const total = order.length;
+  // The fully editable gift: its places follow what the customer chooses (reshape).
+  const free = given.free === true;
+  let view, slotOf, order, total;
+  const read = () => {
+    view = free ? freeView(given, project.free) : given;
+    slotOf = new Map(view.slots.map((s) => [s.n, s]));
+    order = [...slotOf.keys()].sort((a, b) => a - b);
+    total = order.length;
+  };
+  read();
   const msg = view.texts.message;
   const year = view.texts.year;
   const [vx, vy, vw, vh] = view.vb;
   const unitsPerPx = vw / view.w; // the masks' pixels -> page units
-  const steps = ['photos', ...(msg || year ? ['text'] : []), 'review'];
-  const stepName = { photos: t.steps.photos, text: msg ? t.steps.message : t.steps.year, review: t.steps.review };
+  const steps = ['photos', ...(free ? ['look'] : []), ...(msg || year || free ? ['text'] : []), 'review'];
+  const stepName = { photos: t.steps.photos, look: t.own.look, text: free ? t.own.step : msg ? t.steps.message : t.steps.year, review: t.steps.review };
 
   project.tray = trayOf(project);
   let step = 'photos';
@@ -63,6 +72,12 @@ export async function mountEditor(root, {
   let adding = null;    // { done, count, first } while photos come in
   let pending = 0;      // pictures being opened
   let dead = false;
+
+  const spots = () => order.map((n) => {
+    const [x, y, w, h] = slotOf.get(n).mask.at;
+    return `<button type="button" class="ge__spot" data-spot="${n}" style="left:${(x / view.w) * 100}%;top:${(y / view.h) * 100}%;width:${(w / view.w) * 100}%;height:${(h / view.h) * 100}%">
+      <span class="ge__badge" aria-hidden="true"><i>${icon('plus', 14)}</i><b dir="auto">${esc(fill(t.slot, { n }))}</b></span><span class="ge__bang" aria-hidden="true">!</span></button>`;
+  }).join('');
 
   root.classList.add('ge');
   root.classList.toggle('ge--bare', !back);
@@ -77,11 +92,7 @@ export async function mountEditor(root, {
       <div class="ge__poster" data-poster>
         <canvas class="ge__page" data-canvas></canvas>
         <canvas class="ge__ring" data-ring hidden></canvas>
-        ${order.map((n) => {
-          const [x, y, w, h] = slotOf.get(n).mask.at;
-          return `<button type="button" class="ge__spot" data-spot="${n}" style="left:${(x / view.w) * 100}%;top:${(y / view.h) * 100}%;width:${(w / view.w) * 100}%;height:${(h / view.h) * 100}%">
-            <span class="ge__badge" aria-hidden="true"><i>${icon('plus', 14)}</i><b dir="auto">${esc(fill(t.slot, { n }))}</b></span><span class="ge__bang" aria-hidden="true">!</span></button>`;
-        }).join('')}
+        ${spots()}
       </div>
       <p class="ge__hint" data-hint dir="auto" hidden>${icon('hand', 16)}<span></span></p>
       <p class="ge__toast" data-toast role="status" dir="auto"></p>
@@ -89,7 +100,7 @@ export async function mountEditor(root, {
     <section class="ge__sheet" data-sheet>
       <div class="ge__view ge__empty" data-view="empty">
         <div class="ge__hello"><span class="ge__medal">${icon('photo', 26)}</span>
-          <h2 data-title tabindex="-1">${esc(t.emptyT)}</h2><p>${esc(plural(t.emptyD, total, lang))}</p><small>${esc(t.privacy)}</small></div>
+          <h2 data-title tabindex="-1">${esc(t.emptyT)}</h2><p>${esc(free ? fill(t.own.empty, { n: MAX_PHOTOS }) : plural(t.emptyD, total, lang))}</p><small>${esc(t.privacy)}</small></div>
         <div class="ge__skels" data-skels hidden><i></i><i></i><i></i><i></i></div>
         <button type="button" class="ge__main" data-add>${icon('plus', 18)}<span></span></button>
       </div>
@@ -99,6 +110,7 @@ export async function mountEditor(root, {
           <button type="button" class="ge__link" data-add>${icon('plus', 14)}<span>${esc(t.addMore)}</span></button></div>
         <p class="ge__sub" data-tray-h></p>
         <div class="ge__tray" data-tray></div>
+        ${free ? `<div class="ge__count2" role="group" aria-label="${esc(t.own.count)}"><span>${esc(t.own.count)}</span><button type="button" class="ge__round" data-n="-1" aria-label="${esc(t.own.fewer)}">${icon('minus', 16)}</button><b class="num" data-count-n aria-live="polite"></b><button type="button" class="ge__round" data-n="1" aria-label="${esc(t.own.more)}">${icon('plus', 16)}</button></div>` : ''}
         <button type="button" class="ge__alt" data-cancel>${esc(t.cancel)}</button>
         <button type="button" class="ge__main" data-next></button>
       </div>
@@ -111,9 +123,10 @@ export async function mountEditor(root, {
           <label><span><span>${esc(t.zoom)}</span><span class="num" data-pct></span></span><input type="range" min="100" max="${EDIT_ZOOM * 100}" step="1" data-slider aria-label="${esc(t.zoom)}" /></label>
           <button type="button" class="ge__round" data-z="1" aria-label="${esc(t.zoomInA)}">${icon('plus', 18)}</button></div>
         <div class="ge__acts"><button type="button" data-change>${icon('change')}${esc(t.change)}</button><button type="button" data-rotate>${icon('rotate')}${esc(t.rotate)}</button>
-          <button type="button" data-bw>${icon('bw')}${esc(t.bw)}</button><button type="button" data-clear>${icon('reset')}${esc(t.resetPhoto)}</button></div>
+          <button type="button" data-bw>${icon('bw')}${esc(t.bw)}</button><button type="button" data-clear>${icon('reset')}${esc(t.resetPhoto)}</button>${free ? `<button type="button" data-off>${icon('minus')}${esc(t.own.remove)}</button>` : ''}</div>
         <button type="button" class="ge__main" data-done>${esc(t.done)}</button>
       </div>
+      ${free ? freeViews(t) : ''}
       ${msg || year ? `<div class="ge__view" data-view="text">
         ${msg ? `<label class="ge__msg"><span class="ge__row"><span>${esc(t.msg)} <small>${esc(t.optional)}</small></span><span class="ge__count num" data-count dir="ltr"></span></span>
           <textarea data-msg dir="auto" rows="2" maxlength="${msg.maxChars}" placeholder="${esc(t.msgPh)}" autocomplete="off" aria-describedby="ge-spell"></textarea></label>
@@ -141,7 +154,7 @@ export async function mountEditor(root, {
   const slider = $('[data-slider]');
   const area = $('[data-msg]');
   const yearIn = $('[data-year]');
-  const stage = new Stage($('[data-canvas]'), view);
+  const stage = free ? new FreeStage($('[data-canvas]'), view) : new Stage($('[data-canvas]'), view);
   const photoOf = (n) => project.photos[n] ?? null;
   const inTray = (id) => project.tray.find((p) => p.id === id);
   const filled = () => total - emptySlots(project, view).length;
@@ -266,13 +279,48 @@ export async function mountEditor(root, {
     // Photos added since stay in the tray; ones cleared by "Start again" come back.
     project = { ...was, tray: [...project.tray, ...(was.tray ?? []).filter((p) => !now.has(p.id))] };
     lastKey = '';
-    if (msg) loadMessageFont(project.message.font).then(draw, () => {});
+    if (msg || free) loadFonts(view, project).then(draw, () => {});
+    if (free) rebuild();
     picking = false;
     if (selected && !photoOf(selected)) selected = null;
     if (step !== 'photos' && filled() < total) step = 'photos';
     changed();
     sync().then(openTray);
     say(t.undone);
+  }
+
+  /** The places follow n, layout and shape: spots, masks and outlines are made again. */
+  function rebuild() {
+    read();
+    stage.view = view;
+    outlines.clear();
+    alphas.clear();
+    ringOf = '';
+    for (const n of Object.keys(project.photos).map(Number)) if (!slotOf.has(n)) delete project.photos[n]; // it stays in the tray
+    if (selected && !slotOf.has(selected)) { selected = null; picking = false; }
+    $$('[data-spot]').forEach((b) => b.remove());
+    ring.insertAdjacentHTML('afterend', spots());
+    images.clear();
+    for (const n of order) { const c = picture(n); if (c) images.set(n, c); }
+  }
+  function reshape() { rebuild(); changed(); sync(); }
+  /** How many photos on the poster. The layout stays unless that number does not have it. */
+  function setCount(n) {
+    const { layout } = project.free;
+    project.free = { ...project.free, n, layout: layoutsFor(n).includes(layout) ? layout : 'grid' };
+    rebuild();
+  }
+  /** Takes one photo off the poster: the ones after it move up. */
+  function takeOff(k) {
+    if (total < 2) return;
+    keep();
+    const rest = order.filter((n) => n !== k).map((n) => project.photos[n]);
+    project.photos = Object.fromEntries(rest.map((p, i) => [i + 1, p]).filter(([, p]) => p));
+    selected = null;
+    picking = false;
+    setCount(total - 1);
+    changed();
+    sync();
   }
 
   let sayTimer = 0;
@@ -295,6 +343,7 @@ export async function mountEditor(root, {
       const [x, y, w, h] = slotOf.get(selected).mask.at;
       return { x: (x + w / 2) * px, y: (y + h / 2) * px, w: w * px * 1.12, h: h * px * 1.12 };
     }
+    if (step === 'text' && free) return ui.target(w0 / vw);
     if (step === 'text' && msg) {
       const u = w0 / vw;
       return { x: (msg.center[0] - vx) * u, y: (msg.center[1] - vy) * u, w: msg.box[2] * u * 1.25, h: msg.box[3] * u * 1.25 };
@@ -341,8 +390,9 @@ export async function mountEditor(root, {
   function outline(n) {
     if (outlines.has(n)) return outlines.get(n);
     const img = view.masks.get(n);
-    const k = Math.min(1, 420 / Math.max(img.naturalWidth, img.naturalHeight));
-    const [w, h] = [img.naturalWidth * k, img.naturalHeight * k];
+    const [iw, ih] = [img.naturalWidth || img.width, img.naturalHeight || img.height];
+    const k = Math.min(1, 420 / Math.max(iw, ih));
+    const [w, h] = [iw * k, ih * k];
     const r = Math.min(w, h) * 0.12;
     const m = Math.ceil(r) + 2;
     const make = (draw) => { const c = canvasOf(w + 2 * m, h + 2 * m); const x = c.getContext('2d', { willReadFrequently: true }); draw(x, c); return c; };
@@ -437,16 +487,18 @@ export async function mountEditor(root, {
   function go(next) {
     if (next !== 'photos' && filled() < total) return say(fill(t.fillFirst, { n: filled(), total }));
     say('');
+    if (free && step === 'text' && next !== 'text') ui.leave();
     step = next;
     selected = null;
     picking = false;
+    if (free && step === 'text') ui.enter();
     if (step === 'text' && msg) Promise.all(msg.fonts.map(loadMessageFont)).catch(() => {}); // the names of the styles are written in them
     draw();
     refresh();
   }
   const after = () => steps[steps.indexOf(step) + 1];
   function select(n) {
-    if (n && step !== 'photos') step = 'photos';
+    if (n && step !== 'photos') { if (free && step === 'text') ui.leave(); step = 'photos'; }
     selected = n;
     picking = false;
     refresh();
@@ -489,14 +541,16 @@ export async function mountEditor(root, {
       b.setAttribute('aria-disabled', String(!!adding));
     } else if (now === 'tray') paintTray(all, count);
     else if (now === 'adjust') paintAdjust();
-    else if (now === 'text') paintText();
+    else if (now === 'look') ui.paintLook();
+    else if (now === 'text') { if (free) ui.paintItems(); else paintText(); }
     else if (now === 'review') paintReview();
     $$('[data-next]').forEach((b) => {
-      const text = step === 'text' && msg && !project.message.text.trim() ? t.skip : after() === 'review' ? t.nextReview : msg ? t.nextMsg : t.nextYear;
+      const text = step === 'text' && msg && !project.message.text.trim() ? t.skip : after() === 'review' ? t.nextReview : free ? (after() === 'look' ? t.own.nextLook : t.own.nextText) : msg ? t.nextMsg : t.nextYear;
       b.textContent = all ? text : fill(t.fillAll, { n: count, total });
       b.classList.toggle('is-waiting', !all);
     });
     $('[data-hint]').hidden = now !== 'adjust' || understood;
+    if (free) ui.paintFrame();
     layout();
     // The button that was pressed is gone with its panel: the keyboard goes on from the new one.
     if (screenWas && screenWas !== now && inside && !document.activeElement?.offsetParent) $(`[data-view="${now}"] [data-title]`)?.focus({ preventScroll: true });
@@ -512,6 +566,12 @@ export async function mountEditor(root, {
     $('[data-reset]').hidden = !!forOne;
     $('[data-cancel]').hidden = !forOne || !photoOf(selected);
     $('[data-view="tray"] [data-next]').hidden = !!picking;
+    if (free) {
+      $('.ge__count2').hidden = !!forOne;
+      $('[data-count-n]').textContent = total;
+      $('[data-n="-1"]').setAttribute('aria-disabled', String(total < 2));
+      $('[data-n="1"]').setAttribute('aria-disabled', String(total >= MAX_PHOTOS));
+    }
     const box = $('[data-tray]');
     const ids = [...tray.map((p) => p.id), ...Array.from({ length: adding ? adding.count - adding.done : 0 }, (_, i) => `+${i}`)].join();
     if (box.dataset.ids !== ids) {
@@ -544,6 +604,7 @@ export async function mountEditor(root, {
   function paintAdjust() {
     const p = photoOf(selected);
     const always = slotOf.get(selected).bw;
+    if (free) $('[data-off]').setAttribute('aria-disabled', String(total < 2));
     $('[data-adjust-t]').textContent = fill(t.of, { n: selected, total });
     const warn = $('[data-warn]');
     warn.hidden = !soft(selected);
@@ -582,6 +643,9 @@ export async function mountEditor(root, {
     const rows = [
       { ok: 1, text: fill(t.cPhotos, { n: filled(), total }), fix: 'photos', label: t.edit },
       ...(msg ? [project.message.text.trim() ? { ok: 1, text: t.cMsg, fix: 'text', label: t.edit } : { ok: 0, text: t.cNoMsg, fix: 'text', label: t.addOne }] : []),
+      ...(free ? [!writtenText(project) ? { ok: 0, text: t.own.cNone, fix: 'text', label: t.addOne }
+        : examplesLeft(project.free) ? { ok: 0, text: t.own.cExamples, fix: 'text', label: t.edit }
+          : { ok: 1, text: t.own.cTexts, fix: 'text', label: t.edit }] : []),
       ...(year ? [{ ok: 1, text: fill(t.cYear, { year: `\u2066${project.texts.year || year.default}\u2069` }), fix: 'text', label: t.edit }] : []),
       low.length ? { ok: -1, text: low.length === 1 ? fill(t.cSoft, { n: low[0], size }) : plural(t.cSoftN, low.length, lang, { size }), fix: `spot:${low[0]}`, label: t.fix } : { ok: 1, text: fill(t.cGood, { size }) },
       ...extras().map((text) => ({ ok: 1, text })),
@@ -628,6 +692,11 @@ export async function mountEditor(root, {
     if (came.length) {
       const spot = into ?? (selected && (picking || !photoOf(selected)) && came.length === 1 ? selected : null);
       const before = JSON.stringify(project);
+      // As many places as photos: the layout makes room by itself, up to 12.
+      if (free && !spot) {
+        const want = Math.min(MAX_PHOTOS, Math.max(project.tray.length === came.length ? 1 : total, filled() + came.length));
+        if (want !== total) setCount(want);
+      }
       if (spot) project.photos = putPhoto(project, spot, came[0]).photos;
       const { photos, placed } = autoFill(project, view);
       project.photos = photos;
@@ -683,12 +752,18 @@ export async function mountEditor(root, {
       grab(g.on);
       return;
     }
+    if (free && !selected && filled() === total) { // its texts and decorations are on top of the photos
+      const it = step === 'text' ? null : ui.hit(e);
+      if (it) { go('text'); ui.choose(it.id); }
+      if (step === 'text' && ui.down(e)) return;
+    }
     const n = hit(e);
     if (n === null || n !== selected || !photoOf(n) || step !== 'photos') { tap(n); return; }
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     grab();
   });
   stageBox.addEventListener('pointermove', (e) => {
+    if (free && ui.move(e)) return;
     if (!g || !fingers.has(e.pointerId) || g.n !== selected) return;
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const now = mid();
@@ -709,6 +784,7 @@ export async function mountEditor(root, {
     if (screenWas === 'adjust') paintAdjust();
   });
   const letGo = (e) => {
+    if (free) ui.up(e);
     if (!fingers.delete(e.pointerId) || !g) return;
     const was = g.on;
     if (fingers.size && photoOf(selected)) grab(was); else { g = null; stageBox.classList.remove('is-moving'); }
@@ -722,6 +798,7 @@ export async function mountEditor(root, {
     if (b && (e.detail === 0 || Date.now() - tapped > 900)) tap(Number(b.dataset.spot));
   });
   stageBox.addEventListener('wheel', (e) => {
+    if (free && step === 'text' && ui.wheel(e)) return e.preventDefault();
     if (step !== 'photos' || !photoOf(selected)) return;
     e.preventDefault();
     gotIt();
@@ -784,12 +861,17 @@ export async function mountEditor(root, {
     changed();
   });
   // While the phone's keyboard is open, the poster and the text box share what is left of the screen.
+  const ui = free ? mountFree({
+    root, poster, stageBox, t, keep, changed, draw, refresh, say, reshape, canvas: stage.canvas,
+    get project() { return project; }, get step() { return step; },
+  }) : null;
   const vv = globalThis.visualViewport;
   function fitKeyboard() {
-    const typing = !!vv && (document.activeElement === area || document.activeElement === yearIn) && !!document.activeElement && innerHeight - vv.height > 140;
+    const typing = !!vv && (document.activeElement === area || document.activeElement === yearIn || (free && document.activeElement === ui.area)) && !!document.activeElement && innerHeight - vv.height > 140;
     root.classList.toggle('is-typing', typing);
     root.style.setProperty('--vh', typing ? `${vv.height}px` : '');
     root.style.setProperty('--vt', typing ? `${vv.offsetTop}px` : '');
+    if (free) layout();
   }
   vv?.addEventListener('resize', fitKeyboard);
   vv?.addEventListener('scroll', fitKeyboard);
@@ -803,7 +885,17 @@ export async function mountEditor(root, {
     const b = e.target.closest('button');
     if (!b || !root.contains(b)) return;
     const d = b.dataset;
-    if (d.step) go(d.step);
+    if (free && ui.click(b)) return;
+    if (d.n && free) {
+      const n = total + Number(d.n);
+      if (n < 1 || n > MAX_PHOTOS) return;
+      keep();
+      setCount(n);
+      project.photos = autoFill(project, view).photos;
+      changed();
+      sync();
+    } else if ('off' in d) takeOff(selected);
+    else if (d.step) go(d.step);
     else if ('undo' in d) undo();
     else if ('add' in d) pick();
     else if (d.pick) usePhoto(d.pick);
@@ -832,7 +924,7 @@ export async function mountEditor(root, {
   $$('[data-font]').forEach((b) => { b.style.fontFamily = FAMILY[b.dataset.font]; });
 
   const api = {
-    view,
+    get view() { return view; },
     get project() { return project; },
     get busy() { return !!adding || pending > 0; },
     get missing() { return emptySlots(project, view); },
@@ -845,6 +937,7 @@ export async function mountEditor(root, {
       if (clean) past.length = 0; else keep();
       project = next;
       project.tray = trayOf(project);
+      if (free) { ui.leave(); rebuild(); loadFonts(view, project).then(draw, () => {}); }
       gone.clear();
       step = 'photos';
       selected = null;

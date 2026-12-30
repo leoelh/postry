@@ -1,0 +1,6 @@
+Name: Make it yours
+Category: minimal-text
+Size: A4 (prints at A3 too, same shape)
+Photos: 1 to 12, the customer chooses
+Editable: everything (layout, photo shape, background, up to 8 texts, up to 12 decorations)
+Licence: drawn by src/lib/gift-free.js, nothing from Canva
