@@ -1,4 +1,5 @@
 ---
+import { giftsFree, giftsOpen } from '../lib/gift-open.js';
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
 import { t, href, fill, priceTag } from '../i18n/index.js';
@@ -34,7 +35,7 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
         {P.sections.map((s: { h: string; p: string[] }) => (
           <section>
             <h2>{s.h}</h2>
-            {s.p.map((para) => <p set:html={fill(esc(para), vars)} />)}
+            {s.p.map((para) => <p><Fragment set:html={fill(esc(para), vars)} />{para.includes('{free}') && <span data-gift-free hidden={!(giftsOpen(S) && giftsFree(S))}> {T.gift.freeAlso}</span>}</p>)}
           </section>
         ))}
         <p class="legal__contact">

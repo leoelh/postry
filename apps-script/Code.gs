@@ -1001,6 +1001,7 @@ const SETTINGS_ADD = [
   ['ameex_auto_send', 'FALSE', 'TRUE: an order moved to ameex_auto_stage in the admin goes to Ameex by itself, 10 s later (Undo meanwhile)'],
   ['template_price_a4', 0, 'Price of an A4 photo gift (template) in MAD. 0 = the same prices as the posters'],
   ['template_price_a3', 0, 'Price of an A3 photo gift (template) in MAD. 0 = the same prices as the posters'],
+  ['template_free_delivery', 'TRUE', 'TRUE: an order with a photo gift is delivered free'],
   ['templates_open', 'FALSE', 'TRUE: the photo gifts are on the shop. FALSE: hidden (the owner can still try them)'],
   ['ameex_auto_stage', 'Confirmed', 'The stage that sends an order to Ameex when ameex_auto_send is TRUE (Confirmed or Printing)'],
 ];
@@ -4068,7 +4069,8 @@ function priceCart(items, s) {
   const freeFrom = num(s.free_delivery_from);
   const freeByCount = freeFrom > 0 && posterCount + irisCount >= freeFrom;
   const freeByIris = irisCount > 0 && yes(s.iris_free_delivery);
-  const freeDelivery = freeByCount || freeByIris;
+  const freeByGift = yes(s.template_free_delivery) && list.some((i) => i.type === 'template');
+  const freeDelivery = freeByCount || freeByIris || freeByGift;
   const delivery = list.length === 0 || freeDelivery ? 0 : num(s.delivery_fee);
 
   return { lines, posterCount, irisCount, subtotal, discount, delivery, freeDelivery, total: subtotal - discount + delivery };
@@ -4356,7 +4358,7 @@ const PUBLIC_KEYS = [
   'delivery_fee', 'free_delivery_from', 'discount_from', 'discount_percent', 'whatsapp', 'instagram',
   'max_uploads', 'store_open', 'iris_price_1', 'iris_price_2', 'iris_price_3', 'iris_price_4plus',
   'iris_extra_eye', 'iris_free_delivery', 'advance_amount', 'a4_frame_cm', 'a3_frame_cm',
-  'template_price_a4', 'template_price_a3', 'templates_open',
+  'template_price_a4', 'template_price_a3', 'template_free_delivery', 'templates_open',
 ];
 const SETTINGS_GROUPS = ['Prices', 'Delivery & discounts', 'Iris', 'Advance', 'Frames', 'Store', 'Ameex', 'Costs', 'Other'];
 // type: money (a price, ≥ 0), int (whole number ≥ 0), percent (0 to 100), rate (> 0), bool, text, textarea, url, phone, select.
@@ -4371,6 +4373,7 @@ const SETTINGS_SCHEMA = [
   { key: 'template_price_a3', group: 'Prices', label: 'Photo gift, A3', type: 'money', help: '0 = same prices as the posters' },
   { key: 'delivery_fee', group: 'Delivery & discounts', label: 'Delivery fee', type: 'money' },
   { key: 'free_delivery_from', group: 'Delivery & discounts', label: 'Free delivery from (prints)', type: 'int', help: '0 = never free' },
+  { key: 'template_free_delivery', group: 'Delivery & discounts', label: 'Free delivery with a photo gift', type: 'bool' },
   { key: 'discount_from', group: 'Delivery & discounts', label: 'Discount from (posters)', type: 'int', help: '0 = no discount' },
   { key: 'discount_percent', group: 'Delivery & discounts', label: 'Discount', type: 'percent' },
   { key: 'iris_price_1', group: 'Iris', label: '1 eye', type: 'money' },
@@ -6304,7 +6307,7 @@ function templatesAnswer_() {
   const s = readSettings_();
   return {
     ok: true, templates: readTemplates_(),
-    shop: { open: yes(s.templates_open), a4: num(s.template_price_a4), a3: num(s.template_price_a3) },
+    shop: { open: yes(s.templates_open), a4: num(s.template_price_a4), a3: num(s.template_price_a3), free: yes(s.template_free_delivery) },
     posters: { a4: num(s.a4_price_1), a3: num(s.a3_price_1) },
   };
 }
@@ -6377,11 +6380,12 @@ function adminTemplateSave_(user, body) {
   }
 }
 
-/** op templateShop (owner): { open?, a4?, a3? }: the Settings rows of the photo gifts (added when missing), logged like the others. */
+/** op templateShop (owner): { open?, free?, a4?, a3? }: the Settings rows of the photo gifts (added when missing), logged like the others. */
 function adminTemplateShop_(user, body) {
   ownerOnly_(user);
   const set = {};
   if (body.open !== undefined) set.templates_open = body.open === true;
+  if (body.free !== undefined) set.template_free_delivery = body.free === true;
   if (body.a4 !== undefined) set.template_price_a4 = body.a4;
   if (body.a3 !== undefined) set.template_price_a3 = body.a3;
   const keys = Object.keys(set);

@@ -11,7 +11,7 @@ import SplitText from '../components/SplitText.astro';
 import LIST from '../data/templates.json';
 import { bakedCatalog, SETTINGS as S } from '../lib/catalog-data.js';
 import { CATEGORIES, mergeTemplates, mockOf } from '../lib/gift.js';
-import { giftsOpen } from '../lib/gift-open.js';
+import { giftsFree, giftsOpen } from '../lib/gift-open.js';
 import { templatePrice } from '../lib/pricing.js';
 import { t, href, fill, money, plural } from '../i18n/index.js';
 interface Props { lang: string }
@@ -31,6 +31,7 @@ const from = (id: string) => money(templatePrice(id, 'a4', 1, S), lang);
         <p class="eyebrow">{G.eyebrow}</p>
         <SplitText as="h1" text={G.title} lang={lang} onload class="gifts__title" />
         <p class="gifts__lead">{G.lead}</p>
+        <p class="gifts__free" data-gift-free hidden={!giftsFree(S)}><Icon name="truck" /> {G.free}</p>
         <ol class="gifts__steps" role="list">{G.steps.map((s: string, i: number) => <li><b class="num">{i + 1}</b>{s}</li>)}</ol>
       </header>
 
@@ -119,6 +120,9 @@ const from = (id: string) => money(templatePrice(id, 'a4', 1, S), lang);
   .gifts__head { display: grid; gap: var(--s-4); justify-items: start; margin-block-end: var(--s-6); }
   .gifts :global(.gifts__title) { font-size: var(--fs-xl); line-height: 1.05; }
   .gifts__lead { max-width: 54ch; color: var(--ink); }
+  .gifts__free { display: inline-flex; align-items: center; gap: var(--s-2); font-weight: 800; color: var(--green); }
+  .gifts__free[hidden] { display: none; }
+  .gifts__free :global(.icon) { flex: none; font-size: 1.25rem; }
   .gifts__steps { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); font-size: var(--fs-sm); font-weight: 600; color: var(--ink-deep); }
   .gifts__steps li { display: flex; align-items: center; gap: var(--s-2); }
   .gifts__steps b { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; font-size: 0.75rem; color: var(--cream-3); background: var(--green); border-radius: 50%; }

@@ -2,7 +2,7 @@
 // bar, its encouragement line, the product window's tier table and the 3-pack
 // offers. Every number comes from priceCart and the Settings prices: nothing
 // here knows a price. Pure, so tests/tiers.test.mjs covers it.
-import { isPoster, priceCart, unitPrice } from './pricing.js';
+import { hasOwnPrice, isPoster, priceCart, unitPrice } from './pricing.js';
 
 /** The pack the site pushes: 3 posters (price tier 3+, free delivery when free_delivery_from ≤ 3). */
 export const PACK_N = 3;
@@ -29,7 +29,8 @@ export function extraFor(items, k, size, s) {
 /**
  * Where the cart stands on the ladder, and what to say.
  *   step   0 (no poster) · 1 · 2 · 3 (3 or more)
- *   kind   'none' · 'iris' (Iris only) · 'one' · 'two' · 'best'
+ *   kind   'none' · 'iris' (Iris only) · 'gift' (only photo gifts with their own price:
+ *          "add 2 more, 99 each" would not be true) · 'one' · 'two' · 'best'
  *   size   the size used for the next poster (addSize)
  *   need   posters missing to reach 3
  *   each3  the price of one poster of `size` at 3+
@@ -53,9 +54,9 @@ export function cartTier(items, s) {
     free3: at3.freeDelivery && !r.freeDelivery,
     freeNow: r.freeDelivery,
     extra: 0, discount,
-    kind: posters === 0 ? (r.irisCount ? 'iris' : 'none') : posters === 1 ? 'one' : posters === 2 ? 'two' : 'best',
+    kind: posters === 0 ? (r.irisCount ? 'iris' : 'none') : list.filter(isPoster).every((i) => hasOwnPrice(i, s)) ? 'gift' : posters === 1 ? 'one' : posters === 2 ? 'two' : 'best',
   };
-  if (posters === 2) out.extra = extraFor(list, 1, size, s);
+  if (posters === 2 && out.kind === 'two') out.extra = extraFor(list, 1, size, s);
   return out;
 }
 
@@ -73,6 +74,7 @@ export function tierMessage(t) {
       if (t.discount) return { key: 'bestNext', vars: { n: t.discount.need, pct: t.discount.pct } };
       return { key: 'best', vars: {} };
     case 'iris': return { key: 'iris', vars: {} };
+    case 'gift': return { key: 'gift', vars: {} };
     default: return { key: 'start', vars: { each: t.each3 } };
   }
 }

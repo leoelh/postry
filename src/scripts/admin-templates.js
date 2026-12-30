@@ -8,7 +8,7 @@ import { CATEGORIES, mergeTemplates, mockOf } from '../lib/gift.js';
 import { swap, reset, plural } from './admin-ui.js';
 
 const CAT = { couples: 'Couples', 'family-baby': 'Family & baby', 'friends-birthdays': 'Friends & birthdays', calendars: 'Calendars', 'minimal-text': 'Minimal / text' };
-let data = null;      // { templates (the sheet's rows), shop: { open, a4, a3 }, posters: { a4, a3 } }
+let data = null;      // { templates (the sheet's rows), shop: { open, a4, a3, free }, posters: { a4, a3 } }
 let loading = false;
 let failed = '';
 let busy = '';        // id being saved, or 'shop'
@@ -81,6 +81,8 @@ export function renderTemplates(box, ctx) {
     <section class="sec sec--card tshop">
       <div class="tshop__on"><button class="tsw${shop.open ? ' is-on' : ''}" type="button" role="switch" aria-checked="${!!shop.open}" data-t-open${busy ? ' disabled' : ''}><span class="tsw__dot" aria-hidden="true"></span>${shop.open ? 'On the shop' : 'Hidden from customers'}</button>
         <p class="sub">${shop.open ? 'Customers see the photo gifts. Switch off to hide the page.' : 'Only “Try the page” shows them. Check the Canva licences, then switch on.'}</p></div>
+      <div class="tshop__on"><button class="tsw${shop.free ? ' is-on' : ''}" type="button" role="switch" aria-checked="${!!shop.free}" data-t-free${busy ? ' disabled' : ''}><span class="tsw__dot" aria-hidden="true"></span>Free delivery</button>
+        <p class="sub">${shop.free ? 'Any order with a photo gift is delivered free, posters included.' : 'Off: photo gifts pay delivery like posters.'}</p></div>
       <div class="tshop__p">
         <label class="lbl">Price A4 (MAD)<input class="input num" inputmode="decimal" data-f="t:a4" data-t-price="a4" value="${esc(p.a4)}" placeholder="${esc(posters.a4)}" /></label>
         <label class="lbl">Price A3 (MAD)<input class="input num" inputmode="decimal" data-f="t:a3" data-t-price="a3" value="${esc(p.a3)}" placeholder="${esc(posters.a3)}" /></label>
@@ -149,6 +151,11 @@ export function bindTemplates(box, getCtx) {
       const open = !data.shop.open;
       if (open && !confirm('Show the photo gifts to customers now?')) return;
       await send('templateShop', { open }, 'shop', ctx, open ? 'The photo gifts are on the shop.' : 'Hidden from customers.');
+      return;
+    }
+    if (e.target.closest('[data-t-free]')) {
+      const free = !data.shop.free;
+      await send('templateShop', { free }, 'shop', ctx, free ? 'Free delivery with a photo gift.' : 'Photo gifts pay delivery again.');
       return;
     }
     if (e.target.closest('[data-t-prices]') && price) {

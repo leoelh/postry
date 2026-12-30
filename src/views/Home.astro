@@ -18,6 +18,7 @@ import { tierRows } from '../lib/tiers.js';
 import { readyPacks } from '../lib/ready-packs.js';
 import { PAGE_PACKS } from '../data/lp-posters.js';
 import { bakedCatalog, favourites, SETTINGS as S } from '../lib/catalog-data.js';
+import { giftsFree, giftsOpen } from '../lib/gift-open.js';
 import { storyPosters } from '../lib/home-story.js';
 import fs from 'node:fs';
 
@@ -402,7 +403,7 @@ const story = [
         {T.faq.items.map((item) => (
           <details class="faq__item">
             <summary><span>{item.q}</span><span class="faq__icon" aria-hidden="true"><Icon name="plus" /></span></summary>
-            <p set:html={fill(item.a, { fee: p('delivery_fee'), free: `<span class="num" data-setting="free_delivery_from">${S.free_delivery_from}</span>` })} />
+            <p><Fragment set:html={fill(item.a, { fee: p('delivery_fee'), free: `<span class="num" data-setting="free_delivery_from">${S.free_delivery_from}</span>` })} />{item.a.includes('{free}') && <span data-gift-free hidden={!(giftsOpen(S) && giftsFree(S))}> {T.gift.freeAlso}</span>}</p>
           </details>
         ))}
       </div>

@@ -6,6 +6,7 @@
  * "your own image" uploader, how it works, the order form, FAQ, and a sticky
  * bar with the next-tier nudge. No menu, no links away.
  */
+import { giftsFree, giftsOpen } from '../lib/gift-open.js';
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
 import ProductCard from '../components/ProductCard.astro';
@@ -156,7 +157,7 @@ const categories = [...new Set(products.map((x) => x.category))].filter(Boolean)
       {T.faq.items.map((it) => (
         <details class="lp-q">
           <summary>{it.q}<Icon name="plus" /></summary>
-          <p set:html={fill(it.a, { fee: priceTag('delivery_fee', S.delivery_fee, lang), free: `<span class="num">${S.free_delivery_from}</span>` })} />
+          <p><Fragment set:html={fill(it.a, { fee: priceTag('delivery_fee', S.delivery_fee, lang), free: `<span class="num">${S.free_delivery_from}</span>` })} />{it.a.includes('{free}') && <span data-gift-free hidden={!(giftsOpen(S) && giftsFree(S))}> {T.gift.freeAlso}</span>}</p>
         </details>
       ))}
     </div>

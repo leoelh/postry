@@ -11,7 +11,7 @@ import { frameCm } from './frames.js';
 import { bakedCatalog, normalizeProducts, posterUrl, posterSources } from './catalog-data.js';
 import { packOffer, tierRows } from './tiers.js';
 import { mergeTemplates, templatePrices } from './gift.js';
-import { giftsShown } from './gift-open.js';
+import { giftsFree, giftsShown } from './gift-open.js';
 import { LIVE_KEY, readLive, validCatalog, sameCatalog } from './swr.js';
 
 const el = document.getElementById('postry-data');
@@ -113,6 +113,8 @@ export function hydrate(root = document) {
 function paintGifts(root = document) {
   const on = giftsShown(state.settings);
   root.querySelectorAll('[data-gift-link]').forEach((n) => { n.hidden = !on; });
+  const free = on && giftsFree(state.settings);
+  root.querySelectorAll('[data-gift-free]').forEach((n) => { n.hidden = !free; });
 }
 
 const changed = () => document.dispatchEvent(new CustomEvent('store:update'));
