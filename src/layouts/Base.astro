@@ -25,6 +25,8 @@ const T = t(lang, Astro.locals.dialect);
 // Settings store_open FALSE (from the admin): a strip under the header on every page.
 const closedNow = SETTINGS.store_open !== undefined && SETTINGS.store_open !== '' && String(SETTINGS.store_open).trim().toUpperCase() !== 'TRUE' && SETTINGS.store_open !== true;
 const tabs = !landing && !slug.startsWith('commande') && slug !== 'cadeau-photo/creer'; // nothing to wander off to while ordering
+// The photo gift editor fills the screen and has its own top bar.
+const full = slug === 'cadeau-photo/creer';
 const meta = LANG_META[lang];
 const pageTitle = title ? `${title} · Postry` : T.meta.title;
 const pageDesc = description ?? T.meta.description;
@@ -71,11 +73,11 @@ const pageData = JSON.stringify({
   <body style={headerBg ? `--header-bg:${headerBg}` : undefined} data-landing={landing || undefined} data-tabs={tabs || undefined}>
     <a class="skip-link" href="#main">{T.nav.skip}</a>
     <span class="scroll-sentinel" data-scroll-sentinel aria-hidden="true"></span>
-    <Header lang={lang} slug={slug} landing={landing} wa={wa} langPaths={langPaths} />
+    {!full && <Header lang={lang} slug={slug} landing={landing} wa={wa} langPaths={langPaths} />}
     <p class="closed-bar" data-closed-bar role="status" hidden={!closedNow}>{T.catalog.closed}</p>
     {langPaths && <KeepQuery />}
     <main id="main" data-lazy-sections={(slug === '' && !landing) || undefined}><slot /></main>
-    <Footer lang={lang} slug={slug} landing={landing} />
+    {!full && <Footer lang={lang} slug={slug} landing={landing} />}
     {tabs && <TabBar lang={lang} slug={slug} />}
     <CartDrawer lang={lang} />
     <script type="application/json" id="postry-data" set:html={pageData}></script>

@@ -53,7 +53,7 @@ export async function renderPrint({ view, project, photoBlob, size = project.siz
   for (const [i, s] of view.slots.entries()) {
     say(`Placing photo ${i + 1} of ${view.slots.length}…`);
     const photo = project.photos[s.n];
-    photos.set(s.n, await bake(await photoBlob(s.n, photo), photo, s, s.bw, k));
+    photos.set(s.n, await bake(await photoBlob(s.n, photo), photo, s, s.bw || photo.bw === true, k));
   }
 
   say('Drawing the print file…');

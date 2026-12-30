@@ -185,6 +185,94 @@ test('a damaged or foreign project is refused or cleaned', () => {
   assert.equal(r.photos[1].rot, 90);
 });
 
+// ---------------------------------------------------------------- the editor: photos picked, placed, swapped
+
+// A page 100 units wide: a big upright spot, a wide one, a small square one.
+const SPOTS = {
+  ...VIEW, slots: [
+    { n: 1, m: [1, 0, 0, 1, 0, 0], box: [0, 0, 20, 20] },
+    { n: 2, m: [1, 0, 0, 1, 0, 0], box: [0, 0, 40, 60] },
+    { n: 3, m: [1, 0, 0, 1, 0, 0], box: [0, 0, 45, 30] },
+  ],
+};
+const shot = (id, w, h) => ({ id, name: `${id}.jpg`, w, h });
+const picked = (...tray) => ({ ...G.newProject(SPOTS, 'a4'), tray });
+const where = (photos) => Object.fromEntries(Object.entries(photos).map(([n, p]) => [n, p.id]));
+
+test('photos picked: the biggest spot first, each with the photo whose shape fits best', () => {
+  const p = picked(shot('square', 3000, 3000), shot('wide', 4500, 3000), shot('tall', 3000, 4500), shot('extra', 3000, 3100));
+  const r = G.autoFill(p, SPOTS);
+  assert.deepEqual(r.placed, [2, 3, 1]);
+  assert.deepEqual(where(r.photos), { 1: 'square', 2: 'tall', 3: 'wide' });
+  assert.deepEqual(where(p.photos), {}, 'the project itself is not changed (undo needs it)');
+  assert.deepEqual([r.photos[2].zoom, r.photos[2].x, r.photos[2].y, r.photos[2].rot, r.photos[2].fit], [1, 0, 0, 0, 'fill']);
+});
+
+test('photos picked: a small photo goes to a spot only when no better one is left', () => {
+  const small = shot('small', 200, 300); // the right shape for spot 2, but blurry there
+  const r = G.autoFill(picked(small, shot('a', 3000, 3000), shot('b', 3000, 3000), shot('c', 3000, 3000)), SPOTS);
+  assert.ok(!Object.values(r.photos).some((p) => p.id === 'small'));
+  const only = G.autoFill(picked(shot('tiny', 90, 90), small), SPOTS);
+  assert.equal(only.photos[2].id, 'small', 'the sharpest of the small ones');
+  assert.ok(G.tooSmall(small, SPOTS, 'a4', 2));
+  assert.ok(!G.tooSmall(shot('a', 3000, 3000), SPOTS, 'a3'));
+  assert.ok(G.tooSmall(shot('tiny', 90, 90), SPOTS, 'a4'), 'too small everywhere');
+});
+
+test('photos picked: what the customer already placed stays; a photo is never used twice', () => {
+  const p = picked(shot('a', 3000, 3000), shot('b', 3000, 3000));
+  p.photos[2] = { ...G.fresh(p.tray[0]), zoom: 2, x: 0.3 };
+  const r = G.autoFill(p, SPOTS);
+  assert.deepEqual(r.photos[2], p.photos[2]);
+  assert.deepEqual(where(r.photos), { 2: 'a', 3: 'b' });
+  assert.deepEqual(r.placed, [3]);
+});
+
+test('change a photo: a used one swaps places, an unused one takes the spot', () => {
+  const p = picked(shot('a', 3000, 3000), shot('b', 3000, 3000), shot('c', 3000, 3000));
+  p.photos = { 1: { ...G.fresh(p.tray[0], true), zoom: 3 }, 2: G.fresh(p.tray[1]) };
+  const swap = G.putPhoto(p, 1, p.tray[1]);
+  assert.equal(swap.swapped, 2);
+  assert.deepEqual(where(swap.photos), { 1: 'b', 2: 'a' });
+  assert.deepEqual([swap.photos[1].bw, swap.photos[2].bw, swap.photos[2].zoom], [true, undefined, 1], 'black and white belongs to the spot');
+  const other = G.putPhoto(p, 1, p.tray[2]);
+  assert.deepEqual([where(other.photos), other.swapped], [{ 1: 'c', 2: 'b' }, null]);
+  const moved = G.putPhoto(p, 3, p.tray[0]);
+  assert.deepEqual([where(moved.photos), moved.swapped], [{ 2: 'b', 3: 'a' }, null], 'moved to an empty spot');
+  assert.equal(G.putPhoto(p, 1, p.tray[0]).photos[1].zoom, 3, 'the same photo again changes nothing');
+});
+
+test('draft: the tray and black and white come back; the order gets only the photos on the poster', () => {
+  const p = project();
+  p.photos[1].bw = true;
+  p.tray = [shot('k1', 1000, 1000), shot('k2', 1000, 1000), shot('unused', 800, 600)];
+  const back = G.readProject(JSON.parse(JSON.stringify(p)), VIEW);
+  assert.deepEqual(back, p);
+  assert.deepEqual(G.trayOf(back).map((x) => x.id), ['k1', 'k2', 'unused']);
+  const files = G.giftUploads(lineOf(p), 1);
+  const json = files.find((f) => f.json).json;
+  assert.equal(json.photos[1].bw, true);
+  assert.ok(!JSON.stringify(files).includes('unused'), 'a photo that was not used never leaves the phone');
+  const bad = G.readProject({ ...p, tray: [null, { id: 5, w: 1, h: 1 }, shot('x', 0, 10), shot('ok', 10, 10)] }, VIEW);
+  assert.deepEqual(bad.tray, [shot('ok', 10, 10)]);
+  assert.deepEqual(G.trayOf(project()).map((x) => x.id), ['k1', 'k2'], 'a project saved before the tray');
+});
+
+test('editor: every language has every word', () => {
+  const of = (l) => JSON.parse(readFileSync(new URL(`../src/i18n/${l}.json`, import.meta.url))).gift.ed;
+  const flat = (o, at = '') => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' ? flat(v, `${at}${k}.`) : [[at + k, v]]));
+  const plural = /\.(zero|one|two|few|many|other)$/; // Arabic has more plural forms
+  const names = (list) => [...new Set(list.map(([k]) => k.replace(plural, '')))].sort();
+  const holes = (v) => [...new Set(String(v).match(/\{\w+\}/g) ?? [])].sort();
+  const en = flat(of('en'));
+  for (const l of ['fr', 'ar', 'ary']) {
+    const list = flat(of(l));
+    const words = new Map(list);
+    assert.deepEqual(names(list), names(en), l);
+    for (const [k, v] of en) if (!plural.test(k) || k.endsWith('.other')) assert.deepEqual(holes(words.get(k)), holes(v), `${l}: ${k}`);
+  }
+});
+
 test('print files: exact PNG density, sRGB, valid checksums; PDF at the paper size', () => {
   assert.equal(crc32(new TextEncoder().encode('IEND')), 0xae426082);
   const chunk = (type, data) => { const b = Buffer.alloc(12 + data.length); b.writeUInt32BE(data.length); b.write(type, 4); Buffer.from(data).copy(b, 8); b.writeUInt32BE(crc32(b.subarray(4, 8 + data.length)), 8 + data.length); return b; };

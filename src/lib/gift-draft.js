@@ -22,7 +22,7 @@ export function draftFileIds(now = Date.now()) {
       if (!k.startsWith(KEY)) continue;
       const p = readDraft(k.slice(KEY.length));
       if (!p || !(now - (p.at || 0) < 30 * 864e5)) { localStorage.removeItem(k); continue; }
-      Object.values(p.photos ?? {}).forEach((x) => x?.id && ids.push(x.id));
+      [...Object.values(p.photos ?? {}), ...(Array.isArray(p.tray) ? p.tray : [])].forEach((x) => x?.id && ids.push(x.id));
     }
   } catch {}
   return ids;

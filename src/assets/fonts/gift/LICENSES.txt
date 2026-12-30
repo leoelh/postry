@@ -4,6 +4,7 @@ Files come from the Fontsource packages (https://fontsource.org), unchanged.
 
 Caveat            Copyright The Caveat Project Authors            https://github.com/googlefonts/caveat
 Playfair Display  Copyright The Playfair Display Project Authors  https://github.com/clauseggers/Playfair-Display
+Manrope           Copyright The Manrope Project Authors           https://github.com/googlefonts/manrope
 Poppins           Copyright The Poppins Project Authors           https://github.com/itfoundry/Poppins
 Amiri             Copyright The Amiri Project Authors             https://github.com/aliftype/amiri
 Aref Ruqaa        Copyright The Aref Ruqaa Project Authors        https://github.com/aliftype/aref-ruqaa
