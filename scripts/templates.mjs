@@ -4,6 +4,7 @@
 //   src/data/templates.json     the list (id, name, category, photos, text, version): committed
 //   public/gift/<id>/view.json  geometry of the photo slots and texts, with a small mask each: committed
 //   public/gift/<id>/over.webp  the design itself, see-through where the photos go: committed
+//   public/gift/<id>/thumb.webp  the same, small (home page tile, admin lists): committed
 //   public/gift/<id>/mock.webp  the gallery picture (templates-src/<id>/mockup.webp): committed
 //   public/gift/<id>/print.svg  design.svg without Canva's metadata, for the admin's print render: not committed
 //
@@ -155,7 +156,10 @@ export async function run({ force = false, only = '' } = {}) {
     if (!fs.existsSync(printFile) || fs.statSync(printFile).size !== Buffer.byteLength(svg)) fs.writeFileSync(printFile, svg);
     if (mock) {
       const out = path.join(dir, 'mock.webp');
-      if (!fs.existsSync(out) || !fs.readFileSync(out).equals(mock)) fs.writeFileSync(out, mock);
+      const same = fs.existsSync(out) && fs.readFileSync(out).equals(mock);
+      if (!same) fs.writeFileSync(out, mock);
+      const thumb = path.join(dir, 'thumb.webp');
+      if (!same || !fs.existsSync(thumb)) await sharp(mock).resize(280).webp({ quality: 80 }).toFile(thumb);
     } else console.warn(`::warning::templates: ${id} has no mockup.webp: the gallery shows the empty design`);
     list.push({
       id, name: entry.name, category: entry.category, photos: map.photoSlots.length,

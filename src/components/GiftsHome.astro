@@ -1,0 +1,66 @@
+---
+/**
+ * The photo gifts on the home page: four designs in their frames and the way
+ * to all of them. Hidden until the owner switches the photo gifts on
+ * (data-gift-link, store.js). The Featured designs come first.
+ */
+import Frame from './Frame.astro';
+import Icon from './Icon.astro';
+import SplitText from './SplitText.astro';
+import LIST from '../data/templates.json';
+import { t, href, fill } from '../i18n/index.js';
+import { plural } from '../lib/format.js';
+import { bakedCatalog, SETTINGS } from '../lib/catalog-data.js';
+import { homeGifts, mockOf } from '../lib/gift.js';
+import { giftsOpen } from '../lib/gift-open.js';
+
+interface Props { lang: string }
+const { lang } = Astro.props;
+const G = t(lang, Astro.locals.dialect).gift;
+const list = homeGifts(LIST, bakedCatalog().templates, 4);
+---
+<section class="section gh tone-plum tone-alt" aria-labelledby="gifts-title" data-gift-link hidden={!giftsOpen(SETTINGS)}>
+  <div class="container row">
+    <div class="section-head section-head--row">
+      <div class="head-stack">
+        <p class="eyebrow" data-reveal>{G.eyebrow}</p>
+        <SplitText as="h2" id="gifts-title" text={G.title} lang={lang} />
+        <p>{G.card.d}</p>
+      </div>
+      <a class="btn btn--outline" href={href(lang, 'cadeau-photo')} data-reveal>{G.card.cta} <Icon name="arrow" /></a>
+    </div>
+    <ul class="gh__grid" role="list">
+      {list.map((x) => (
+        <li>
+          <a class="gh__a lift-host" href={`${href(lang, 'cadeau-photo/creer')}?t=${x.id}`} aria-label={fill(G.goA, { name: x.name })}>
+            <Frame src={mockOf(x)} alt="" />
+            <span class="gh__n" lang="en" dir="ltr">{x.name}</span>
+            <span class="gh__w">{plural(G.photos, x.photos, lang)}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+
+<style>
+  /* The same rhythm as the home page's other sections (Home.astro). */
+  .gh { --pad: var(--s-9); }
+  .head-stack { display: grid; gap: var(--s-5); justify-items: start; }
+  @media (max-width: 47.99rem) {
+    .gh { --pad: 2.5rem; padding-block: var(--pad); }
+    .head-stack { gap: var(--s-3); }
+    /* On a phone the button comes after the designs. */
+    .row { display: flex; flex-direction: column; }
+    .row .section-head { display: contents; }
+    .row .head-stack { margin-block-end: var(--s-5); }
+    .row .section-head > .btn { order: 2; margin-block-start: var(--s-5); justify-content: center; }
+  }
+  .gh[hidden] { display: none; }
+  .gh__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-5) var(--s-4); }
+  .gh__a { display: grid; justify-items: center; text-align: center; }
+  .gh__a :global(.frame) { width: 100%; margin-block-end: var(--s-3); }
+  .gh__n { font-size: var(--fs-sm); font-weight: 800; line-height: 1.35; color: var(--ink-deep); }
+  .gh__w { font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); }
+  @media (min-width: 60rem) { .gh__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-6); } }
+</style>

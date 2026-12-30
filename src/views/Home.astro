@@ -9,6 +9,7 @@ import PosterImage from '../components/PosterImage.astro';
 import { HIGHLIGHTS } from '../data/reviews.js';
 import { t, href, fill, currency, priceTag, enAttrs } from '../i18n/index.js';
 import Choices from '../components/Choices.astro';
+import GiftsHome from '../components/GiftsHome.astro';
 import ProductWindow from '../components/ProductWindow.astro';
 import LpPack from '../components/lp/LpPack.astro';
 import LpPackKit from '../components/lp/LpPackKit.astro';
@@ -153,10 +154,10 @@ const story = [
     </div>
   </section>
 
-  <!-- ============ WHAT WOULD YOU LIKE TO FRAME? the four ways in, right after the video ============ -->
+  <!-- ============ WHAT WOULD YOU LIKE TO FRAME? the ways in, right after the video ============ -->
   <Choices lang={lang} />
 
-  <!-- ============ PACKS, right after the four ways in: build your own 3-pack, or a ready one ============ -->
+  <!-- ============ PACKS, right after the ways in: build your own 3-pack, or a ready one ============ -->
   <section class="section tone-plum tone-alt" aria-labelledby="packs-title" data-store-packs>
     <div class="container row">
       <div class="section-head section-head--row">
@@ -244,6 +245,9 @@ const story = [
       </div>
     </div>
   </section>
+
+  <!-- ============ PHOTO GIFTS: several photos in a ready design (once switched on) ============ -->
+  <GiftsHome lang={lang} />
 
   <!-- ============ FEATURED PRODUCTS ============ -->
   <section class="section tone-orange" aria-labelledby="featured-title">

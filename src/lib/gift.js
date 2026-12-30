@@ -235,6 +235,8 @@ export const templatePrices = (rows) => Object.fromEntries((Array.isArray(rows) 
 
 /** The gallery picture of a design (its empty page until it has one). */
 export const mockOf = (t) => (t.mock ? `/gift/${t.id}/mock.webp?v=${t.mock}` : `/gift/${t.id}/over.webp?v=${t.v}`);
+/** The same picture, small. */
+export const thumbOf = (t) => (t.mock ? `/gift/${t.id}/thumb.webp?v=${t.mock}` : mockOf(t));
 
 /**
  * The gallery: the built-in templates with the sheet's choices on top
@@ -253,4 +255,12 @@ export function mergeTemplates(list, rows, { all = false } = {}) {
     })
     .filter((t) => all || t.active)
     .sort((a, b) => Number(b.featured) - Number(a.featured) || a.position - b.position);
+}
+
+// On the home page: the Featured designs, then ones that look good side by side.
+const SHOWCASE = ['the-moment', 'birthday-letter', 'love-letter', 'photo-dump-travel'];
+export function homeGifts(list, rows, n) {
+  const on = mergeTemplates(list, rows);
+  const nice = SHOWCASE.map((id) => on.find((t) => t.id === id)).filter(Boolean);
+  return [...new Set([...on.filter((t) => t.featured), ...nice, ...on])].slice(0, n);
 }

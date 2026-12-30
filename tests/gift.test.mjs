@@ -245,6 +245,23 @@ test('gallery: the sheet switches off, features, orders and prices; a design wit
   assert.deepEqual(G.templatePrices(rows), { c: { a4: 200, a3: 0 } });
 });
 
+test('home page: Featured designs first, never one that is off, always enough of them', () => {
+  assert.equal(G.homeGifts(LIST, [], 4).length, 4);
+  const rows = [{ id: 'together', active: true, featured: true, position: 1 }, { id: 'the-moment', active: false }];
+  const ids = G.homeGifts(LIST, rows, 4).map((t) => t.id);
+  assert.equal(ids[0], 'together');
+  assert.equal(ids.includes('the-moment'), false);
+  assert.equal(new Set(ids).size, 4);
+  LIST.forEach((t) => assert.ok(existsSync(new URL(`../public${G.thumbOf(t).split('?')[0]}`, import.meta.url)), t.id));
+});
+
+test('every language has the words for the Photo gifts tile', () => {
+  for (const l of ['en', 'fr', 'ar', 'ary']) {
+    const { go } = JSON.parse(readFileSync(new URL(`../src/i18n/${l}.json`, import.meta.url)));
+    assert.ok(go.gift.t && go.gift.d && go.gift.m, l);
+  }
+});
+
 // ---------------------------------------------------------------- the server
 
 const CLIENT = '1234-abc.apps.googleusercontent.com';
