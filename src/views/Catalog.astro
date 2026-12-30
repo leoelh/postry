@@ -7,6 +7,7 @@ import SplitText from '../components/SplitText.astro';
 import PriceStrip from '../components/PriceStrip.astro';
 import { t, href, fill, priceTag, enAttrs } from '../i18n/index.js';
 import { plural } from '../lib/format.js';
+import { giftsOpen } from '../lib/gift-open.js';
 import { bakedCatalog, SETTINGS as S } from '../lib/catalog-data.js';
 
 interface Props { lang: string }
@@ -23,6 +24,7 @@ const first = products.slice(0, FIRST);
 const catNames = lang === 'ar' ? t('en').cat : T.cat;
 const categories = [...new Set(products.map((x) => x.category))].filter(Boolean);
 const count = products.length;
+const gifts = giftsOpen(S); // hidden until the owner opens them (store.js follows the live sheet)
 ---
 <Base lang={lang} slug="catalogue" title={C.title} description={C.lead}>
   <section class="cat tone-plum">
@@ -36,10 +38,11 @@ const count = products.length;
         <PriceStrip lang={lang} />
       </header>
 
-      <!-- Not a poster? The other two, before the 300 posters rather than after them. -->
+      <!-- Not a poster? The other ways, before the 300 posters rather than after them. -->
       <nav class="cat__go" aria-label={T.go.title}>
         <a href={href(lang, 'votre-design')} data-pw-upload><img src="/media/nav-photo.webp" alt="" width="112" height="112" decoding="async" /><span><b>{T.go.photo.t}</b><small>{T.go.photo.d}</small></span></a>
         <a href={href(lang, 'iris')}><img src="/media/nav-iris.webp" alt="" width="112" height="112" decoding="async" /><span><b>{T.go.iris.t}</b><small>{T.go.iris.d}</small></span></a>
+        <a class="cat__gift" href={href(lang, 'cadeau-photo')} data-gift-link hidden={!gifts}><img src="/media/nav-gift.webp" alt="" width="112" height="112" decoding="async" /><span><b>{T.go.gift.t}</b><small>{T.go.gift.d}</small></span></a>
       </nav>
 
       <label class="search">
@@ -79,6 +82,7 @@ const count = products.length;
       <div class="more__links">
         <a class="btn btn--outline" href={href(lang, 'votre-design')} data-pw-upload>{C.more.link} <Icon name="arrow" /></a>
         <a class="link-arrow" href={href(lang, 'packs')}>{T.packs.all} <Icon name="arrow" class="arrow" /></a>
+        <a class="link-arrow" href={href(lang, 'cadeau-photo')} data-gift-link hidden={!gifts}>{T.gift.nav} <Icon name="arrow" class="arrow" /></a>
         <a class="link-arrow" href={href(lang, 'iris')}>{C.more.iris} <Icon name="arrow" class="arrow" /></a>
       </div>
     </div>
@@ -270,7 +274,9 @@ const count = products.length;
   .cat__go b { font-size: var(--fs-sm); font-weight: 800; line-height: 1.35; color: var(--ink-deep); }
   .cat__go small { font-size: 0.6875rem; font-weight: 600; line-height: 1.35; color: var(--ink-2); }
   @media (hover: hover) and (pointer: fine) { .cat__go a:hover { border-color: var(--brass); } }
-  @media (min-width: 48rem) { .cat__go { grid-template-columns: repeat(2, 17rem); } }
+  .cat__go a[hidden], .more__links a[hidden] { display: none; }
+  @media (max-width: 47.99rem) { .cat__gift { grid-column: 1 / -1; } }
+  @media (min-width: 48rem) { .cat__go { grid-template-columns: repeat(auto-fit, 17rem); } }
   @media (max-width: 47.99rem) { .cat { padding-block-start: var(--s-5); } .cat__head { gap: var(--s-4); margin-block-end: var(--s-4); } .cat__intro { gap: var(--s-3); } .cat__lead { display: none; } }
 
   /* Filter bar */

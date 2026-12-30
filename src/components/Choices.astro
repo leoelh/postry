@@ -1,23 +1,28 @@
 ---
 /**
- * "What would you like to frame?": the four things the shop sells, as picture
+ * "What would you like to frame?": the things the shop sells, as picture
  * tiles right after the opening video of the home page. One tap each: your photo opens
- * the upload window (ProductWindow), the others their page.
+ * the upload window (ProductWindow), the others their page. The photo gifts'
+ * tile is there once the owner has switched them on (data-gift-link, store.js).
  */
 import Icon from './Icon.astro';
 import PosterImage from './PosterImage.astro';
 import { t, href, fill } from '../i18n/index.js';
-import { bakedCatalog, favourites } from '../lib/catalog-data.js';
+import { bakedCatalog, favourites, SETTINGS } from '../lib/catalog-data.js';
+import { homeGifts, thumbOf } from '../lib/gift.js';
+import { giftsOpen } from '../lib/gift-open.js';
+import LIST from '../data/templates.json';
 import { readyPacks } from '../lib/ready-packs.js';
 
 interface Props { lang: string }
 const { lang } = Astro.props;
 const G = t(lang, Astro.locals.dialect).go;
-const { products } = bakedCatalog();
+const { products, templates } = bakedCatalog();
 const upright = products.filter((x) => x.orient !== 'landscape');
 const fan = favourites(upright, 3);
 const wall = readyPacks(['football'], upright)[0]?.pool.slice(0, 3) ?? upright.slice(3, 6);
 const n = String(products.length);
+const gifts = homeGifts(LIST, templates, 3);
 ---
 <section class="ways" aria-labelledby="ways-title">
   <div class="container">
@@ -36,6 +41,12 @@ const n = String(products.length);
           {fan.map((p) => <span class="way__fr"><PosterImage product={p} alt="" width={120} sizes="5rem" /></span>)}
         </span>
         <span class="way__t">{G.posters.t}</span><span class="way__d num">{fill(G.posters.d, { n })}</span>
+      </a></li>
+      <li class="ways__gift" data-gift-link hidden={!giftsOpen(SETTINGS)}><a class="way way--gift" href={href(lang, 'cadeau-photo')}>
+        <span class="way__art way__art--fan" aria-hidden="true">
+          {gifts.map((x) => <span class="way__fr"><img src={thumbOf(x)} alt="" width="280" height="396" loading="lazy" decoding="async" /></span>)}
+        </span>
+        <span class="way__t">{G.gift.t}</span><span class="way__d">{G.gift.d}</span>
       </a></li>
       <li><a class="way way--iris" href={href(lang, 'iris')}>
         <span class="way__art" aria-hidden="true"><span class="way__fr way__fr--lg"><img src="/media/t-iris.webp" alt="" width="240" height="320" decoding="async" /></span></span>
@@ -91,14 +102,25 @@ const n = String(products.length);
   .way--packs { border-color: #163d33; background: #163d33; color: #d8d6c8; }
   .way--packs .way__t { color: #fbf8f3; }
 
+  .way--gift .way__fr { aspect-ratio: 210 / 297; }
+  @media (max-width: 63.99rem) {
+    /* Five tiles, two by two: the photo gifts take a whole row, picture beside the words. */
+    .ways__gift { grid-column: 1 / -1; }
+    .way--gift { grid-template: 1fr auto auto 1fr / minmax(0, 1fr) minmax(0, 1fr); column-gap: 0.625rem; padding-block: 0.7rem; }
+    .way--gift .way__art { grid-row: 1 / -1; margin-block-end: 0; }
+    .way--gift .way__t { grid-area: 2 / 2; }
+    .way--gift .way__d { grid-area: 3 / 2; }
+  }
   @media (hover: hover) and (pointer: fine) { .way:hover { border-color: var(--brass); } }
   @media (min-width: 64rem) {
     .ways { padding-block: var(--s-7); }
     .ways__h { margin-block-end: var(--s-5); font-size: var(--fs-lg); }
     .ways__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-5); }
+    .ways__grid:has(> .ways__gift:not([hidden])) { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s-4); }
     .way { padding: var(--s-6) var(--s-4) var(--s-5); }
     .way__art { --h: min(10.5vw, 10rem); margin-block-end: var(--s-5); gap: var(--s-4); }
-    .way__art--fan { gap: 0; }
+    .ways__grid:has(> .ways__gift:not([hidden])) .way__art { --h: min(8.6vw, 8.4rem); gap: var(--s-2); }
+    .way .way__art--fan { gap: 0; }
     .way__art--wall { gap: 8px 10px; }
     .way__fr { border-width: 5px; }
     .way__t { font-size: 1.7rem; }

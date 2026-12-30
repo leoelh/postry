@@ -948,6 +948,11 @@
       "d": "{n} designs",
       "m": "{n} designs, A4 et A3"
     },
+    "gift": {
+      "t": "Cadeaux photo",
+      "d": "Ajoutez vos photos",
+      "m": "Vos photos dans un modèle prêt"
+    },
     "iris": {
       "t": "Iris",
       "d": "Votre œil en tableau",
