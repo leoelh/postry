@@ -1,0 +1,305 @@
+---
+/**
+ * Ad landing pages of the photo gifts: /lp/photo-love/, /lp/en/photo-love/,
+ * /ar/lp-photo-love/ and the others. What differs from one page to the next is
+ * in src/data/lp/<page>.json; the shared texts are `gifts` in src/i18n/lp.*.json.
+ *
+ * Every button leads to ordering: the picker, then the editor with the design
+ * chosen, then back here to the order form (GiftEditor.astro, &lp=).
+ * Prices come from Settings. Photo gifts switched off (templates_open): only
+ * the hero with a WhatsApp button; ?preview shows the whole page to the owner.
+ */
+import LpShell from '../../components/lp/LpShell.astro';
+import LpPick from '../../components/lp/LpPick.astro';
+import GiftPic from '../../components/lp/GiftPic.astro';
+import Icon from '../../components/Icon.astro';
+import LIST from '../../data/templates.json';
+import REVIEWS from '../../data/reviews.json';
+import { lpT } from '../../i18n/lp.js';
+import { href, plural, priceTag, t } from '../../i18n/index.js';
+import { money } from '../../lib/format.js';
+import { bakedCatalog, SETTINGS as S } from '../../lib/catalog-data.js';
+import { mergeTemplates } from '../../lib/gift.js';
+import { giftsFree, giftsOpen } from '../../lib/gift-open.js';
+import { templatePrice } from '../../lib/pricing.js';
+import { PHOTO_PAGES, deadlineOn, reviewsFor } from '../../lib/photo-pages.js';
+
+interface Props { lang: 'fr' | 'en' | 'ar'; lp: string }
+const { lang, lp } = Astro.props;
+const D = PHOTO_PAGES[lp] as any;
+const P = D[lang];
+const G = lpT(lang).gifts as any;
+const photos = t(lang, Astro.locals.dialect).gift.photos;
+const all = mergeTemplates(LIST, bakedCatalog().templates, { all: true }) as any[];
+const find = (id: string) => {
+  const x = all.find((y) => y.id === id);
+  if (!x) throw new Error(`src/data/lp/${lp}.json: no template "${id}"`);
+  return x;
+};
+// The most chosen first; the ones switched off in the admin are in the page, hidden.
+const list = [...new Set([D.chosen, ...D.templates])].map(find);
+const on = list.filter((x) => x.active);
+const from = Math.min(...(on.length ? on : list).map((x) => templatePrice(x.id, 'a4', 1, S)));
+const price = `<b data-ph-from>${money(from, lang)}</b>`;
+const put = (s: string, vars: Record<string, string>) => s.replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m);
+const wa = put(G.wa, { page: P.name });
+const waHref = `https://wa.me/${S.whatsapp}?text=${encodeURIComponent(wa)}`;
+const open = giftsOpen(S), free = giftsFree(S);
+const editor = (id: string) => `${href(lang, 'cadeau-photo/creer')}?t=${id}&lp=${lp}`;
+const reviews = reviewsFor(REVIEWS as any[], lp);
+const shipping = `<span data-gift-free${free ? '' : ' hidden'}>${G.free}</span><span data-gift-paid${free ? ' hidden' : ''}>${G.trust[0]}</span>`;
+const delay = G.faq.delay;
+const page = {
+  title: P.title, description: P.description, final: G.orderFinal, orderEmpty: G.orderEmpty,
+  cta: put(G.bar, { cta: G.cta, price: money(from, lang) }),
+  faq: {
+    ...G.faq,
+    delay: { q: delay.q, a: `${put(delay.a, { days: D.delivery[lang] })} <span data-gift-free${free ? '' : ' hidden'}>${delay.free}</span><span data-gift-paid${free ? ' hidden' : ''}>${delay.paid}</span>` },
+  },
+};
+const trust = ['cash', 'frame', 'truck'] as const;
+const ui = { cta: G.cta, bar: G.bar, page: P.name, waModel: G.waModel, ids: list.map((x) => x.id) };
+---
+<LpShell lang={lang} lp={lp} langs designs={false} page={page} wa={wa} bar={shipping} faq={['photo', 'delay', 'pay', 'change', 'sizes']}>
+  <section class="phh" data-lp-hero-box data-photo-lp data-open={open ? '' : undefined}>
+    {(['a', 'b'] as const).map((v) => (
+      <template data-pick={`v:${v}`}>
+        <div class="container phh__in">
+          <div class="phh__head">
+            <p class="phh__eye">{P.eyebrow}</p>
+            <h1 class="phh__h">{P.h[v]}</h1>
+            <p class="phh__p">{G.line}</p>
+          </div>
+          <GiftPic t={find(D.hero[v])} alt={P.heroAlt} sizes="(min-width: 56rem) 25rem, 40vw" eager class="phh__pic" />
+          <div class="phh__info">
+            <p class="phh__price"><span set:html={put(G.from, { price })} /> <small>{G.framed}</small></p>
+            <p class="phh__free" data-gift-free hidden={!free}><Icon name="truck" /> {G.free}</p>
+            <ul class="phh__trust" role="list">{G.trust.map((x: string, i: number) => <li><Icon name={trust[i]} /><span>{x}</span></li>)}</ul>
+          </div>
+          <div class="phh__go">
+            <a class="btn btn--solid phh__cta" href="#pick" data-hero-cta data-when-open>{G.cta} <Icon name="arrow" /></a>
+            <div data-when-closed>
+              <a class="btn btn--solid phh__cta" href={waHref} target="_blank" rel="noopener" data-wa-link data-wa-text={wa}><Icon name="whatsapp" /> {G.off}</a>
+              <p class="phh__off">{G.offText}</p>
+            </div>
+          </div>
+        </div>
+      </template>
+    ))}
+    <LpPick lp={lp} />
+    {D.deadline && (
+      <div class="container" data-when-open>
+        <p class="phh__until" data-until={D.deadline.date} hidden>{D.deadline.text[lang]}</p>
+        <script is:inline set:html={`(function () { var p = document.currentScript.previousElementSibling; p.hidden = !(${deadlineOn.toString()})(p.dataset.until, new Date()); })();`} />
+      </div>
+    )}
+  </section>
+  <script is:inline>
+    // The owner's preview, before the first paint (src/lib/gift-open.js).
+    try {
+      if (/[?&]preview\b/.test(location.search)) sessionStorage.setItem('postry-gift-preview', '1');
+      if (sessionStorage.getItem('postry-gift-preview') === '1') document.querySelector('[data-photo-lp]').setAttribute('data-open', '');
+    } catch (e) {}
+  </script>
+
+  <section id="pick" class="section tone-plum tone-alt" aria-labelledby="pick-title" data-bar-off data-when-open>
+    <div class="container">
+      <h2 id="pick-title" class="lpx__h">{P.pick}</h2>
+      <p class="lpx__lead">{G.pickLead}</p>
+      <ul class="php" role="list" data-few={list.length < 3 ? '' : undefined}>
+        {list.map((x) => (
+          <li id={`t-${x.id}`} data-design={x.id} data-name={x.name} hidden={!x.active}>
+            <a class="php__a lift-host" href={editor(x.id)} data-keep-query aria-label={put(G.open, { name: x.name })}>
+              {x.id === D.chosen && <span class="php__most">{G.most}</span>}
+              <GiftPic t={x} sizes="(min-width: 64rem) 17rem, (min-width: 48rem) 30vw, 44vw" />
+              <span class="php__n" lang="en" dir="ltr">{x.name}</span>
+              <span class="php__c">{plural(photos, x.photos, lang)}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <section class="section tone-plum" aria-labelledby="how-title" data-when-open>
+    <div class="container">
+      <h2 id="how-title" class="lpx__h">{G.how}</h2>
+      <ol class="phs" role="list">
+        {G.steps.map((s: any, i: number) => (
+          <li>
+            <div class="phs__v" aria-hidden="true">
+              {i === 0 && <div class="phs__fan">{(list.length > 2 ? [list[1], list[0], list[2]] : list).map((x) => <GiftPic t={x} sizes="6rem" />)}</div>}
+              {i === 1 && <img class="phs__phone" src={`/media/gift-demo-${lang}.webp`} alt="" width="720" height="1280" loading="lazy" decoding="async" />}
+              {i === 2 && <div class="phs__one"><GiftPic t={list[0]} sizes="7rem" /><span><Icon name="truck" /></span></div>}
+            </div>
+            <h3><b class="num">{i + 1}</b> {s.t}</h3>
+            <p>{s.d}</p>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </section>
+
+  <section class="section tone-plum tone-alt" aria-labelledby="live-title" data-when-open>
+    <div class="container phl">
+      <div>
+        <h2 id="live-title" class="lpx__h">{G.live}</h2>
+        <p class="lpx__lead">{G.liveLead}</p>
+        <a class="btn btn--solid phl__cta" href="#pick">{G.cta} <Icon name="arrow" /></a>
+      </div>
+      <div class="phl__v">
+        <img src={`/media/gift-demo-${lang}.webp`} alt={G.liveAlt} width="720" height="1280" loading="lazy" decoding="async" />
+        <video muted loop playsinline preload="none" width="720" height="1280" aria-hidden="true" data-demo data-src={`/media/gift-demo-${lang}`}></video>
+        <button type="button" class="phl__btn" aria-pressed="true" aria-label={G.play} data-label-play={G.play} data-label-pause={G.pause} data-demo-btn hidden><span></span></button>
+      </div>
+    </div>
+  </section>
+
+  {reviews.length > 0 && (
+    <section class="section tone-plum" aria-labelledby="rev-title">
+      <div class="container">
+        <h2 id="rev-title" class="lpx__h">{G.reviews}</h2>
+        <ul class="phr" role="list">
+          {reviews.map((x) => (
+            <li>
+              {x.photo && <img src={x.photo} alt="" width="480" height="600" loading="lazy" decoding="async" />}
+              <blockquote dir="auto">{x.text}</blockquote>
+              <p>{[x.name, x.city].filter(Boolean).join(' · ')}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )}
+
+  <section class="section tone-plum" aria-labelledby="offer-title" data-when-open>
+    <div class="container lpx__narrow">
+      <p class="phh__free pho__free" data-gift-free hidden={!free}><Icon name="truck" /> {G.free}</p>
+      <h2 id="offer-title" class="lpx__h">{G.offer}</h2>
+      <p class="lpx__lead">{G.offerText}</p>
+      <ul class="pho" role="list">
+        <li><span>{G.offer2}</span><span><b set:html={priceTag('a4_price_2', S.a4_price_2, lang)} /> <small>{G.each}</small></span></li>
+        <li><span>{G.offer3}</span><span><b set:html={priceTag('a4_price_3plus', S.a4_price_3plus, lang)} /> <small>{G.each}</small></span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section slot="final" class="section tone-plum phf" aria-labelledby="final-title" data-final data-when-open>
+    <div class="container phf__in">
+      <GiftPic t={find(D.hero.a)} sizes="(min-width: 56rem) 18rem, 52vw" class="phf__pic" />
+      <div>
+        <h2 id="final-title" class="lpx__h">{P.final}</h2>
+        <p class="phh__price"><span set:html={put(G.from, { price })} /> <small>{G.framed}</small></p>
+        <a class="btn btn--solid phh__cta" href="#pick" data-hero-cta>{G.cta} <Icon name="arrow" /></a>
+        <a class="phf__wa" href={waHref} target="_blank" rel="noopener" data-wa-link data-wa-text={wa}><Icon name="whatsapp" /> {G.waCta}</a>
+      </div>
+    </div>
+  </section>
+</LpShell>
+
+<script type="application/json" id="ph-t" set:html={JSON.stringify(ui).replace(/</g, '\\u003c')}></script>
+<script src="../../scripts/photo-lp.js"></script>
+
+<style is:global>
+  /* Photo gifts switched off: the hero and its WhatsApp button, the questions, nothing else. */
+  .lpx:not(:has([data-open])) [data-when-open], .lpx:has([data-open]) [data-when-closed],
+  [data-landing]:has([data-photo-lp]:not([data-open])) [data-lp-bar] { display: none !important; }
+
+  /* The whole hero, button included, on a 360 × 640 screen. */
+  .phh { padding-block: var(--s-3) var(--s-5); background: var(--cream); }
+  .phh__in { display: grid; grid-template-columns: 40% 1fr; gap: var(--s-3) var(--s-4); align-items: center; }
+  .phh__head, .phh__go { grid-column: 1 / -1; }
+  .phh__eye { font-size: var(--fs-xs); font-weight: 700; color: var(--ink-2); }
+  .phh__h { font-size: clamp(1.55rem, 1.05rem + 2.4vw, 3.3rem); line-height: 1.12; text-wrap: balance; }
+  .phh__p { margin-block-start: var(--s-2); font-size: var(--fs-sm); line-height: 1.45; color: var(--ink); }
+  .phh__price { line-height: 1.25; color: var(--ink-deep); }
+  .phh__price b { font-size: 1.5rem; font-weight: 800; color: var(--green); white-space: nowrap; }
+  .phh__price small { display: block; font-size: var(--fs-xs); color: var(--ink-2); }
+  .phh__free { display: inline-flex; align-items: center; gap: 0.4rem; margin-block-start: var(--s-2); padding: 0.2rem 0.7rem; font-size: var(--fs-xs); font-weight: 800; color: var(--cream-3); background: var(--green); border-radius: var(--pill); }
+  .phh__trust { display: grid; gap: 0.35rem; margin-block-start: var(--s-3); font-size: 0.8rem; font-weight: 700; line-height: 1.35; color: var(--ink-deep); }
+  .phh__trust li { display: flex; align-items: center; gap: 0.45rem; }
+  .phh__trust .icon { flex: none; font-size: 1.05rem; color: var(--green); }
+  .phh__cta { width: 100%; }
+  .phh__cta .icon { flex: none; }
+  [data-when-closed] .phh__cta { padding-inline: var(--s-3); letter-spacing: 0.04em; }
+  [dir='rtl'] :is(.phh__cta, .phl__cta) .icon { transform: scaleX(-1); }
+  [dir='rtl'] [data-when-closed] .phh__cta .icon { transform: none; }
+  .phh__off { margin-block-start: var(--s-2); font-size: var(--fs-sm); color: var(--ink); }
+  .phh__until { margin-block-start: var(--s-3); padding: var(--s-3); font-size: var(--fs-sm); font-weight: 700; text-align: center; color: var(--ink-deep); background: var(--cream-2); border-radius: var(--radius); }
+  @media (min-width: 56rem) {
+    .phh { padding-block: var(--s-7); }
+    .phh__in { grid-template: 'h m' auto 'i m' auto 'g m' auto / 1.15fr minmax(18rem, 25rem); align-content: center; justify-content: space-between; column-gap: var(--s-8); row-gap: var(--s-5); max-width: 72rem; }
+    .phh__head { grid-area: h; align-self: end; }
+    .phh__pic { grid-area: m; }
+    .phh__info { grid-area: i; }
+    .phh__go { grid-area: g; align-self: start; }
+    .phh__p { font-size: var(--fs-base); max-width: 44ch; }
+    .phh__price b { font-size: 2rem; }
+    .phh__trust { font-size: var(--fs-sm); }
+    .phh__cta { width: auto; min-width: 20rem; }
+  }
+
+  .php { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-5) var(--s-4); margin-block-start: var(--s-5); }
+  .php li { scroll-margin-block-start: 6rem; }
+  .php__a { position: relative; display: grid; gap: 0.1rem; }
+  .php__a .frame { margin-block-end: var(--s-3); }
+  .php__a:active .frame { transform: scale(0.985); }
+  .php__most { position: absolute; z-index: 1; inset-block-start: -0.6rem; inset-inline-start: 0.5rem; padding: 0.25rem 0.7rem; font-size: 0.72rem; font-weight: 800; color: #0f2d25; background: #e2c68c; border-radius: var(--pill); }
+  .php__n { font-weight: 800; line-height: 1.3; color: var(--ink-deep); }
+  [dir='rtl'] .php__n { text-align: right; }
+  .php__c { font-size: var(--fs-sm); color: var(--ink-2); }
+  @media (min-width: 48rem) { .php:not([data-few]) { grid-template-columns: repeat(3, minmax(0, 1fr)); } .php[data-few] { max-width: 40rem; } }
+  @media (min-width: 64rem) { .php:not([data-few]) { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-6) var(--s-5); } }
+
+  .phs { display: grid; gap: var(--s-5); margin-block-start: var(--s-5); }
+  .phs li { display: grid; grid-template-columns: 7.5rem 1fr; grid-template-rows: auto 1fr; gap: 0.2rem var(--s-4); }
+  .phs__v { grid-row: span 2; display: grid; place-items: center; height: 7.5rem; overflow: hidden; background: var(--cream-2); border-radius: var(--radius); }
+  .phs h3 { align-self: end; font-size: 1.1rem; line-height: 1.3; }
+  .phs h3 b { color: var(--green); }
+  .phs p { font-size: var(--fs-sm); color: var(--ink); }
+  .phs__fan { display: flex; justify-content: center; align-items: center; }
+  .phs__fan .frame { width: 2.9rem; margin-inline: -0.35rem; rotate: -7deg; }
+  .phs__fan .frame:nth-child(2) { z-index: 1; width: 3.5rem; rotate: 0deg; }
+  .phs__fan .frame:nth-child(3) { rotate: 7deg; }
+  .phs__phone { width: 4.6rem; height: auto; margin-block-start: 1rem; align-self: start; border: 3px solid #14120f; border-radius: 0.7rem; }
+  .phs__one { position: relative; width: 4.2rem; }
+  .phs__one > span { position: absolute; inset-block-end: -0.4rem; inset-inline-end: -1rem; display: grid; place-items: center; width: 2.2rem; height: 2.2rem; font-size: 1.2rem; color: var(--cream-3); background: var(--green); border-radius: 50%; }
+  @media (min-width: 48rem) {
+    .phs { grid-template-columns: repeat(3, 1fr); }
+    .phs li { display: block; }
+    .phs__v { height: 13rem; margin-block-end: var(--s-4); }
+    .phs__fan { zoom: 1.7; } .phs__one { width: 7.5rem; } .phs__phone { width: 8rem; }
+  }
+
+  .phl { display: grid; gap: var(--s-5); justify-items: center; }
+  .phl > div:first-child { justify-self: stretch; }
+  .phl__v { position: relative; width: min(17rem, 72vw); aspect-ratio: 9 / 16; overflow: hidden; background: var(--cream); border: 6px solid #14120f; border-radius: 1.9rem; box-shadow: var(--shadow-frame); }
+  .phl__v > :is(img, video, canvas) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .phl__v video { opacity: 0; }
+  .phl__v video.is-playing { opacity: 1; }
+  .phl__btn { position: absolute; inset-block-end: 0.3rem; inset-inline-end: 0.3rem; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; }
+  .phl__btn span { display: grid; place-items: center; width: 2rem; height: 2rem; background: rgb(20 18 15 / 0.62); border-radius: 50%; }
+  .phl__btn span::before { content: ''; width: 0.6rem; height: 0.7rem; border: solid #fff; border-width: 0 0.18rem; }
+  .phl__btn[aria-pressed='true'] span::before { width: 0; height: 0; margin-inline-start: 0.15rem; border-width: 0.38rem 0 0.38rem 0.62rem; border-color: transparent transparent transparent #fff; }
+  .phl__cta { display: none; }
+  @media (min-width: 56rem) { .phl { grid-template-columns: 1fr auto; align-items: center; } .phl__cta { display: inline-flex; margin-block-start: var(--s-5); } }
+
+  .phr { display: grid; gap: var(--s-4); margin-block-start: var(--s-5); }
+  .phr li { padding: var(--s-4); background: var(--cream-3); border-radius: var(--radius); }
+  .phr img { width: 100%; height: auto; margin-block-end: var(--s-3); border-radius: var(--radius); }
+  .phr p { margin-block-start: var(--s-2); font-size: var(--fs-sm); font-weight: 700; color: var(--ink-2); }
+  @media (min-width: 48rem) { .phr { grid-template-columns: repeat(3, 1fr); } }
+
+  .pho__free { margin-block: 0 var(--s-3); font-size: var(--fs-sm); }
+  .pho { margin-block-start: var(--s-4); }
+  .pho li { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-3); padding-block: var(--s-3); border-block-end: 1px solid var(--line); font-weight: 700; color: var(--ink-deep); }
+  .pho b { color: var(--green); font-size: 1.15rem; }
+  .pho small { color: var(--ink-2); }
+
+  .phf__in { display: grid; justify-items: center; gap: var(--s-5); text-align: center; }
+  .phf__in > div { display: grid; justify-items: center; gap: var(--s-4); width: 100%; }
+  .phf__pic { width: min(13rem, 52vw); }
+  .phf .phh__price small { display: inline; }
+  .phf__wa { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 2.75rem; font-weight: 700; color: var(--green); }
+  @media (min-width: 56rem) { .phf__in { grid-template-columns: auto auto; justify-content: center; align-items: center; column-gap: var(--s-8); text-align: start; } .phf__in > div { justify-items: start; } .phf__pic { width: 18rem; } }
+</style>

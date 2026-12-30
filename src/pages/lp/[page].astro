@@ -1,0 +1,7 @@
+---
+// Photo gift ad pages, in French: /lp/photo-love/, /lp/photo-birthday/… One file per page in src/data/lp/.
+import View from '../../views/lp/PhotoGift.astro';
+import { photoPagePaths } from '../../lib/photo-pages.js';
+export const getStaticPaths = photoPagePaths;
+---
+<View lang="fr" lp={Astro.params.page!} />
