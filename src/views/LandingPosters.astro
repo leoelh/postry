@@ -285,7 +285,7 @@ const categories = [...new Set(products.map((x) => x.category))].filter(Boolean)
     background: #2b2621; color: var(--on-dark); --fg: var(--on-dark);
   }
   .lph__media { position: absolute; inset: 0; z-index: -2; }
-  .lph__media img, .lph__media video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: saturate(0.8); }
+  .lph__media img, .lph__media :global(canvas), .lph__media video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: saturate(0.8); }
   .lph__media video { opacity: 0; transition: opacity 900ms ease; }
   .lph__media video.is-playing { opacity: 1; }
   .lph__shade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(to top, rgb(18 15 12 / 0.88) 10%, rgb(18 15 12 / 0.45) 55%, rgb(18 15 12 / 0.3)); }

@@ -33,9 +33,9 @@ export function setVideoSource(video) {
 /**
  * A silent background video that always moves (the owner's rule), with its
  * pause button. Phones refuse to start a video by themselves in battery saver,
- * and no page can change that, but they do play animated pictures: the same clip
- * as `<data-src>-anim.avif` / `.webp` then takes its place. The visitor's first
- * touch allows the real video, which carries on from the same moment.
+ * and no page can change that: canvas-video.js then draws the same clip
+ * (`<data-src>.frames`) in its place, and keeps doing so. A phone too old for
+ * that shows the still picture, and starts the video at the first touch.
  * `active()`: false while the page shows something else in its place.
  * Returns sync(), to call when active() changes.
  */
@@ -44,8 +44,8 @@ export function backgroundVideo(video, btn, { active = () => true } = {}) {
   let ready = false;
   let visible = true;
   let watching = 0;
-  let picture = null; // the animated picture, while it stands in for the video
-  let since = 0;
+  let drawn = null; // the clip drawn by the page, once the phone refused the video
+  let cannotDraw = false; // too old for that: the first touch or the button starts the video
   const base = video.dataset.src;
   const label = (paused) => {
     btn.setAttribute('aria-pressed', String(paused));
@@ -56,31 +56,28 @@ export function backgroundVideo(video, btn, { active = () => true } = {}) {
   const onGesture = (e) => { if (!btn.contains(e.target)) sync(); }; // the button has its own click
   const listen = (on) => GESTURES.forEach((g) => (on ? addEventListener : removeEventListener)(g, onGesture, { capture: true, passive: true }));
 
-  function dropPicture() {
-    picture?.remove();
-    picture = null;
+  function giveUp() {
+    drawn = null;
+    cannotDraw = true;
+    label(true);
+    listen(wanted);
   }
-  function showPicture() {
+  async function draw() {
+    if (drawn) return;
     video.classList.remove('is-playing');
-    listen(true);
-    if (picture || !wanted) return;
-    // A copy of the still picture, so it gets the same place and styles.
-    const img = video.parentElement.querySelector('img').cloneNode();
-    img.removeAttribute('fetchpriority');
-    img.dataset.anim = '';
-    picture = img;
-    const files = [`${base}-anim.avif`, `${base}-anim.webp`];
-    img.onerror = () => {
-      if (files.length) img.src = files.shift();
-      else if (picture === img) { dropPicture(); label(true); } // the first touch or the button, then
-    };
-    img.onload = () => {
-      if (picture !== img) return;
-      since = performance.now();
-      video.before(img);
-      label(false);
-    };
-    img.src = files.shift();
+    if (cannotDraw) return giveUp();
+    drawn = { play() {}, pause() {} }; // until the code is there
+    const { canDraw, canvasVideo } = await import('./canvas-video.js').catch(() => ({ canDraw: () => false }));
+    if (!canDraw()) return giveUp();
+    const canvas = document.createElement('canvas');
+    canvas.width = 720;
+    canvas.height = 1280;
+    drawn = canvasVideo(canvas, `${base}.frames`, {
+      onStart() { video.before(canvas); label(false); },
+      onFail() { canvas.remove(); giveUp(); },
+    });
+    video.pause();
+    if (due()) drawn.play(video.currentTime);
   }
 
   // Downloaded but no picture comes: the phone says it reads this format and does not.
@@ -92,21 +89,21 @@ export function backgroundVideo(video, btn, { active = () => true } = {}) {
       if (/\.webm$/.test(video.getAttribute('src') || '')) {
         video.src = `${base}.mp4`;
         play();
-      } else showPicture();
+      } else draw();
     }, 5000);
   };
-  // Should be playing, and is not.
-  const stopped = () => ready && wanted && visible && active() && !document.hidden && video.paused;
+  const due = () => ready && wanted && visible && active() && !document.hidden;
   function play() {
     video.play().catch((err) => {
-      if (err?.name === 'NotAllowedError') showPicture();
-      else setTimeout(() => { if (stopped()) showPicture(); }, 800); // not just a pause or a new source in between
+      if (err?.name === 'NotAllowedError') draw();
+      else setTimeout(() => { if (due() && video.paused) draw(); }, 800); // not just a pause or a new source in between
     });
     watch();
   }
   function sync() {
     if (!ready) return;
-    if (wanted && visible && active()) {
+    if (drawn) return due() ? drawn.play() : drawn.pause();
+    if (due()) {
       if (!video.getAttribute('src')) setVideoSource(video);
       if (video.paused) play();
     } else video.pause();
@@ -115,27 +112,21 @@ export function backgroundVideo(video, btn, { active = () => true } = {}) {
   video.muted = true;
   video.addEventListener('playing', () => {
     listen(false);
-    if (picture) {
-      const old = picture;
-      picture = null;
-      if (since && video.duration) video.currentTime = ((performance.now() - since) / 1000) % video.duration;
-      setTimeout(() => old.remove(), 1000); // under the video while that fades in
-    }
     video.classList.add('is-playing');
     label(false);
   });
-  video.addEventListener('pause', () => setTimeout(() => { if (stopped() && !picture) sync(); }, 800)); // the phone stopped it
-  video.addEventListener('error', () => { if (/\.mp4$/.test(video.getAttribute('src') || '')) showPicture(); });
+  video.addEventListener('pause', () => setTimeout(() => { if (due() && !drawn) sync(); }, 800)); // the phone stopped it
+  video.addEventListener('error', () => { if (/\.mp4$/.test(video.getAttribute('src') || '')) draw(); });
   btn.addEventListener('click', () => {
     wanted = btn.getAttribute('aria-pressed') === 'true'; // it says "play"
     ready = true;
     label(!wanted);
-    if (!wanted) { listen(false); dropPicture(); }
+    if (!wanted) listen(false);
     sync();
   });
   new IntersectionObserver((list) => { visible = list.at(-1).isIntersecting; sync(); }).observe(video);
   // Back from another app or page: phones pause the video and leave it so.
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+  document.addEventListener('visibilitychange', () => sync());
   addEventListener('pageshow', (e) => { if (e.persisted) sync(); });
   whenCalm(() => { ready = true; sync(); });
   return sync;
