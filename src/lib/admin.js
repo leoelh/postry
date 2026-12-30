@@ -702,9 +702,9 @@ export function dashboardStats(orders, [from, to] = [null, null], { now = new Da
   return out;
 }
 
-/** Posters in an order: catalogue posters and own designs, by quantity (Iris left out). */
+/** Posters in an order: catalogue posters, own designs and photo gifts, by quantity (Iris left out). */
 export const postersIn = (o) =>
-  (o.lines || []).reduce((n, l) => n + (l.type === 'catalog' || l.type === 'design' ? Number(l.qty) || 1 : 0), 0);
+  (o.lines || []).reduce((n, l) => n + (l.type === 'catalog' || l.type === 'design' || l.type === 'template' ? Number(l.qty) || 1 : 0), 0);
 
 /** Monday of d's week, as a day key. */
 const weekKey = (d) => {

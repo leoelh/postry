@@ -1,5 +1,7 @@
 // Uploaded print files wait in IndexedDB (too big for localStorage) until
 // checkout sends them to Apps Script. The cart only keeps a small preview.
+import { draftFileIds } from './gift-draft.js';
+
 const DB = 'postry';
 const STORE = 'files';
 let dbp = null;
@@ -32,10 +34,10 @@ export const getFile = (id) => tx('readonly', (s) => s.get(id));
 export const deleteFile = (id) => tx('readwrite', (s) => s.delete(id)).catch(() => {});
 export const listIds = () => tx('readonly', (s) => s.getAllKeys());
 
-/** Drop stored files that no cart line (design fileId, iris files[]) or `keep` id refers to. */
+/** Drop stored files that no cart line (fileId, files[], previewId), saved gift draft or `keep` id refers to. */
 export async function cleanup(items, keep = []) {
   try {
-    const used = new Set([...items.flatMap((i) => [i.fileId, ...(i.files ?? []).map((f) => f.fileId)]).filter(Boolean), ...keep]);
+    const used = new Set([...items.flatMap((i) => [i.fileId, i.previewId, ...(i.files ?? []).map((f) => f.fileId)]).filter(Boolean), ...draftFileIds(), ...keep]);
     const ids = await listIds();
     await Promise.all(ids.filter((id) => !used.has(id)).map(deleteFile));
   } catch {}

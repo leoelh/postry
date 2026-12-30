@@ -1,0 +1,9 @@
+Fonts used in the photo gift templates. All are under the SIL Open Font License 1.1
+(https://openfontlicense.org), which allows printing, selling prints and bundling.
+Files come from the Fontsource packages (https://fontsource.org), unchanged.
+
+Caveat            Copyright The Caveat Project Authors            https://github.com/googlefonts/caveat
+Playfair Display  Copyright The Playfair Display Project Authors  https://github.com/clauseggers/Playfair-Display
+Poppins           Copyright The Poppins Project Authors           https://github.com/itfoundry/Poppins
+Amiri             Copyright The Amiri Project Authors             https://github.com/aliftype/amiri
+Aref Ruqaa        Copyright The Aref Ruqaa Project Authors        https://github.com/aliftype/aref-ruqaa

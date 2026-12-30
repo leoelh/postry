@@ -8,7 +8,7 @@ import { priceCart } from './pricing.js';
 // ---------------------------------------------------------------- pages
 
 /** Which page ?view=… opens for this role. Staff never reach the owner pages. */
-const OWNER_VIEWS = ['team', 'archive', 'settings', 'profit', 'analytics', 'expenses'];
+const OWNER_VIEWS = ['team', 'archive', 'settings', 'profit', 'analytics', 'expenses', 'templates'];
 const ALL_VIEWS = ['print', 'dashboard', 'customers', 'ameex', 'products'];
 export function viewFor(v, role) {
   if (OWNER_VIEWS.includes(v)) return role === 'owner' ? v : 'list';

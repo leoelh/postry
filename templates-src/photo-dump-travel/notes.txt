@@ -1,0 +1,9 @@
+Name: Photo dump 2026
+Category: friends-birthdays
+Size: A4 (prints at A3 too, same shape)
+Photos: 11
+Black and white photos: no
+Editable text: year (Anton 400)
+Main colours: #fcfcfc, #cccccc, #0c3c6c, #e4e4e4, #e4cccc
+Notes: "2026 Photo Dump" (story size resized to A4, white margins). Year editable.
+Licence: made in Canva; some elements may be Canva Pro (owner checks before launch).

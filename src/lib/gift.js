@@ -1,0 +1,256 @@
+// "Design your gift": the rules of a project (which photo goes where, how it is
+// moved and zoomed, what the texts may hold). No DOM, no canvas: the page, the
+// admin and the tests share it. Drawing is in gift-draw.js and gift-print.js.
+//
+// A project:
+//   { v: 1, template, title, size: 'a4'|'a3', theme, texts: { year }, message: { text, font, ink },
+//     photos: { '<slot>': { id, name, w, h, zoom, x, y, rot, fit } } }
+// id is where the original photo waits (IndexedDB on the customer's phone, the
+// file's name in the order's Drive folder in the admin). x and y move the photo
+// from the middle of its slot, in slot widths and heights.
+
+export const PROJECT_V = 1;
+export const MAX_ZOOM = 5;
+export const MIN_DPI = 150;
+export const PRINT_PX = { a4: [2480, 3508], a3: [3508, 4961] }; // 300 dpi
+const PAGE_MM = { a4: 210, a3: 297 };
+export const MAX_GIFTS = 10; // per order, like MAX_GIFTS in Code.gs
+export const FONTS = ['handwritten', 'elegant', 'simple'];
+
+export const newProject = (view, size = 'a4') => ({
+  v: PROJECT_V, template: view.id, title: view.name ?? view.id, size: size === 'a3' ? 'a3' : 'a4', theme: '',
+  texts: view.texts.year ? { year: view.texts.year.default } : {},
+  ...(view.texts.message ? { message: { text: '', font: view.texts.message.fonts[0], ink: view.texts.message.inks[0] } } : {}),
+  photos: {},
+});
+
+// ---------------------------------------------------------------- photos
+
+/** Quarter turns that keep a photo upright on a slot that lies on its side (0, 90, 180 or 270). */
+export function uprightTurn(m) {
+  const turn = -Math.round((Math.atan2(m[1], m[0]) * 180) / Math.PI / 90) * 90;
+  return ((turn % 360) + 360) % 360;
+}
+
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+/**
+ * Where a photo sits in its slot, in the slot's own coordinates: its centre,
+ * the scale of one photo pixel and the turn in degrees. x, y and zoom come back
+ * within bounds: a photo that fills never leaves a gap, one that fits whole
+ * never leaves the slot.
+ */
+export function place(photo, slot) {
+  const [bx, by, bw, bh] = slot.box;
+  const turn = (((photo.rot || 0) + uprightTurn(slot.m)) % 360 + 360) % 360;
+  const [ew, eh] = turn % 180 ? [photo.h, photo.w] : [photo.w, photo.h];
+  const zoom = clamp(Number(photo.zoom) || 1, 1, MAX_ZOOM);
+  const base = photo.fit === 'fit' ? Math.min(bw / ew, bh / eh) : Math.max(bw / ew, bh / eh);
+  const scale = base * zoom;
+  const lx = Math.abs(ew * scale - bw) / (2 * bw);
+  const ly = Math.abs(eh * scale - bh) / (2 * bh);
+  const x = clamp(Number(photo.x) || 0, -lx, lx);
+  const y = clamp(Number(photo.y) || 0, -ly, ly);
+  return { cx: bx + bw * (0.5 + x), cy: by + bh * (0.5 + y), scale, turn, zoom, x, y };
+}
+
+/** The photo after a drag of (dx, dy) page units. */
+export function moved(photo, slot, dx, dy) {
+  const [a, b, c, d] = slot.m;
+  const det = a * d - b * c;
+  const next = { ...photo, x: (photo.x || 0) + (d * dx - c * dy) / det / slot.box[2], y: (photo.y || 0) + (a * dy - b * dx) / det / slot.box[3] };
+  const p = place(next, slot);
+  return { ...next, x: p.x, y: p.y };
+}
+
+/** The photo at another zoom: what is in the middle of the slot stays there. */
+export function zoomed(photo, slot, zoom) {
+  const was = place(photo, slot);
+  const z = clamp(zoom, 1, MAX_ZOOM);
+  const next = { ...photo, zoom: z, x: (was.x * z) / was.zoom, y: (was.y * z) / was.zoom };
+  const p = place(next, slot);
+  return { ...next, x: p.x, y: p.y };
+}
+
+/** Sharpness of a photo at print size, in dots per inch. */
+export function dpiOf(photo, slot, view, size) {
+  const unit = Math.sqrt(Math.abs(slot.m[0] * slot.m[3] - slot.m[1] * slot.m[2]));
+  const mm = place(photo, slot).scale * unit * (PAGE_MM[size === 'a3' ? 'a3' : 'a4'] / view.vb[2]); // one photo pixel, printed
+  return 25.4 / mm;
+}
+export const isBlurry = (photo, slot, view, size) => dpiOf(photo, slot, view, size) < MIN_DPI;
+
+/** The slots still waiting for a photo, in reading order. */
+export const emptySlots = (project, view) => view.slots.map((s) => s.n).sort((a, b) => a - b).filter((n) => !project.photos[n]);
+
+// ---------------------------------------------------------------- texts
+
+const AR = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC]/;
+const LATIN = /[A-Za-z\u00C0-\u024F]/;
+/** Reading direction of one line, from its first letter (like dir="auto"). */
+export function lineDir(line) {
+  for (const ch of String(line)) {
+    if (AR.test(ch) && !/[\u0660-\u0669\u06F0-\u06F9\u060C\u061B\u061F]/.test(ch)) return 'rtl';
+    if (LATIN.test(ch)) return 'ltr';
+  }
+  return AR.test(line) ? 'rtl' : 'ltr';
+}
+
+// What the bundled fonts can print: Latin with accents, Arabic (and Darija) letters, usual punctuation.
+const PRINTABLE = /[\n\u0020-\u007E\u00A0-\u00FF\u0152\u0153\u0178\u2013\u2014\u2018-\u201E\u2026\u20AC\u060C\u061B\u061F\u0621-\u0652\u0660-\u066D\u0670-\u06D3\u06F0-\u06F9\u200C\u200D]/u;
+
+/** A message within its limits. `dropped`: something in it can't be printed (an emoji) and was left out. */
+export function cleanMessage(raw, spec) {
+  const text = String(raw ?? '').replace(/\r\n?/g, '\n').replace(/\t/g, ' ');
+  let out = '';
+  let dropped = false;
+  for (const ch of text) {
+    if (PRINTABLE.test(ch)) out += ch;
+    else if (!/[\uFE0F\u200E\u200F\u2066-\u2069]/.test(ch)) dropped = true;
+  }
+  const lines = out.split('\n');
+  if (lines.length > spec.maxLines) out = [...lines.slice(0, spec.maxLines - 1), lines.slice(spec.maxLines - 1).join(' ')].join('\n');
+  return { text: [...out].slice(0, spec.maxChars).join(''), dropped };
+}
+
+export const MIN_TEXT = 0.42; // of the template's text size: about 9 pt on an A4
+
+/**
+ * Breaks a message into lines and finds the biggest size that fits its spot.
+ * measure(text) is the text's width at font size 1. { size, lines, dirs, lineHeight, fits }
+ */
+export function layoutMessage(text, spec, measure) {
+  const [, , bw, bh] = spec.box;
+  // French spacing: "à toi !" or "« Bravo »" never leaves its mark alone on a line.
+  const paras = String(text ?? '').trim().split('\n').map((p) => ({
+    dir: lineDir(p),
+    words: p.trim().replace(/\s+([!?:;»%؟]+)(?=\s|$)/g, '\u00A0$1').replace(/«\s+/g, '«\u00A0').split(/[^\S\u00A0]+/).filter(Boolean),
+  }));
+  const lead = AR.test(text) ? 1.5 : 1.22;
+  const widths = new Map();
+  const width = (s) => { if (!widths.has(s)) widths.set(s, measure(s)); return widths.get(s); };
+  const wrap = (size) => {
+    const lines = [];
+    const dirs = []; // a line cut from an Arabic sentence reads right to left, even "2027 !"
+    for (const { words, dir } of paras) {
+      let line = '';
+      for (const w of words) {
+        const longer = line ? `${line} ${w}` : w;
+        if (line && width(longer) * size > bw) { lines.push(line); line = w; } else line = longer;
+      }
+      lines.push(line);
+      while (dirs.length < lines.length) dirs.push(dir);
+    }
+    return { lines, dirs };
+  };
+  const min = spec.size * MIN_TEXT;
+  for (let size = spec.size; ; size = Math.max(min, size * 0.97)) {
+    const { lines, dirs } = wrap(size);
+    const fits = lines.length <= spec.maxLines && lines.length * lead * size <= bh && lines.every((l) => width(l) * size <= bw);
+    if (fits || size <= min) return { size, lines, dirs, lineHeight: lead * size, fits };
+  }
+}
+
+/** "٢٠٢٧" or "2027 !" -> "2027": digits only, at most n. */
+export const cleanYear = (raw, n = 4) => String(raw ?? '')
+  .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x6f0))
+  .replace(/\D/g, '').slice(0, n);
+
+/** How the year is set: fewer digits keep their shape (not stretched) and stay in the middle. */
+export function yearBox(year, spec) {
+  const text = cleanYear(year, spec.maxChars) || spec.default;
+  const len = (spec.len * text.length) / spec.default.length;
+  return { text, len, x: spec.x + (spec.len - len) / 2 };
+}
+
+// ---------------------------------------------------------------- saving and sending
+
+const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
+
+/** A saved project made safe to open: unknown slots, fonts or values are left out. Null when it is not one of ours. */
+export function readProject(raw, view) {
+  if (!raw || typeof raw !== 'object' || raw.v !== PROJECT_V || raw.template !== view.id) return null;
+  const out = newProject(view, raw.size);
+  out.theme = typeof raw.theme === 'string' ? raw.theme.slice(0, 40) : '';
+  if (out.texts.year !== undefined) out.texts.year = cleanYear(raw.texts?.year);
+  const spec = view.texts.message;
+  if (spec) {
+    const m = raw.message ?? {};
+    out.message = {
+      text: cleanMessage(m.text, spec).text,
+      font: spec.fonts.includes(m.font) ? m.font : spec.fonts[0],
+      ink: spec.inks.includes(m.ink) ? m.ink : spec.inks[0],
+    };
+  }
+  for (const s of view.slots) {
+    const p = raw.photos?.[s.n];
+    if (!p || typeof p.id !== 'string' || !(num(p.w) > 0) || !(num(p.h) > 0)) continue;
+    out.photos[s.n] = {
+      id: p.id, name: String(p.name ?? '').slice(0, 80), w: num(p.w), h: num(p.h),
+      zoom: clamp(num(p.zoom, 1), 1, MAX_ZOOM), x: num(p.x), y: num(p.y),
+      rot: ((Math.round(num(p.rot) / 90) * 90) % 360 + 360) % 360, fit: p.fit === 'fit' ? 'fit' : 'fill',
+    };
+  }
+  return out;
+}
+
+const slug = (s) => String(s).replace(/\.[a-z0-9]+$/i, '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 40) || 'photo';
+const EXT = { 'image/png': 'png', 'image/webp': 'webp' };
+const nn = (n) => String(n).padStart(2, '0');
+
+/** Name of a photo in the order's folder: "02-photo-05-plage.jpg" (order line 2, slot 5). */
+export const photoFile = (pos, slot, p) => `${nn(pos)}-photo-${nn(slot)}-${slug(p.name)}.${EXT[p.mime] ?? 'jpg'}`;
+export const projectFile = (pos) => `${nn(pos)}-project.json`;
+export const previewFile = (pos) => `${nn(pos)}-preview.png`;
+
+/**
+ * project.json: the project with each photo named by its file in the folder.
+ * The size is the cart line's (it can change in the cart). fromFile(toFile(p)) gives p back.
+ */
+export function toFile(project, fileOf, size = project.size) {
+  const photos = {};
+  for (const [n, p] of Object.entries(project.photos)) photos[n] = { ...p, id: fileOf(Number(n), p) };
+  return { ...project, size, photos };
+}
+
+/** The photos, project and preview of one cart line, to upload: [{ fileId | json, name, mime }]. */
+export function giftUploads(line, pos) {
+  const names = new Map((line.files ?? []).map((f) => [f.slot, photoFile(pos, f.slot, f)]));
+  return [
+    ...(line.files ?? []).map((f) => ({ fileId: f.fileId, name: names.get(f.slot), mime: f.mime || 'image/jpeg' })),
+    { json: toFile(line.project, (n) => names.get(n), line.size), name: projectFile(pos), mime: 'application/json' },
+    ...(line.previewId ? [{ fileId: line.previewId, name: previewFile(pos), mime: 'image/png' }] : []),
+  ];
+}
+
+// ---------------------------------------------------------------- the list of templates
+
+export const CATEGORIES = ['couples', 'family-baby', 'friends-birthdays', 'calendars', 'minimal-text'];
+
+/** The templates' own prices, as priceCart reads them (settings.template_prices): { id: { a4, a3 } }. */
+export const templatePrices = (rows) => Object.fromEntries((Array.isArray(rows) ? rows : [])
+  .filter((r) => Number(r.priceA4) > 0 || Number(r.priceA3) > 0)
+  .map((r) => [r.id, { a4: Number(r.priceA4) || 0, a3: Number(r.priceA3) || 0 }]));
+
+/** The gallery picture of a design (its empty page until it has one). */
+export const mockOf = (t) => (t.mock ? `/gift/${t.id}/mock.webp?v=${t.mock}` : `/gift/${t.id}/over.webp?v=${t.v}`);
+
+/**
+ * The gallery: the built-in templates with the sheet's choices on top
+ * (Templates tab: on or off, order, featured, category, own prices).
+ */
+export function mergeTemplates(list, rows, { all = false } = {}) {
+  const by = new Map((Array.isArray(rows) ? rows : []).map((r) => [r.id, r]));
+  return list
+    .map((t, i) => {
+      const r = by.get(t.id) ?? {};
+      return {
+        ...t, category: CATEGORIES.includes(r.category) ? r.category : t.category, active: r.active !== false,
+        featured: r.featured === true, position: Number(r.position) > 0 ? Number(r.position) : 1000 + i,
+        priceA4: Number(r.priceA4) > 0 ? Number(r.priceA4) : null, priceA3: Number(r.priceA3) > 0 ? Number(r.priceA3) : null,
+      };
+    })
+    .filter((t) => all || t.active)
+    .sort((a, b) => Number(b.featured) - Number(a.featured) || a.position - b.position);
+}

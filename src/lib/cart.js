@@ -5,6 +5,8 @@
 //   catalog: { key:'c:<id>:<size>[:m]', type:'catalog', id, size:'a4'|'a3', qty, name:{fr,en,ar}, image, mat? }
 //            mat: true = printed with a white margin inside the frame (default: fits the frame)
 //   design:  { key:'d:<uploadId>',  type:'design', size, qty:1, name, image }   (step 3)
+//   template:{ key:'t:<id>', type:'template', id, name, size, qty, theme, orient:'portrait', image,
+//              project, files:[{ slot, fileId, name, mime }], previewId }   (photo gifts, src/lib/gift.js)
 //   iris:    { key:'i:<uploadId>',  type:'iris', eyes, qty:1, ... }            (step 4)
 // name/image are snapshots taken when the item is added, so a line still
 // renders if the product later disappears from the sheet.
@@ -12,7 +14,7 @@
 const KEY = 'postry-cart';
 export const MAX_QTY = 20;
 
-const valid = (i) => i && typeof i.key === 'string' && ['catalog', 'design', 'iris'].includes(i.type);
+const valid = (i) => i && typeof i.key === 'string' && ['catalog', 'design', 'template', 'iris'].includes(i.type);
 const clampQty = (q) => Math.min(MAX_QTY, Math.max(1, Math.floor(Number(q) || 1)));
 
 export function read() {
@@ -29,10 +31,10 @@ function write(items, detail = {}) {
   document.dispatchEvent(new CustomEvent('cart:change', { detail: { items, ...detail } }));
 }
 
-/** Drop catalog posters that are no longer in the shop (inactive or deleted in the sheet). */
-export function keepCatalog(ids) {
+/** Drop catalog posters that are no longer in the shop (inactive or deleted in the sheet), and photo templates switched off. */
+export function keepCatalog(ids, offTemplates = new Set()) {
   const items = read();
-  const kept = items.filter((i) => i.type !== 'catalog' || ids.has(String(i.id)));
+  const kept = items.filter((i) => (i.type === 'catalog' ? ids.has(String(i.id)) : i.type !== 'template' || !offTemplates.has(i.id)));
   if (kept.length !== items.length) write(kept, { pruned: items.length - kept.length });
 }
 
@@ -48,6 +50,16 @@ export function add(item) {
   else items.push({ ...item, key, qty: clampQty(item.qty) });
   write(items, { added: key });
   return key;
+}
+
+/** Replace a line in place (a photo gift edited again); added when it is gone. Same key, same place. */
+export function replace(item) {
+  const items = read();
+  const i = items.findIndex((x) => x.key === item.key);
+  if (i < 0) return add(item);
+  items[i] = { ...item, qty: clampQty(items[i].qty) };
+  write(items, { added: item.key });
+  return item.key;
 }
 
 export function setQty(key, qty) {

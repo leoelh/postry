@@ -291,6 +291,8 @@
     "retry": "Try again"
   },
   "cart": {
+    "gift": "Photo gift",
+    "edit": "Edit",
     "tiers": {
         "start": "3 posters: {each} each + free delivery",
         "one": "Add {n} more → {each} each + free delivery",
@@ -960,5 +962,125 @@
     "photo": "My photo",
     "iris": "Iris",
     "cart": "Cart"
+  },
+  "gift": {
+    "nav": "Photo gifts",
+    "eyebrow": "Photo gifts",
+    "title": "Design your gift",
+    "lead": "Pick a design, add your photos and your own words. We print it, frame it and deliver it.",
+    "all": "All",
+    "filter": "Filter the designs",
+    "cats": {
+      "couples": "Couples",
+      "family-baby": "Family & baby",
+      "friends-birthdays": "Friends & birthdays",
+      "calendars": "Calendars",
+      "minimal-text": "Minimal"
+    },
+    "photos": {
+      "one": "{n} photo",
+      "other": "{n} photos"
+    },
+    "message": "your message",
+    "year": "your year",
+    "price": "From {price}, framed",
+    "go": "Personalise",
+    "goA": "Personalise “{name}”",
+    "steps": [
+      "Pick a design",
+      "Add your photos",
+      "We print and frame it"
+    ],
+    "none": "No design here yet.",
+    "soon": {
+      "t": "Photo gifts are coming soon",
+      "d": "In the meantime, send us one photo: we print and frame it.",
+      "cta": "Frame my photo"
+    },
+    "card": {
+      "t": "Several photos? Design a gift",
+      "d": "Collages, birthdays, love letters: choose a design and fill it with your photos.",
+      "cta": "See the designs"
+    },
+    "ed": {
+      "title": "Your gift",
+      "back": "All designs",
+      "loading": "Opening the design…",
+      "fail": "The design could not be opened. Check your connection.",
+      "retry": "Try again",
+      "gone": "This design is no longer available.",
+      "tabs": {
+        "photos": "Photos",
+        "message": "Message",
+        "year": "Year",
+        "size": "Size"
+      },
+      "add": "Add your photos",
+      "addMore": {
+        "one": "Add 1 more photo",
+        "other": "Add {n} more photos"
+      },
+      "addHint": "Choose several at once: they fill the empty spots in order.",
+      "progress": "{n} of {total} photos",
+      "busy": "Preparing your photos…",
+      "slot": "Photo {n}",
+      "empty": "empty",
+      "tap": "Tap a photo to move it, zoom or change it.",
+      "move": "Drag to move, pinch to zoom.",
+      "keys": "Arrow keys move it, plus and minus zoom.",
+      "zoom": "Zoom",
+      "zoomInA": "Zoom in",
+      "zoomOutA": "Zoom out",
+      "zoomIn": "Look closer",
+      "zoomMsg": "Zoom on message",
+      "seeAll": "See it all",
+      "rotate": "Rotate",
+      "frame": "Framing",
+      "fill": "Fill",
+      "fit": "Fit",
+      "replace": "Replace",
+      "remove": "Remove",
+      "undo": "Undo",
+      "reset": "Start again",
+      "resetAsk": "Start again? The photos and texts on this design will be cleared.",
+      "blurry": "This photo may look blurry when printed",
+      "blurryN": {
+        "one": "1 photo may look blurry when printed.",
+        "other": "{n} photos may look blurry when printed."
+      },
+      "bw": "This spot prints in black and white.",
+      "msg": "Your own message",
+      "optional": "(optional)",
+      "msgPh": "Write your message here",
+      "font": "Writing",
+      "fonts": {
+        "handwritten": "Handwritten",
+        "elegant": "Elegant",
+        "simple": "Simple"
+      },
+      "ink": "Ink colour",
+      "inkN": "Colour {n}",
+      "long": "Too long for this spot",
+      "emoji": "Emojis can't be printed: we left them out.",
+      "spell": "We print your text exactly as typed, so check the spelling.",
+      "year": "Year on the design",
+      "size": "Size",
+      "badFile": "“{name}” could not be opened. Try a JPEG or PNG.",
+      "storage": "Your browser couldn't keep the photo. Free some space, or message us on WhatsApp.",
+      "tooMany": "Only {n} spots were empty: the other photos were not added.",
+      "lost": "Some photos are no longer in this browser. Add them again.",
+      "offline": "No connection: the writing style could not be loaded.",
+      "each": "with your cart",
+      "toCart": "Add to cart",
+      "save": "Save changes",
+      "missing": {
+        "one": "1 photo missing",
+        "other": "{n} photos missing"
+      },
+      "max": "You can order up to {n} photo gifts at once.",
+      "saved": "Saved in this browser as you go.",
+      "notSaved": "This browser doesn't save your work: finish before closing the page.",
+      "privacy": "Your photos are only used to print your order."
+    }
   }
 }

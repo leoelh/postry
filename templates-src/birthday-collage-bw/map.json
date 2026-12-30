@@ -1,0 +1,169 @@
+{
+ "id": "birthday-collage-bw",
+ "name": "Birthday collage B&W",
+ "category": "friends-birthdays",
+ "viewBox": [
+  0.0,
+  0.0,
+  1190.25,
+  1683.75
+ ],
+ "shape": "A4",
+ "photoSlots": [
+  {
+   "n": 1,
+   "box": [
+    636.19,
+    0.41,
+    553.31,
+    390.57
+   ],
+   "imageLocal": [
+    263.97,
+    -11.88,
+    883.35,
+    681.12
+   ],
+   "rotation": 8.1,
+   "bw": true
+  },
+  {
+   "n": 2,
+   "box": [
+    59.09,
+    95.01,
+    340.17,
+    298.99
+   ],
+   "imageLocal": [
+    400.69,
+    0,
+    636.57,
+    559.65
+   ],
+   "rotation": 0,
+   "bw": true
+  },
+  {
+   "n": 3,
+   "box": [
+    403.93,
+    9.0,
+    389.3,
+    484.0
+   ],
+   "imageLocal": [
+    493.97,
+    0.26,
+    449.97,
+    559.59
+   ],
+   "rotation": 0,
+   "bw": true
+  },
+  {
+   "n": 4,
+   "box": [
+    0,
+    383.55,
+    241,
+    476.98
+   ],
+   "imageLocal": [
+    329.27,
+    0.05,
+    779.62,
+    393.98
+   ],
+   "rotation": 90,
+   "bw": true
+  },
+  {
+   "n": 5,
+   "box": [
+    752.19,
+    419.0,
+    406.88,
+    406.0
+   ],
+   "imageLocal": [
+    438.97,
+    0.55,
+    559.96,
+    558.86
+   ],
+   "rotation": 0,
+   "bw": true
+  },
+  {
+   "n": 6,
+   "box": [
+    29.82,
+    844.41,
+    398.73,
+    398.59
+   ],
+   "imageLocal": [
+    439.01,
+    0.0,
+    560.01,
+    559.83
+   ],
+   "rotation": 0,
+   "bw": true
+  },
+  {
+   "n": 7,
+   "box": [
+    386.47,
+    1016.33,
+    416.55,
+    617.43
+   ],
+   "imageLocal": [
+    530.14,
+    0,
+    377.85,
+    559.9
+   ],
+   "rotation": 0,
+   "bw": true
+  },
+  {
+   "n": 8,
+   "box": [
+    776.25,
+    1224.21,
+    387.89,
+    382.79
+   ],
+   "imageLocal": [
+    435.56,
+    0.0,
+    566.9,
+    559.6
+   ],
+   "rotation": 0,
+   "bw": true
+  },
+  {
+   "n": 9,
+   "box": [
+    0,
+    1296,
+    554.87,
+    387.09
+   ],
+   "imageLocal": [
+    349.64,
+    0.66,
+    759.24,
+    529.75
+   ],
+   "rotation": 0,
+   "bw": true
+  }
+ ],
+ "textFields": [],
+ "note": "Photo slots are <image data-slot=\"N\" id=\"slot-N\"> elements in design.svg (N in reading order). Each slot image already covers exactly its visible area and uses preserveAspectRatio=\"xMidYMid slice\": put the customer photo in its href and it fills the slot, centred. For move/zoom, change x/y/width/height of that image (box = the visible area in the image's own coordinates, imageLocal). Keep every clip-path, mask and transform. rotation is the slot's on-page angle in degrees: when it is about 90 or -90, rotate the photo by the same amount the other way before placing it so it looks upright. bw: true means show the photo in black and white. viewBox is [x, y, width, height]; the page is A4 (1 : 1.414). All design text is drawn as shapes and cannot change, except the textFields listed here."
+}

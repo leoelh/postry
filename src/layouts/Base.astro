@@ -24,7 +24,7 @@ const displayFont = lang === 'ar' && landing ? AR_DISPLAY_FONT : antonLatin;
 const T = t(lang, Astro.locals.dialect);
 // Settings store_open FALSE (from the admin): a strip under the header on every page.
 const closedNow = SETTINGS.store_open !== undefined && SETTINGS.store_open !== '' && String(SETTINGS.store_open).trim().toUpperCase() !== 'TRUE' && SETTINGS.store_open !== true;
-const tabs = !landing && !slug.startsWith('commande'); // nothing to wander off to while ordering
+const tabs = !landing && !slug.startsWith('commande') && slug !== 'cadeau-photo/creer'; // nothing to wander off to while ordering
 const meta = LANG_META[lang];
 const pageTitle = title ? `${title} · Postry` : T.meta.title;
 const pageDesc = description ?? T.meta.description;
@@ -40,7 +40,7 @@ const pageData = JSON.stringify({
   // Ad landing pages show poster names and categories in English.
   // and so do the Arabic pages (owner's choice).
   catEn: landing || lang === 'ar' ? t('en').cat : undefined,
-  links: { catalog: href(lang, 'catalogue'), checkout: href(lang, 'commande'), thanks: href(lang, 'commande/merci'), terms: href(lang, 'conditions'), home: href(lang) },
+  links: { catalog: href(lang, 'catalogue'), checkout: href(lang, 'commande'), thanks: href(lang, 'commande/merci'), terms: href(lang, 'conditions'), home: href(lang), gifts: href(lang, 'cadeau-photo'), gift: href(lang, 'cadeau-photo/creer') },
 }).replace(/</g, '\\u003c');
 ---
 <!doctype html>

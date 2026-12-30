@@ -1,11 +1,13 @@
 ---
 import { t, href } from '../i18n/index.js';
 import { SETTINGS as S } from '../lib/catalog-data.js';
+import { giftsOpen } from '../lib/gift-open.js';
 import Icon from './Icon.astro';
 import LangSwitch from './LangSwitch.astro';
 interface Props { lang: string; slug?: string; landing?: boolean }
 const { lang, slug = '', landing = false } = Astro.props;
 const T = t(lang, Astro.locals.dialect);
+const gifts = giftsOpen(S);
 const legalSlugs = ['conditions', 'livraison-retours', 'confidentialite'];
 ---
 {landing ? (
@@ -34,6 +36,7 @@ const legalSlugs = ['conditions', 'livraison-retours', 'confidentialite'];
         <li><a href={href(lang, 'catalogue')}>{T.nav.catalog}</a></li>
         <li><a href={href(lang, 'packs')}>{T.nav.packs}</a></li>
         <li><a href={href(lang, 'votre-design')}>{T.nav.design}</a></li>
+        <li data-gift-link hidden={!gifts}><a href={href(lang, 'cadeau-photo')}>{T.gift.nav}</a></li>
         <li><a href={href(lang, 'iris')}>{T.nav.iris}</a></li>
       </ul>
     </nav>

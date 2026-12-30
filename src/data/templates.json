@@ -1,0 +1,203 @@
+[
+ {
+  "id": "birthday-collage-bw",
+  "name": "Birthday collage B&W",
+  "category": "friends-birthdays",
+  "photos": 9,
+  "text": [],
+  "v": "5c188f10d3",
+  "mock": "410fefbe"
+ },
+ {
+  "id": "birthday-film",
+  "name": "Birthday film",
+  "category": "friends-birthdays",
+  "photos": 6,
+  "text": [],
+  "v": "db62d5dcbf",
+  "mock": "1233fd28"
+ },
+ {
+  "id": "birthday-letter",
+  "name": "Birthday letter",
+  "category": "friends-birthdays",
+  "photos": 3,
+  "text": [
+   "message"
+  ],
+  "v": "fb2dfbf9f5",
+  "mock": "03aa2775"
+ },
+ {
+  "id": "celebrating-love",
+  "name": "Celebrating love",
+  "category": "couples",
+  "photos": 15,
+  "text": [],
+  "v": "6ec22a55cd",
+  "mock": "19345a47"
+ },
+ {
+  "id": "friendship-polaroids",
+  "name": "Friendship polaroids",
+  "category": "friends-birthdays",
+  "photos": 6,
+  "text": [],
+  "v": "0beb4bb4b0",
+  "mock": "de940e76"
+ },
+ {
+  "id": "happy-birthday-kraft",
+  "name": "Happy Birthday kraft",
+  "category": "friends-birthdays",
+  "photos": 6,
+  "text": [
+   "message"
+  ],
+  "v": "3d22caf146",
+  "mock": "95729638"
+ },
+ {
+  "id": "happy-engagement",
+  "name": "Happy Engagement",
+  "category": "couples",
+  "photos": 3,
+  "text": [],
+  "v": "d03a7bf1b9",
+  "mock": "2b010062"
+ },
+ {
+  "id": "life-lately",
+  "name": "Life lately",
+  "category": "friends-birthdays",
+  "photos": 7,
+  "text": [],
+  "v": "5606ba6b77",
+  "mock": "c3bd1f50"
+ },
+ {
+  "id": "love-letter",
+  "name": "Love letter",
+  "category": "couples",
+  "photos": 3,
+  "text": [],
+  "v": "8154559d84",
+  "mock": "b89dc929"
+ },
+ {
+  "id": "love-typography",
+  "name": "Love typography",
+  "category": "couples",
+  "photos": 3,
+  "text": [],
+  "v": "834ff1e318",
+  "mock": "4e39920f"
+ },
+ {
+  "id": "neutral-photo-grid",
+  "name": "Neutral photo grid",
+  "category": "family-baby",
+  "photos": 13,
+  "text": [
+   "year"
+  ],
+  "v": "602bd89e40",
+  "mock": "240888e3"
+ },
+ {
+  "id": "photo-dump-bw",
+  "name": "Photo dump B&W",
+  "category": "friends-birthdays",
+  "photos": 8,
+  "text": [],
+  "v": "26363d67fe",
+  "mock": "9c2b1942"
+ },
+ {
+  "id": "photo-dump-october",
+  "name": "Photo dump October",
+  "category": "friends-birthdays",
+  "photos": 9,
+  "text": [
+   "year"
+  ],
+  "v": "a8d0191e5b",
+  "mock": "34d4bb36"
+ },
+ {
+  "id": "photo-dump-travel",
+  "name": "Photo dump 2026",
+  "category": "friends-birthdays",
+  "photos": 11,
+  "text": [
+   "year"
+  ],
+  "v": "c00fa6f7d2",
+  "mock": "7eae20b3"
+ },
+ {
+  "id": "polaroid-strips",
+  "name": "Polaroid strips",
+  "category": "couples",
+  "photos": 8,
+  "text": [],
+  "v": "909abe2a4a",
+  "mock": "5ee024de"
+ },
+ {
+  "id": "romantic-cutouts",
+  "name": "Romantic cutouts",
+  "category": "couples",
+  "photos": 7,
+  "text": [],
+  "v": "c6ab25e20f",
+  "mock": "9b5f45e3"
+ },
+ {
+  "id": "scrapbook-hearts",
+  "name": "Scrapbook hearts",
+  "category": "friends-birthdays",
+  "photos": 8,
+  "text": [],
+  "v": "d1173ba11d",
+  "mock": "dd335a06"
+ },
+ {
+  "id": "the-moment",
+  "name": "The moment",
+  "category": "couples",
+  "photos": 3,
+  "text": [],
+  "v": "1aadf924f3",
+  "mock": "0a68bb76"
+ },
+ {
+  "id": "together",
+  "name": "Together",
+  "category": "couples",
+  "photos": 5,
+  "text": [],
+  "v": "0058cc4ca3",
+  "mock": "9b16f555"
+ },
+ {
+  "id": "unforgettable-moments",
+  "name": "Unforgettable moments",
+  "category": "friends-birthdays",
+  "photos": 5,
+  "text": [],
+  "v": "db5c5cecf1",
+  "mock": "58658bd2"
+ },
+ {
+  "id": "vision-board-classic",
+  "name": "Vision board",
+  "category": "minimal-text",
+  "photos": 11,
+  "text": [
+   "year"
+  ],
+  "v": "2cc209ad56",
+  "mock": "b558c03f"
+ }
+]

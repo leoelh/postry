@@ -1,0 +1,152 @@
+{
+ "id": "polaroid-strips",
+ "name": "Polaroid strips",
+ "category": "couples",
+ "viewBox": [
+  0.0,
+  0.0,
+  1190.25,
+  1683.75
+ ],
+ "shape": "A4",
+ "photoSlots": [
+  {
+   "n": 1,
+   "box": [
+    281.59,
+    225.0,
+    255.57,
+    312.0
+   ],
+   "imageLocal": [
+    490.47,
+    0.51,
+    457.87,
+    559.16
+   ],
+   "rotation": 0,
+   "bw": true
+  },
+  {
+   "n": 2,
+   "box": [
+    652.34,
+    225.0,
+    255.57,
+    312.0
+   ],
+   "imageLocal": [
+    490.47,
+    0.51,
+    457.87,
+    559.16
+   ],
+   "rotation": 0,
+   "bw": true
+  },
+  {
+   "n": 3,
+   "box": [
+    281.59,
+    546.34,
+    255.57,
+    299.49
+   ],
+   "imageLocal": [
+    480.66,
+    0.0,
+    477.47,
+    560.0
+   ],
+   "rotation": 0,
+   "bw": true
+  },
+  {
+   "n": 4,
+   "box": [
+    652.34,
+    546.34,
+    255.57,
+    299.49
+   ],
+   "imageLocal": [
+    480.66,
+    0.0,
+    477.47,
+    560.0
+   ],
+   "rotation": 0,
+   "bw": true
+  },
+  {
+   "n": 5,
+   "box": [
+    281.59,
+    855.09,
+    255.57,
+    299.49
+   ],
+   "imageLocal": [
+    480.66,
+    0,
+    477.47,
+    560.0
+   ],
+   "rotation": 0,
+   "bw": true
+  },
+  {
+   "n": 6,
+   "box": [
+    652.34,
+    855.09,
+    255.57,
+    299.49
+   ],
+   "imageLocal": [
+    480.66,
+    0,
+    477.47,
+    560.0
+   ],
+   "rotation": 0,
+   "bw": true
+  },
+  {
+   "n": 7,
+   "box": [
+    281.59,
+    1164.21,
+    255.57,
+    299.49
+   ],
+   "imageLocal": [
+    480.66,
+    0,
+    477.47,
+    560
+   ],
+   "rotation": 0,
+   "bw": true
+  },
+  {
+   "n": 8,
+   "box": [
+    652.34,
+    1164.21,
+    255.57,
+    299.49
+   ],
+   "imageLocal": [
+    480.66,
+    0,
+    477.47,
+    560
+   ],
+   "rotation": 0,
+   "bw": true
+  }
+ ],
+ "textFields": [],
+ "note": "Photo slots are <image data-slot=\"N\" id=\"slot-N\"> elements in design.svg (N in reading order). Each slot image already covers exactly its visible area and uses preserveAspectRatio=\"xMidYMid slice\": put the customer photo in its href and it fills the slot, centred. For move/zoom, change x/y/width/height of that image (box = the visible area in the image's own coordinates, imageLocal). Keep every clip-path, mask and transform. rotation is the slot's on-page angle in degrees: when it is about 90 or -90, rotate the photo by the same amount the other way before placing it so it looks upright. bw: true means show the photo in black and white. viewBox is [x, y, width, height]; the page is A4 (1 : 1.414). All design text is drawn as shapes and cannot change, except the textFields listed here."
+}

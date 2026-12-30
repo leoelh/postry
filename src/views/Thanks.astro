@@ -79,7 +79,7 @@ const K = T.thanks;
       const C = T.cart;
       $('[data-item-list]').replaceChildren(...o.lines.map((l: any) => {
         const li = document.createElement('li');
-        const name = l.type === 'iris' ? C.irisNames?.[l.format] ?? C.iris : l.type === 'design' ? C.design : l.name;
+        const name = l.type === 'iris' ? C.irisNames?.[l.format] ?? C.iris : l.type === 'design' ? C.design : l.name; // a photo gift: its template's name
         const what = l.type === 'iris' ? `A5 · ${plural(C.eyes, l.eyes, lang)}` : sizeLine(l, state.settings, C);
         const b = document.createElement('b');
         b.textContent = `${l.qty} × ${name}`;

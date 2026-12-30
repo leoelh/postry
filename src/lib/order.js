@@ -2,6 +2,7 @@
 // WhatsApp fallback message. Pure functions: unit-tested in tests/order.test.mjs.
 import { priceCart } from './pricing.js';
 import { frameCm } from './frames.js';
+import { giftUploads } from './gift.js';
 
 // Arabic-Indic (٠-٩) and Persian (۰-۹) digits typed on Arabic keyboards.
 const toLatinDigits = (s) =>
@@ -18,7 +19,11 @@ export function normalizePhone(raw) {
 
 const clean = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 
-/** Every image to upload, in order, with a name that tells the retoucher what it is. */
+/**
+ * Every file to upload, in order, with a name that tells the retoucher what it is:
+ * { fileId, item, name } (an image waiting in the browser), or { json } instead of
+ * fileId for a photo gift's project.json. `mime` when it is not a JPEG.
+ */
 export function uploadsFor(items) {
   const out = [];
   items.forEach((it, i) => {
@@ -26,6 +31,7 @@ export function uploadsFor(items) {
     if (it.type === 'design' && it.fileId) {
       out.push({ fileId: it.fileId, item: i + 1, name: `${n}-design-${(it.size || 'a4').toUpperCase()}-${slug(it.fileName || 'image')}.jpg` });
     }
+    if (it.type === 'template') giftUploads(it, i + 1).forEach((u) => out.push({ ...u, item: i + 1 }));
     if (it.type === 'iris') {
       (it.files ?? []).forEach((f, k) => out.push({ fileId: f.fileId, item: i + 1, name: `${n}-iris-${k + 1}-${slug(f.label || 'eye')}.jpg` }));
     }
@@ -59,6 +65,13 @@ export function buildOrder({ items, customer, settings, lang, token, source }) {
       const base = { type: l.type, qty: l.qty, unit: l.unit };
       if (l.type === 'catalog') return { ...base, id: l.id, name: l.name?.en || l.name?.fr || l.id, size: l.size, orient: l.orient === 'landscape' ? 'landscape' : 'portrait', ...(l.mat ? { mat: true } : {}) };
       if (l.type === 'design') return { ...base, size: l.size, fit: l.fit, orient: l.orient, ...(l.mat ? { mat: true } : {}), fileName: clean(l.fileName, 80), width: l.width, height: l.height };
+      if (l.type === 'template') {
+        const P = l.project ?? {};
+        return {
+          ...base, id: l.id, name: clean(l.name, 60), size: l.size, orient: 'portrait', theme: clean(l.theme, 40),
+          message: String(P.message?.text ?? '').trim().slice(0, 300), year: clean(P.texts?.year, 4), photos: (l.files ?? []).length,
+        };
+      }
       return {
         ...base, format: l.format, eyes: l.eyes, bg: l.bg, layout: l.layout,
         names: clean(l.names, 40), date: clean(l.date, 20),
@@ -84,6 +97,7 @@ export function whatsappText({ items, customer, settings, lang, strings }) {
     const what =
       l.type === 'catalog' ? `${l.name?.en || l.name?.fr || l.id}, ${frame()}`
       : l.type === 'design' ? `${strings.design}, ${frame()}`
+      : l.type === 'template' ? `${strings.gift ?? 'Photo gift'} “${l.name}”, ${frame()}`
       : `${strings.irisNames?.[l.format] ?? 'Iris'} (${l.eyes})`;
     return `- ${l.qty} × ${what} = ${l.total} ${cur}`;
   });

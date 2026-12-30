@@ -1,0 +1,271 @@
+{
+ "id": "celebrating-love",
+ "name": "Celebrating love",
+ "category": "couples",
+ "viewBox": [
+  -0.0,
+  11.34,
+  567.0,
+  801.86
+ ],
+ "shape": "A4",
+ "photoSlots": [
+  {
+   "n": 1,
+   "box": [
+    77.81,
+    210,
+    83.21,
+    105
+   ],
+   "imageLocal": [
+    498.85,
+    2.08,
+    440.23,
+    556.29
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 2,
+   "box": [
+    171.97,
+    210,
+    83.21,
+    105
+   ],
+   "imageLocal": [
+    498.85,
+    2.08,
+    440.23,
+    556.29
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 3,
+   "box": [
+    311.89,
+    210,
+    83.21,
+    105
+   ],
+   "imageLocal": [
+    498.85,
+    2.08,
+    440.23,
+    556.29
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 4,
+   "box": [
+    406.05,
+    210,
+    83.21,
+    105
+   ],
+   "imageLocal": [
+    498.85,
+    2.08,
+    440.23,
+    556.29
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 5,
+   "box": [
+    24.84,
+    327,
+    93.71,
+    118.8
+   ],
+   "imageLocal": [
+    498.88,
+    1.84,
+    440.27,
+    558.15
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 6,
+   "box": [
+    130.78,
+    327,
+    93.71,
+    118.8
+   ],
+   "imageLocal": [
+    498.86,
+    1.84,
+    440.27,
+    558.15
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 7,
+   "box": [
+    236.73,
+    327,
+    93.71,
+    118.8
+   ],
+   "imageLocal": [
+    498.87,
+    1.84,
+    440.27,
+    558.15
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 8,
+   "box": [
+    342.67,
+    327,
+    93.71,
+    118.8
+   ],
+   "imageLocal": [
+    498.86,
+    1.84,
+    440.27,
+    558.15
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 9,
+   "box": [
+    448.61,
+    327,
+    93.71,
+    118.8
+   ],
+   "imageLocal": [
+    498.87,
+    1.84,
+    440.27,
+    558.15
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 10,
+   "box": [
+    77.81,
+    457.38,
+    93.71,
+    119.19
+   ],
+   "imageLocal": [
+    498.87,
+    0.01,
+    440.27,
+    559.99
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 11,
+   "box": [
+    183.75,
+    457.38,
+    93.7,
+    119.19
+   ],
+   "imageLocal": [
+    498.88,
+    0.01,
+    440.25,
+    559.99
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 12,
+   "box": [
+    289.7,
+    457.38,
+    93.71,
+    119.19
+   ],
+   "imageLocal": [
+    498.87,
+    0.01,
+    440.27,
+    559.99
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 13,
+   "box": [
+    395.64,
+    457.38,
+    93.71,
+    119.19
+   ],
+   "imageLocal": [
+    498.88,
+    0.01,
+    440.27,
+    559.99
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 14,
+   "box": [
+    183.75,
+    588,
+    94.45,
+    124
+   ],
+   "imageLocal": [
+    505.8,
+    0.5,
+    426.41,
+    558.01
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 15,
+   "box": [
+    288.71,
+    588,
+    94.46,
+    124
+   ],
+   "imageLocal": [
+    505.78,
+    0.5,
+    426.43,
+    558.01
+   ],
+   "rotation": 0,
+   "bw": false
+  }
+ ],
+ "textFields": [],
+ "note": "Photo slots are <image data-slot=\"N\" id=\"slot-N\"> elements in design.svg (N in reading order). Each slot image already covers exactly its visible area and uses preserveAspectRatio=\"xMidYMid slice\": put the customer photo in its href and it fills the slot, centred. For move/zoom, change x/y/width/height of that image (box = the visible area in the image's own coordinates, imageLocal). Keep every clip-path, mask and transform. rotation is the slot's on-page angle in degrees: when it is about 90 or -90, rotate the photo by the same amount the other way before placing it so it looks upright. bw: true means show the photo in black and white. viewBox is [x, y, width, height]; the page is A4 (1 : 1.414). All design text is drawn as shapes and cannot change, except the textFields listed here."
+}

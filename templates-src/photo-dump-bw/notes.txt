@@ -1,0 +1,9 @@
+Name: Photo dump B&W
+Category: friends-birthdays
+Size: A4 (prints at A3 too, same shape)
+Photos: 8
+Black and white photos: yes
+Editable text: none (all design text is fixed)
+Main colours: #cccccc, #fcfcfc, #e4e4e4, #3c3c3c, #e4e4cc
+Notes: Black and white photo dump (was Instagram story size; resized to A4 with white side margins).
+Licence: made in Canva; some elements may be Canva Pro (owner checks before launch).

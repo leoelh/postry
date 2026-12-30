@@ -91,6 +91,9 @@ jobs:
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
           echo "publish=$publish"
 
+      # The photo gifts' print designs (public/gift/<id>/print.svg), from templates-src/.
+      - if: steps.check.outputs.publish == 'true'
+        run: npm run templates
       - if: steps.check.outputs.publish == 'true'
         run: npx astro build
       - if: steps.check.outputs.publish == 'true'

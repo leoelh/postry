@@ -1,0 +1,69 @@
+{
+ "id": "love-letter",
+ "name": "Love letter",
+ "category": "couples",
+ "viewBox": [
+  -0.0,
+  46.78,
+  567.0,
+  801.86
+ ],
+ "shape": "A4",
+ "photoSlots": [
+  {
+   "n": 1,
+   "box": [
+    160.88,
+    454.14,
+    300.25,
+    185.86
+   ],
+   "imageLocal": [
+    267.15,
+    0.0,
+    903.95,
+    559.24
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 2,
+   "box": [
+    66.49,
+    191.38,
+    175.76,
+    168.02
+   ],
+   "imageLocal": [
+    -87.88,
+    -84.01,
+    175.76,
+    168.02
+   ],
+   "rotation": -13.7,
+   "bw": false,
+   "addedOnTop": true
+  },
+  {
+   "n": 3,
+   "box": [
+    73.26,
+    565.58,
+    139.46,
+    133.3
+   ],
+   "imageLocal": [
+    -69.73,
+    -66.65,
+    139.46,
+    133.3
+   ],
+   "rotation": 17.7,
+   "bw": false,
+   "addedOnTop": true
+  }
+ ],
+ "textFields": [],
+ "note": "Photo slots are <image data-slot=\"N\" id=\"slot-N\"> elements in design.svg (N in reading order). Each slot image already covers exactly its visible area and uses preserveAspectRatio=\"xMidYMid slice\": put the customer photo in its href and it fills the slot, centred. For move/zoom, change x/y/width/height of that image (box = the visible area in the image's own coordinates, imageLocal). Keep every clip-path, mask and transform. rotation is the slot's on-page angle in degrees: when it is about 90 or -90, rotate the photo by the same amount the other way before placing it so it looks upright. bw: true means show the photo in black and white. viewBox is [x, y, width, height]; the page is A4 (1 : 1.414). All design text is drawn as shapes and cannot change, except the textFields listed here."
+}

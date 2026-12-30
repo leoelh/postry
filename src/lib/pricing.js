@@ -6,6 +6,9 @@
  * Rules (values come from the Settings tab):
  *  - Catalog and "Your design" posters are priced per unit by how many such
  *    posters are in the cart: 1 -> *_price_1, 2 -> *_price_2, 3+ -> *_price_3plus.
+ *  - A photo template counts as a poster everywhere. Its own unit price is, in
+ *    this order: the template's price in the Templates tab (s.template_prices),
+ *    template_price_a4 / template_price_a3, or (both empty or 0) the poster price.
  *  - From `discount_from` posters, `discount_percent` comes off the poster
  *    subtotal (rounded to the nearest dirham). Iris is never discounted.
  *  - Iris (A5) is priced by number of eyes: 1, 2, 3, 4, then +iris_extra_eye
@@ -21,7 +24,7 @@ const num = (v, d = 0) => {
 };
 const yes = (v) => v === true || String(v).trim().toUpperCase() === 'TRUE';
 const qtyOf = (item) => Math.max(1, Math.floor(num(item.qty, 1)));
-const isPoster = (item) => item.type === 'catalog' || item.type === 'design';
+export const isPoster = (item) => item?.type === 'catalog' || item?.type === 'design' || item?.type === 'template';
 
 /** Tier suffix for a poster count: 1 -> "1", 2 -> "2", 3+ -> "3plus". */
 export const tierKey = (count) => (count >= 3 ? '3plus' : count === 2 ? '2' : '1');
@@ -29,6 +32,12 @@ export const tierKey = (count) => (count >= 3 ? '3plus' : count === 2 ? '2' : '1
 /** Unit price of one A4/A3 poster when the cart holds `count` posters. */
 export const unitPrice = (size, count, s) =>
   num(s[`${size === 'a3' ? 'a3' : 'a4'}_price_${tierKey(Math.max(1, count))}`]);
+
+/** Unit price of one photo template when the cart holds `count` posters. */
+export const templatePrice = (id, size, count, s) => {
+  const z = size === 'a3' ? 'a3' : 'a4';
+  return num(((s.template_prices || {})[id] || {})[z]) || num(s[`template_price_${z}`]) || unitPrice(z, count, s);
+};
 
 /** Price of one Iris print with `eyes` eyes. */
 export const irisPrice = (eyes, s) => {
@@ -41,7 +50,7 @@ export const irisPrice = (eyes, s) => {
 
 /**
  * Price a cart.
- * @param {Array<{type:'catalog'|'design'|'iris', size?:'a4'|'a3', eyes?:number, qty?:number}>} items
+ * @param {Array<{type:'catalog'|'design'|'template'|'iris', id?:string, size?:'a4'|'a3', eyes?:number, qty?:number}>} items
  * @param {object} s Settings (numbers or numeric strings)
  */
 export function priceCart(items, s) {
@@ -50,7 +59,9 @@ export function priceCart(items, s) {
   const irisCount = list.filter((i) => i.type === 'iris').reduce((n, i) => n + qtyOf(i), 0);
 
   const lines = list.map((i) => {
-    const unit = i.type === 'iris' ? irisPrice(i.eyes, s) : unitPrice(i.size, posterCount, s);
+    const unit = i.type === 'iris' ? irisPrice(i.eyes, s)
+      : i.type === 'template' ? templatePrice(i.id, i.size, posterCount, s)
+      : unitPrice(i.size, posterCount, s);
     return { ...i, qty: qtyOf(i), unit, total: unit * qtyOf(i) };
   });
 

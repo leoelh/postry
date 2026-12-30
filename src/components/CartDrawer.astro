@@ -61,6 +61,7 @@ const advance = Number(S.advance_amount) || 0;
         <p class="line__name" data-name></p>
         <p class="line__meta" data-meta></p>
         <p class="line__each" data-each></p>
+        <a class="line__edit" data-edit href="#" hidden>{T.cart.edit}</a>
       </div>
       <p class="line__total num" data-total></p>
       <div class="line__controls">
@@ -81,12 +82,12 @@ const advance = Number(S.advance_amount) || 0;
 
 <script>
   import * as cart from '../lib/cart.js';
-  import { priceCart, unitPrice } from '../lib/pricing.js';
-  import { state, T, lang, findProduct, catLabel, storeOpen, nameIn, imgAt } from '../lib/store.js';
+  import { priceCart, templatePrice, unitPrice } from '../lib/pricing.js';
+  import { state, T, lang, links, findProduct, catLabel, storeOpen, nameIn, imgAt } from '../lib/store.js';
   import { money, amount, currency, fill, plural } from '../lib/format.js';
   import { track } from '../lib/track.js';
   import { mountBoost } from '../scripts/tier-boost.js';
-  import { deleteFile } from '../lib/uploads.js';
+  import { cleanup, deleteFile } from '../lib/uploads.js';
   import { sizeLine } from '../lib/frames.js';
 
   const dlg = document.querySelector<HTMLDialogElement>('[data-cart]')!;
@@ -105,6 +106,7 @@ const advance = Number(S.advance_amount) || 0;
     const N = T.cart.irisNames ?? {};
     const name =
       line.type === 'iris' ? (N[line.format] ?? T.cart.iris)
+      : line.type === 'template' ? line.name
       : nameIn(p?.name) || nameIn(line.name) || (line.type === 'design' ? T.cart.design : line.id);
     $('[data-name]', li).textContent = name;
     // Posters: the frame's size in cm and how it hangs ("23 × 30 cm · vertical").
@@ -123,13 +125,16 @@ const advance = Number(S.advance_amount) || 0;
     $('[data-sizes]', li).hidden = isIris;
     li.querySelectorAll<HTMLButtonElement>('[data-size]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.size === line.size)));
     $('[data-stepper]', li).hidden = isIris;
+    const edit = $('[data-edit]', li);
+    edit.hidden = line.type !== 'template';
+    if (line.type === 'template') edit.href = `${links.gift}?t=${encodeURIComponent(line.id)}&line=${encodeURIComponent(line.key)}`;
     $('[data-qty]', li).textContent = String(line.qty);
     $('[data-dec]', li).disabled = line.qty <= 1;
     $('[data-inc]', li).disabled = line.qty >= cart.MAX_QTY;
 
     $('[data-total]', li).textContent = money(line.total, lang);
     // Show the unit price when it says something: several copies, or a tier saving.
-    const base = isIris ? line.unit : unitPrice(line.size, 1, state.settings);
+    const base = isIris ? line.unit : line.type === 'template' ? templatePrice(line.id, line.size, 1, state.settings) : unitPrice(line.size, 1, state.settings);
     const each = $('[data-each]', li);
     if (line.unit < base) {
       each.innerHTML = fill(esc(T.cart.each), { price: `<s>${amount(base, lang)}</s> ${money(line.unit, lang)}` });
@@ -244,7 +249,10 @@ const advance = Number(S.advance_amount) || 0;
       const go = () => {
         cart.remove(key);
         if (item.fileId) deleteFile(item.fileId);
-        (item.files ?? []).forEach((f: any) => deleteFile(f.fileId));
+        if (item.previewId) deleteFile(item.previewId);
+        // A photo gift's pictures may still be in its draft or in another copy: cleanup knows.
+        if (item.type === 'template') cleanup(cart.read());
+        else (item.files ?? []).forEach((f: any) => deleteFile(f.fileId));
       };
       if (reduceMotion) return go();
       li.style.pointerEvents = 'none';
@@ -348,6 +356,8 @@ const advance = Number(S.advance_amount) || 0;
   .line__thumb :global(.frame__art) { background: #fff; }
   .line__each { font-size: 0.6875rem; color: var(--ink-2); }
   .line__each:empty { display: none; }
+  .line__edit { justify-self: start; padding-block: 0.35rem; font-size: var(--fs-xs); font-weight: 700; color: var(--ink-deep); text-decoration: underline; text-underline-offset: 3px; }
+  .line__edit[hidden] { display: none; }
   .line__each :global(s) { opacity: 0.75; }
   .line__total { font-weight: 800; font-size: var(--fs-sm); color: var(--ink-deep); white-space: nowrap; }
   .line__controls { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }

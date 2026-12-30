@@ -27,6 +27,10 @@ export const DEFAULT_SETTINGS = {
   // Outside size of each frame, short side first (vertical); horizontal swaps them.
   a4_frame_cm: '23 × 30',
   a3_frame_cm: '30 × 40',
+  // Photo gifts (templates): 0 = the poster prices. Shown on the shop once templates_open is TRUE.
+  template_price_a4: 0,
+  template_price_a3: 0,
+  templates_open: false,
 };
 
 // The starter posters (the owner's 5, then the Postry Originals); images ship in /public/art.

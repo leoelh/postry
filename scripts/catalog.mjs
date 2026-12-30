@@ -14,7 +14,7 @@ const TRIES = 3;
 const TIMEOUT = 45_000; // a cold Apps Script can take a while
 
 const read = () => { try { return JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { return null; } };
-const text = (d) => `${JSON.stringify({ ok: true, settings: d.settings ?? {}, products: d.products }, null, 1)}\n`;
+const text = (d) => `${JSON.stringify({ ok: true, settings: d.settings ?? {}, products: d.products, templates: d.templates ?? [] }, null, 1)}\n`;
 
 async function live() {
   const res = await fetch(`${CONFIG.APPS_SCRIPT_URL}?action=catalog`, { redirect: 'follow', signal: AbortSignal.timeout(TIMEOUT) });

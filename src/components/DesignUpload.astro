@@ -109,7 +109,7 @@ const C = T.cart;
 
 <script>
   import * as cart from '../lib/cart.js';
-  import { unitPrice } from '../lib/pricing.js';
+  import { isPoster, unitPrice } from '../lib/pricing.js';
   import { state, lang, storeOpen } from '../lib/store.js';
   import { money, amount, fill, plural } from '../lib/format.js';
   import { putFile, deleteFile, cleanup, newId } from '../lib/uploads.js';
@@ -134,7 +134,7 @@ const C = T.cart;
   const maxUploads = () => Number(state.settings.max_uploads) || 6;
   const designLinesInCart = () => cart.read().filter((i: any) => i.type === 'design').length;
   const postersInCart = () =>
-    cart.read().filter((i: any) => i.type === 'catalog' || i.type === 'design').reduce((n: number, i: any) => n + (i.qty || 1), 0);
+    cart.read().filter((i: any) => isPoster(i)).reduce((n: number, i: any) => n + (i.qty || 1), 0);
   const slotsLeft = () => Math.max(0, maxUploads() - designLinesInCart() - staged.length);
 
   let alertTimer = 0;

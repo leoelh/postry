@@ -1,0 +1,9 @@
+Name: Together
+Category: couples
+Size: A4 (prints at A3 too, same shape)
+Photos: 5
+Black and white photos: no
+Editable text: none (all design text is fixed)
+Main colours: #cccce4, #cccccc, #e4e4e4, #b4b4b4, #b4b4cc
+Notes: Big photos with "Together" headline.
+Licence: made in Canva; some elements may be Canva Pro (owner checks before launch).

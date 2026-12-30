@@ -3,7 +3,10 @@ import Base from '../layouts/Base.astro';
 import DesignUpload from '../components/DesignUpload.astro';
 import SplitText from '../components/SplitText.astro';
 import PriceStrip from '../components/PriceStrip.astro';
-import { t, enAttrs } from '../i18n/index.js';
+import Icon from '../components/Icon.astro';
+import { SETTINGS } from '../lib/catalog-data.js';
+import { giftsOpen } from '../lib/gift-open.js';
+import { t, href, enAttrs } from '../i18n/index.js';
 
 interface Props { lang: string }
 const { lang } = Astro.props;
@@ -21,6 +24,11 @@ const D = T.design;
         </div>
         <PriceStrip lang={lang} />
       </header>
+
+      <a class="dz__gift" href={href(lang, 'cadeau-photo')} data-gift-link hidden={!giftsOpen(SETTINGS)}>
+        <span><b>{T.gift.card.t}</b>{T.gift.card.d}</span>
+        <span class="dz__gift-go">{T.gift.card.cta} <Icon name="arrow" /></span>
+      </a>
 
       <DesignUpload lang={lang} />
     </div>
@@ -50,6 +58,13 @@ const D = T.design;
   .dz__lead { max-width: 54ch; color: var(--ink); }
   @media (max-width: 47.99rem) { .dz { padding-block-start: var(--s-5); } .dz__head { gap: var(--s-4); margin-block-end: var(--s-5); } .dz__intro { gap: var(--s-3); } }
   @media (min-width: 64rem) { .dz__head { grid-template-columns: 1fr minmax(0, 34rem); align-items: end; gap: var(--s-8); } }
+  .dz__gift { display: grid; gap: var(--s-3); align-items: center; margin-block-end: var(--s-6); padding: var(--s-4) var(--s-5); color: var(--ink); background: var(--cream-3); border: 1px solid var(--line-strong); border-radius: 6px; }
+  .dz__gift[hidden] { display: none; }
+  .dz__gift > span:first-child { display: grid; gap: 0.2rem; font-size: var(--fs-sm); }
+  .dz__gift b { font-size: 1rem; color: var(--ink-deep); }
+  .dz__gift-go { display: inline-flex; align-items: center; gap: var(--s-2); font-weight: 700; color: var(--green); }
+  :global([dir='rtl']) .dz__gift-go :global(.icon) { transform: scaleX(-1); }
+  @media (min-width: 48rem) { .dz__gift { grid-template-columns: 1fr auto; } }
   .tips__title { font-size: var(--fs-lg); margin-block-end: var(--s-6); }
   .tips__list { display: grid; gap: var(--s-6); }
   .tips__list li { display: grid; gap: var(--s-2); align-content: start; padding-block-start: var(--s-4); border-block-start: 1px solid var(--line-strong); }

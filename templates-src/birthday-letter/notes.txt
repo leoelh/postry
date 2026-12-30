@@ -1,0 +1,9 @@
+Name: Birthday letter
+Category: friends-birthdays
+Size: A4 (prints at A3 too, same shape)
+Photos: 3
+Black and white photos: no
+Editable text: message (handwritten / elegant / simple)
+Main colours: #cccccc, #b49c84, #ccb49c, #e4e4e4, #b4b484
+Notes: Vintage paper with a big message spot on the grid note.
+Licence: made in Canva; some elements may be Canva Pro (owner checks before launch).
