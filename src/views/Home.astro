@@ -415,31 +415,17 @@ const story = [
 
 <script>
   // ---------- Hero video: the owner's apartment clip on every screen. ---------- It starts after the
-  // page has loaded (the still image shows until then, and stays on a slow or
-  // data-saving connection), plays
+  // page has loaded (the still image shows until then, and stays on a 2G or
+  // data-saving connection until the button is tapped), plays
   // for everyone (owner's choice), pauses off-screen, and the button stops it.
-  import { whenVideoFits, setVideoSource } from '../lib/video.js';
+  import { backgroundVideo } from '../lib/video.js';
   const video = document.querySelector<HTMLVideoElement>('[data-hero-video]');
   const btn = document.querySelector<HTMLButtonElement>('[data-hero-pause]');
   let slide = 0; // what the frame shows: 0 the video, then the story's pictures
   let syncVideo = () => {};
   if (video && btn) {
-    let userPaused = false;
-    let visible = true;
-    const play = () => { if (!userPaused && visible && slide === 0) video.play().catch(() => {}); };
-    syncVideo = () => {
-      btn.classList.toggle('is-off', slide !== 0);
-      if (visible && slide === 0) play(); else video.pause();
-    };
-    video.addEventListener('playing', () => { video.classList.add('is-playing'); btn.hidden = false; });
-    btn.addEventListener('click', () => {
-      userPaused = !userPaused;
-      btn.setAttribute('aria-pressed', String(userPaused));
-      btn.setAttribute('aria-label', userPaused ? btn.dataset.labelPlay! : btn.dataset.labelPause!);
-      if (userPaused) video.pause(); else play();
-    });
-    new IntersectionObserver(([e]) => { visible = e.isIntersecting; syncVideo(); }).observe(video);
-    whenVideoFits(() => { setVideoSource(video); play(); });
+    const sync = backgroundVideo(video, btn, { active: () => slide === 0 });
+    syncVideo = () => { btn.classList.toggle('is-off', slide !== 0); sync(); };
   }
 
   // ---------- Story (64rem and up): the step in the middle of the screen is the one shown ----------

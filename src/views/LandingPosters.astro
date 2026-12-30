@@ -171,7 +171,7 @@ const categories = [...new Set(products.map((x) => x.category))].filter(Boolean)
   import { isPoster, unitPrice } from '../lib/pricing.js';
   import { state, catLabel, findProduct, retryLive, productName, builtIn } from '../lib/store.js';
   import { cardSig, fillCard } from '../lib/card.js';
-  import { whenVideoFits, setVideoSource } from '../lib/video.js';
+  import { backgroundVideo } from '../lib/video.js';
   import { fill } from '../lib/format.js';
   import { track } from '../lib/track.js';
   import { initTilt } from '../lib/tilt.js';
@@ -179,19 +179,7 @@ const categories = [...new Set(products.map((x) => x.category))].filter(Boolean)
   // ---------- Hero video (same rules as the home page: plays for everyone, pause button) ----------
   const video = document.querySelector<HTMLVideoElement>('[data-lp-video]');
   const pauseBtn = document.querySelector<HTMLButtonElement>('[data-lp-pause]');
-  if (video && pauseBtn) {
-    let userPaused = false, visible = true;
-    const play = () => { if (!userPaused && visible) video.play().catch(() => {}); };
-    video.addEventListener('playing', () => { video.classList.add('is-playing'); pauseBtn.hidden = false; });
-    pauseBtn.addEventListener('click', () => {
-      userPaused = !userPaused;
-      pauseBtn.setAttribute('aria-pressed', String(userPaused));
-      pauseBtn.setAttribute('aria-label', userPaused ? pauseBtn.dataset.labelPlay! : pauseBtn.dataset.labelPause!);
-      if (userPaused) video.pause(); else play();
-    });
-    new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) play(); else video.pause(); }).observe(video);
-    whenVideoFits(() => { setVideoSource(video); play(); });
-  }
+  if (video && pauseBtn) backgroundVideo(video, pauseBtn);
 
   // ---------- Poster picker ----------
   const grid = document.querySelector<HTMLElement>('[data-lp-grid]')!;
