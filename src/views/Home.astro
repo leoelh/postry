@@ -416,7 +416,7 @@ const story = [
 <script>
   // ---------- Hero video: the owner's apartment clip on every screen. ---------- It starts after the
   // page has loaded (the still image shows until then), on any connection and in
-  // battery saver (as an animated picture), plays
+  // battery saver (drawn by the page), plays
   // for everyone (owner's choice), pauses off-screen, and the button stops it.
   import { backgroundVideo } from '../lib/video.js';
   const video = document.querySelector<HTMLVideoElement>('[data-hero-video]');
@@ -608,7 +608,7 @@ const story = [
     --hg: #17392f; --gold: #7a5c27;
   }
   :root[data-theme='dark'] .hero { --hg: var(--green); --gold: #e2c68c; --ring: rgb(255 255 255 / 0.18); }
-  .hero__media img, .hero__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .hero__media img, .hero__media :global(canvas), .hero__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .hero__video { opacity: 0; transition: opacity 600ms var(--ease-out); }
   .hero__video.is-playing { opacity: 1; }
   .hero__lines { display: grid; }
@@ -641,7 +641,7 @@ const story = [
     .hero { min-height: calc(100svh - var(--header-h)); display: grid; background: #2b2621; }
     .hero__frame { display: contents; }
     .hero__media { position: absolute; inset: 0; z-index: -1; }
-    .hero__media img, .hero__video { filter: saturate(0.8); }
+    .hero__media img, .hero__media :global(canvas), .hero__video { filter: saturate(0.8); }
     .hero__media::after {
       content: ''; position: absolute; inset: 0;
       background:
