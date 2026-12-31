@@ -314,7 +314,7 @@ const sizes = ['a4', 'a3'] as const;
     const msg = ship.on ? (ship.freeNow ? D.appliedFree : D.applied) : ship.pct === 100 ? (ship.freeNow ? D.free : D.best) : plural(ship.free3 ? D.bar.left : D.bar.leftPrice, ship.need, lang);
     $$('[data-ship-n]').forEach((b) => text(b, plural(D.n, ship.posters, lang)));
     $$('[data-ship-msg]').forEach((b) => text(b, msg));
-    $$('[data-ship-fill]').forEach((b) => (b.style.width = `${ship.pct}%`));
+    $$('[data-ship-fill]').forEach((b) => (b.style.transform = `scaleX(${ship.pct / 100})`));
 
     const open = storeOpen();
     $$('[data-add]').forEach((b) => (b.disabled = busy > 0));
@@ -475,7 +475,8 @@ const sizes = ['a4', 'a3'] as const;
     photos = [];
     track('AddToCart', { content_type: 'design', num_items: lines.reduce((n, l) => n + l.qty, 0), photos: lines.length, value: priced.reduce((v: number, l: any) => v + l.unit * l.qty, 0) });
     paint();
-    document.dispatchEvent(new CustomEvent('cart:open'));
+    if (document.body.hasAttribute('data-landing')) document.dispatchEvent(new CustomEvent('cart:open')); // an ad page goes on to its order form
+    else if (root.getBoundingClientRect().top < 0) root.scrollIntoView({ block: 'start', behavior: 'instant' }); // empty again, so much shorter
   });
 
   document.addEventListener('cart:change', paint);
@@ -510,7 +511,7 @@ const sizes = ['a4', 'a3'] as const;
 
   /* ---------- No photo yet: an empty frame, waiting ---------- */
   .up__empty { padding: 2.75rem 1rem; cursor: pointer; }
-  .up__fr { --k: 1.6; transition: width 600ms var(--ease), height 600ms var(--ease); }
+  .up__fr { --k: 1.6; }
   .up__in { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; }
 
   /* ---------- The format cards ---------- */
@@ -530,7 +531,6 @@ const sizes = ['a4', 'a3'] as const;
   .up__list:empty { display: none; }
   .ph { min-width: 0; border: 1px solid var(--line); background: var(--paper); }
   .ph__wall { position: relative; min-height: 14.5rem; padding: 1.25rem 1rem 2.25rem; }
-  .ph__wall .fr { transition: width 600ms var(--ease), height 600ms var(--ease); }
   .ph__n { position: absolute; top: 0; inset-inline-start: 0; display: grid; place-items: center; min-width: 2rem; height: 2rem; padding-inline: 0.4rem; font-size: 0.75rem; font-weight: 700; color: var(--body); }
   .ph__dim { position: absolute; bottom: 0.75rem; inset-inline-start: 0.875rem; margin: 0; }
   .ph__x { position: absolute; top: 0; inset-inline-end: 0; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; font-size: 1.15rem; color: var(--ink); }

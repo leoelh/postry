@@ -7,7 +7,6 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   scroll-padding-top: calc(var(--header-h) + 1rem);
-  interpolate-size: allow-keywords; /* lets <details> animate to auto height */
 }
 html { scroll-behavior: smooth; }
 body {
@@ -27,14 +26,17 @@ picture { display: contents; } /* the <img> inside keeps the layout (PosterImage
 /* Home (long): sections below the first screens are laid out when they come near,
    which halves the work before the page answers a tap. Not on the landing
    pages: their buttons scroll to the order form, which needs exact heights. */
-[data-lazy-sections] > section:nth-of-type(n + 3) { content-visibility: auto; contain-intrinsic-size: auto 780px; }
+[data-lazy-sections] > section:nth-of-type(n + 3) { content-visibility: auto; contain-intrinsic-size: auto var(--est, 780px); }
 /* The first screen of the home page: all of it but the green line above. */
 [data-home] { --hero-h: max(36rem, calc(100svh - 2rem)); }
-@media (min-width: 48rem) { [data-home] { --hero-h: clamp(36rem, calc(100svh - 2rem), 67rem); } } /* never taller than the film's 1080 px */
-@media (min-width: 64rem) { [data-home] { --hero-h: clamp(36rem, calc(100svh - 2rem), 56rem); } }
+@media (min-width: 48rem) { [data-home] { --hero-h: clamp(36rem, calc(100svh - 2rem), 74rem); } }
+@media (min-width: 64rem) { [data-home] { --hero-h: clamp(36rem, calc(100svh - 2rem), 56rem); } } /* never taller than the film's 1080 px */
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; background: none; border: 0; padding: 0; }
 a { color: inherit; text-decoration: none; }
+/* A tap answers at once: no wait for a double tap, and what is under the finger moves a little. */
+a, button, summary, label, input, select, textarea { touch-action: manipulation; }
+:where(button:not(:disabled, .ge *), .chip, .opt, summary):active { scale: 0.97; } /* (not in the photo gift editor: its buttons are dragged) */
 ul[role='list'], ol[role='list'] { list-style: none; padding: 0; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: var(--radius); }
 
@@ -111,7 +113,7 @@ p { text-wrap: pretty; max-width: 62ch; }
   user-select: none;
 }
 :lang(ar) .btn { text-transform: none; }
-.btn:active { transform: scale(0.985); }
+a.btn:active { scale: 0.97; }
 .btn .icon { flex: none; font-size: 1.05rem; transition: transform var(--dur-hover) var(--ease); }
 [dir='rtl'] .btn .icon--arrow, [dir='rtl'] .link-arrow .arrow { transform: scaleX(-1); }
 /* A "back" arrow points against the reading direction. */
@@ -158,7 +160,7 @@ p { text-wrap: pretty; max-width: 62ch; }
 .seg button {
   min-width: 2.75rem; min-height: 2.625rem; padding-inline: 0.9rem;
   font-size: var(--fs-btn); font-weight: 700; letter-spacing: 0.12em; color: var(--ink); white-space: nowrap;
-  transition: background-color 400ms var(--ease), color 400ms var(--ease);
+  transition: background-color 120ms ease, color 120ms ease, transform 120ms ease;
 }
 :lang(ar) .seg button { letter-spacing: 0; }
 .seg button[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
@@ -174,7 +176,7 @@ p { text-wrap: pretty; max-width: 62ch; }
 .chip {
   display: inline-flex; align-items: center; gap: 0.45rem; height: 2.75rem; padding-inline: 1rem; border: 1px solid var(--line-2);
   font-size: 0.78125rem; font-weight: 600; white-space: nowrap; color: var(--ink);
-  transition: background-color 400ms ease, color 400ms ease, border-color 400ms ease;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease, transform 120ms ease;
 }
 .chip small { font-size: 0.65625rem; opacity: 0.7; }
 .chip:is([aria-pressed='true'], [aria-current]) { background: var(--ink); border-color: var(--ink); color: var(--paper); }
@@ -185,7 +187,7 @@ p { text-wrap: pretty; max-width: 62ch; }
 .opt {
   display: flex; align-items: center; gap: 0.625rem; min-width: 0; min-height: 3.25rem; padding: 0.75rem 0.875rem; cursor: pointer; text-align: start;
   border: 1px solid var(--line-2); color: var(--ink);
-  transition: border-color 400ms ease, background-color 400ms ease, box-shadow 400ms ease;
+  transition: border-color 120ms ease, background-color 120ms ease, transform 120ms ease;
 }
 .opt:is([aria-checked='true'], [aria-pressed='true'], :has(input:checked)) { border-color: var(--ink); background: var(--field); box-shadow: 0 10px 20px -14px rgb(20 15 10 / 0.45); }
 .opt:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -235,7 +237,8 @@ p { text-wrap: pretty; max-width: 62ch; }
 
 /* Progress towards free delivery. */
 .pbar { height: 3px; overflow: hidden; background: var(--line); }
-.pbar > i { display: block; height: 100%; background: var(--green); transition: width 700ms var(--ease); }
+.pbar > i { display: block; height: 100%; background: var(--green); transform: scaleX(0); transform-origin: left; transition: transform 500ms var(--ease); }
+[dir='rtl'] .pbar > i { transform-origin: right; }
 
 /* Subtotal, the extra %, delivery, total: the cart and the order form. */
 .sum { font-size: 0.84375rem; color: var(--ink); }
@@ -275,6 +278,36 @@ p { text-wrap: pretty; max-width: 62ch; }
 html { scrollbar-gutter: stable; }
 html:has(dialog[open]) { overflow: hidden; }
 
+/* ---------- What slides over the page: the cart (from the end side), the menu (from the
+   start side), a poster's sheet (from below). Behaviour: src/scripts/panel.js ---------- */
+.pnl {
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
+  overflow: hidden; overflow: clip; background: none; color: var(--ink);
+}
+.pnl::backdrop { background: none; }
+.pnl__dim { position: absolute; inset: 0; background: rgb(20 18 16 / 0.5); opacity: 0; transition: opacity 280ms ease; touch-action: none; }
+.pnl__panel {
+  --way: 1; --off-x: 0; --off-y: 0;
+  position: absolute; background: var(--paper); transform: translate3d(var(--off-x), var(--off-y), 0);
+  transition: transform 280ms var(--ease-drawer); will-change: transform; touch-action: pan-y;
+}
+.pnl--end .pnl__panel { --off-x: 100%; inset-block: 0; inset-inline-end: 0; }
+.pnl--start .pnl__panel { --way: -1; --off-x: -100%; inset-block: 0; inset-inline-start: 0; }
+[dir='rtl'] .pnl--end .pnl__panel { --way: -1; --off-x: -100%; }
+[dir='rtl'] .pnl--start .pnl__panel { --way: 1; --off-x: 100%; }
+.pnl--up .pnl__panel { --off-y: 100%; inset: auto 0 0; }
+.pnl.is-in .pnl__panel { transform: none; }
+.pnl.is-in .pnl__dim { opacity: 1; }
+.pnl.is-drag :is(.pnl__panel, .pnl__dim) { transition: none; }
+/* What scrolls in a panel: always a pixel longer than its box, so that a finger there never moves the page behind. */
+.pnl__scroll { overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.pnl__scroll > * { min-height: calc(100% + 1px); }
+.pnl__x {
+  position: absolute; z-index: 5; top: 0.5rem; inset-inline-end: 0.5rem; display: grid; place-items: center; width: 2.75rem; height: 2.75rem;
+  font-size: 1.35rem; color: var(--ink); background: var(--paper);
+}
+@media (hover: hover) and (pointer: fine) { .pnl__x:hover { background: var(--paper-alt); } }
+
 /* ---------- Placeholder photo slots (replace with real photography) ---------- */
 .ph-label {
   position: absolute; inset-block-end: var(--s-3); inset-inline-start: var(--s-3); z-index: 3;
@@ -293,10 +326,16 @@ html:has(dialog[open]) { overflow: hidden; }
 .split__word { display: inline-block; white-space: nowrap; }
 @keyframes rise { from { opacity: 0; transform: translateY(22px); } }
 @keyframes settle { from { transform: scale(1.04); } }
-.fr { transition: transform 550ms var(--ease), box-shadow 550ms var(--ease), width 600ms var(--ease), height 600ms var(--ease), padding 600ms var(--ease); }
+.fr { transition: transform 300ms var(--ease); }
+/* The A4 / A3 switch: the frame takes its new size at once and settles into it (never a width or a height in motion). */
+[data-size='a3'] .fr--auto { animation: to-a3 280ms var(--ease); }
+[data-size='a4'][data-switched] .fr--auto { animation: to-a4 280ms var(--ease); }
+.pcs .fr { transform-origin: 50% 100%; }
+@keyframes to-a3 { from { transform: scale(0.88); } }
+@keyframes to-a4 { from { transform: scale(1.13); } }
 .acc > summary > :is(.icon, .acc__i) { transition: transform 450ms var(--ease); }
-.acc::details-content { block-size: 0; overflow: clip; opacity: 0; transition: block-size 500ms var(--ease), opacity 500ms, content-visibility 500ms allow-discrete; }
-.acc[open]::details-content { block-size: auto; opacity: 1; }
+.acc[open]::details-content { animation: open 280ms var(--ease); }
+@keyframes open { from { opacity: 0; transform: translateY(-6px); } }
 @supports (animation-timeline: view()) {
   [data-reveal], [data-split] { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 75%; }
 }
@@ -312,7 +351,7 @@ html:has(dialog[open]) { overflow: hidden; }
 .pcs {
   --a4: calc(var(--pc-col) * 0.88); --tall: calc(var(--a4) * 1.304);
   position: relative; display: flex; align-items: flex-end; justify-content: center;
-  width: 100%; height: calc(var(--tall) + 13px); transition: height 600ms var(--ease);
+  width: 100%; height: calc(var(--tall) + 13px);
 }
 [data-size='a3'] .pcs--auto { --tall: calc(var(--pc-col) * 1.333); }
 .pcs .fr { --k: 1; --w: var(--a4); --h: calc(var(--a4) * 1.304); border-width: 5px; box-shadow: var(--shadow-pc); }
@@ -379,6 +418,15 @@ ul.rail {
 :lang(ar) .quick { letter-spacing: 0; font-size: 0.8125rem; }
 .quick.is-done { color: var(--green); }
 @media (hover: hover) and (pointer: fine) { .quick:hover { color: var(--green); } }
+/* A long list (the catalogue, the photo gift designs): a card far from the screen is not laid out or painted.
+   Such a card is cut at its edges, so it takes half of each gap for the frame's shadow. */
+.is-long > li {
+  --half: calc(var(--pc-gap) / 2); --tall: calc(var(--pc-col) * 1.148);
+  margin-inline: calc(-1 * var(--half)); padding-inline: var(--half);
+  content-visibility: auto; contain-intrinsic-size: auto 10rem auto calc(var(--tall) + 1.133rem + 2.75rem + 25px);
+}
+[data-size='a3'] .is-long > li { --tall: calc(var(--pc-col) * 1.333); }
+.is-long > li > .quick { inset-inline-end: var(--half); }
 @media (min-width: 48rem) { .pgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 64rem) { .pgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 2.75rem; } }
 

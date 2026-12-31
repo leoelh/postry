@@ -9,6 +9,8 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import CartDrawer from '../components/CartDrawer.astro';
 import TabBar from '../components/TabBar.astro';
+import OrderBar from '../components/OrderBar.astro';
+import Toast from '../components/Toast.astro';
 import Pixels from '../components/Pixels.astro';
 import KeepQuery from '../components/lp/KeepQuery.astro';
 import { SETTINGS } from '../lib/catalog-data.js';
@@ -84,7 +86,9 @@ const pageData = JSON.stringify({
     <main id="main"><slot /></main>
     {!full && <Footer lang={lang} slug={slug} landing={landing} />}
     {tabs && <TabBar lang={lang} slug={slug} />}
-    <CartDrawer lang={lang} />
+    {tabs && <OrderBar lang={lang} />}
+    {!full && <Toast lang={lang} />}
+    <CartDrawer lang={lang} form={!landing && !slug.startsWith('commande')} />
     <script type="application/json" id="postry-data" set:html={pageData}></script>
     <script src="../scripts/site.js"></script>
   </body>
@@ -92,6 +96,6 @@ const pageData = JSON.stringify({
 
 <style>
   .scroll-sentinel { position: absolute; top: 0; height: 8px; width: 1px; }
-  /* Home: the header stays clear over the opening photo until the page has slid up to it. */
-  [data-home] .scroll-sentinel { height: calc(var(--hero-h) + 2rem - var(--header-h)); }
+  /* Home: the header is clear over the opening film, until the film starts to pass under it. */
+  [data-home] .scroll-sentinel { height: 2.5rem; }
 </style>

@@ -1,0 +1,75 @@
+---
+/**
+ * "Ajouté · Voir le panier      Annuler": three seconds at the bottom, above the
+ * bars, each time something goes in the cart. The cart does not open by itself.
+ */
+import { t } from '../i18n/index.js';
+interface Props { lang: string }
+const { lang } = Astro.props;
+const W = t(lang, Astro.locals.dialect).cart.toast;
+---
+<div class="toast" data-toast inert>
+  <span class="toast__t"><span role="status" data-toast-text></span> · <button type="button" data-toast-cart>{W.see}</button></span>
+  <button type="button" class="toast__undo" data-toast-undo>{W.undo}</button>
+</div>
+
+<script>
+  import * as cart from '../lib/cart.js';
+  import { T } from '../lib/store.js';
+
+  const box = document.querySelector<HTMLElement>('[data-toast]')!;
+  const text = box.querySelector<HTMLElement>('[data-toast-text]')!;
+  const SHOWN = 3000;
+  let last = cart.read(); // the cart as it was before the next change
+  let before: any[] | null = null; // what "Undo" goes back to
+  let adding = false;
+  let timer = 0;
+
+  const later = () => { clearTimeout(timer); timer = window.setTimeout(hide, SHOWN); };
+  function hide() {
+    clearTimeout(timer);
+    box.classList.remove('is-on');
+    box.inert = true;
+    text.textContent = '';
+  }
+  function show() {
+    // In the cart, or in the window with every design, the change is already on screen.
+    if (document.querySelector('dialog.is-in, dialog[open]:not(.pnl)')) return;
+    // Above whatever is at the bottom of this page.
+    const bars = document.querySelectorAll<HTMLElement>('.tabs, .obar.is-on, .lpb.is-on, .lpbar.is-on');
+    box.style.setProperty('--dock', `${[...bars].reduce((h, b) => h + b.offsetHeight, 0)}px`);
+    text.textContent = T.cart.toast.added;
+    box.inert = false;
+    box.classList.add('is-on');
+    later();
+  }
+  document.addEventListener('cart:change', (e: any) => {
+    const was = last;
+    last = cart.read();
+    if (!e.detail?.added) { if (!adding) hide(); return; }
+    if (adding) return; // a pack goes in poster by poster: one message, one undo
+    adding = true;
+    before = was;
+    setTimeout(() => { adding = false; if (before) show(); });
+  });
+  document.addEventListener('cart:open', () => { before = null; hide(); }); // the page is already on its way there
+  box.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') clearTimeout(timer); });
+  box.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && box.classList.contains('is-on')) later(); });
+  box.querySelector('[data-toast-cart]')!.addEventListener('click', () => { hide(); document.dispatchEvent(new CustomEvent('cart:open')); });
+  box.querySelector('[data-toast-undo]')!.addEventListener('click', () => { if (before) cart.restore(before); hide(); });
+</script>
+
+<style>
+  .toast {
+    position: fixed; inset-inline: 0.75rem; bottom: calc(var(--dock, 0px) + 0.625rem); z-index: 45; max-width: 27rem; margin-inline: auto;
+    display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 3rem; padding-inline: 1rem 0.25rem;
+    font-size: 0.875rem; font-weight: 600; line-height: 1.4; color: #f7f4ef; background: #191715; border: 1px solid rgb(247 244 239 / 0.24); box-shadow: 0 14px 30px -12px rgb(20 15 10 / 0.7);
+    opacity: 0; transform: translateY(0.75rem); visibility: hidden; transition: opacity 200ms ease, transform 200ms var(--ease-drawer), visibility 0s linear 200ms;
+  }
+  .toast.is-on { opacity: 1; transform: none; visibility: visible; transition-delay: 0s; }
+  .toast__t { white-space: nowrap; }
+  .toast button { min-height: 3rem; font-weight: 700; color: #f7f4ef; }
+  .toast__t button { text-decoration: underline; text-underline-offset: 4px; }
+  .toast .toast__undo { padding-inline: 0.75rem; color: #f3dcd5; }
+  @media (min-width: 64rem) { .toast { inset-inline: auto 1.5rem; bottom: calc(1.25rem + var(--dock, 0px) + 0.625rem); width: 25rem; } }
+</style>

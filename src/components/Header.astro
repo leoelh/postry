@@ -36,8 +36,8 @@ const menu = ([['votre-design', 'photo'], ['catalogue', 'posters'], ['cadeau-pho
   </div>
   ) : (<Fragment>
   <div class="container header__inner">
-    <button class="icon-btn header__menu" type="button" aria-expanded="false" aria-controls="mobile-nav" data-menu-btn>
-      <Icon name="menu" class="i-open" /><Icon name="close" class="i-close" />
+    <button class="icon-btn header__menu" type="button" aria-expanded="false" aria-haspopup="dialog" aria-controls="mobile-nav" data-menu-btn>
+      <Icon name="menu" />
       <span class="visually-hidden">{T.nav.menu}</span>
     </button>
 
@@ -69,8 +69,14 @@ const menu = ([['votre-design', 'photo'], ['catalogue', 'posters'], ['cadeau-pho
     </div>
   </div>
 
-  <div id="mobile-nav" class="mnav" data-menu>
-    <nav class="container mnav__inner" aria-label={T.nav.menu}>
+  <!-- The phone's menu slides in from the start side: left, right in Arabic (src/scripts/panel.js). -->
+  <dialog id="mobile-nav" class="pnl pnl--start mnav" data-menu aria-label={T.nav.menu}>
+    <span class="pnl__dim" data-panel-dim></span>
+    <div class="pnl__panel mnav__panel" data-panel>
+    <button class="pnl__x" type="button" data-panel-close aria-label={T.nav.close}><Icon name="close" /></button>
+    <div class="pnl__scroll mnav__scroll">
+    <nav class="mnav__inner" aria-label={T.nav.menu}>
+      <span class="wordmark mnav__mark" aria-hidden="true">Postry</span>
       {menu.map((l, i) => (
         <a class="mnav__row" href={href(lang, l.slug)} style={`--i:${i}`} data-gift-link={l.gift ? '' : undefined} hidden={l.gift && !gifts} aria-current={slug === l.slug ? 'page' : undefined}>
           <img src={l.img} alt="" width="112" height="112" loading="lazy" decoding="async" />
@@ -89,7 +95,9 @@ const menu = ([['votre-design', 'photo'], ['catalogue', 'posters'], ['cadeau-pho
         </button>
       </div>
     </nav>
-  </div>
+    </div>
+    </div>
+  </dialog>
   </Fragment>)}
 </header>
 
@@ -97,14 +105,14 @@ const menu = ([['votre-design', 'photo'], ['catalogue', 'posters'], ['cadeau-pho
   .site-header {
     --hc: var(--ink);
     position: sticky; top: 0; z-index: 50; color: var(--hc);
-    background: color-mix(in srgb, var(--header-bg, var(--paper)) 95%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    background: var(--header-bg, var(--paper));
     border-block-end: 1px solid var(--line-3);
     transition: background-color var(--dur-ui) ease, border-color var(--dur-ui) ease, color var(--dur-ui) ease;
   }
-  /* Home: over the opening photo until the page slides up over it (or the menu opens). */
+  /* Home: clear over the opening film at the top of the page (the height of .scroll-sentinel, Base.astro). */
   :global(body[data-home]:not(:has(> .closed-bar:not([hidden])))) .site-header { margin-block-end: calc(-1 * var(--header-h) - 1px); }
-  :global(html:not(.is-scrolled) body[data-home]:not(:has(> .closed-bar:not([hidden])))) .site-header:not(:has(.mnav.is-open)) {
-    --hc: #f7f4ef; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; border-color: transparent;
+  :global(html:not(.is-scrolled) body[data-home]:not(:has(> .closed-bar:not([hidden])))) .site-header {
+    --hc: #f7f4ef; background: transparent; border-color: transparent;
   }
 
   .header__inner { height: var(--header-h); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--s-1); }
@@ -146,9 +154,6 @@ const menu = ([['votre-design', 'photo'], ['catalogue', 'posters'], ['cadeau-pho
   :is(.theme-btn, .mnav__theme) :global(.i-sun) { display: none; }
   :global([data-theme='dark']) :is(.theme-btn, .mnav__theme) :global(.i-sun) { display: block; }
   :global([data-theme='dark']) :is(.theme-btn, .mnav__theme) :global(.i-moon) { display: none; }
-  .header__menu :global(.i-close) { display: none; }
-  .header__menu[aria-expanded='true'] :global(.i-open) { display: none; }
-  .header__menu[aria-expanded='true'] :global(.i-close) { display: block; }
   .cart-count {
     position: absolute; top: 0.4rem; inset-inline-end: 0.3rem; display: grid; place-items: center; min-width: 1rem; height: 1rem; padding-inline: 0.22rem;
     font-family: 'Manrope Variable', system-ui, sans-serif; font-size: 0.59375rem; font-weight: 700; line-height: 1; color: #f7f4ef; background: var(--green-bg); border-radius: 0.5rem;
@@ -156,13 +161,10 @@ const menu = ([['votre-design', 'photo'], ['catalogue', 'posters'], ['cadeau-pho
   .cart-count[hidden] { display: none; }
 
   /* The phone's menu: calm rows, a picture and one line for each. */
-  .mnav {
-    position: absolute; inset-inline: 0; top: 100%; max-height: calc(100dvh - var(--header-h)); overflow-y: auto; overscroll-behavior: contain;
-    color: var(--ink); background: var(--paper); border-block-end: 1px solid var(--line);
-    opacity: 0; visibility: hidden; transition: opacity var(--dur-ui) var(--ease), visibility 0s linear var(--dur-ui);
-  }
-  .mnav.is-open { opacity: 1; visibility: visible; transition-delay: 0s; }
-  .mnav__inner { display: grid; padding-block: var(--s-3) var(--s-7); }
+  .mnav__panel { width: min(100% - 3rem, 23rem); box-shadow: 0 0 60px -20px rgb(20 15 10 / 0.45); }
+  .mnav__scroll { height: 100%; }
+  .mnav__inner { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; padding: 0 var(--gutter) max(var(--s-5), env(safe-area-inset-bottom)); }
+  .mnav__inner .mnav__mark { grid-column: 1; justify-self: start; padding: 0; line-height: 3.75rem; }
   .mnav__row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--s-4); padding-block: 0.7rem; border-block-end: 1px solid var(--line); }
   .mnav__row img { width: 3.25rem; height: 3.9rem; object-fit: cover; background: var(--wall); }
   .mnav__row span { display: grid; gap: 0.1rem; }
@@ -182,7 +184,7 @@ const menu = ([['votre-design', 'photo'], ['catalogue', 'posters'], ['cadeau-pho
 
   @media (min-width: 64rem) {
     :root { --header-h: 4.75rem; }
-    .header__menu, .header__langs, .mnav { display: none; }
+    .header__menu, .header__langs { display: none; }
     .header__inner { grid-template-columns: 1fr auto 1fr; gap: var(--s-6); }
     .wordmark { grid-column: 1; grid-row: 1; justify-self: start; padding: 0; font-size: 1.625rem; }
     .header__end { gap: var(--s-1); margin-inline-end: -0.5rem; }

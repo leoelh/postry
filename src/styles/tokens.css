@@ -123,6 +123,7 @@
   --pill: 0px;
   --header-h: 3.75rem;
   --tabs-h: 4.25rem;       /* the phone's bottom menu */
+  --obar-h: 3.5rem;        /* the order bar above it (OrderBar.astro) */
 
   /* Motion: calm, one curve, always on (also when the phone asks for less: owner's decision) */
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);

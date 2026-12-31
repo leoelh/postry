@@ -240,7 +240,6 @@ async function addPack(pack, btn) {
     value: packPrice(sizes, state.settings).goods,
   });
   btn.querySelector('[data-l]').textContent = K.added;
-  document.dispatchEvent(new CustomEvent('pack:added'));
   clearTimeout(pack.done);
   pack.done = setTimeout(() => { pack.done = 0; render(pack, { slots: false }); }, 2000);
 }

@@ -9,6 +9,7 @@ import { money, fill, plural } from '../lib/format.js';
 import { cartTier, tierMessage, PACK_N } from '../lib/tiers.js';
 import { unitPrice } from '../lib/pricing.js';
 import { track, trackCustom } from '../lib/track.js';
+import { closeAround } from './panel.js';
 
 const SET_MAX = 6;
 const STEPS_KEY = 'postry-tier-steps';
@@ -97,7 +98,7 @@ export function mountBoost(root) {
     const b = shipBar(items, state.settings);
     bar.querySelector('[data-tb-n]').textContent = t.posters ? plural(T.cart.bar.n, t.posters, lang) : '';
     bar.querySelector('[data-tb-state]').textContent = b.msg;
-    bar.querySelector('[data-tb-fill]').style.width = `${b.pct}%`;
+    bar.querySelector('[data-tb-fill]').style.transform = `scaleX(${b.pct / 100})`;
     // What the next poster brings, in dirhams ("Add 1 poster for only 80 DH more...").
     const msg = bar.querySelector('[data-tb-msg]');
     msg.innerHTML = tierText(t);
@@ -141,9 +142,10 @@ export function mountBoost(root) {
     const window_ = document.body.hasAttribute('data-landing') && document.querySelector('[data-lpp]');
     if (!window_ && !list) return;
     e.preventDefault();
-    more.closest('dialog')?.close();
-    if (window_) document.dispatchEvent(new CustomEvent('lp:browse'));
-    else if (list.getBoundingClientRect().bottom < 0 || list.getBoundingClientRect().top > innerHeight) list.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    closeAround(more).then(() => {
+      if (window_) document.dispatchEvent(new CustomEvent('lp:browse'));
+      else if (list.getBoundingClientRect().bottom < 0 || list.getBoundingClientRect().top > innerHeight) list.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   });
 
   function render() {

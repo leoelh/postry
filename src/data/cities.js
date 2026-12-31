@@ -54,3 +54,6 @@ export const CITIES = [
   { fr: 'Tiznit', ar: 'تيزنيت' },
   { fr: 'Youssoufia', ar: 'اليوسفية' },
 ];
+
+/** The list in the page's language, in its own alphabetical order. */
+export const citiesFor = (lang) => [...CITIES].sort((a, b) => (lang === 'ar' ? a.ar.localeCompare(b.ar, 'ar') : a.fr.localeCompare(b.fr, 'fr')));

@@ -515,6 +515,12 @@
       "appliedFree": "Offer applied ✓ · Free delivery",
       "more": "Add another poster",
       "keep": "Keep adding: A4 {a4} · A3 {a3} each"
+    },
+    "order": "Order · {total}, paid on delivery",
+    "toast": {
+      "added": "Added",
+      "see": "View cart",
+      "undo": "Undo"
     }
   },
   "design": {
@@ -811,7 +817,8 @@
       "Pay on delivery",
       "2 to 5 days",
       "Confirmation call"
-    ]
+    ],
+    "noteAdd": "Add a note (optional)"
   },
   "thanks": {
     "eyebrow": "Thank you",

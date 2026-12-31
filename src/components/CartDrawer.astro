@@ -1,27 +1,37 @@
 ---
 /**
- * Cart drawer: a modal <dialog> that slides in from the end edge.
+ * The cart: it slides in from the end side (right; left in Arabic).
  * Lines, tier progress, nudge and totals are rendered in the browser from
  * localStorage with src/lib/pricing.js (the same rules Apps Script applies).
+ * form: the order form is in it, ready to fill in, with one button at the
+ * bottom. Without it (the checkout page and the ad landing pages, where the
+ * form is on the page) the button goes to that form.
  */
 import SplitText from './SplitText.astro';
 import Icon from './Icon.astro';
 import TierBar from './TierBar.astro';
 import CompleteSet from './CompleteSet.astro';
-import { t, href, fill } from '../i18n/index.js';
+import OrderFields from './OrderFields.astro';
+import OrderStatus from './OrderStatus.astro';
+import { t, href, fill, enAttrs } from '../i18n/index.js';
 import { money } from '../lib/format.js';
 import { SETTINGS as S } from '../lib/catalog-data.js';
-interface Props { lang: string }
-const { lang } = Astro.props;
+interface Props { lang: string; form?: boolean }
+const { lang, form = true } = Astro.props;
 const T = t(lang, Astro.locals.dialect);
+const C = T.checkout;
 const advance = Number(S.advance_amount) || 0;
+const agree = fill(C.agree, { terms: `<a href="${href(lang, 'conditions')}" target="_blank" rel="noopener">${C.terms}</a>` });
 ---
-<dialog class="drawer" data-cart aria-labelledby="cart-title">
-  <div class="drawer__panel">
-    <button class="drawer__x" type="button" data-cart-close aria-label={T.nav.close}><Icon name="close" /></button>
-    <div class="drawer__body">
+<dialog class="pnl pnl--end drawer" data-cart aria-labelledby="cart-title">
+  <span class="pnl__dim" data-panel-dim></span>
+  <div class="pnl__panel drawer__panel" data-panel>
+    <div class="drawer__bar">
+      <p class="eyebrow">{T.cart.eyebrow} <span data-cart-items></span></p>
+      <button class="pnl__x" type="button" data-cart-close data-panel-close aria-label={T.nav.close}><Icon name="close" /></button>
+    </div>
+    <div class="pnl__scroll drawer__body"><div class="drawer__in" data-cart-in>
       <header class="drawer__head">
-        <p class="eyebrow">{T.cart.eyebrow} <span data-cart-items></span></p>
         <SplitText as="h2" id="cart-title" text={T.cart.headline} lang={lang} onload />
       </header>
       <p class="drawer__closed" data-store-closed hidden>{T.catalog.closed}</p>
@@ -29,8 +39,6 @@ const advance = Number(S.advance_amount) || 0;
       <TierBar lang={lang} />
 
       <ul class="lines" data-lines role="list"></ul>
-
-      <CompleteSet lang={lang} />
 
       <div class="drawer__sums" data-sums hidden>
         <dl class="sum">
@@ -42,17 +50,37 @@ const advance = Number(S.advance_amount) || 0;
         <p class="small">{T.cart.together}</p>
       </div>
 
+      {form && (
+        <form id="cart-form" class="drawer__form" data-form novalidate hidden>
+          <h3 {...enAttrs(C.where, lang)}>{C.where}</h3>
+          <p class="small">{C.noCard}</p>
+          <OrderFields lang={lang} compact />
+          <p class="drawer__agree" set:html={agree} />
+        </form>
+      )}
+
+      <CompleteSet lang={lang} />
+
       <div class="drawer__empty" data-empty>
         <span class="wall drawer__empty-pic" aria-hidden="true"><span class="fr"></span></span>
         <p class="serif drawer__empty-title">{T.cart.empty}</p>
         <p class="small">{T.cart.emptyText}</p>
         <a class="btn btn--solid" href={href(lang, 'catalogue')}>{T.cart.browse}</a>
       </div>
-    </div>
+    </div></div>
 
     <footer class="drawer__foot" data-summary hidden>
-      <a class="btn btn--solid btn--block" href={href(lang, 'commande')} data-checkout>{T.cart.checkout}</a>
-      <p class="drawer__cod">{T.cart.cod}</p>
+      {form ? (
+        <Fragment>
+          <OrderStatus lang={lang} />
+          <button type="submit" form="cart-form" class="btn btn--solid btn--block drawer__go" data-submit data-checkout><span><span data-submit-label>{T.cart.checkout}</span><span data-submit-price></span></span></button>
+        </Fragment>
+      ) : (
+        <Fragment>
+          <a class="btn btn--solid btn--block" href={href(lang, 'commande')} data-checkout>{T.cart.checkout}</a>
+          <p class="drawer__cod">{T.cart.cod}</p>
+        </Fragment>
+      )}
       <p class="drawer__cod drawer__adv" data-advance-note hidden={advance <= 0}><span data-advance-text>{fill(T.cart.advance, { amount: money(advance, lang) })}</span></p>
     </footer>
   </div>
@@ -62,7 +90,7 @@ const advance = Number(S.advance_amount) || 0;
       <span class="wall line__thumb"><span class="fr" data-fr><img data-img src="" alt="" width="300" height="400" loading="lazy" decoding="async" /></span></span>
       <div class="line__info">
         <div class="line__top"><p class="serif line__name" data-name></p><p class="line__total num" data-total></p></div>
-        <p class="line__meta" data-meta></p>
+        <p class="line__meta"><span data-meta></span><span class="line__each" data-each></span></p>
         <a class="line__edit" data-edit href="#" hidden>{T.cart.edit}</a>
         <div class="line__controls">
           <div class="stepper" data-stepper>
@@ -74,8 +102,8 @@ const advance = Number(S.advance_amount) || 0;
             <button type="button" data-size="a4" aria-pressed="false">A4</button>
             <button type="button" data-size="a3" aria-pressed="false">A3</button>
           </div>
+          <button type="button" class="line__remove" data-remove aria-label={T.cart.remove} title={T.cart.remove}><Icon name="trash" /></button>
         </div>
-        <div class="line__end"><p class="line__each" data-each></p><button type="button" class="line__remove" data-remove>{T.cart.remove}</button></div>
       </div>
     </li>
   </template>
@@ -92,6 +120,7 @@ const advance = Number(S.advance_amount) || 0;
   import { cleanup, deleteFile } from '../lib/uploads.js';
   import { sizeLine } from '../lib/frames.js';
   import { withQuery } from '../lib/keep-query.js';
+  import { slidePanel, swipeBack, painted } from '../scripts/panel.js';
 
   const dlg = document.querySelector<HTMLDialogElement>('[data-cart]')!;
   const $ = (sel: string, root: ParentNode = dlg): any => root.querySelector(sel);
@@ -99,7 +128,9 @@ const advance = Number(S.advance_amount) || 0;
   const tpl = $('#line-tpl');
   let refocus: { key: string; sel: string } | null = null;
   // The tier bar and "Complete your set" (src/scripts/tier-boost.js).
-  const boost = mountBoost($('.drawer__body'));
+  const boost = mountBoost($('[data-cart-in]'));
+  const form = $('[data-form]') as HTMLFormElement | null;
+  let sending = false; // the order is on its way: the cart stays as it is
 
   const esc = (s: string) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -148,7 +179,34 @@ const advance = Number(S.advance_amount) || 0;
     } else each.textContent = '';
   }
 
-  function render(entering = false) {
+  let stale = false; // changed while closed: drawn when it opens, or when the phone has a moment
+  const idle = (f: () => void) => ((window as any).requestIdleCallback ?? ((g: () => void) => setTimeout(g, 200)))(f, { timeout: 1500 });
+  function refresh() {
+    if (dlg.open) return render();
+    if (stale) return;
+    stale = true;
+    idle(() => { if (stale) render(); if (cart.count()) warm(); });
+  }
+  // The first time costs the phone the most (the texts, the fields): measured once ahead, never shown,
+  // in two moments of calm, so that the first tap on the cart is answered at once like the next ones.
+  let warmed = false;
+  function warm() {
+    if (warmed) return;
+    warmed = true;
+    const measure = (part?: HTMLElement | null) => {
+      if (dlg.open) return;
+      dlg.classList.add('is-warm');
+      if (part) part.style.contentVisibility = 'visible';
+      void dlg.offsetHeight;
+      if (part) part.style.contentVisibility = '';
+      dlg.classList.remove('is-warm');
+    };
+    idle(() => { measure(); if (form) idle(() => measure(form)); });
+  }
+
+  function render() {
+    if (sending) return;
+    stale = false;
     const items = cart.read();
     const r = priceCart(items, state.settings);
     const n = cart.count(items);
@@ -157,6 +215,7 @@ const advance = Number(S.advance_amount) || 0;
     $('[data-sums]').hidden = n === 0;
     $('[data-empty]').hidden = n > 0;
     $('[data-summary]').hidden = n === 0;
+    if (form) form.hidden = n === 0;
     boost();
 
     // Keyed update keeps focus and avoids re-creating untouched lines.
@@ -168,7 +227,6 @@ const advance = Number(S.advance_amount) || 0;
         li.dataset.key = line.key;
       }
       old.delete(line.key);
-      li.style.setProperty('--i', String(i));
       fillLine(li, line);
       if (list.children[i] !== li) list.insertBefore(li, list.children[i] ?? null);
     });
@@ -183,15 +241,13 @@ const advance = Number(S.advance_amount) || 0;
 
     const open = storeOpen();
     $('[data-store-closed]').hidden = open;
-    $('[data-checkout]').toggleAttribute('aria-disabled', !open);
-    $('[data-checkout]').classList.toggle('is-disabled', !open);
-    $('[data-checkout]').textContent = fill(T.cart.go, { total: money(r.total, lang) });
-
-    if (entering) {
-      list.classList.remove('is-entering');
-      void list.offsetWidth;
-      list.classList.add('is-entering');
+    if (form) $('[data-submit-label]').textContent = fill(T.cart.order, { total: money(r.total, lang) });
+    else {
+      $('[data-checkout]').toggleAttribute('aria-disabled', !open);
+      $('[data-checkout]').classList.toggle('is-disabled', !open);
+      $('[data-checkout]').textContent = fill(T.cart.go, { total: money(r.total, lang) });
     }
+
     if (refocus) {
       const li = list.querySelector<HTMLElement>(`[data-key="${CSS.escape(refocus.key)}"]`);
       (li?.querySelector<HTMLElement>(refocus.sel) ?? $('[data-cart-close]')).focus();
@@ -199,10 +255,33 @@ const advance = Number(S.advance_amount) || 0;
     }
   }
 
-  function openCart() {
-    if (dlg.open) return render();
-    render(true);
-    dlg.showModal();
+  const panel = slidePanel(dlg, { key: 'cart', links: true, busy: () => sending });
+  swipeBack(dlg, panel);
+
+  // ---- The order form, here in the cart (src/scripts/order-form.js, fetched ahead of the first opening) ----
+  const listCities = ({ citiesFor }: any) => {
+    const other = form!.querySelector('option[value="__other"]')!;
+    citiesFor(lang).forEach((c: any) => other.before(new Option(lang === 'ar' ? c.ar : c.fr, c.fr)));
+  };
+  let mounted: Promise<any> | null = null;
+  let early = true; // sent before that script is there: it is not lost
+  const orderForm = () => (mounted ??= Promise.all([import('../scripts/order-form.js'), import('../data/cities.js')]).then(([m, c]) => (early = false, listCities(c), m.mountOrderForm(form!, {
+    button: (total: string) => [total ? fill(T.cart.order, { total }) : T.cart.checkout, ''],
+    side: $('[data-summary]'),
+    panel: true,
+    onBusy: (on: boolean) => { sending = on; $('[data-cart-in]').inert = on; if (!on) render(); },
+  }))).catch(() => { mounted = null; })); // no connection: tried again at the next tap
+  if (form) {
+    form.addEventListener('submit', (e) => { e.preventDefault(); if (early) orderForm().then((f) => f?.submit()); });
+    if (cart.count()) idle(orderForm);
+    else document.addEventListener('cart:change', () => idle(orderForm), { once: true });
+  }
+
+  async function openCart() {
+    await painted();
+    render();
+    if (form) orderForm();
+    panel.open();
   }
 
   // ---- Events ----
@@ -211,25 +290,20 @@ const advance = Number(S.advance_amount) || 0;
   });
   // On an ad landing page the order form is on the page itself: "open the
   // cart" and "checkout" take the visitor to it instead of another page.
-  const orderHere = () => document.body.hasAttribute('data-landing') ? document.getElementById('order') : null;
+  const orderHere = () => (document.body.hasAttribute('data-landing') ? document.getElementById('order') : null);
   const toOrder = (el: HTMLElement) => el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   document.addEventListener('cart:open', () => { const o = orderHere(); if (o) toOrder(o); else openCart(); });
-  document.addEventListener('store:update', () => render());
+  document.addEventListener('store:update', refresh);
   document.addEventListener('cart:change', (e: any) => {
-    render();
+    refresh();
     const key = e.detail?.added;
-    if (key) {
+    if (key && dlg.open) {
       list.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`)?.animate(
         [{ backgroundColor: 'var(--paper-alt)' }, { backgroundColor: 'transparent' }],
         { duration: 1400, easing: 'ease-out' },
       );
     }
   });
-
-  $('[data-cart-close]').addEventListener('click', () => dlg.close());
-  // A click on the dimmed area (the dialog itself, outside the panel) closes it.
-  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
-  dlg.addEventListener('close', () => list.classList.remove('is-entering'));
 
   list.addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLButtonElement>('button');
@@ -268,73 +342,41 @@ const advance = Number(S.advance_amount) || 0;
     }
   });
 
-  $('[data-checkout]').addEventListener('click', (e) => {
+  if (!form) $('[data-checkout]').addEventListener('click', (e: Event) => {
     if (!storeOpen()) { e.preventDefault(); return; }
-    const o = orderHere();
-    if (o) { e.preventDefault(); dlg.close(); toOrder(o); return; }
+    const o = orderHere() ?? document.querySelector<HTMLElement>('main .co__where');
+    if (o) { e.preventDefault(); panel.close().then(() => toOrder(o)); return; }
     const r = priceCart(cart.read(), state.settings);
     track('InitiateCheckout', { value: r.total, num_items: r.posterCount + r.irisCount });
   });
 
-  render();
+  refresh();
 </script>
 
 <style>
-  /* ---- Drawer shell: full-viewport dialog, panel docked to the end edge ---- */
-  .drawer {
-    --d: 260ms; /* exit is quicker than entry */
-    position: fixed; inset: 0;
-    width: 100%; height: 100%; max-width: none; max-height: none;
-    margin: 0; padding: 0; border: 0;
-    background: transparent; color: var(--ink);
-    overflow: hidden;
-    transition: display var(--d) allow-discrete, overlay var(--d) allow-discrete;
-  }
-  .drawer[open] { --d: 420ms; }
-  .drawer::backdrop {
-    background: rgb(20 18 16 / 0);
-    transition: background-color 300ms ease, display 420ms allow-discrete, overlay 420ms allow-discrete;
-  }
-  .drawer[open]::backdrop { background: rgb(20 18 16 / 0.42); }
-  @starting-style { .drawer[open]::backdrop { background: rgb(20 18 16 / 0); } }
-
-  .drawer__panel {
-    position: relative; display: flex; flex-direction: column;
-    width: min(100%, 29rem); height: 100%;
-    margin-inline-start: auto;
-    background: var(--paper);
-    box-shadow: -24px 0 60px -30px rgb(20 15 10 / 0.45);
-    transform: translateX(var(--off));
-    --off: 100%;
-    transition: transform var(--d) var(--ease);
-  }
-  :global([dir='rtl']) .drawer__panel { --off: -100%; box-shadow: 24px 0 60px -30px rgb(20 18 16 / 0.45); }
-  .drawer[open] .drawer__panel { transform: none; transition-timing-function: var(--ease-drawer); }
-  @starting-style { .drawer[open] .drawer__panel { transform: translateX(var(--off)); } }
-
+  .drawer__panel { --pad: 1.125rem; display: flex; flex-direction: column; width: min(100%, 29rem); box-shadow: 0 0 60px -20px rgb(20 15 10 / 0.45); }
   .drawer [hidden] { display: none !important; }
-  .drawer__x {
-    position: absolute; z-index: 2; top: 0.75rem; inset-inline-end: 0.75rem;
-    display: grid; place-items: center; width: 2.75rem; height: 2.75rem; font-size: 1.35rem; color: var(--ink); background: color-mix(in srgb, var(--paper) 90%, transparent);
-    transition: background-color var(--dur-hover) ease;
-  }
-  @media (hover: hover) and (pointer: fine) { .drawer__x:hover { background: var(--paper-alt); } }
+  @media (min-width: 26rem) { .drawer__panel { --pad: 1.375rem; } }
+  .drawer__bar { flex: none; display: flex; align-items: center; height: 3.5rem; padding-inline: var(--pad) 3.5rem; border-block-end: 1px solid var(--line-3); touch-action: pan-y; }
+  .drawer__bar .pnl__x { top: 0.375rem; }
+
+  .drawer.is-warm { display: block; visibility: hidden; }
 
   /* ---- Body ---- */
-  .drawer__body { --cs-bleed: 1.375rem; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 1.75rem 1.375rem 1.75rem; }
-  .drawer__head { margin-block-end: 1.25rem; padding-inline-end: 2.5rem; }
-  .drawer__head .eyebrow { margin-block-end: 0.75rem; }
-  .drawer__head :global(h2) { font-size: 2.5rem; line-height: 1; }
-  :lang(ar) .drawer__head :global(h2) { font-size: 1.6rem; line-height: 1.4; }
-  :global(html[lang='ar']) .drawer__head :global(h2[lang='en']) { font-size: 2.5rem; line-height: 1; }
+  .drawer__body { flex: 1; min-height: 0; }
+  .drawer__in { --cs-bleed: var(--pad); padding: 1rem var(--pad) 1.5rem; }
+  .drawer__head { margin-block-end: 1rem; }
+  .drawer__head :global(h2) { font-size: 1.875rem; line-height: 1.05; }
+  :lang(ar) .drawer__head :global(h2) { font-size: 1.4rem; line-height: 1.4; }
+  :global(html[lang='ar']) .drawer__head :global(h2[lang='en']) { font-size: 1.875rem; line-height: 1.05; }
   .drawer__closed { margin-block-end: 1rem; padding: 0.75rem 1rem; font-size: var(--fs-sm); font-weight: 600; color: var(--on-dark); background: var(--dark); }
 
   /* ---- Lines ---- */
   .lines { display: grid; margin-block-start: 0.5rem; }
-  .line { display: flex; gap: 0.875rem; padding-block: 1rem; border-block-end: 1px solid var(--line); }
-  .line__thumb { flex: none; width: 84px; height: 104px; }
-  .line__thumb :global(.fr) { --k: 0.4356; border-width: 2px; box-shadow: 0 8px 12px -8px rgb(20 15 10 / 0.6); transition: none; }
-  .line__thumb :global(.fr--a5) { --k: 0.78; }
+  .line { display: flex; gap: 0.75rem; padding-block: 0.875rem; border-block-end: 1px solid var(--line); }
+  .line__thumb { flex: none; width: 64px; height: 88px; }
+  .line__thumb :global(.fr) { --k: 0.36; border-width: 2px; box-shadow: 0 8px 12px -8px rgb(20 15 10 / 0.6); transition: none; }
+  .line__thumb :global(.fr--a5) { --k: 0.66; }
   .line__info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .line__top { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; color: var(--ink); }
   .line__name { min-width: 0; font-size: 1.1875rem; line-height: 1.15; overflow-wrap: anywhere; }
@@ -342,22 +384,18 @@ const advance = Number(S.advance_amount) || 0;
   .line__total { flex: none; font-size: 0.84375rem; font-weight: 700; white-space: nowrap; }
   .line__meta { margin-block-start: 0.15rem; font-size: 0.75rem; line-height: 1.55; color: var(--body); }
   .line__edit { align-self: flex-start; padding-block: 0.4rem; font-size: 0.75rem; font-weight: 700; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
-  .line__controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-block-start: 0.75rem; }
-  .line__controls .stepper { height: 2.875rem; }
-  .line__controls .stepper button { width: 2.75rem; }
-  .line__controls .stepper span { min-width: 2.125rem; }
+  .line__each { margin-inline-start: 0.625rem; white-space: nowrap; }
+  .line__each:empty { display: none; }
+  .line__each :global(s) { opacity: 0.75; }
+  .line__controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.375rem; margin-block-start: 0.5rem; }
+  .line__controls .stepper span { min-width: 1.5rem; }
   .line__controls .seg { border-color: var(--line-2); }
   .line__controls .seg button { min-width: 2.75rem; min-height: 2.75rem; padding-inline: 0.5rem; }
-  @media (max-width: 23.99rem) { .line { gap: 0.75rem; } .line__thumb { width: 74px; } }
-  .line__end { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
-  .line__each { font-size: 0.71875rem; color: var(--body); }
-  .line__each :global(s) { opacity: 0.75; }
-  .line__remove { margin-inline-start: auto; min-height: 2.75rem; margin-block-end: -0.75rem; font-size: 0.75rem; font-weight: 600; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+  .line__remove { margin-inline-start: auto; min-width: 2.75rem; min-height: 2.75rem; display: grid; place-items: center end; font-size: 1.2rem; color: var(--muted); }
   @media (hover: hover) and (pointer: fine) { .line__remove:hover { color: var(--ink); } }
 
-  /* Lines settle in one after another when the drawer opens. */
-  .lines.is-entering .line { animation: line-in 420ms var(--ease) both; animation-delay: calc(120ms + var(--i, 0) * 45ms); }
-  @keyframes line-in { from { opacity: 0; transform: translateY(10px); } }
+  /* Small phones: size, quantity and bin stay on one line. */
+  @media (max-width: 24rem) { .line__thumb { width: 54px; } .line__thumb :global(.fr) { --k: 0.31; } .line__controls { column-gap: 0.25rem; } }
 
   /* ---- Sums ---- */
   .drawer__sums { padding-block-start: 1rem; }
@@ -371,8 +409,23 @@ const advance = Number(S.advance_amount) || 0;
   .drawer__empty .small { max-width: 30ch; }
   .drawer__empty .btn { margin-block-start: 0.75rem; }
 
-  /* ---- Foot ---- */
-  .drawer__foot { display: grid; gap: 0.625rem; padding: 0.875rem 1.375rem max(1rem, env(safe-area-inset-bottom)); background: var(--paper); border-block-start: 1px solid var(--line-3); }
+  /* Below what the cart first shows: laid out when it comes near, so that the cart opens at once.
+     (Such a block is cut at its edges: it takes the full width.) */
+  .drawer__form, .drawer__in :global(.cs) { content-visibility: auto; contain-intrinsic-size: auto 44rem; }
+  .drawer__in :global(.cs) { margin-inline: calc(-1 * var(--pad)); padding-inline: var(--pad); contain-intrinsic-size: auto 24rem; }
+
+  /* ---- Where it goes ---- */
+  .drawer__form { margin: 1.5rem calc(-1 * var(--pad)) 0; padding: 1.5rem var(--pad) 1.25rem; background: var(--paper-alt); }
+  .drawer__form h3 { font-size: 1.625rem; }
+  :lang(ar) .drawer__form h3 { font-size: 1.25rem; }
+  :global(html[lang='ar']) .drawer__form h3[lang='en'] { font-size: 1.625rem; }
+  .drawer__form > .small { margin-block-start: 0.375rem; }
+  .drawer__agree { margin-block-start: 0.25rem; font-size: 0.75rem; line-height: 1.55; }
+  .drawer__agree :global(a) { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+
+  /* ---- Foot: the one button ---- */
+  .drawer__foot { display: grid; gap: 0.5rem; padding: 0.75rem var(--pad) max(0.875rem, env(safe-area-inset-bottom)); background: var(--paper); border-block-start: 1px solid var(--line-3); touch-action: none; }
+  .drawer__go { padding-inline: 0.75rem; font-size: 0.875rem; letter-spacing: 0; text-transform: none; text-wrap: balance; }
   .btn.is-disabled { opacity: 0.45; pointer-events: none; }
   .drawer__cod { max-width: none; font-size: 0.71875rem; line-height: 1.5; color: var(--body); }
   .drawer__adv { font-weight: 700; color: var(--ink); }

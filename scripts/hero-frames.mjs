@@ -1,6 +1,6 @@
 // A silent clip (720 x 1280), packed for src/lib/canvas-video.js. By hand, only when it changes (needs ffmpeg):
-//   node scripts/hero-frames.mjs                     public/media/hero.mp4 -> hero.frames (the header)
-//   node scripts/hero-frames.mjs gift-demo-fr        the same for another clip of public/media
+//   node scripts/hero-frames.mjs hero-real-phone     public/media/hero-real-phone.mp4 -> .frames (the home page's header)
+//   node scripts/hero-frames.mjs gift-demo-fr        the same for another clip of public/media (none: hero.mp4)
 // File: [header length, 4 bytes][header, JSON][the frames' H.264 data, one after the other].
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -11,7 +11,7 @@ const TO = `public/media/${NAME}.frames`;
 const FPS = 30;
 
 // No B-frames: every frame comes out as soon as it goes in. A key frame every 2 s, to start again from.
-const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', FROM, '-vf', `fps=${FPS}`, '-an',
+const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', FROM, '-vf', `fps=${FPS},scale=720:1280`, '-an',
   '-c:v', 'libx264', '-preset', 'veryslow', '-profile:v', 'main', '-level', '3.1', '-bf', '0', '-refs', '2',
   '-g', String(FPS * 2), '-crf', '29', '-pix_fmt', 'yuv420p', '-bsf:v', 'h264_metadata=aud=insert', '-f', 'h264', '-'],
 { maxBuffer: 1 << 28 });

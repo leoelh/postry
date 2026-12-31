@@ -64,7 +64,7 @@ const lead = fill(G.pageLead, { cm: `<bdi dir="ltr" data-frame-cm="a4">${frameCm
         {CATEGORIES.map((c) => <button type="button" class="chip" data-cat={c} aria-pressed="false" hidden={!count(c)}>{G.cats[c]} <small class="num" data-n>{count(c)}</small></button>)}
       </div>
 
-      <ul class="gifts__grid" role="list" data-grid>
+      <ul class="gifts__grid is-long" role="list" data-grid>
         {list.map((x) => (
           <li data-id={x.id} data-category={x.category} hidden={!x.active || late.has(x.id)}>
             <GiftCard t={x} own={x.free} href={go(x.id)} tag={x.free ? G.own.tag : undefined} label={fill(G.goA, { name: x.name })}>{x.free ? G.freePhotos : plural(G.photos, x.photos, lang)} · <span class="gt__p" data-from>{fill(T.featured.from, { price: from(x.id) })}</span></GiftCard>

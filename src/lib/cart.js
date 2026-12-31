@@ -118,6 +118,11 @@ export function clear() {
   write([]);
 }
 
+/** Puts the cart back as it was ("Undo", just after adding). */
+export function restore(items) {
+  write(items, { restored: true });
+}
+
 // Keep tabs in sync (in the browser; the tests import this file in Node).
 if (typeof addEventListener === 'function') {
   addEventListener('storage', (e) => {

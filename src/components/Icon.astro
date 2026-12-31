@@ -1,6 +1,6 @@
 ---
 /** Line icon set (1.5px stroke), sized by font-size. */
-type Name = 'home' | 'photo' | 'image' | 'grid' | 'edit' | 'bag' | 'menu' | 'close' | 'arrow' | 'plus' | 'minus' | 'upload' | 'alert' | 'instagram' | 'whatsapp' | 'check' | 'cash' | 'truck' | 'pin' | 'frame' | 'eye' | 'chat' | 'heart' | 'search' | 'sun' | 'moon' | 'phone' | 'macro' | 'noflash' | 'expand';
+type Name = 'home' | 'photo' | 'image' | 'grid' | 'edit' | 'bag' | 'menu' | 'close' | 'arrow' | 'plus' | 'minus' | 'trash' | 'upload' | 'alert' | 'instagram' | 'whatsapp' | 'check' | 'cash' | 'truck' | 'pin' | 'frame' | 'eye' | 'chat' | 'heart' | 'search' | 'sun' | 'moon' | 'phone' | 'macro' | 'noflash' | 'expand';
 interface Props { name: Name; class?: string }
 const { name, class: cls } = Astro.props;
 const paths: Record<Name, string> = {
@@ -17,6 +17,7 @@ const paths: Record<Name, string> = {
   arrow: '<path d="M4 12h16M14 6l6 6-6 6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   minus: '<path d="M5 12h14"/>',
+  trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10.3 10.5v5.5M13.7 10.5v5.5"/>',
   upload: '<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 14.5V19a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4.5"/>',
   alert: '<path d="M12 4 2.8 19.5h18.4Z"/><path d="M12 10v4.2"/><circle cx="12" cy="16.9" r="0.6" fill="currentColor"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
