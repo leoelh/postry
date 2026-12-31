@@ -126,3 +126,13 @@ export function searchable(products) {
   products.forEach((p) => n.set(p.id, (n.get(p.id) || 0) + 1));
   return products.filter((p) => n.get(p.id) === 1);
 }
+
+// ---------- The photo gift pages (src/views/lp/PhotoGift.astro) ----------
+/** "Order before 9 February": shown until that day begins, never after. Written into the page as it is (PhotoGift.astro). */
+export function deadlineOn(date, now) {
+  const [y, m, d] = String(date).split('-').map(Number);
+  return now < new Date(y, m - 1, d);
+}
+
+/** The reviews of a page: `page` in src/data/reviews.json is a page, a list of pages, or left out (every page). */
+export const reviewsFor = (list, page) => list.filter((r) => r.name && r.text && (!r.page || [r.page].flat().includes(page)));

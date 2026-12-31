@@ -5,6 +5,7 @@
  *   POST {action:'order', token, lang, customer, items, files, clientTotal, source}
  *                         -> { ok, id, total, uploadKey? }
  *   POST {action:'upload', id, key, name, data(base64)}  -> { ok }
+ *   POST {action:'step', lp, v, lang, steps}  -> { ok }     (how far visitors of an ad page get: counts only)
  *   POST {action:'admin', op, idToken, ...}  -> the /admin area (see ADMIN below).
  *        Every op needs a valid Google ID token from an Active member of the Team tab.
  *        New orders and admin changes are pushed to open admin pages through
@@ -70,6 +71,7 @@ function doPost(e) {
     if (body.action === 'order') return json_(order_(body));
     if (body.action === 'after') return json_(after_(body));
     if (body.action === 'upload') return json_(upload_(body));
+    if (body.action === 'step') return json_(step_(body));
     if (body.action === 'admin') return json_(admin_(body));
     return json_({ ok: false, error: 'unknown-action' });
   } catch (err) {
@@ -732,6 +734,7 @@ function sourceText_(s) {
   if (!s || typeof s !== 'object') return 'direct';
   const label = text_(s.label, 120) || 'direct';
   const extra = ['utm_content', 'utm_term'].filter((k) => s[k]).map((k) => k.replace('utm_', '') + ': ' + text_(s[k], 80));
+  if (s.template) extra.push('template: ' + text_(s.template, 60));
   if (s.landing) extra.push('landing: ' + text_(s.landing, 80));
   return [label].concat(extra).join(' | ');
 }
@@ -5292,7 +5295,7 @@ function normSource_(v) {
 }
 
 /**
- * An order's Source cell -> { source, campaign, content, lp, landing }.
+ * An order's Source cell -> { source, campaign, content, lp, v, landing }.
  * The cell: "facebook / cpc / spring | lp=fan | v=a | content: story-1 | landing: /lp/fan/".
  */
 function sourceOf_(text) {
@@ -5306,7 +5309,7 @@ function sourceOf_(text) {
     const hit = all.slice(1).filter((x) => x.toLowerCase().indexOf(k) === 0)[0];
     return hit ? hit.slice(k.length).trim() : '';
   };
-  return { source, campaign, content: tag('content:').toLowerCase(), lp: tag('lp=').toLowerCase(), landing: tag('landing:') };
+  return { source, campaign, content: tag('content:').toLowerCase(), lp: tag('lp=').toLowerCase(), v: tag('v=').toLowerCase(), landing: tag('landing:') };
 }
 
 /**
@@ -5684,7 +5687,7 @@ function analyticsOrder_(o, rates) {
   const final = FINAL_STATUSES.indexOf(o.status) >= 0 ? o.status : '';
   return {
     id: o.id, created: o.created, status: o.status, final, bundle: bundleOf_(o.lines), total: o.total,
-    city: o.city, lang: o.lang, source: src.source, campaign: src.campaign, content: src.content, lp: src.lp, landing: src.landing,
+    city: o.city, lang: o.lang, source: src.source, campaign: src.campaign, content: src.content, lp: src.lp, v: src.v, landing: src.landing,
     revenue: o.money.revenue, cost: o.money.cost, profit: o.money.profit, missing: o.money.missing.length > 0,
     units: unitsOf_(o.lines),
     lines: lineMoney_(o, rates).map((x) => ({
@@ -5837,13 +5840,103 @@ function adminAnalytics_(user, body) {
   return {
     ok: true, period: range, today,
     orders: inRange.map((o) => analyticsOrder_(o, rates)),
-    ads,
+    ads, visits: visits_(range, all),
     products: readProducts_().filter((p) => p.active).map((p) => ({ id: p.id, name: p.name.en, category: p.category })),
     sim: simBaseline_(all, rules, rates, settings, usd, today),
     target, progress: targetProgress_(target, all, rules, usd, today),
     targets: targets.slice(-12).reverse(),
     missingKeys: rates.missing,
   };
+}
+
+// ---------------------------------------------------------------- visits of the ad pages
+// The "Landing pages" tab: how far the visitors of the photo gift ad pages
+// (/lp/photo-love …) get. One row per visit's message, added up per day later.
+// Counts only: nothing about the visitor. Written without the lock, so that
+// counting never makes an order wait.
+
+const VISITS = 'Landing pages';
+const VISIT_STEPS = ['lp_view', 'template_click', 'editor_open', 'photos_added', 'add_to_cart', 'checkout_start', 'order_placed'];
+const VISIT_HEAD = ['Day', 'Page', 'Version', 'Language', 'Visits', 'Design tapped', 'Editor open', 'Photos added', 'Added to cart', 'Checkout', 'Order sent'];
+const VISIT_ROWS = 4000;  // from here the days gone by are added up
+const VISIT_MAX = 20000;  // never more: someone sending rubbish must not fill the sheet
+
+/** { lp, v, lang, steps } from an ad page (src/lib/steps.js). */
+function step_(body) {
+  const lp = String(body.lp || '');
+  const steps = Array.isArray(body.steps) ? body.steps.slice(0, 20) : [];
+  const row = VISIT_STEPS.map((k) => (steps.indexOf(k) >= 0 ? 1 : 0));
+  if (!/^[a-z][a-z0-9-]{1,39}$/.test(lp) || row.indexOf(1) < 0) fail_('invalid');
+  const ss = SpreadsheetApp.getActive();
+  let sheet = ss.getSheetByName(VISITS);
+  if (!sheet) {
+    try {
+      sheet = ss.insertSheet(VISITS);
+      sheet.appendRow(VISIT_HEAD);
+      sheet.setFrozenRows(1);
+    } catch (err) { // two first visitors at once: the other one made it
+      sheet = ss.getSheetByName(VISITS);
+      if (!sheet) throw err;
+    }
+  }
+  const n = sheet.getLastRow();
+  if (n > VISIT_MAX) return { ok: true };
+  sheet.appendRow([today_(), lp, body.v === 'b' ? 'b' : 'a', ['fr', 'en', 'ar'].indexOf(body.lang) >= 0 ? body.lang : 'fr'].concat(row));
+  if (n > VISIT_ROWS && n % 200 === 0) addUpVisits_(sheet);
+  return { ok: true };
+}
+
+/** The rows of the days gone by become one row per day, page, version and language. Today's, at the bottom, are not touched. */
+function addUpVisits_(sheet) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(200)) return; // an order is being written: next time
+  try {
+    const today = today_();
+    const rows = sheet.getRange(2, 1, Math.max(1, sheet.getLastRow() - 1), VISIT_HEAD.length).getValues();
+    const end = rows.findIndex((r) => cellKey_(r[0]) === today);
+    const old = end < 0 ? rows : rows.slice(0, end);
+    const sums = {};
+    old.forEach((r) => {
+      const key = [cellKey_(r[0]), r[1], r[2], r[3]];
+      const k = key.join('|');
+      if (!sums[k]) sums[k] = key.concat(VISIT_STEPS.map(() => 0));
+      VISIT_STEPS.forEach((_, i) => (sums[k][4 + i] += Number(r[4 + i]) || 0));
+    });
+    const out = Object.keys(sums).map((k) => sums[k]);
+    if (!out.length || out.length >= old.length) return;
+    sheet.getRange(2, 1, out.length, VISIT_HEAD.length).setValues(out);
+    sheet.deleteRows(2 + out.length, old.length - out.length);
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** The visits of a period, with the orders that came from each page: [{ lp, v, lang, steps: [7 numbers], orders }]. */
+function visits_(range, orders) {
+  const sheet = SpreadsheetApp.getActive().getSheetByName(VISITS);
+  const map = {};
+  const at = (lp, v, lang) => {
+    const k = [lp, v, lang].join('|');
+    if (!map[k]) map[k] = { lp, v, lang, steps: VISIT_STEPS.map(() => 0), orders: 0 };
+    return map[k];
+  };
+  if (sheet && sheet.getLastRow() > 1) {
+    sheet.getRange(2, 1, sheet.getLastRow() - 1, VISIT_HEAD.length).getValues().forEach((r) => {
+      const day = cellKey_(r[0]);
+      if (!day || day < range.from || day > range.to) return;
+      const x = at(String(r[1]), String(r[2]), String(r[3]));
+      VISIT_STEPS.forEach((_, i) => (x.steps[i] += Number(r[4 + i]) || 0));
+    });
+  }
+  const pages = {};
+  Object.keys(map).forEach((k) => (pages[map[k].lp] = true));
+  orders.forEach((o) => {
+    if (o.test || !o.created || o.created < range.from || o.created > range.to) return;
+    const s = sourceOf_(o.source);
+    if (pages[s.lp]) at(s.lp, s.v === 'b' ? 'b' : 'a', ['fr', 'en', 'ar'].indexOf(o.lang) >= 0 ? o.lang : 'fr').orders++;
+  });
+  return Object.keys(map).map((k) => map[k]);
 }
 
 /** op targetSave (owner): a goal for a period, orders or profit, with the simulator's assumptions. */

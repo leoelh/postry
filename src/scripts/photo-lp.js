@@ -42,8 +42,29 @@ function paintOrder() {
 }
 document.addEventListener('cart:change', paintOrder);
 paintOrder();
-const toOrder = () => { if (location.hash === '#order' && !order.hidden) order.scrollIntoView(); };
-if (document.readyState === 'complete') toOrder(); else addEventListener('load', toOrder, { once: true });
+
+// ---------- Coming back from the editor: to the order form, or to the design that was tapped ----------
+const AT = 'postry-lp-at';
+/** Puts `el` at `top` on the screen, at once, and keeps it there while the page still settles (fonts, live prices). */
+function holdAt(el, top = 32) { // 32: its title just under the header
+  if (!el || el.hidden) return;
+  history.scrollRestoration = 'manual'; // from here on it is ours
+  document.querySelectorAll('.lpx > section').forEach((x) => x.classList.add('is-set')); // laid out in full (LpShell)
+  const put = () => scrollTo({ top: scrollY + el.getBoundingClientRect().top - top, behavior: 'instant' });
+  const stop = () => { clearInterval(again); ends.forEach((e) => removeEventListener(e, stop)); };
+  const ends = ['pointerdown', 'touchstart', 'wheel', 'keydown'];
+  ends.forEach((e) => addEventListener(e, stop, { passive: true }));
+  const again = setInterval(put, 100);
+  setTimeout(stop, 3000);
+  put();
+}
+const came = performance.getEntriesByType('navigation')[0]?.type;
+if (location.hash === '#order') holdAt(order);
+else if (came === 'back_forward' || location.hash.startsWith('#t-')) {
+  let at = null;
+  try { at = JSON.parse(sessionStorage.getItem(AT) || 'null'); } catch {}
+  if (at?.path === location.pathname) holdAt(document.getElementById(`t-${at.id}`), at.top);
+}
 
 // ---------- Visits, and the design in the WhatsApp message ----------
 function nameDesign() {
@@ -61,6 +82,7 @@ step('lp_view');
 document.addEventListener('click', (e) => {
   const li = e.target.closest?.('[data-design]');
   if (!li) return;
+  try { sessionStorage.setItem(AT, JSON.stringify({ path: location.pathname, id: li.dataset.design, top: li.getBoundingClientRect().top })); } catch {}
   noteTemplate(li.dataset.design);
   step('template_click', { template: li.dataset.design });
 }, true);

@@ -15,19 +15,21 @@ import GiftPic from '../../components/lp/GiftPic.astro';
 import Icon from '../../components/Icon.astro';
 import LIST from '../../data/templates.json';
 import REVIEWS from '../../data/reviews.json';
-import { lpT } from '../../i18n/lp.js';
+import { lpT, rich } from '../../i18n/lp.js';
 import { href, plural, priceTag, t } from '../../i18n/index.js';
 import { money } from '../../lib/format.js';
 import { bakedCatalog, SETTINGS as S } from '../../lib/catalog-data.js';
 import { mergeTemplates } from '../../lib/gift.js';
 import { giftsFree, giftsOpen } from '../../lib/gift-open.js';
 import { templatePrice } from '../../lib/pricing.js';
-import { PHOTO_PAGES, deadlineOn, reviewsFor } from '../../lib/photo-pages.js';
+import { PHOTO_PAGES } from '../../lib/photo-pages.js';
+import { deadlineOn, reviewsFor } from '../../lib/lp.js';
 
 interface Props { lang: 'fr' | 'en' | 'ar'; lp: string }
 const { lang, lp } = Astro.props;
 const D = PHOTO_PAGES[lp] as any;
 const P = D[lang];
+const C = lpT(lang).common as any;
 const G = lpT(lang).gifts as any;
 const photos = t(lang, Astro.locals.dialect).gift.photos;
 const all = mergeTemplates(LIST, bakedCatalog().templates, { all: true }) as any[];
@@ -78,6 +80,7 @@ const ui = { cta: G.cta, bar: G.bar, page: P.name, waModel: G.waModel, ids: list
           </div>
           <div class="phh__go">
             <a class="btn btn--solid phh__cta" href="#pick" data-hero-cta data-when-open>{G.cta} <Icon name="arrow" /></a>
+            <p class="phh__adv" data-lp-adv data-when-open set:html={rich(C.advTitle, S, lang)} />
             <div data-when-closed>
               <a class="btn btn--solid phh__cta" href={waHref} target="_blank" rel="noopener" data-wa-link data-wa-text={wa}><Icon name="whatsapp" /> {G.off}</a>
               <p class="phh__off">{G.offText}</p>
@@ -224,6 +227,7 @@ const ui = { cta: G.cta, bar: G.bar, page: P.name, waModel: G.waModel, ids: list
   [data-when-closed] .phh__cta { padding-inline: var(--s-3); letter-spacing: 0.04em; }
   [dir='rtl'] :is(.phh__cta, .phl__cta) .icon { transform: scaleX(-1); }
   [dir='rtl'] [data-when-closed] .phh__cta .icon { transform: none; }
+  .phh__adv { margin-block-start: var(--s-2); font-size: var(--fs-xs); text-align: center; color: var(--ink-2); }
   .phh__off { margin-block-start: var(--s-2); font-size: var(--fs-sm); color: var(--ink); }
   .phh__until { margin-block-start: var(--s-3); padding: var(--s-3); font-size: var(--fs-sm); font-weight: 700; text-align: center; color: var(--ink-deep); background: var(--cream-2); border-radius: var(--radius); }
   @media (min-width: 56rem) {
@@ -237,6 +241,7 @@ const ui = { cta: G.cta, bar: G.bar, page: P.name, waModel: G.waModel, ids: list
     .phh__price b { font-size: 2rem; }
     .phh__trust { font-size: var(--fs-sm); }
     .phh__cta { width: auto; min-width: 20rem; }
+    .phh__adv { text-align: start; }
   }
 
   .php { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-5) var(--s-4); margin-block-start: var(--s-5); }

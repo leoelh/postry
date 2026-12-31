@@ -22,13 +22,13 @@
   "fr": {
     "name": "Entre amis",
     "title": "Votre photo dump, encadré",
-    "description": "Les voyages, les fous rires, la bande au complet : choisissez un modèle, ajoutez vos photos, on imprime, on encadre et on livre partout au Maroc.",
+    "description": "Les voyages, les fous rires, la bande au complet : choisissez un modèle, ajoutez vos photos, on imprime, on encadre et on livre partout au Maroc.",
     "eyebrow": "Amis · Voyages · Souvenirs",
     "h": {
       "a": "Votre photo dump, mais au mur",
       "b": "La bande au complet, dans un seul cadre"
     },
-    "heroAlt": "Cadeau photo Postry encadré : un collage de photos entre amis",
+    "heroAlt": "Cadeau photo Postry encadré : un collage de photos entre amis",
     "pick": "Choisissez votre modèle",
     "final": "Il ne manque que vos photos"
   },

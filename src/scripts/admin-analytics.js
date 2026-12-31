@@ -8,7 +8,7 @@ import { money, signedMoney, pct, marginTone, periodRange, dayLabel, addDays } f
 import { hBars, miniBar, shareLine } from '../lib/charts.js';
 import {
   SIM_GROUPS, SIM_LABELS, simInputs, simulate, scenarios, levers, setShare, pace,
-  posterStats, bundleStats, packTrend, sourceStats, cityStats, insights, MIN_ORDERS,
+  posterStats, bundleStats, packTrend, sourceStats, cityStats, insights, visitStats, MIN_ORDERS,
 } from '../lib/analytics.js';
 import { swap, plural } from './admin-ui.js';
 import { bindTips } from './admin-profit.js';
@@ -34,6 +34,8 @@ let saving = false;
 // What sells
 let posterSeg = 'top';
 let level = 'source';
+const visitPick = { lp: '', v: '', lang: '' };
+const LANG_NAMES = { fr: 'French', en: 'English', ar: 'Darija' };
 const sorts = {
   posters: { key: 'profit', dir: -1 }, sources: { key: 'profit', dir: -1 }, cities: { key: 'orders', dir: -1 }, bundles: { key: 'n', dir: -1 },
 };
@@ -426,6 +428,23 @@ function sourcesCard(esc) {
       : 'Landing pages and languages have no ad spend of their own: profit here is before ads.'} Delivered: of the orders that are delivered or returned.</p>`, { wide: true, acts });
 }
 
+/** The photo gift ad pages: visits -> editor -> orders, for one page, version and language or all of them. */
+function visitsCard(esc, w) {
+  const title = 'Photo gift ad pages';
+  if (!data.visits) return card('vs', title, '', empty('Paste the latest Code.gs in Apps Script to count the visits of these pages.'), { wide: true });
+  const s = visitStats(data.visits, visitPick);
+  if (!s.pages.length) return card('vs', title, 'visits → editor → orders', empty('No visit in this period.'), { wide: true });
+  const select = (key, label, list) => `<label class="lbl"><span>${label}</span><select class="input" data-an-visit="${key}" data-f="an:v:${key}">${[['', 'All'], ...list].map(([v, l]) => `<option value="${esc(v)}"${visitPick[key] === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+  return card('vs', title, 'visits → editor → orders', `
+    <div class="an-vis">${select('lp', 'Page', s.pages.map((p) => [p, p]))}${select('v', 'Version (?v=)', [['a', 'A'], ['b', 'B']])}${select('lang', 'Language', Object.entries(LANG_NAMES))}</div>
+    ${hBars([...s.bars, { label: 'Orders in the sheet', n: s.orders, pct: s.bars[0].n ? (s.orders / s.bars[0].n) * 100 : null, tone: 'good' }].map((b) => ({ label: b.label, value: b.n, tone: b.tone, text: `${int.format(b.n)}${b.pct === null ? '' : ` · ${one.format(b.pct)}%`}` })), w, { valW: 110 })}
+    <div class="stable" data-keep-scroll="anvs"><table class="stbl">
+      <thead><tr><th scope="col">Page</th><th scope="col">Version</th><th scope="col">Language</th><th scope="col" class="num">Visits</th><th scope="col" class="num">Editor</th><th scope="col" class="num">In cart</th><th scope="col" class="num">Orders</th><th scope="col" class="num">Orders / visits</th></tr></thead>
+      <tbody>${s.rows.map((x) => `<tr><th scope="row">${esc(x.lp)}</th><td>${esc(x.v.toUpperCase())}</td><td>${esc(LANG_NAMES[x.lang] || x.lang)}</td>
+        <td class="num">${int.format(x.visits)}</td><td class="num">${int.format(x.editor)}</td><td class="num">${int.format(x.cart)}</td><td class="num">${int.format(x.orders)}</td><td class="num">${rateCell(x.orderPct)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="sub">Each step counts once per visit. Orders: every order placed from the page, new ones too, without Test. Your own visits with ?preview are not counted.</p>`, { wide: true });
+}
+
 function citiesCard(esc) {
   const c = cityStats(data.orders);
   if (!c.list.length) return card('ct', 'Cities', '', empty('No orders in this period.'), { wide: true });
@@ -460,7 +479,7 @@ function sellsTab(esc, w) {
     <p class="sub">Orders placed in the period that are delivered, returned or on their way (counted as if delivered). Test and cancelled orders are left out.</p>
     ${insightsCard()}
     ${summary()}
-    <div class="chgrid">${postersCard(esc, w)}${bundlesCard(w)}${sourcesCard(esc)}${citiesCard(esc)}</div>`;
+    <div class="chgrid">${postersCard(esc, w)}${bundlesCard(w)}${sourcesCard(esc)}${visitsCard(esc, w)}${citiesCard(esc)}</div>`;
 }
 
 /** @param {{ esc, svg, call, toast, problem, rerender }} ctx */
@@ -634,6 +653,8 @@ export function bindAnalytics(box, getCtx) {
   box.addEventListener('change', (e) => {
     const ctx = getCtx();
     const t = e.target;
+    const vs = t.closest('[data-an-visit]');
+    if (vs) { visitPick[vs.dataset.anVisit] = vs.value; ctx.rerender(); return; }
     // A finished edit: redraw the whole page from the state (values, sliders' ranges).
     if (t.closest('[data-an-in]') || t.closest('[data-an-goal]')) { ctx.rerender(); return; }
     const gd = t.closest('[data-an-gdate]');
