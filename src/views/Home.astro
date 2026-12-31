@@ -414,7 +414,7 @@ const N = { stories: next(), start: next(), packs: next(), reviews: next(), desi
   @media (max-width: 47.99rem) and (max-height: 46rem) { .hero__media::after { height: 84%; background: linear-gradient(to top, rgb(14 12 10 / 0.66), rgb(14 12 10 / 0.64) 78%, rgb(14 12 10 / 0)); } }
   /* A phone on its side: the words are all over the film. */
   @media (max-width: 63.99rem) and (max-height: 30rem) { .hero__media::after { height: 100%; background: rgb(14 12 10 / 0.62); } }
-  .hero__media::before { content: ''; position: absolute; z-index: 1; inset: 0 0 auto; height: 8rem; background: linear-gradient(rgb(20 18 16 / 0.62), rgb(20 18 16 / 0.42) 40%, rgb(20 18 16 / 0)); }
+  .hero__media::before { content: ''; position: absolute; z-index: 1; inset: 0 0 auto; height: 8rem; background: linear-gradient(rgb(20 18 16 / 0.62), rgb(20 18 16 / 0.42) 40%, rgb(20 18 16 / 0)) no-repeat; /* repeated, iPhones draw its dark top again as a thin line below it */ }
   .hero__inner { padding-block: 7rem calc(var(--tabs-h) + env(safe-area-inset-bottom) + 1.75rem); }
   .hero__eyebrow { font-size: var(--fs-eyebrow); font-weight: 700; letter-spacing: var(--tracking-caps); text-transform: uppercase; color: #f7f4ef; text-shadow: 0 0 10px rgb(14 12 10 / 0.75), 0 0 2px rgb(14 12 10 / 0.6); }
   .hero__title { margin-block: 0.875rem 1rem; font-size: clamp(3.25rem, 14.9vw, 5.5rem); line-height: 0.95; color: #f7f4ef; }
