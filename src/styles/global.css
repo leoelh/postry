@@ -423,7 +423,7 @@ ul.rail {
 .is-long > li {
   --half: calc(var(--pc-gap) / 2); --tall: calc(var(--pc-col) * 1.148);
   margin-inline: calc(-1 * var(--half)); padding-inline: var(--half);
-  content-visibility: auto; contain-intrinsic-size: auto 10rem auto calc(var(--tall) + 1.133rem + 2.75rem + 25px);
+  content-visibility: auto; contain-intrinsic-size: auto 10rem auto calc(var(--tall) + 1.133rem + var(--row, 2.75rem) + 25px); /* --row: the price line, with its "+ Add" button */
 }
 [data-size='a3'] .is-long > li { --tall: calc(var(--pc-col) * 1.333); }
 .is-long > li > .quick { inset-inline-end: var(--half); }

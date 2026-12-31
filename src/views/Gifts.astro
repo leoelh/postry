@@ -184,7 +184,7 @@ const lead = fill(G.pageLead, { cm: `<bdi dir="ltr" data-frame-cm="a4">${frameCm
 
   .gifts :global(.gifts__h) { margin-block: 2.5rem 1rem; font-size: 2rem; }
   :lang(ar) .gifts :global(.gifts__h:not([lang='en'])) { font-size: 1.5rem; }
-  .gifts__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.875rem var(--pc-gap); margin-block-start: 1.5rem; }
+  .gifts__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.875rem var(--pc-gap); margin-block-start: 1.5rem; --row: 1.28rem; /* no button on the price line */ }
   .gifts__grid > li { display: flex; flex-direction: column; min-width: 0; }
   .gifts__grid > li[hidden] { display: none; }
   .gt__p { white-space: nowrap; }
