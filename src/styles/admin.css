@@ -1497,6 +1497,7 @@ button.achip:active { transform: scale(0.96); }
 .ifile { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s2); min-width: 0; }
 .ifile__n { font-size: 0.75rem; font-weight: 600; color: var(--muted); min-width: 2.75rem; }
 .ifile__none { font-size: 0.8125rem; color: var(--muted); }
+.ifile__pic { flex: none; width: 4.5rem; height: 4.5rem; object-fit: contain; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
 .item__files .btn svg { flex: none; }
 .files-all { display: grid; gap: var(--s2); justify-items: start; margin-top: var(--s3); }
 .files-all__msg {

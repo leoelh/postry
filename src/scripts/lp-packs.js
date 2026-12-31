@@ -18,7 +18,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const tpl = document.getElementById('lp-slot-tpl');
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
-const maxUploads = () => Number(state.settings.max_uploads) || 6;
+const maxUploads = () => Number(state.settings.max_uploads) || 20;
 const inCart = () => cart.read().filter((i) => i.type === 'design').length;
 const ownIn = (pack) => pack.slots.filter((x) => x?.u || x?.busy).length;
 const list = (v) => (v || '').split(',').filter(Boolean);

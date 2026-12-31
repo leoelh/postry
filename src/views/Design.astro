@@ -2,8 +2,7 @@
 import Base from '../layouts/Base.astro';
 import DesignUpload from '../components/DesignUpload.astro';
 import SplitText from '../components/SplitText.astro';
-import PriceStrip from '../components/PriceStrip.astro';
-import Icon from '../components/Icon.astro';
+import ListRow from '../components/ListRow.astro';
 import { SETTINGS } from '../lib/catalog-data.js';
 import { giftsOpen } from '../lib/gift-open.js';
 import { t, href, enAttrs } from '../i18n/index.js';
@@ -13,65 +12,48 @@ const { lang } = Astro.props;
 const T = t(lang, Astro.locals.dialect);
 const D = T.design;
 ---
-<Base lang={lang} slug="votre-design" title={D.title} description={D.lead}>
-  <section class="dz tone-plum">
+<Base lang={lang} slug="votre-design" title={D.title.replace(/\.$/, '')} description={D.lead}>
+  <section class="dz">
     <div class="container">
       <header class="dz__head">
-        <div class="dz__intro">
-          <p class="eyebrow">{D.eyebrow}</p>
-          <SplitText as="h1" text={D.title} lang={lang} onload class="dz__title" />
-          <p class="dz__lead">{D.lead}</p>
-        </div>
-        <PriceStrip lang={lang} />
+        <p class="eyebrow">{D.eyebrow}</p>
+        <SplitText as="h1" text={D.title} lang={lang} onload />
+        <p class="lead">{D.lead}</p>
       </header>
-
-      <a class="dz__gift" href={href(lang, 'cadeau-photo')} data-gift-link hidden={!giftsOpen(SETTINGS)}>
-        <span><b>{T.gift.card.t}</b>{T.gift.card.d}</span>
-        <span class="dz__gift-go">{T.gift.card.cta} <Icon name="arrow" /></span>
-      </a>
 
       <DesignUpload lang={lang} />
     </div>
   </section>
 
-  <section class="section tips tone-plum tone-alt" aria-labelledby="tips-title">
+  <section class="dz__tips" aria-labelledby="tips-title">
     <div class="container">
-      <h2 id="tips-title" class="tips__title" data-reveal {...enAttrs(D.tips.title, lang)}>{D.tips.title}</h2>
-      <ol class="tips__list" role="list">
-        {D.tips.items.map((tip, i) => (
-          <li data-reveal style={`--i:${i}`}>
-            <span class="tips__num num" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
-            <h3>{tip.t}</h3>
-            <p>{tip.d}</p>
-          </li>
-        ))}
-      </ol>
+      <h2 class="eyebrow" id="tips-title" {...enAttrs(D.tips.title, lang)}>{D.tips.title}</h2>
+      <ul class="dz__list" role="list">
+        {D.tips.items.map((tip) => <li><b>{tip.t}</b> {tip.d}</li>)}
+      </ul>
+      <div class="dz__gift" data-gift-link hidden={!giftsOpen(SETTINGS)}><ListRow href={href(lang, 'cadeau-photo')} title={T.gift.card.t} line={T.gift.card.d} src="/media/nav-gift.webp" /></div>
     </div>
   </section>
 </Base>
 
 <style>
-  .dz { padding-block: var(--s-7) var(--s-9); }
-  .dz__head { display: grid; gap: var(--s-6); margin-block-end: var(--s-7); }
-  .dz__intro { display: grid; gap: var(--s-4); justify-items: start; }
-  .dz :global(.dz__title) { font-size: var(--fs-xl); line-height: 1.05; }
-  .dz__lead { max-width: 54ch; color: var(--ink); }
-  @media (max-width: 47.99rem) { .dz { padding-block-start: var(--s-5); } .dz__head { gap: var(--s-4); margin-block-end: var(--s-5); } .dz__intro { gap: var(--s-3); } }
-  @media (min-width: 64rem) { .dz__head { grid-template-columns: 1fr minmax(0, 34rem); align-items: end; gap: var(--s-8); } }
-  .dz__gift { display: grid; gap: var(--s-3); align-items: center; margin-block-end: var(--s-6); padding: var(--s-4) var(--s-5); color: var(--ink); background: var(--cream-3); border: 1px solid var(--line-strong); border-radius: 6px; }
+  .dz { padding-block: 2.125rem 2.75rem; }
+  .dz__head { display: grid; justify-items: start; margin-block-end: 1.625rem; }
+  .dz__head .eyebrow { margin-block-end: 0.75rem; }
+  .dz__head .lead { margin-block-start: 0.875rem; max-width: 46ch; }
+  .dz__tips { padding-block: 0 3.75rem; }
+  .dz__tips .eyebrow { margin-block-end: 0.75rem; }
+  .dz__list { border-block-start: 1px solid var(--line); font-size: 0.84375rem; line-height: 1.55; color: var(--body); }
+  .dz__list li { padding-block: 0.875rem; border-block-end: 1px solid var(--line); }
+  .dz__list b { color: var(--ink); }
+  .dz__gift { margin-block-start: 2rem; border-block-end: 1px solid var(--line); }
   .dz__gift[hidden] { display: none; }
-  .dz__gift > span:first-child { display: grid; gap: 0.2rem; font-size: var(--fs-sm); }
-  .dz__gift b { font-size: 1rem; color: var(--ink-deep); }
-  .dz__gift-go { display: inline-flex; align-items: center; gap: var(--s-2); font-weight: 700; color: var(--green); }
-  :global([dir='rtl']) .dz__gift-go :global(.icon) { transform: scaleX(-1); }
-  @media (min-width: 48rem) { .dz__gift { grid-template-columns: 1fr auto; } }
-  .tips__title { font-size: var(--fs-lg); margin-block-end: var(--s-6); }
-  .tips__list { display: grid; gap: var(--s-6); }
-  .tips__list li { display: grid; gap: var(--s-2); align-content: start; padding-block-start: var(--s-4); border-block-start: 1px solid var(--line-strong); }
-  .tips__num { font-family: var(--display); font-size: 1.5rem; line-height: 1; color: var(--brass); }
-  .tips__list h3 { font-size: 1.2rem; line-height: 1.15; }
-  :lang(ar) .tips__list h3 { font-size: 1.05rem; line-height: 1.5; }
-  .tips__list p { font-size: var(--fs-sm); color: var(--ink); }
-  @media (min-width: 48rem) { .tips__list { grid-template-columns: repeat(2, 1fr); } }
-  @media (min-width: 64rem) { .tips__list { grid-template-columns: repeat(4, 1fr); } }
+  /* The empty frame and the price strip run to the edges of a phone, as on the product page. */
+  @media (max-width: 47.99rem) { .dz :global(:is(.up__empty, .up[data-n='1'] .ph__wall)) { margin-inline: calc(var(--gutter) * -1); } }
+  @media (min-width: 64rem) {
+    .dz { padding-block: 3.5rem 4rem; }
+    .dz__head { margin-block-end: 2.25rem; }
+    .dz__tips .container { display: grid; grid-template-columns: 1fr 1.6fr; gap: 0 4rem; }
+    .dz__gift { grid-column: 2; }
+  }
 </style>

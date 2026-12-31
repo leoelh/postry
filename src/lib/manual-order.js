@@ -66,7 +66,7 @@ export function manualErrors({ customer = {}, lines = [], total = '', settings =
   if (!(lines || []).length) e.items = 'Add at least one poster, design or Iris.';
   else if ((lines || []).some((l) => l.type === 'catalog' && !l.id)) e.items = 'Pick a poster on every poster line, or remove the empty line.';
   const designs = (lines || []).filter((l) => l.type === 'design').length;
-  const max = Number(settings.max_uploads) || 6;
+  const max = Number(settings.max_uploads) || 20;
   if (designs > max) e.items = `At most ${max} own-design lines in one order (Settings: max uploads).`;
   if (Number.isNaN(parseTotal(total))) e.total = 'A price in MAD, like 249 or 249.50. Leave it empty for the shop price.';
   return e;

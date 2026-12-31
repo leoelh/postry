@@ -2408,20 +2408,37 @@ const uploads = new Map();
 const uploadKey = (o, i) => `${o.id}|${i}|${o.lines[i].pos ?? ''}|${o.lines[i].from ?? ''}`;
 const uploadsOf = (o) => (i) => uploads.get(uploadKey(o, i))?.files ?? null;
 
-/** Asks for the uploads of the order's design and Iris lines (once each), then redraws the items. */
+/** Drive file id -> small picture (data URL) of a customer's photo, for this session. The files are private: the server sends them. */
+const photoPics = new Map();
+
+/** Asks for the customer's photos of an order (its design and Iris lines, once), then for their small pictures. */
 function loadUploads(o) {
   loadGifts(o);
-  (o.lines || []).forEach((l, i) => {
-    if (!isUploadLine(l)) return;
-    const key = uploadKey(o, i);
-    if (uploads.has(key) && !uploads.get(key).error) return;
-    uploads.set(key, { loading: true });
-    call('itemFiles', { id: o.id, index: i })
-      .then(({ files }) => uploads.set(key, { files: (files || []).filter((f) => f.id), listed: (files || []).length }))
-      .catch(() => uploads.set(key, { error: true }))
-      .finally(() => redrawItems(o));
+  const todo = (o.lines || []).map((l, i) => i).filter((i) => {
+    const got = isUploadLine(o.lines[i]) && uploads.get(uploadKey(o, i));
+    return got !== false && (!got || got.error);
   });
+  if (!todo.length) return;
+  const keep = (i, files) => uploads.set(uploadKey(o, i), { files: (files || []).filter((f) => f.id), listed: (files || []).length });
+  todo.forEach((i) => uploads.set(uploadKey(o, i), { loading: true }));
+  call('orderPhotos', { id: o.id })
+    .then(({ lines }) => {
+      todo.forEach((i) => keep(i, lines.find((x) => x.index === i)?.files));
+      redrawItems(o);
+      return call('orderPhotos', { id: o.id, thumbs: true })
+        .then(({ thumbs }) => Object.entries(thumbs || {}).forEach(([id, src]) => photoPics.set(id, src)))
+        .catch(() => {}); // the buttons are there all the same
+    })
+    // An older Apps Script: one line at a time, without pictures.
+    .catch(() => Promise.all(todo.map((i) => call('itemFiles', { id: o.id, index: i })
+      .then(({ files }) => keep(i, files))
+      .catch(() => uploads.set(uploadKey(o, i), { error: true })))))
+    .finally(() => redrawItems(o));
 }
+
+/** The small picture of a customer's photo, before its buttons. */
+const photoPic = (f, what) => (/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(photoPics.get(f.id) || '')
+  ? `<img class="ifile__pic" src="${photoPics.get(f.id)}" alt="${esc(`Photo: ${what} ${f.label || ''}`.trim())}" />` : '');
 
 /** Redraws the Items list of the open panel only (the rest keeps focus, scroll and typing). */
 function redrawItems(o) {
@@ -2444,7 +2461,7 @@ function fileButtons(o, l, i) {
     return '<span class="ifile__none">No file linked</span>';
   }
   const what = `${l.name} ${l.size}`.trim();
-  return files.map((f) => `<span class="ifile">${f.label ? `<span class="ifile__n">${esc(f.label)}</span>` : ''}` +
+  return files.map((f) => `<span class="ifile">${photoPic(f, what)}${f.label ? `<span class="ifile__n">${esc(f.label)}</span>` : ''}` +
     `<a class="btn btn--ghost btn--sm" href="${esc(driveOpenUrl(f.id))}" target="_blank" rel="noopener noreferrer" aria-label="Open file: ${esc(what)} ${esc(f.label)}">${svg('external', 15)}Open file</a>` +
     `<a class="btn btn--ghost btn--sm" href="${esc(driveDownloadUrl(f.id))}" target="_blank" rel="noopener noreferrer" aria-label="Download: ${esc(what)} ${esc(f.label)}">${svg('download', 15)}Download</a></span>`).join('');
 }

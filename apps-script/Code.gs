@@ -5,6 +5,7 @@
  *   POST {action:'order', token, lang, customer, items, files, clientTotal, source}
  *                         -> { ok, id, total, uploadKey? }
  *   POST {action:'upload', id, key, name, data(base64)}  -> { ok }
+ *   POST {action:'files', id, key}   every photo is in: their links go in the order's row -> { ok }
  *   POST {action:'step', lp, v, lang, steps}  -> { ok }     (how far visitors of an ad page get: counts only)
  *   POST {action:'admin', op, idToken, ...}  -> the /admin area (see ADMIN below).
  *        Every op needs a valid Google ID token from an Active member of the Team tab.
@@ -71,6 +72,7 @@ function doPost(e) {
     if (body.action === 'order') return json_(order_(body));
     if (body.action === 'after') return json_(after_(body));
     if (body.action === 'upload') return json_(upload_(body));
+    if (body.action === 'files') return json_(files_(body));
     if (body.action === 'step') return json_(step_(body));
     if (body.action === 'admin') return json_(admin_(body));
     return json_({ ok: false, error: 'unknown-action' });
@@ -385,6 +387,7 @@ function afterOrder_(id, job) {
   pusherPublish_('order.created', job.live);
   try { notify_(job.alert); } catch (err) { console.error('Order ' + id + ': alert failed'); }
   if (job.folder) {
+    expectFiles_(id);
     try { detailsFile_(DriveApp.getFolderById(job.folder), id, job.alert.customer, job.items, job.alert.lang); } catch (err) { console.warn('Order ' + id + ': details file not saved'); }
   }
 }
@@ -397,6 +400,9 @@ function finishPending_() {
     Object.keys(all).filter((k) => k.indexOf(AFTER_PREFIX) === 0).forEach((k) => {
       if (Date.now() - Number(JSON.parse(all[k]).at) > AFTER_LATE && finishOrder_(k.slice(AFTER_PREFIX.length))) n++;
     });
+    // Photos whose page closed before saying they were all in.
+    Object.keys(all).filter((k) => k.indexOf(LINKS_PREFIX) === 0 && Date.now() - Number(all[k]) > LINKS_LATE).slice(0, 5)
+      .forEach((k) => linkFiles_(k.slice(LINKS_PREFIX.length)));
   } catch (err) {
     console.warn('Orders left to finish: ' + (err && err.name || 'error'));
   }
@@ -544,6 +550,7 @@ function placeOrder_(body, settings, admin) {
   }
   // After the lock and the row: neither can hold up or break the order.
   // Added in the admin: the other open admin pages are told, not the page that added it.
+  if (folder) expectFiles_(res.id);
   if (live) pusherPublish_('order.created', live, admin ? body.socketId : undefined);
   if (alert) notify_(alert);
   return res;
@@ -668,7 +675,7 @@ function cleanItems_(raw, settings, templates) {
   });
 
   const designs = items.filter((i) => i.type === 'design').length;
-  const maxUploads = Number(settings.max_uploads) || 6;
+  const maxUploads = Number(settings.max_uploads) || 20;
   if (designs > maxUploads) fail_('too-many-designs');
   if (items.filter((i) => i.type === 'template').length > MAX_GIFTS) fail_('too-many-designs');
   return items;
@@ -1044,9 +1051,93 @@ function upload_(body) {
     folder.createFile(Utilities.newBlob(cleanProjectJson_(Utilities.base64Decode(data)), 'application/json', name));
     return { ok: true };
   }
-  const mime = /^image\/(jpeg|png|webp)$/.test(body.mime) ? body.mime : 'image/jpeg';
+  const mime = /^image\/(jpeg|png|webp|heic)$/.test(body.mime) ? body.mime : 'image/jpeg';
   folder.createFile(Utilities.newBlob(Utilities.base64Decode(data), mime, name));
   return { ok: true };
+}
+
+// ---------------------------------------------------------------- the photos' links, in the order's row
+
+// "Design files" cell: the order's Drive folder, then one line per photo:
+//   https://drive.google.com/drive/folders/…
+//   1 · A4 · 23 × 30 cm · vertical · edge to edge · × 2 · https://drive.google.com/file/d/…/view
+// The page asks for it once its photos are in. If it was closed before that,
+// finishPending_ writes what did arrive. The files stay private in Drive.
+const LINKS_PREFIX = 'links:';
+const LINKS_LATE = 10 * 60000;
+
+function files_(body) {
+  const id = String(body.id || '');
+  if (!/^PST-\d{6}-[A-Z0-9]{4}$/.test(id) || String(body.key || '') !== uploadKey_(id)) fail_('bad-key');
+  linkFiles_(id);
+  return { ok: true }; // nothing of the order goes back to the page
+}
+
+/** Remembers that an order waits for photos. */
+const expectFiles_ = (id) => PropertiesService.getScriptProperties().setProperty(LINKS_PREFIX + id, String(Date.now()));
+
+const fileUrl_ = (id) => 'https://drive.google.com/file/d/' + id + '/view';
+
+function linkFiles_(id) {
+  const sheet = ordersSheet_();
+  const cols = orderCols_(sheet);
+  const row = rowsById_(sheet, cols)[id];
+  if (row && cols.files >= 0) {
+    // Drive is read before the lock: it must not hold up new orders.
+    const r = sheet.getRange(row, 1, 1, sheet.getLastColumn()).getValues()[0];
+    const lines = itemsOf_(r, cols, {});
+    const found = uploadsOf_(id, lines);
+    const text = [String(r[cols.files] || '').split('\n')[0]];
+    const links = [];
+    lines.forEach((d, i) => found[i].forEach((f, k) => {
+      const url = fileUrl_(f.file.getId());
+      const what = d.type === 'design' ? [d.size, d.cm ? d.cm + ' cm' : '', d.orient, d.cm ? (d.mat ? 'white margin' : 'edge to edge') : '', '× ' + d.qty] : [d.name, 'eye ' + (k + 1)];
+      const start = text.join('\n').length + 1;
+      const line = [i + 1].concat(what.filter(Boolean), url).join(' · ');
+      text.push(line);
+      links.push({ start: start + line.length - url.length, end: start + line.length, url });
+    }));
+    if (links.length) {
+      withOrders_((t) => {
+        if (!t.rows[id]) return;
+        const cell = t.sheet.getRange(t.rows[id], t.cols.files + 1);
+        const all = text.join('\n');
+        try {
+          const rich = SpreadsheetApp.newRichTextValue().setText(all);
+          if (/^https:/.test(text[0])) rich.setLinkUrl(0, text[0].length, text[0]);
+          links.forEach((l) => rich.setLinkUrl(l.start, l.end, l.url));
+          cell.setRichTextValue(rich.build());
+        } catch (err) {
+          cell.setValue(all); // the same text, without clickable links
+        }
+      });
+    }
+  }
+  PropertiesService.getScriptProperties().deleteProperty(LINKS_PREFIX + id);
+}
+
+/**
+ * The customer's files of each line of an order: [[{ file, name }], …], [] for
+ * the lines without any. Each Drive folder is listed once, however many photos.
+ */
+function uploadsOf_(orderId, lines) {
+  const folders = {};
+  const inFolder = (id) => {
+    if (!folders[id]) {
+      folders[id] = [];
+      try {
+        const it = folderFor_(id).getFiles();
+        while (it.hasNext()) { const f = it.next(); folders[id].push({ file: f, name: f.getName() }); }
+        folders[id].sort((x, y) => (x.name < y.name ? -1 : 1));
+      } catch (err) { /* no folder: no files */ }
+    }
+    return folders[id];
+  };
+  return lines.map((d) => {
+    if (d.type !== 'design' && d.type !== 'iris') return [];
+    const prefix = String(d.pos).padStart(2, '0') + '-';
+    return named_(orderId, d, inFolder(d.from || orderId).filter((f) => f.name.indexOf(prefix) === 0).map((f) => f.file));
+  });
 }
 
 function folderFor_(id) {
@@ -1104,6 +1195,7 @@ function normalizePhone_(raw) {
 //   op 'notDuplicate' { id, of }                 -> { orders }
 //   op 'merge' { id, into }  (owner)             -> { orders }
 //   op 'itemFiles' { id, index }                 -> { files:[{name, size, id}] }
+//   op 'orderPhotos' { id, thumbs? }             -> { lines:[{index, files}] } or { thumbs:{fileId: data URL} }
 //   op 'fileChunk' { id, index, file, offset }   -> { name, size, data(base64), next }
 //   op 'buildZip' { ids, size? }                 -> { parts:[{zipId, name, size}], missing }
 //   op 'zipChunk' { zipId, offset }              -> { name, size, data(base64), next }
@@ -1232,6 +1324,7 @@ function admin_(body) {
   if (op === 'notDuplicate') return liveUpdated_(user, body, adminNotDuplicate_(user, body));
   if (op === 'merge') return liveUpdated_(user, body, adminMerge_(user, body));
   if (op === 'itemFiles') return adminItemFiles_(user, body);
+  if (op === 'orderPhotos') return adminOrderPhotos_(user, body);
   if (op === 'fileChunk') return adminFileChunk_(user, body);
   // Photo gifts: a file of the project, saved in the order's folder (owner and staff).
   if (op === 'giftFile') return liveUpdated_(user, body, adminGiftFile_(user, body));
@@ -1458,7 +1551,7 @@ function orderFromRow_(r, cols, costs, ctx) {
     total,
     status: str('status') || 'New',
     notes: str('notes'),
-    files: /^https:\/\//.test(str('files')) ? str('files') : '',
+    files: /^https:\/\//.test(str('files')) ? str('files').split(/\s/)[0] : '', // the folder; a line per photo may follow it
     source: str('source'),
     lang: langOf_(str('lang'), str('notes')),
     statusAt: statusAt ? statusAt.toISOString() : '',
@@ -2311,7 +2404,7 @@ function fileSlug_(s) {
     .replace(/^-+|-+$/g, '').slice(0, 50) || 'poster';
 }
 
-const extOf_ = (name) => { const m = String(name).match(/\.(jpe?g|png|webp|pdf|tiff?)$/i); return m ? '.' + m[1].toLowerCase() : '.jpg'; };
+const extOf_ = (name) => { const m = String(name).match(/\.(jpe?g|png|webp|heic|pdf|tiff?)$/i); return m ? '.' + m[1].toLowerCase() : '.jpg'; };
 
 /**
  * The files of one order line, named PST-261207-V8V3_A4_Wanted-Nami.jpg
@@ -2320,7 +2413,7 @@ const extOf_ = (name) => { const m = String(name).match(/\.(jpe?g|png|webp|pdf|t
  * as "NN-…" in the order's Drive folder) for a custom design or an Iris.
  */
 function lineFiles_(orderId, d) {
-  const base = orderId + '_' + (d.size || 'A4') + '_' + fileSlug_(d.name) + (d.mat ? '_white-margin' : '');
+  const base = fileBase_(orderId, d);
   if (d.type === 'catalog') {
     const id = driveId_(d.image);
     if (!id) return [];
@@ -2346,11 +2439,16 @@ function lineFiles_(orderId, d) {
     if (f.getName().indexOf(prefix) === 0) found.push(f);
   }
   found.sort((x, y) => (x.getName() < y.getName() ? -1 : 1));
-  return found.map((f, k) => ({
-    file: f,
-    name: base + (d.type === 'iris' ? '_eye' + (k + 1) : found.length > 1 ? '_' + (k + 1) : '') + extOf_(f.getName()),
-  }));
+  return named_(orderId, d, found);
 }
+
+const fileBase_ = (orderId, d) => orderId + '_' + (d.size || 'A4') + '_' + fileSlug_(d.name) + (d.mat ? '_white-margin' : '');
+
+/** The customer's files of a line, with the names they are downloaded under. */
+const named_ = (orderId, d, found) => found.map((f, k) => ({
+  file: f,
+  name: fileBase_(orderId, d) + (d.type === 'iris' ? '_eye' + (k + 1) : found.length > 1 ? '_' + (k + 1) : '') + extOf_(f.getName()),
+}));
 
 /** The files of line `index` of an order, checked against the sheet. */
 function orderLineFiles_(id, index, all) {
@@ -2368,6 +2466,33 @@ function adminItemFiles_(user, body) {
   const files = orderLineFiles_(cleanId_(body.id), body.index, true);
   // id: the Drive file, for Open file / Download in the order panel (the uploads have no link in the sheet).
   return { ok: true, files: files.map((f) => Object.assign({ name: f.name, size: f.file.getSize(), id: f.file.getId() }, f.kind ? { kind: f.kind } : {})) };
+}
+
+/**
+ * op orderPhotos (owner and staff): the customer's photos of an order, all at
+ * once: { lines: [{ index, files: [{ id, name, size }] }] }. With thumbs: true,
+ * { thumbs: { fileId: small picture } }: the files are private, so the page
+ * can't ask Drive for them itself.
+ */
+function adminOrderPhotos_(user, body) {
+  const id = cleanId_(body.id);
+  const sheet = ordersSheet_();
+  const cols = orderCols_(sheet);
+  const row = rowsById_(sheet, cols)[id];
+  if (!row) fail_('not-found');
+  const lines = itemsOf_(sheet.getRange(row, 1, 1, sheet.getLastColumn()).getValues()[0], cols, {});
+  const found = uploadsOf_(id, lines);
+  if (!body.thumbs) {
+    return { ok: true, lines: found.map((l, index) => ({ index, files: l.map((f) => ({ id: f.file.getId(), name: f.name, size: f.file.getSize() })) })).filter((l, i) => lines[i].type === 'design' || lines[i].type === 'iris') };
+  }
+  const thumbs = {};
+  found.forEach((l) => l.forEach((f) => {
+    try {
+      const b = f.file.getThumbnail();
+      if (b) thumbs[f.file.getId()] = 'data:' + (b.getContentType() || 'image/png') + ';base64,' + Utilities.base64Encode(b.getBytes());
+    } catch (err) { /* Drive has not made it yet: the page keeps its icon */ }
+  }));
+  return { ok: true, thumbs };
 }
 
 const CHUNK = 5 * 1024 * 1024; // bytes per answer (about 7 MB once in base64)
@@ -2477,6 +2602,13 @@ function adminBuildZip_(user, body) {
     });
   });
   if (!entries.length) return { ok: true, parts: [], missing, files: 0 };
+  // Several photos of one order can carry the same name: a zip would keep only the last one.
+  const used = {};
+  entries.forEach((e) => {
+    const base = e.name;
+    for (let n = 2; used[e.name]; n++) e.name = base.replace(/(\.\w+)$/, '_' + n + '$1');
+    used[e.name] = true;
+  });
 
   const groups = [];
   let cur = [];

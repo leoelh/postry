@@ -4,7 +4,8 @@
 // Item shapes:
 //   catalog: { key:'c:<id>:<size>[:m]', type:'catalog', id, size:'a4'|'a3', qty, name:{fr,en,ar}, image, mat? }
 //            mat: true = printed with a white margin inside the frame (default: fits the frame)
-//   design:  { key:'d:<uploadId>',  type:'design', size, qty:1, name, image }   (step 3)
+//   design:  { key:'d:<uploadId>',  type:'design', fileId, size, qty, fit, orient, mat?, image, fileName, mime? }
+//            one line per photo; mime only for a HEIC file kept as it is
 //   template:{ key:'t:<id>', type:'template', id, name, size, qty, theme, orient:'portrait', image,
 //              project, files:[{ slot, fileId, name, mime }], previewId }   (photo gifts, src/lib/gift.js)
 //   iris:    { key:'i:<uploadId>',  type:'iris', eyes, qty:1, ... }            (step 4)
@@ -41,15 +42,30 @@ export function keepCatalog(ids, offTemplates = new Set()) {
 export const count = (items = read()) => items.reduce((n, i) => n + clampQty(i.qty), 0);
 export const catalogKey = (id, size, mat = false) => `c:${id}:${size}${mat ? ':m' : ''}`;
 
-/** Add an item; a catalog poster already in the cart in the same size gains quantity. */
-export function add(item) {
-  const items = read();
+/** Puts one item in the list; a line with the same key gains quantity. Returns its key. */
+function put(items, item) {
   const key = item.key || (item.type === 'catalog' ? catalogKey(item.id, item.size, item.mat) : `x:${Date.now()}`);
   const existing = items.find((i) => i.key === key);
   if (existing) existing.qty = clampQty((existing.qty || 1) + (item.qty || 1));
   else items.push({ ...item, key, qty: clampQty(item.qty) });
+  return key;
+}
+
+/** Add an item; a catalog poster already in the cart in the same size gains quantity. */
+export function add(item) {
+  const items = read();
+  const key = put(items, item);
   write(items, { added: key });
   return key;
+}
+
+/** Add several at once (one change, so the cart is drawn once). False when the browser had no room to keep them. */
+export function addAll(list) {
+  const items = read();
+  const keys = list.map((item) => put(items, item));
+  write(items, { added: keys[keys.length - 1] });
+  const kept = new Set(read().map((i) => i.key));
+  return keys.every((k) => kept.has(k));
 }
 
 /** Replace a line in place (a photo gift edited again); added when it is gone. Same key, same place. */

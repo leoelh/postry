@@ -47,5 +47,6 @@ export function sizeLine(item, settings, C, { withOrient = true } = {}) {
   const parts = [size.toUpperCase(), `\u2066${frameCm(size, orient, settings)}\u2069 ${C?.cm ?? 'cm'}`];
   if (withOrient) parts.push(C?.orient?.[orient] ?? (orient === 'landscape' ? 'horizontal' : 'vertical'));
   if (item.mat) parts.push(C?.mat ?? 'white margin');
+  else if (item.type === 'design') parts.push(C?.edge ?? 'edge to edge'); // a customer's photo always says its finish
   return parts.join(' · ');
 }

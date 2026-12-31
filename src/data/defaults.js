@@ -15,7 +15,7 @@ export const DEFAULT_SETTINGS = {
   discount_percent: 10,
   whatsapp: '212703530147',
   instagram: 'https://www.instagram.com/postry_art/',
-  max_uploads: 6,
+  max_uploads: 20, // photos per order (each one can be printed several times)
   store_open: true,
   iris_price_1: 219,
   iris_price_2: 269,

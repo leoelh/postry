@@ -124,22 +124,22 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
         <!-- Step 3: style -->
         <div class="panel" data-panel="3" hidden>
           <h2 class="panel__title">{I.style.title}</h2>
-          <div class="opt">
-            <span class="opt__label" id="bg-l">{I.style.bg}</span>
+          <div class="iopt">
+            <span class="iopt__label" id="bg-l">{I.style.bg}</span>
             <div class="seg" role="group" aria-labelledby="bg-l">
               <button type="button" data-bg="black" aria-pressed="true">{I.style.black}</button>
               <button type="button" data-bg="white" aria-pressed="false">{I.style.white}</button>
             </div>
           </div>
-          <div class="opt" data-layout-row hidden>
-            <span class="opt__label" id="layout-l">{I.style.layout}</span>
+          <div class="iopt" data-layout-row hidden>
+            <span class="iopt__label" id="layout-l">{I.style.layout}</span>
             <div class="seg" role="group" aria-labelledby="layout-l">
               <button type="button" data-layout="merge" aria-pressed="true">{I.style.merge}</button>
               <button type="button" data-layout="side" aria-pressed="false">{I.style.side}</button>
             </div>
           </div>
           <fieldset class="texts">
-            <legend class="opt__label">{I.style.text}</legend>
+            <legend class="iopt__label">{I.style.text}</legend>
             <label class="field"><span>{I.style.names}</span><input type="text" maxlength="40" autocomplete="off" placeholder={I.style.namesPh} data-names /></label>
             <label class="field"><span>{I.style.date}</span><input type="text" maxlength="20" autocomplete="off" inputmode="numeric" placeholder={I.style.datePh} data-date /></label>
             <p class="texts__hint">{I.style.textHint}</p>
@@ -819,11 +819,11 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
   @media (prefers-reduced-motion: reduce) { .slots :global(.slot), .slots :global(.slot__busy) { animation: none; } }
 
   /* ---------- Step 3 ---------- */
-  .opt { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); padding-block: var(--s-2); border-block-end: 1px solid var(--line); }
-  .opt[hidden] { display: none; }
-  .opt__label { padding: 0; font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-2); }
-  :lang(ar) .opt__label { letter-spacing: 0; font-size: var(--fs-xs); }
-  .opt .seg button { height: 2.1rem; padding-inline: var(--s-4); }
+  .iopt { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); padding-block: var(--s-2); border-block-end: 1px solid var(--line); }
+  .iopt[hidden] { display: none; }
+  .iopt__label { padding: 0; font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-2); }
+  :lang(ar) .iopt__label { letter-spacing: 0; font-size: var(--fs-xs); }
+  .iopt .seg button { height: 2.1rem; padding-inline: var(--s-4); }
   .texts { display: grid; gap: var(--s-3); border: 0; padding: 0; margin: 0; }
   @media (min-width: 40rem) { .texts { grid-template-columns: 3fr 2fr; } .texts legend, .texts__hint { grid-column: 1 / -1; } }
   .texts legend { margin-block-end: var(--s-1); }
