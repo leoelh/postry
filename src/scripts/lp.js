@@ -238,9 +238,18 @@ if (heroCtas.length) {
   });
   heroCtas.forEach((b) => io.observe(b)); // one per tab on the iris page
 }
-// Someone busy in the Iris builder does not need a button that leads back to it.
-const work = root.querySelector('[data-bar-off]');
-if (work) new IntersectionObserver(([e]) => { atWork = e.isIntersecting; paintBar(); }, { rootMargin: '-30% 0px' }).observe(work);
+// Someone busy in the Iris builder does not need a button that leads back to it, and
+// at the very bottom of the photo gift pages it would cover the way to the shop.
+const work = $$('[data-bar-off]');
+if (work.length) {
+  const seen = new Set();
+  const io = new IntersectionObserver((list) => {
+    list.forEach((e) => seen[e.isIntersecting ? 'add' : 'delete'](e.target));
+    atWork = seen.size > 0;
+    paintBar();
+  }, { rootMargin: '-30% 0px' });
+  work.forEach((el) => io.observe(el));
+}
 new IntersectionObserver(([e]) => { atOrder = e.isIntersecting; paintBar(); }, { rootMargin: '0px 0px -25% 0px' }).observe(document.getElementById('order'));
 
 // ---------- Wiring ----------

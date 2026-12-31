@@ -6,6 +6,8 @@ import { state, lang, giftTemplates } from '../lib/store.js';
 import { giftsShown } from '../lib/gift-open.js';
 import { templatePrice } from '../lib/pricing.js';
 import { money, fill } from '../lib/format.js';
+import { FIRST_DESIGNS } from '../lib/lp.js';
+import { lpName, trackCustom } from '../lib/track.js';
 import { getSource, noteTemplate } from '../lib/source.js';
 import { startSteps, step } from '../lib/steps.js';
 import { backgroundVideo } from '../lib/video.js';
@@ -16,12 +18,19 @@ const $$ = (sel) => [...document.querySelectorAll(sel)];
 const order = document.getElementById('order');
 const last = document.querySelector('[data-final]');
 const cards = $$('[data-design]');
+const pick = document.getElementById('pick');
+const allBtn = document.querySelector('[data-all]');
 
 // ---------- What is on, and from which price ----------
 function paint() {
   document.querySelector('[data-photo-lp]').toggleAttribute('data-open', giftsShown(state.settings));
   const on = new Set(giftTemplates(LIST).map((t) => t.id));
   cards.forEach((li) => (li.hidden = !on.has(li.dataset.design)));
+  // Phones start with the first ones; the others wait behind the button.
+  cards.filter((li) => !li.hidden).forEach((li, i) => li.toggleAttribute('data-late', i >= FIRST_DESIGNS));
+  $$('[data-designs]').forEach((g) => g.toggleAttribute('data-late', !g.querySelector('[data-design]:not([hidden], [data-late])')));
+  allBtn.hidden = on.size <= FIRST_DESIGNS;
+  allBtn.textContent = fill(K.all, { n: on.size });
   const ids = K.ids.filter((id) => on.has(id));
   const price = money(Math.min(...(ids.length ? ids : K.ids).map((id) => templatePrice(id, 'a4', 1, state.settings))), lang);
   $$('[data-ph-from]').forEach((b) => (b.textContent = price));
@@ -31,6 +40,12 @@ function paint() {
 }
 document.addEventListener('store:update', paint);
 paint();
+
+allBtn.addEventListener('click', () => {
+  const next = pick.querySelector('[data-design][data-late]:not([hidden]) a');
+  pick.classList.add('is-all');
+  next?.focus({ preventScroll: true }); // the button is gone: the keyboard goes on from the first new one
+});
 
 // ---------- The order form takes the place of the last button once there is something to order ----------
 function paintOrder() {
@@ -63,7 +78,11 @@ if (location.hash === '#order') holdAt(order);
 else if (came === 'back_forward' || location.hash.startsWith('#t-')) {
   let at = null;
   try { at = JSON.parse(sessionStorage.getItem(AT) || 'null'); } catch {}
-  if (at?.path === location.pathname) holdAt(document.getElementById(`t-${at.id}`), at.top);
+  const li = at?.path === location.pathname && document.getElementById(`t-${at.id}`);
+  if (li) {
+    if (li.hasAttribute('data-late')) pick.classList.add('is-all');
+    holdAt(li, at.top);
+  }
 }
 
 // ---------- Visits, and the design in the WhatsApp message ----------
@@ -77,6 +96,7 @@ function nameDesign() {
     a.href = `https://wa.me/${state.settings.whatsapp}?text=${encodeURIComponent(text)}`;
   });
 }
+document.querySelector('[data-more-products]').addEventListener('click', () => trackCustom('lp_more_products', { content_name: lpName(info), content_category: `v=${info.v}` }));
 startSteps({ lp: info.lp, v: info.v, lang });
 step('lp_view');
 document.addEventListener('click', (e) => {

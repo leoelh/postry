@@ -500,22 +500,14 @@
     "pickLead": "Touchez un modèle pour y mettre vos photos.",
     "most": "Le plus choisi",
     "open": "Personnaliser le modèle {name}",
-    "how": "Comment ça marche",
+    "how": "Votre cadeau en 4 étapes",
     "steps": [
-      {
-        "t": "Vous choisissez un modèle",
-        "d": "Touchez celui qui vous plaît, il s'ouvre tout de suite."
-      },
-      {
-        "t": "Vous ajoutez vos photos",
-        "d": "Elles se placent toutes seules. Vous pouvez les déplacer et zoomer."
-      },
-      {
-        "t": "On imprime, on encadre, on livre",
-        "d": "Vous payez à la livraison."
-      }
+      "Choisissez votre modèle",
+      "Ajoutez vos photos, on les place pour vous",
+      "Glissez pour déplacer, pincez pour zoomer, écrivez votre message",
+      "Commandez : on imprime, on encadre et on livre, vous payez à la livraison"
     ],
-    "live": "Regardez, c'est tout simple",
+    "live": "Comment ça marche, en 30 secondes",
     "liveLead": "L'éditeur, en vrai, sur un téléphone.",
     "liveAlt": "L'éditeur Postry : des photos se placent dans un modèle, puis on zoome sur l'une d'elles",
     "play": "Lire la vidéo",
@@ -548,6 +540,11 @@
     "off": "Écrivez-nous sur WhatsApp",
     "offText": "La création en ligne est en pause. Envoyez-nous vos photos sur WhatsApp, on s'occupe du reste.",
     "orderEmpty": "Choisissez un modèle plus haut, puis terminez votre commande ici.",
-    "orderFinal": "Votre cadeau est prêt"
+    "orderFinal": "Votre cadeau est prêt",
+    "own": "100 % personnalisable",
+    "moreT": "Autres modèles",
+    "all": "Voir tous les modèles ({n})",
+    "shop": "Découvrir plus de produits",
+    "pauseS": "Pause"
   }
 }

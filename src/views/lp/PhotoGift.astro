@@ -4,6 +4,9 @@
  * /ar/lp-photo-love/ and the others. What differs from one page to the next is
  * in src/data/lp/<page>.json; the shared texts are `gifts` in src/i18n/lp.*.json.
  *
+ * Every design of the shop is on every page: the fully editable one, the page's
+ * own, then the others (pageDesigns). A new design needs nothing here.
+ *
  * Every button leads to ordering: the picker, then the editor with the design
  * chosen, then back here to the order form (GiftEditor.astro, &lp=).
  * Prices come from Settings. Photo gifts switched off (templates_open): only
@@ -23,7 +26,7 @@ import { mergeTemplates } from '../../lib/gift.js';
 import { giftsFree, giftsOpen } from '../../lib/gift-open.js';
 import { templatePrice } from '../../lib/pricing.js';
 import { PHOTO_PAGES } from '../../lib/photo-pages.js';
-import { deadlineOn, reviewsFor } from '../../lib/lp.js';
+import { FIRST_DESIGNS, OWN_DESIGN, deadlineOn, pageDesigns, reviewsFor } from '../../lib/lp.js';
 
 interface Props { lang: 'fr' | 'en' | 'ar'; lp: string }
 const { lang, lp } = Astro.props;
@@ -31,16 +34,20 @@ const D = PHOTO_PAGES[lp] as any;
 const P = D[lang];
 const C = lpT(lang).common as any;
 const G = lpT(lang).gifts as any;
-const photos = t(lang, Astro.locals.dialect).gift.photos;
+const T = t(lang, Astro.locals.dialect).gift;
 const all = mergeTemplates(LIST, bakedCatalog().templates, { all: true }) as any[];
 const find = (id: string) => {
   const x = all.find((y) => y.id === id);
   if (!x) throw new Error(`src/data/lp/${lp}.json: no template "${id}"`);
   return x;
 };
-// The most chosen first; the ones switched off in the admin are in the page, hidden.
-const list = [...new Set([D.chosen, ...D.templates].filter(Boolean))].map(find);
+D.templates.forEach(find); // a wrong id in the data file stops the build
+// The ones switched off in the admin are in the page, hidden.
+const { own, more } = pageDesigns(all, D.templates);
+const list = [...own, ...more];
 const on = list.filter((x) => x.active);
+const late = new Set(on.slice(FIRST_DESIGNS)); // on phones, behind the button
+const groups = [{ list: own, title: '' }, { list: more, title: G.moreT }].filter((g) => g.list.length);
 const from = Math.min(...(on.length ? on : list).map((x) => templatePrice(x.id, 'a4', 1, S)));
 const price = `<b data-ph-from>${money(from, lang)}</b>`;
 const put = (s: string, vars: Record<string, string>) => s.replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m);
@@ -60,7 +67,8 @@ const page = {
   },
 };
 const trust = ['cash', 'frame', 'truck'] as const;
-const ui = { cta: G.cta, bar: G.bar, page: P.name, waModel: G.waModel, ids: list.map((x) => x.id) };
+const ui = { cta: G.cta, bar: G.bar, page: P.name, waModel: G.waModel, all: G.all, ids: list.map((x) => x.id) };
+const shot = (n: number, w: number, type: string) => `/media/howto/${lang}-${n}-${w}.${type}`;
 ---
 <LpShell lang={lang} lp={lp} langs designs={false} page={page} wa={wa} bar={shipping} faq={['photo', 'delay', 'pay', 'change', 'sizes']}>
   <section class="phh" data-lp-hero-box data-photo-lp data-open={open ? '' : undefined}>
@@ -105,56 +113,65 @@ const ui = { cta: G.cta, bar: G.bar, page: P.name, waModel: G.waModel, ids: list
     } catch (e) {}
   </script>
 
-  <section id="pick" class="section tone-plum tone-alt" aria-labelledby="pick-title" data-bar-off data-when-open>
+  <section id="pick" class="section tone-plum tone-alt phk" aria-labelledby="pick-title" data-bar-off data-when-open>
     <div class="container">
       <h2 id="pick-title" class="lpx__h">{P.pick}</h2>
       <p class="lpx__lead">{G.pickLead}</p>
-      <ul class="php" role="list" data-few={list.length < 3 ? '' : undefined}>
-        {list.map((x) => (
-          <li id={`t-${x.id}`} data-design={x.id} data-name={x.name} hidden={!x.active}>
+      {groups.map((g) => (
+      <div class="phg" data-designs data-late={g.list.every((x) => !x.active || late.has(x)) ? '' : undefined}>
+      {g.title && <h3 class="phg__t">{g.title}</h3>}
+      <ul class="php" role="list">
+        {g.list.map((x) => (
+          <li id={`t-${x.id}`} data-design={x.id} data-name={x.name} hidden={!x.active} data-late={late.has(x) ? '' : undefined}>
             <a class="php__a lift-host" href={editor(x.id)} data-keep-query aria-label={put(G.open, { name: x.name })}>
-              {x.id === D.chosen && <span class="php__most">{G.most}</span>}
+              {x.id === OWN_DESIGN ? <span class="php__most php__most--own">{G.own}</span> : x.id === D.chosen && <span class="php__most">{G.most}</span>}
               <GiftPic t={x} sizes="(min-width: 64rem) 17rem, (min-width: 48rem) 30vw, 44vw" />
               <span class="php__n" lang="en" dir="ltr">{x.name}</span>
-              <span class="php__c">{plural(photos, x.photos, lang)}</span>
+              <span class="php__c">{x.free ? T.freePhotos : plural(T.photos, x.photos, lang)}</span>
             </a>
           </li>
         ))}
       </ul>
+      </div>
+      ))}
+      <button type="button" class="btn btn--outline phg__all" data-all hidden={!late.size}>{put(G.all, { n: String(on.length) })}</button>
     </div>
   </section>
 
-  <section class="section tone-plum" aria-labelledby="how-title" data-when-open>
-    <div class="container">
-      <h2 id="how-title" class="lpx__h">{G.how}</h2>
-      <ol class="phs" role="list">
-        {G.steps.map((s: any, i: number) => (
-          <li>
-            <div class="phs__v" aria-hidden="true">
-              {i === 0 && <div class="phs__fan">{(list.length > 2 ? [list[1], list[0], list[2]] : list).map((x) => <GiftPic t={x} sizes="6rem" />)}</div>}
-              {i === 1 && <img class="phs__phone" src={`/media/gift-demo-${lang}.webp`} alt="" width="720" height="1280" loading="lazy" decoding="async" />}
-              {i === 2 && <div class="phs__one"><GiftPic t={list[0]} sizes="7rem" /><span><Icon name="truck" /></span></div>}
-            </div>
-            <h3><b class="num">{i + 1}</b> {s.t}</h3>
-            <p>{s.d}</p>
-          </li>
-        ))}
-      </ol>
-    </div>
-  </section>
-
-  <section class="section tone-plum tone-alt" aria-labelledby="live-title" data-when-open>
+  <section class="section tone-plum" aria-labelledby="live-title" data-when-open>
     <div class="container phl">
       <div>
         <h2 id="live-title" class="lpx__h">{G.live}</h2>
         <p class="lpx__lead">{G.liveLead}</p>
         <a class="btn btn--solid phl__cta" href="#pick">{G.cta} <Icon name="arrow" /></a>
       </div>
-      <div class="phl__v">
-        <img src={`/media/gift-demo-${lang}.webp`} alt={G.liveAlt} width="720" height="1280" loading="lazy" decoding="async" />
-        <video muted loop playsinline preload="none" width="720" height="1280" aria-hidden="true" data-demo data-src={`/media/gift-demo-${lang}`}></video>
-        <button type="button" class="phl__btn" aria-pressed="true" aria-label={G.play} data-label-play={G.play} data-label-pause={G.pause} data-demo-btn hidden><span></span></button>
+      <div class="phl__m">
+        <div class="phl__v">
+          <img src={`/media/gift-demo-${lang}.webp`} alt={G.liveAlt} width="720" height="1280" loading="lazy" decoding="async" />
+          <video muted loop playsinline preload="none" width="720" height="1280" aria-hidden="true" data-demo data-mp4 data-src={`/media/gift-demo-${lang}`}></video>
+        </div>
+        <button type="button" class="phl__btn" aria-pressed="true" aria-label={G.play} data-label-play={G.play} data-label-pause={G.pause} data-demo-btn><span class="phl__ic"></span><span class="phl__on">{G.play}</span><span class="phl__off">{G.pauseS}</span></button>
       </div>
+    </div>
+  </section>
+
+  <section class="section tone-plum tone-alt" aria-labelledby="how-title" data-when-open>
+    <div class="container">
+      <h2 id="how-title" class="lpx__h">{G.how}</h2>
+      <ol class="phs" role="list">
+        {G.steps.map((s: string, i: number) => (
+          <li>
+            <div class="phs__v">
+              <picture>
+                <source type="image/avif" srcset={[360, 640].map((w) => `${shot(i + 1, w, 'avif')} ${w}w`).join(', ')} sizes="(min-width: 64rem) 15rem, (min-width: 48rem) 22vw, 43vw" />
+                <img src={shot(i + 1, 640, 'webp')} alt="" width="640" height="960" loading="lazy" decoding="async" />
+              </picture>
+              <b class="phs__n num" aria-hidden="true">{i + 1}</b>
+            </div>
+            <p>{s}</p>
+          </li>
+        ))}
+      </ol>
     </div>
   </section>
 
@@ -198,6 +215,10 @@ const ui = { cta: G.cta, bar: G.bar, page: P.name, waModel: G.waModel, ids: list
       </div>
     </div>
   </section>
+
+  <section slot="end" class="section tone-plum tone-alt phm" data-bar-off>
+    <div class="container"><a class="btn btn--outline phm__a" href={href(lang, 'catalogue')} data-keep-query data-more-products>{G.shop} <Icon name="arrow" /></a></div>
+  </section>
 </LpShell>
 
 <script type="application/json" id="ph-t" set:html={JSON.stringify(ui).replace(/</g, '\\u003c')}></script>
@@ -225,7 +246,7 @@ const ui = { cta: G.cta, bar: G.bar, page: P.name, waModel: G.waModel, ids: list
   .phh__cta { width: 100%; }
   .phh__cta .icon { flex: none; }
   [data-when-closed] .phh__cta { padding-inline: var(--s-3); letter-spacing: 0.04em; }
-  [dir='rtl'] :is(.phh__cta, .phl__cta) .icon { transform: scaleX(-1); }
+  [dir='rtl'] :is(.phh__cta, .phl__cta, .phm__a) .icon { transform: scaleX(-1); }
   [dir='rtl'] [data-when-closed] .phh__cta .icon { transform: none; }
   .phh__adv { margin-block-start: var(--s-2); font-size: var(--fs-xs); text-align: center; color: var(--ink-2); }
   .phh__off { margin-block-start: var(--s-2); font-size: var(--fs-sm); color: var(--ink); }
@@ -244,37 +265,31 @@ const ui = { cta: G.cta, bar: G.bar, page: P.name, waModel: G.waModel, ids: list
     .phh__adv { text-align: start; }
   }
 
+  .phg__t { margin-block-start: var(--s-7); font-size: 1.35rem; line-height: 1.3; }
+  .phg__all { width: 100%; margin-block-start: var(--s-6); }
+  @media (max-width: 47.99rem) { .phk:not(.is-all) [data-late] { display: none; } }
+  @media (min-width: 48rem) { .phg__all { display: none; } }
+  .phk.is-all .phg__all { display: none; }
   .php { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-5) var(--s-4); margin-block-start: var(--s-5); }
   .php li { scroll-margin-block-start: 6rem; }
   .php__a { position: relative; display: grid; gap: 0.1rem; }
   .php__a .frame { margin-block-end: var(--s-3); }
   .php__a:active .frame { transform: scale(0.985); }
   .php__most { position: absolute; z-index: 1; inset-block-start: -0.6rem; inset-inline-start: 0.5rem; padding: 0.25rem 0.7rem; font-size: 0.72rem; font-weight: 800; color: #0f2d25; background: #e2c68c; border-radius: var(--pill); }
+  .php__most--own { padding-inline: 0.6rem; font-size: 0.68rem; white-space: nowrap; color: var(--cream-3); background: var(--green); }
   .php__n { font-weight: 800; line-height: 1.3; color: var(--ink-deep); }
   [dir='rtl'] .php__n { text-align: right; }
   .php__c { font-size: var(--fs-sm); color: var(--ink-2); }
-  @media (min-width: 48rem) { .php:not([data-few]) { grid-template-columns: repeat(3, minmax(0, 1fr)); } .php[data-few] { max-width: 40rem; } }
-  @media (min-width: 64rem) { .php:not([data-few]) { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-6) var(--s-5); } }
+  @media (min-width: 48rem) { .php { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (min-width: 64rem) { .php { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-6) var(--s-5); } }
 
-  .phs { display: grid; gap: var(--s-5); margin-block-start: var(--s-5); }
-  .phs li { display: grid; grid-template-columns: 7.5rem 1fr; grid-template-rows: auto 1fr; gap: 0.2rem var(--s-4); }
-  .phs__v { grid-row: span 2; display: grid; place-items: center; height: 7.5rem; overflow: hidden; background: var(--cream-2); border-radius: var(--radius); }
-  .phs h3 { align-self: end; font-size: 1.1rem; line-height: 1.3; }
-  .phs h3 b { color: var(--green); }
-  .phs p { font-size: var(--fs-sm); color: var(--ink); }
-  .phs__fan { display: flex; justify-content: center; align-items: center; }
-  .phs__fan .frame { width: 2.9rem; margin-inline: -0.35rem; rotate: -7deg; }
-  .phs__fan .frame:nth-child(2) { z-index: 1; width: 3.5rem; rotate: 0deg; }
-  .phs__fan .frame:nth-child(3) { rotate: 7deg; }
-  .phs__phone { width: 4.6rem; height: auto; margin-block-start: 1rem; align-self: start; border: 3px solid #14120f; border-radius: 0.7rem; }
-  .phs__one { position: relative; width: 4.2rem; }
-  .phs__one > span { position: absolute; inset-block-end: -0.4rem; inset-inline-end: -1rem; display: grid; place-items: center; width: 2.2rem; height: 2.2rem; font-size: 1.2rem; color: var(--cream-3); background: var(--green); border-radius: 50%; }
-  @media (min-width: 48rem) {
-    .phs { grid-template-columns: repeat(3, 1fr); }
-    .phs li { display: block; }
-    .phs__v { height: 13rem; margin-block-end: var(--s-4); }
-    .phs__fan { zoom: 1.7; } .phs__one { width: 7.5rem; } .phs__phone { width: 8rem; }
-  }
+  /* The editor in four pictures, two by two on a phone, one row on a computer. */
+  .phs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-5) var(--s-4); margin-block-start: var(--s-5); }
+  .phs__v { position: relative; }
+  .phs__v img { width: 100%; height: auto; border: 3px solid #14120f; border-radius: 1rem; background: var(--cream); }
+  .phs__n { position: absolute; inset-block-start: -0.7rem; inset-inline-start: -0.4rem; display: grid; place-items: center; width: 2.9rem; height: 2.9rem; font-size: 1.6rem; font-weight: 800; line-height: 1; color: var(--cream-3); background: var(--green); border: 3px solid var(--cream-2); border-radius: 50%; }
+  .phs p { margin-block-start: var(--s-2); font-size: var(--fs-sm); font-weight: 700; line-height: 1.45; color: var(--ink-deep); }
+  @media (min-width: 48rem) { .phs { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 68rem; } }
 
   .phl { display: grid; gap: var(--s-5); justify-items: center; }
   .phl > div:first-child { justify-self: stretch; }
@@ -282,12 +297,19 @@ const ui = { cta: G.cta, bar: G.bar, page: P.name, waModel: G.waModel, ids: list
   .phl__v > :is(img, video, canvas) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .phl__v video { opacity: 0; }
   .phl__v video.is-playing { opacity: 1; }
-  .phl__btn { position: absolute; inset-block-end: 0.3rem; inset-inline-end: 0.3rem; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; }
-  .phl__btn span { display: grid; place-items: center; width: 2rem; height: 2rem; background: rgb(20 18 15 / 0.62); border-radius: 50%; }
-  .phl__btn span::before { content: ''; width: 0.6rem; height: 0.7rem; border: solid #fff; border-width: 0 0.18rem; }
-  .phl__btn[aria-pressed='true'] span::before { width: 0; height: 0; margin-inline-start: 0.15rem; border-width: 0.38rem 0 0.38rem 0.62rem; border-color: transparent transparent transparent #fff; }
+  .phl__m { display: grid; justify-items: center; gap: var(--s-4); }
+  .phl__btn { display: inline-flex; align-items: center; gap: var(--s-3); min-height: 3rem; padding: 0.35rem 1.2rem 0.35rem 0.35rem; font-size: var(--fs-sm); font-weight: 800; color: var(--green); background: none; border: 1.5px solid var(--green); border-radius: var(--pill); }
+  [dir='rtl'] .phl__btn { padding: 0.35rem 0.35rem 0.35rem 1.2rem; }
+  .phl__ic { display: grid; place-items: center; width: 2.3rem; height: 2.3rem; background: var(--green); border-radius: 50%; }
+  .phl__ic::before { content: ''; width: 0.7rem; height: 0.8rem; border: solid #fff; border-width: 0 0.22rem; }
+  .phl__btn[aria-pressed='true'] .phl__ic::before { width: 0; height: 0; margin-left: 0.18rem; border-width: 0.45rem 0 0.45rem 0.72rem; border-color: transparent transparent transparent #fff; }
+  .phl__btn[aria-pressed='true'] .phl__off, .phl__btn[aria-pressed='false'] .phl__on { display: none; }
   .phl__cta { display: none; }
   @media (min-width: 56rem) { .phl { grid-template-columns: 1fr auto; align-items: center; } .phl__cta { display: inline-flex; margin-block-start: var(--s-5); } }
+
+  .phm { text-align: center; }
+  .phm__a { width: 100%; max-width: 26rem; padding-inline: var(--s-3); letter-spacing: 0.06em; }
+  .phm__a .icon { flex: none; }
 
   .phr { display: grid; gap: var(--s-4); margin-block-start: var(--s-5); }
   .phr li { padding: var(--s-4); background: var(--cream-3); border-radius: var(--radius); }
