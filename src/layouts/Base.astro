@@ -22,7 +22,8 @@ interface Props { lang: string; slug?: string; title?: string; description?: str
 const { lang, slug = '', title, description, headerBg, noindex = false, landing = false, path, wa = false, preloadImage, langPaths } = Astro.props;
 // Preloaded: the headline's fonts (upright, then the italic second line). The Arabic shop
 // pages have English headlines (owner's choice); the Arabic landing pages have Arabic ones.
-const titleFonts = lang === 'ar' && landing ? [AR_DISPLAY_FONT] : [serif, serifItalic];
+// An ad page has no italic line: there it would only delay the first picture.
+const titleFonts = !landing ? [serif, serifItalic] : lang === 'ar' ? [AR_DISPLAY_FONT] : [serif];
 const home = slug === '' && !landing; // the header lies over the opening video
 const T = t(lang, Astro.locals.dialect);
 // Settings store_open FALSE (from the admin): a strip under the header on every page.
