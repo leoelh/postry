@@ -46,6 +46,7 @@ function more() {
     li.querySelector('[data-name]').textContent = name;
     li.firstElementChild.setAttribute('aria-label', name);
     paintPoster(li.querySelector('img'), p);
+    li.querySelector('.fr').classList.toggle('fr--land', p.orient === 'landscape');
     paintMark(li);
     return li;
   }));

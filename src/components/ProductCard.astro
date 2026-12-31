@@ -27,7 +27,7 @@ const name = product?.name.en || product?.name.fr || ''; // poster names stay in
 // Categories are in English on the Arabic pages and the landing pages (owner's choice).
 const cats = landing || lang === 'ar' ? t('en').cat : T.cat;
 const cat = product ? (cats[product.category] ?? product.category) : '';
-const en = lang === 'ar' && product && !landing ? { lang: 'en', dir: 'ltr' as const } : {}; // English names keep the English look
+const en = lang === 'ar' && product ? { lang: 'en', dir: 'ltr' as const } : {}; // English names keep the English look
 ---
 <a class="product lift" href={link} data-product={product?.id}>
   <span class:list={['wall product__wall', { 'wall--2': deep }]}><PosterFrame product={product} alt={name} auto eager={eager} /></span>

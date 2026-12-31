@@ -5,6 +5,7 @@
     "three": "Dès {n3} affiches : {a4_from} l'A4, {a3_from} l'A3.",
     "ship": "Livraison offerte dès {free} affiches",
     "sizes": "Taille",
+    "add": "Ajouter",
     "addA": "Ajouter {name} en {size}",
     "view": "Voir {name} en grand",
     "setShipFree": "livraison offerte",
@@ -185,7 +186,7 @@
     "cta": "Choisir le cadeau",
     "heroAlt": "Affiche Postry encadrée tenue à la main",
     "who": "Vous cherchez une idée ?",
-    "whoLead": "Touchez A4 ou A3 pour ajouter au panier.",
+    "whoLead": "Choisissez A4 ou A3, puis touchez « Ajouter ».",
     "tabs": {
       "her": "Elle",
       "him": "Lui",
@@ -222,7 +223,7 @@
     "title": "Affiches encadrées pour les vrais fans",
     "description": "Foot, F1, séries, anime : votre passion encadrée. Livraison partout au Maroc, paiement à la livraison.",
     "cta": "Choisir mes affiches",
-    "grid": "Touchez A4 ou A3 pour ajouter",
+    "grid": "Choisissez A4 ou A3, puis touchez « Ajouter ».",
     "c": {
       "fav": {
         "name": "Nos coups de cœur",
@@ -379,7 +380,7 @@
     "build": "Votre photo et deux affiches d'amour",
     "buildLead": "Mettez votre photo dans le cadre vide. Touchez une affiche pour la changer.",
     "love": "Choisissez votre affiche d'amour",
-    "loveLead": "Touchez A4 ou A3 pour l'ajouter au panier.",
+    "loveLead": "Choisissez A4 ou A3, puis touchez « Ajouter ».",
     "surprise": "Gardez la surprise",
     "tips": [
       {
@@ -542,7 +543,6 @@
     "offText": "La création en ligne est en pause. Envoyez-nous vos photos sur WhatsApp, on s'occupe du reste.",
     "orderEmpty": "Choisissez un modèle plus haut, puis terminez votre commande ici.",
     "orderFinal": "Votre cadeau est prêt",
-    "own": "100 % personnalisable",
     "moreT": "Autres modèles",
     "all": "Voir tous les modèles ({n})",
     "shop": "Découvrir plus de produits",

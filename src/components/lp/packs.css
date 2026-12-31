@@ -110,6 +110,14 @@ ul.lpks::-webkit-scrollbar { display: none; }
   .lpks--wrap .lpk { width: calc((100% - 1.5rem) / 2); }
 }
 @media (min-width: 72rem) { .lpks--wrap .lpk { width: calc((100% - 3rem) / 3); } }
+/* On an ad page a wide screen shows the ready packs side by side, their walls on one line. */
+@media (min-width: 72rem) {
+  .lpx ul.lpks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: stretch; gap: 3rem 1.25rem; margin-inline: 0; padding-inline: 0; overflow: visible; }
+  .lpx .lpks .lpk { width: auto; }
+  .lpx .lpks .lpk__wall[data-mode='mix'] { --pk: 0.74; }
+  .lpx .lpks .lpk__wall[data-mode='a3']:not([data-n='1'], [data-n='2'], [data-n='4']) { --pk: 0.62; }
+  .lpx .lpks .lpk__t { display: flex; align-items: flex-end; min-height: 2.2em; }
+}
 
 /* The 3-pack first in an ad page's hero (LpOffer3.astro); one poster comes second, smaller. */
 .lp3 { display: grid; gap: var(--s-3); width: 100%; min-width: 0; max-width: 40rem; }

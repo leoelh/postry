@@ -10,9 +10,9 @@ import LpBuilder from '../../components/lp/LpBuilder.astro';
 import LpOpen from '../../components/lp/LpOpen.astro';
 import LpPhotos from '../../components/lp/LpPhotos.astro';
 import LpPrice from '../../components/lp/LpPrice.astro';
-import Frame from '../../components/Frame.astro';
+import SizeSwitch from '../../components/SizeSwitch.astro';
+import PosterFrame from '../../components/PosterFrame.astro';
 import Photo from '../../components/Photo.astro';
-import PosterImage from '../../components/PosterImage.astro';
 import Icon from '../../components/Icon.astro';
 import { lpT, lpPath, rich } from '../../i18n/lp.js';
 import { bakedCatalog, SETTINGS as S } from '../../lib/catalog-data.js';
@@ -27,8 +27,6 @@ const { products } = bakedCatalog();
 const love = postersFor('couple', products, 12);
 const [duo] = readyPacks(['duo'], products); // none when too few love posters are switched on
 const iris = `${lpPath(lang, 'iris')}?f=duo#creer`;
-const trust = ['cash', 'truck', 'frame'] as const;
-const stepIcons = ['heart', 'image', 'frame'] as const;
 const tipIcons = ['edit', 'home'] as const;
 ---
 <LpShell lang={lang} lp="couple" cards langs bar={P.bar} faq={['date', 'quality', 'see', 'pay']}>
@@ -37,11 +35,11 @@ const tipIcons = ['edit', 'home'] as const;
     <div class="container lph2__in">
       <div class="lph2__media"><Photo name="/iris/hero-hand" widths={[480, 800, 1200]} width={1200} height={960} alt={P.heroAlt} sizes="(min-width: 80rem) 38rem, (min-width: 56rem) 46vw, 92vw" eager /></div>
       <div class="lph2__text">
-        <p class="lph2__eye">{P.eyebrow}</p>
+        <p class="eyebrow">{P.eyebrow}</p>
         <h1 class="lph2__h cph">{P.h}</h1>
         <p class="lph2__p">{P.p}</p>
         <a class="btn btn--solid lph2__cta" href="#pick" data-hero-cta>{P.cta} <Icon name="arrow" /></a>
-        <ul class="lpx__trust" role="list">{P.trust.map((x, i) => <li><Icon name={trust[i]} /><span>{x}</span></li>)}</ul>
+        <ul class="trust" role="list">{P.trust.map((x) => <li>{x}</li>)}</ul>
         <p class="lph2__adv" data-lp-adv set:html={r(C.advTitle)} />
       </div>
     </div>
@@ -53,17 +51,17 @@ const tipIcons = ['edit', 'home'] as const;
       <p class="lpx__lead">{P.pickLead}</p>
       <ul class="cpg" role="list">
         <li class="cpc">
-          <div class="cpc__v cpc__v--dark"><img src="/iris/together.webp" alt={P.iris.alt} width="1000" height="667" loading="lazy" decoding="async" /></div>
+          <div class="cpc__v"><img src="/iris/together.webp" alt={P.iris.alt} width="1000" height="667" loading="lazy" decoding="async" /></div>
           <h3>{P.iris.t}</h3><p>{P.iris.d}</p>
           <LpPrice lang={lang} offer="iris:2" />
           <a class="btn btn--solid" href={iris} data-keep-query>{P.iris.cta} <Icon name="arrow" /></a>
         </li>
         {duo && (
           <li class="cpc">
-            <div class="cpc__v"><div class="cpd" aria-hidden="true">
-              <Frame ratio="34"><span class="cpd__me"><Icon name="image" /><span>{P.pack.yours}</span></span></Frame>
-              {duo.pool.slice(0, 2).map((p: any) => <Frame ratio="34"><PosterImage product={p} alt="" width={320} sizes="(min-width: 56rem) 6rem, 22vw" /></Frame>)}
-            </div></div>
+            <div class="cpc__v wall wall--rose cpd" aria-hidden="true">
+              <span class="fr fr--a3 cpd__me"><Icon name="image" /><span>{P.pack.yours}</span></span>
+              <span class="cpd__two">{duo.pool.slice(0, 2).map((p: any) => <PosterFrame product={p} alt="" k={0.62} />)}</span>
+            </div>
             <h3>{P.pack.t}</h3><p>{P.pack.d}</p>
             <LpPrice lang={lang} offer={`pack:${duo.n}:${duo.mode}`} />
             <a class="btn btn--solid" href="#duo">{P.pack.cta} <Icon name="arrow" /></a>
@@ -84,12 +82,13 @@ const tipIcons = ['edit', 'home'] as const;
   {duo && <LpBuilder lang={lang} id="duo" title={P.build} lead={P.buildLead} n={duo.n} mode={duo.mode} own={duo.own} pool={duo.pool} themes={false} photoCta={P.pack.cta} />}
 
   {love.length > 0 && (
-    <section id="love" class="section tone-plum tone-alt" aria-labelledby="love-title">
+    <section id="love" class="section tone-plum tone-alt" data-size="a4" aria-labelledby="love-title">
       <div class="container">
         <h2 id="love-title" class="lpx__h">{P.love}</h2>
         <p class="lpx__lead">{P.loveLead}</p>
         <p class="lpx__prices" set:html={`${r(C.one)}<br>${r(C.three)}`} />
-        <ul class="lpx__grid" role="list">{love.map((p) => <LpCard lang={lang} product={p} />)}</ul>
+        <div class="lpx__tools"><span>{C.sizes}</span><SizeSwitch lang={lang} /></div>
+        <ul class="pgrid lpx__grid" role="list">{love.map((p) => <LpCard lang={lang} product={p} />)}</ul>
         <LpOpen lang={lang} first="designs" />
       </div>
     </section>
@@ -98,14 +97,14 @@ const tipIcons = ['edit', 'home'] as const;
   <section class="section tone-plum" aria-labelledby="tips-title">
     <div class="container">
       <h2 id="tips-title" class="lpx__h">{P.surprise}</h2>
-      <ul class="lpx__steps lpx__steps--2" role="list">{P.tips.map((s, i) => <li><Icon name={tipIcons[i]} /><div><h3>{s.t}</h3><p>{s.d}</p></div></li>)}</ul>
+      <ul class="lpx__steps lpx__steps--2" role="list">{P.tips.map((s, i) => <li><span class="lpx__ic"><Icon name={tipIcons[i]} /></span><div><h3>{s.t}</h3><p>{s.d}</p></div></li>)}</ul>
     </div>
   </section>
 
   <section class="section tone-plum tone-alt" aria-labelledby="how-title">
     <div class="container">
       <h2 id="how-title" class="lpx__h">{P.how}</h2>
-      <ol class="lpx__steps" role="list">{P.steps.map((s, i) => <li><Icon name={stepIcons[i]} /><div><h3>{s.t}</h3><p>{s.d}</p></div></li>)}</ol>
+      <ol class="lpx__steps" role="list">{P.steps.map((s, i) => <li><b class="lpx__n num" aria-hidden="true">{i + 1}</b><div><h3>{s.t}</h3><p>{s.d}</p></div></li>)}</ol>
     </div>
   </section>
 
@@ -116,20 +115,20 @@ const tipIcons = ['edit', 'home'] as const;
   /* One short line in Arabic: no second line to keep room for. */
   .lph2 .cph { min-height: 0; }
 
-  .cpg { display: grid; gap: var(--s-4); margin-block-start: var(--s-5); }
-  @media (min-width: 56rem) { .cpg { grid-template-columns: repeat(3, 1fr); gap: var(--s-5); } }
-  .cpc { display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-4); background: var(--cream-3); border-radius: 8px; }
-  .cpc__v { display: grid; place-items: center; aspect-ratio: 3 / 2; margin-block-end: var(--s-2); overflow: hidden; border-radius: 6px; background: linear-gradient(180deg, #ebe4d9, #ddd3c4); }
-  .cpc__v--dark { background: #0d0c0b; }
+  .cpg { display: grid; gap: 1.125rem; margin-block-start: 1.75rem; }
+  @media (min-width: 56rem) { .cpg { grid-template-columns: repeat(3, 1fr); gap: 1.5rem; } }
+  .cpc { display: flex; flex-direction: column; gap: 0.375rem; padding: 0 1.125rem 1.125rem; border: 1px solid var(--line-2); background: var(--field); }
+  .cpc__v { height: 15rem; margin: 0 -1.125rem 0.875rem; overflow: hidden; }
   .cpc__v > img { width: 100%; height: 100%; object-fit: cover; }
   .cpc__wall { object-position: 50% 84%; }
-  .cpc h3 { font-size: 1.35rem; line-height: 1.25; }
-  .cpc > p { color: var(--ink); }
-  .cpc > :global(.lpof) { margin-block-start: auto; padding-block-start: var(--s-2); }
-  .cpc .btn { width: 100%; margin-block-start: var(--s-2); }
+  .cpc h3 { font-size: 1.625rem; line-height: 1.12; }
+  :lang(ar) .cpc h3 { font-size: 1.25rem; line-height: 1.45; }
+  .cpc > p { font-size: 0.875rem; line-height: 1.6; color: var(--fg-2); }
+  .cpc > :global(.lpof) { margin-block-start: auto; padding-block-start: 0.375rem; }
+  .cpc .btn { width: 100%; margin-block-start: 0.625rem; }
   /* The pack as it hangs: one large frame, two small ones beside it. */
-  .cpd { display: grid; grid-template-columns: 2.1fr 1fr; gap: 4%; width: 55%; }
-  .cpd > :global(.frame:first-child) { grid-row: span 2; align-self: center; }
-  .cpd__me { display: grid; place-content: center; justify-items: center; gap: var(--s-1); height: 100%; background: #fbf8f3; color: #163d33; font-size: var(--fs-xs); font-weight: 800; line-height: 1.3; text-align: center; }
+  .cpd { gap: 12px; }
+  .cpd__two { display: grid; gap: 10px; }
+  .cpd__me { display: grid; place-content: center; justify-items: center; gap: var(--s-1); background: #fffdfa; color: #191715; font-size: var(--fs-xs); font-weight: 700; line-height: 1.3; text-align: center; }
   .cpd__me :global(.icon) { font-size: 1.6rem; }
 </style>
