@@ -1,0 +1,39 @@
+---
+/** The order on its way: how far it is, or what to do when it could not be sent. Painted by src/scripts/order-form.js. */
+import Icon from './Icon.astro';
+import { t } from '../i18n/index.js';
+interface Props { lang: string }
+const { lang } = Astro.props;
+const T = t(lang, Astro.locals.dialect);
+const C = T.checkout;
+---
+<div class="progress" data-progress hidden aria-live="polite">
+  <span class="progress__bar"><span data-bar></span></span>
+  <p class="progress__t" data-progress-text></p>
+  <p class="progress__keep">{C.keepOpen}</p>
+</div>
+<div class="fail" data-fail hidden role="alert" tabindex="-1">
+  <p class="fail__t"><Icon name="alert" /> {C.failTitle}</p>
+  <p>{C.failText}</p>
+  <div class="fail__actions">
+    <button type="button" class="btn btn--outline" data-retry>{C.retry}</button>
+    <a class="btn btn--solid" data-wa-fallback href="#" target="_blank" rel="noopener"><Icon name="whatsapp" /> {C.whatsapp}</a>
+  </div>
+</div>
+<p class="co__closed" data-closed hidden>{T.catalog.closed}</p>
+
+<style>
+  :is(.progress, .fail, .co__closed)[hidden] { display: none; }
+  .progress { display: grid; gap: 0.5rem; margin-block-start: 1rem; }
+  .progress__bar { height: 3px; background: var(--line); overflow: hidden; }
+  .progress__bar span { display: block; height: 100%; background: var(--green); transform: scaleX(0); transform-origin: left; transition: transform 500ms var(--ease); }
+  :global([dir='rtl']) .progress__bar span { transform-origin: right; }
+  .progress__t { font-size: var(--fs-sm); font-weight: 700; color: var(--ink); }
+  .progress__keep { font-size: 0.75rem; }
+  .co__closed { margin-block-start: 1rem; font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
+  .fail { display: grid; gap: 0.75rem; margin-block-start: 1rem; padding: 1rem; background: var(--field); border: 1px solid var(--ink); outline: none; }
+  .fail > p { font-size: var(--fs-sm); }
+  .fail__t { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; color: var(--ink); }
+  .fail__t :global(.icon) { flex: none; font-size: 1.2rem; }
+  .fail__actions { display: grid; gap: 0.5rem; }
+</style>

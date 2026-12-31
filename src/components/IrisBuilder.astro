@@ -176,7 +176,7 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
   </li>
 </template>
 <template id="ph-tpl">
-  {[1, 2, 3, 4, 5].map((n) => <img class="eye__ph" src={`/iris/sample-${n}.webp`} alt="" width="360" height="360" decoding="async" />)}
+  {[1, 2, 3, 4, 5].map((n) => <img class="eye__ph" src={`/iris/sample-${n}.webp`} alt="" width="360" height="360" loading="lazy" decoding="async" />)}
 </template>
 <script type="application/json" id="iris-t" set:html={JSON.stringify(pageT).replace(/</g, '\\u003c')}></script>
 
@@ -549,7 +549,7 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
     renderSlots();
     paintAll();
     btn.disabled = false;
-    document.dispatchEvent(new CustomEvent('cart:open'));
+    if (document.body.hasAttribute('data-landing')) document.dispatchEvent(new CustomEvent('cart:open')); // an ad page goes on to its order form
   });
 
   document.addEventListener('store:update', paintAll);

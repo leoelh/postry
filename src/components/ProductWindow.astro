@@ -3,13 +3,13 @@
  * Product window: opens over the page when a poster is clicked (home
  * favourites, catalogue), or in "My design" mode from an upload button.
  *
- *   One preview: the poster in its frame (the site's one scale, x1.6: A3 is
- *   really bigger than A4), following the size and the finish; size, finish, "as shown / my design" and quantity;
- *   what it comes to with the cart as it is; "Add to cart"; a wall of 3 in one
- *   tap; then every active poster with + A4 / + A3 quick adds, same category first.
- *   Desktop: a large modal, the preview left, options scrolling on the right.
- *   Phone: a bottom sheet that only scrolls up and down (swipe down from the
- *   top to close); only the row of posters at the end swipes sideways.
+ *   One preview: the poster in its frame (the site's one scale: A3 is really
+ *   bigger than A4), following the size and the finish.
+ *   Phone: a sheet from below with the preview, the size, the finish, how many
+ *   and one button, all already chosen (swipe down, a tap outside or the X close it).
+ *   Computer (.pw__wide): a large window with, on top of that, "as shown / my
+ *   design", what it comes to with the cart as it is, a wall of 3 in one tap,
+ *   then every active poster with + A4 / + A3 quick adds, same category first.
  *   The browser's Back button closes the full-screen view, then the sheet.
  *
  * Open it with a click on any a.product[data-product] (ProductCard), on an
@@ -31,18 +31,21 @@ const T = t(lang, Astro.locals.dialect);
 const W = T.win;
 const C = T.cart;
 // Strings the script needs (this component's own; the shared bundle has cart/catalog only).
+const only = (from: Record<string, any>, keys: string) => Object.fromEntries(keys.split(' ').map((k) => [k, from[k]]));
 const winT = {
-  ...W,
+  ...only(W, 'add addAria addShort already badFile closed deal dealOn designCat designName fit framed inCart left leftPrice limit line margin needImage nudge pack reached reachedPrice seeAll seeLess storage view'),
+  acc: only(W.acc, 'size ship'),
   all: T.catalog.all, count: T.catalog.count, closed: T.catalog.closed,
   limit: T.design.limit, badFile: T.design.badFile, storage: T.design.storage,
   irisHref: href(lang, 'iris'), titleLang: lang === 'ar' ? 'en' : lang, // Arabic pages: English titles
 };
 const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
 ---
-<dialog class="pw" data-pw aria-labelledby="pw-name">
-  <div class="pw__panel" data-pw-panel>
+<dialog class="pnl pnl--up pw" data-pw aria-labelledby="pw-name">
+  <span class="pnl__dim" data-panel-dim></span>
+  <div class="pnl__panel pw__panel" data-panel data-pw-panel>
     <span class="pw__handle" aria-hidden="true"></span>
-    <button class="pw__x" type="button" data-pw-close aria-label={T.nav.close}><Icon name="close" /></button>
+    <button class="pnl__x pw__x" type="button" data-pw-close data-panel-close aria-label={T.nav.close}><Icon name="close" /></button>
 
     <!-- ============ The poster in its frame: the one preview, it follows the size and the finish ============ -->
     <div class="pw__media is-loading" data-pw-media>
@@ -119,7 +122,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
           </div>
         </div>
 
-        <fieldset class="pw__block pw__how" data-pw-how>
+        <fieldset class="pw__block pw__how pw__wide" data-pw-how>
           <legend class="caps">{W.how}</legend>
           <div class="pw__two">
             <label class="opt opt--row" data-how="shown">
@@ -133,7 +136,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
           </div>
         </fieldset>
 
-        <div class="pw__lrow">
+        <div class="pw__lrow pw__wide">
           <p class="caps">{W.qty}</p>
           <div class="stepper" role="group" aria-label={W.qty}>
             <button type="button" data-pw-dec aria-label={C.decrease}><Icon name="minus" /></button>
@@ -143,7 +146,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
         </div>
 
         <!-- What it comes to, with what is already in the cart: the real price ladder (lib/pricing.js). -->
-        <div class="pw__sumbox">
+        <div class="pw__sumbox pw__wide">
           <dl class="pw__sum">
             <div data-pw-row="this"><dt data-pw-line></dt><dd class="num" data-pw-line-v></dd></div>
             <div data-pw-row="cart" hidden><dt data-pw-count></dt><dd class="num" data-pw-cart-v></dd></div>
@@ -155,10 +158,10 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
           <p class="pw__nudge" data-pw-nudge aria-live="polite"></p>
         </div>
 
-        <button type="button" class="btn btn--solid btn--block" data-pw-add data-pw-add-main><span data-pw-add-label>{W.add}</span></button>
-        <ul class="trust" role="list">{T.home.trust.map((x: string) => <li>{x}</li>)}</ul>
+        <button type="button" class="btn btn--solid btn--block pw__wide" data-pw-add data-pw-add-main><span data-pw-add-label>{W.add}</span></button>
+        <ul class="trust pw__wide" role="list">{T.home.trust.map((x: string) => <li>{x}</li>)}</ul>
 
-        <div class="pw__acc">
+        <div class="pw__acc pw__wide">
           <details class="acc" name="pw-acc" open><summary>{W.acc.size[0]}<Icon name="plus" /></summary><p class="small" data-pw-acc="size"></p></details>
           <details class="acc" name="pw-acc"><summary>{W.acc.print[0]}<Icon name="plus" /></summary><p class="small">{W.acc.print[1]}</p></details>
           <details class="acc" name="pw-acc"><summary>{W.acc.ship[0]}<Icon name="plus" /></summary><p class="small" data-pw-acc="ship"></p></details>
@@ -166,7 +169,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
       </section>
 
       <!-- ============ This poster and two like it: a wall of 3 in one tap ============ -->
-      <section class="pw__pack tone-alt" data-pw-set aria-labelledby="pw-pack-t">
+      <section class="pw__pack pw__wide tone-alt" data-pw-set aria-labelledby="pw-pack-t">
         <p class="eyebrow">{W.pack.eyebrow}</p>
         <h3 id="pw-pack-t" class="pw__pt" data-pw-pack-t {...enAttrs(W.pack.title, lang)}></h3>
         <div class="wall wall--2 pw__wall3" data-pw-wall3></div>
@@ -176,7 +179,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
       </section>
 
       <!-- ============ You may also like: every active poster, the same category first ============ -->
-      <section class="pw__more" aria-labelledby="pw-wall">
+      <section class="pw__more pw__wide" aria-labelledby="pw-wall">
         <div class="pw__rhead">
           <h3 id="pw-wall" class="pw__pt" {...enAttrs(W.alike, lang)}>{W.alike}</h3>
           <button type="button" class="ul pw__all" data-pw-all hidden></button>
@@ -209,9 +212,14 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
       </section>
     </div>
 
-    <!-- ============ Buy bar: there until the button above is on screen ============ -->
+    <!-- ============ Buy bar. Phones: how many, and the one button, always there. Computers: until the button above is on screen ============ -->
     <div class="pw__bar" data-pw-bar>
-      <div class="pw__bt"><p class="serif pw__bn" data-pw-bname></p><p class="pw__bd" data-pw-bline></p></div>
+      <div class="pw__bt pw__wide"><p class="serif pw__bn" data-pw-bname></p><p class="pw__bd" data-pw-bline></p></div>
+      <div class="stepper pw__bq" role="group" aria-label={W.qty}>
+        <button type="button" data-pw-dec aria-label={C.decrease}><Icon name="minus" /></button>
+        <output class="num" data-pw-qty>1</output>
+        <button type="button" data-pw-inc aria-label={C.increase}><Icon name="plus" /></button>
+      </div>
       <button type="button" class="btn btn--solid" data-pw-add><span data-pw-add-short>{W.addShort}</span></button>
     </div>
   </div>
@@ -267,6 +275,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
   import { putFile, getFile, deleteFile, newId } from '../lib/uploads.js';
   import { track, trackCustom } from '../lib/track.js';
   import { packOffer, PACK_N } from '../lib/tiers.js';
+  import { slidePanel, settled, painted } from '../scripts/panel.js';
 
   const W = JSON.parse(document.getElementById('pw-t')!.textContent!);
   const C = T.cart;
@@ -274,7 +283,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
   const $ = (sel: string, root: ParentNode = dlg): any => root.querySelector(sel);
   const $$ = (sel: string, root: ParentNode = dlg): any[] => [...root.querySelectorAll(sel)];
   const phone = matchMedia('(max-width: 63.99rem)');
-  const tilesShown = () => (phone.matches ? 10 : 6); // before "See all"
+  const TILES = 6; // before "See all"
 
   type Size = 'a4' | 'a3';
   type Orient = 'portrait' | 'landscape';
@@ -362,9 +371,9 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
       b.setAttribute('aria-checked', String(on));
       b.tabIndex = on ? 0 : -1;
     });
-    $('[data-pw-qty]').textContent = String(st.qty);
-    $('[data-pw-dec]').disabled = st.qty <= 1;
-    $('[data-pw-inc]').disabled = st.qty >= cart.MAX_QTY;
+    $$('[data-pw-qty]').forEach((o) => (o.textContent = String(st.qty)));
+    $$('[data-pw-dec]').forEach((b) => (b.disabled = st.qty <= 1));
+    $$('[data-pw-inc]').forEach((b) => (b.disabled = st.qty >= cart.MAX_QTY));
   }
 
   // ---------- The picture ----------
@@ -468,7 +477,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     $$('[data-pw-chips] [data-cat]').forEach((b: HTMLElement) => b.setAttribute('aria-pressed', String((b.dataset.cat ?? '') === st.cat)));
     const tiles = $$('.tile', grid) as HTMLElement[];
     let shown = 0;
-    const limit = st.expanded ? Infinity : tilesShown();
+    const limit = st.expanded ? Infinity : TILES;
     const here = st.mode === 'shown' ? st.product?.id : ''; // the poster on the left is not in its own list
     const matching = tiles.filter((li) => (!st.cat || li.dataset.cat === st.cat) && li.dataset.id !== here);
     const wanted = new Set(matching);
@@ -482,7 +491,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     });
     grid.classList.toggle('is-open', st.expanded);
     const all = $('[data-pw-all]');
-    all.hidden = matching.length <= tilesShown();
+    all.hidden = matching.length <= TILES;
     all.textContent = st.expanded ? W.seeLess : fill(W.seeAll, { n: matching.length });
     const open = storeOpen();
     $$('.tile__add').forEach((b: HTMLButtonElement) => (b.disabled = !open));
@@ -586,20 +595,21 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     const need = Math.max(0, PACK_N - n);
     const with3 = priceCart([...items, ...Array.from({ length: need }, () => ({ type: 'catalog', size: st.size, qty: 1 }))], s);
     const wins = with3.freeDelivery && !r.freeDelivery; // the missing posters also bring free delivery
-    $('[data-pw-fill]').style.width = `${Math.min(100, Math.round((n / PACK_N) * 100))}%`;
+    $('[data-pw-fill]').style.transform = `scaleX(${Math.min(1, n / PACK_N)})`;
     const N = W.nudge;
     const nu = r.nudge;
     $('[data-pw-nudge]').textContent = !n ? (r.irisCount ? N.iris : N.start)
       : need ? plural(wins ? W.left : W.leftPrice, need, lang)
       : [r.freeDelivery ? W.reached : W.reachedPrice, nu?.kind === 'discount' ? plural(N.discount, nu.add, lang, { pct: String(nu.pct) }) + '.' : nu?.pct ? `${fill(N.best, { pct: String(nu.pct) })}.` : ''].filter(Boolean).join(' ');
 
-    paintPack(p);
+    if (!phone.matches) paintPack(p);
 
     const open = storeOpen();
     $$('[data-pw-add]').forEach((b: HTMLButtonElement) => (b.disabled = !open || !p || st.busy));
     // "Add to cart · 184 DH": what is paid on delivery with the cart as it is, delivery included.
     $('[data-pw-add-label]').textContent = !open ? W.closed : !p ? W.needImage : `${W.add} · ${money(r.total, lang)}`;
-    $('[data-pw-add-short]').textContent = !open || !p ? W.addShort : `${W.addShort} · ${money(r.total, lang)}`;
+    // On a phone, the short button alone: the price of what it adds.
+    $('[data-pw-add-short]').textContent = !open || !mineLine ? W.addShort : `${W.addShort} · ${money(phone.matches ? mineLine.total : r.total, lang)}`;
     paintName($('[data-pw-bname]'), $('[data-pw-name]').textContent);
     $('[data-pw-bline]').textContent = `${st.size.toUpperCase()} · ${st.mat ? W.margin : W.fit} · ${st.qty}×`;
 
@@ -616,7 +626,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
   function paint() {
     if (!dlg.open) return;
     paintLeft();
-    paintRight();
+    if (!phone.matches) paintRight(); // a phone's sheet is the poster and its choices, nothing else
     paintBar();
   }
 
@@ -629,33 +639,34 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
   const setParam = (v: string | null) => history.replaceState(history.state, '', urlWith(v));
   const scroller = () => (phone.matches ? panel : $('[data-pw-side]')) as HTMLElement;
 
-  // The page behind stays still while the sheet is open. iOS Safari ignores
-  // overflow: hidden on the page, so the body is pinned in place and put back
-  // where it was on close.
-  let lockedAt = -1;
-  function lockPage() {
-    if (lockedAt >= 0) return;
-    lockedAt = window.scrollY;
-    Object.assign(document.body.style, { position: 'fixed', top: `-${lockedAt}px`, left: '0', right: '0', width: '100%' });
-  }
-  function unlockPage() {
-    if (lockedAt < 0) return;
-    const y = lockedAt;
-    lockedAt = -1;
-    Object.assign(document.body.style, { position: '', top: '', left: '', right: '', width: '' });
-    const root = document.documentElement;
-    const behavior = root.style.scrollBehavior;
-    root.style.scrollBehavior = 'auto'; // jump back, no smooth scroll
-    window.scrollTo(0, y);
-    root.style.scrollBehavior = behavior;
-  }
+  // From below on a phone, in the middle of a computer's screen (src/scripts/panel.js).
+  const sheet = slidePanel(dlg, {
+    key: 'pw',
+    url: () => urlWith(st.product?.id ?? null).href,
+    onOpen() {
+      panel.scrollTop = 0;
+      $('[data-pw-side]').scrollTop = 0;
+      if (!phone.matches) paint(); // measures its wall
+    },
+    onClose() {
+      if (pv.open) pv.close();
+      if (new URLSearchParams(location.search).has('p')) setParam(null);
+      // An image that never reached the cart is dropped.
+      if (st.upload && !st.upload.used) deleteFile(st.upload.id);
+      st.upload = null;
+      extras.splice(0).forEach((x) => { if (!x.used) deleteFile(x.id); x.el.remove(); });
+    },
+  });
+  const close = () => sheet.close();
 
-  function open({ id, mode }: { id?: string; mode?: 'shown' | 'mine' } = {}) {
+  type What = { id?: string; mode?: 'shown' | 'mine'; size?: Size };
+  const open = (what: What = {}) => painted().then(settled).then(() => show(what)); // once any other panel is out of the history
+  function show({ id, mode, size = 'a4' }: What) {
     const p = id ? findProduct(id) : null;
     if (id && !p) return; // switched off in the sheet: no window
     st.product = p;
     st.mode = mode ?? (p ? 'shown' : 'mine');
-    st.size = 'a4';
+    st.size = size;
     st.qty = 1;
     st.expanded = false;
     // Opens on posters like this one, and on two of them for its wall.
@@ -663,45 +674,18 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     pickMates();
     if (!st.upload) { st.orient = 'portrait'; st.fit = 'cover'; $('[data-pw-adjust]').setAttribute('aria-expanded', 'false'); }
     $('[data-pw-alert]').hidden = true;
-    if (!dlg.open) {
-      panel.style.transform = ''; // after a swipe-down close
-      // A history entry for the sheet: the Back button closes it instead of leaving
-      // the page. Added before the page is pinned, so the browser remembers the
-      // real scroll position and Back returns to it.
-      if (!history.state?.pw) {
-        history.replaceState(history.state, '', urlWith(null));
-        history.pushState({ ...(history.state ?? {}), pw: 1 }, '', urlWith(p?.id ?? null));
-      }
-      lockPage();
-      dlg.showModal();
-      panel.scrollTop = 0;
-      $('[data-pw-side]').scrollTop = 0;
+    if (!sheet.isOpen()) {
+      history.replaceState(history.state, '', urlWith(null)); // where Back returns to
+      if (phone.matches) { paintLeft(); paintBar(); } // written before it is on screen: laid out once
+      sheet.open();
+    } else {
+      paint();
+      if (p) setParam(p.id);
     }
-    paint();
     if (p) {
-      setParam(p.id);
-      track('ViewContent', { content_ids: [p.id], content_type: 'product', value: unitPrice('a4', 1, settings()) });
+      track('ViewContent', { content_ids: [p.id], content_type: 'product', value: unitPrice(st.size, 1, settings()) });
     }
   }
-
-  function close() {
-    if (dlg.open) dlg.close();
-  }
-
-  dlg.addEventListener('close', () => {
-    if (pv.open) pv.close();
-    unlockPage();
-    // Closed with the ✕, Esc, a swipe or "Add to cart": drop the sheet's history entry.
-    if (history.state?.pw) history.back();
-    else setParam(null);
-    // An image that never reached the cart is dropped.
-    if (st.upload && !st.upload.used) deleteFile(st.upload.id);
-    st.upload = null;
-    extras.splice(0).forEach((x) => { if (!x.used) deleteFile(x.id); x.el.remove(); });
-  });
-  $('[data-pw-close]').addEventListener('click', close);
-  // A click on the dimmed area (the dialog box itself, outside the panel) closes it.
-  dlg.addEventListener('click', (e) => { if (e.target === dlg) close(); });
 
   // Any poster card on the page opens the window instead of following its link.
   document.addEventListener('click', (e) => {
@@ -712,7 +696,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     if (!a || !a.dataset.product || e.metaKey || e.ctrlKey || e.shiftKey) return;
     if (!findProduct(a.dataset.product)) return; // not loaded yet: follow the link
     e.preventDefault();
-    open({ id: a.dataset.product });
+    open({ id: a.dataset.product, size: a.closest<HTMLElement>('[data-size]')?.dataset.size === 'a3' ? 'a3' : 'a4' }); // as its list shows it
   });
   document.addEventListener('pw:open', (e: any) => open(e.detail ?? {}));
 
@@ -726,7 +710,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
       paint();
     }
   });
-  $$('[data-pw-size]').forEach((b: HTMLElement) => b.addEventListener('click', () => { st.size = b.dataset.pwSize as Size; paint(); }));
+  $$('[data-pw-size]').forEach((b: HTMLElement) => b.addEventListener('click', () => { frameEl.dataset.switched = ''; st.size = b.dataset.pwSize as Size; paint(); }));
   // Arrow keys move between the two size buttons (radio group).
   $('.pw__sizes').addEventListener('keydown', (e: KeyboardEvent) => {
     if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
@@ -751,8 +735,8 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     paint();
     $(`[data-pw-mat="${st.mat ? 1 : 0}"]`).focus();
   });
-  $('[data-pw-dec]').addEventListener('click', () => { st.qty = Math.max(1, st.qty - 1); paint(); if (st.qty === 1) $('[data-pw-inc]').focus(); });
-  $('[data-pw-inc]').addEventListener('click', () => { st.qty = Math.min(cart.MAX_QTY, st.qty + 1); paint(); });
+  $$('[data-pw-dec]').forEach((b) => b.addEventListener('click', () => { st.qty = Math.max(1, st.qty - 1); paint(); if (st.qty === 1) b.parentElement.querySelector('[data-pw-inc]').focus(); }));
+  $$('[data-pw-inc]').forEach((b) => b.addEventListener('click', () => { st.qty = Math.min(cart.MAX_QTY, st.qty + 1); paint(); }));
 
   /** Picked file -> resized JPEG kept in IndexedDB, with a preview and its pixel size. */
   async function stage(file: File): Promise<Upload | null> {
@@ -827,9 +811,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
       cart.add({ ...p, key: `d:${fileId}`, fileId });
     } else cart.add(p);
     track('AddToCart', { content_ids: p.id ? [p.id] : [], content_type: p.type === 'design' ? 'design' : 'product', value: unitPrice(p.size, before + p.qty, settings()) * p.qty });
-    close();
-    // Show the cart, with its tier progress, right after adding.
-    document.dispatchEvent(new CustomEvent('cart:open'));
+    close(); // the message at the bottom says it is in the cart (Toast.astro)
   }));
 
   // "Add all 3": this poster (one copy) and the two next to it, in this size and finish.
@@ -847,7 +829,6 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     track('AddToCart', { content_ids: [...(p.id ? [p.id] : []), ...mates.map((m) => m.id)], content_type: p.type === 'design' ? 'design' : 'product', num_items: 1 + mates.length, value: unitPrice(st.size, posters, settings()) * (1 + mates.length) });
     trackCustom('PackStart', { from: 'product', posters });
     close();
-    document.dispatchEvent(new CustomEvent('cart:open'));
   });
 
   // ---------- Right: chips, quick adds, extras ----------
@@ -941,19 +922,16 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     flash(add);
   });
 
-  // ---------- Phone: the sheet scrolls up and down only; swipe down from the top closes it ----------
+  // ---------- Phone: swipe down from the top closes the sheet ----------
   const panel = $('[data-pw-panel]') as HTMLElement;
+  const dim = $('[data-panel-dim]') as HTMLElement;
   // Never sideways, even if a focused field or the file picker asks the browser to scroll.
   panel.addEventListener('scroll', () => { if (panel.scrollLeft) panel.scrollLeft = 0; }, { passive: true });
 
   let swipe: { x: number; y: number; t: number; dy: number; atTop: boolean; mode: '' | 'drag' | 'side' | 'scroll' } | null = null;
-  let sideways = false;
   panel.addEventListener('touchstart', (e: TouchEvent) => {
     swipe = null;
     if (!phone.matches || e.touches.length !== 1) return;
-    // The category chips scroll sideways inside their own row.
-    if ((e.target as Element).closest('.pw__chips, input, textarea, select')) return;
-    sideways = Boolean((e.target as Element).closest('.pw__grid:not(.is-open)')); // the row of posters swipes
     const t = e.touches[0];
     swipe = { x: t.clientX, y: t.clientY, t: performance.now(), dy: 0, atTop: panel.scrollTop <= 0, mode: '' };
   }, { passive: true });
@@ -965,27 +943,23 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     if (!swipe.mode) {
       if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
       swipe.mode = Math.abs(dx) > Math.abs(dy) ? 'side' : dy > 0 && swipe.atTop && panel.scrollTop <= 0 ? 'drag' : 'scroll';
-      if (swipe.mode === 'drag') panel.classList.add('is-dragging');
+      if (swipe.mode === 'drag') dlg.classList.add('is-drag');
     }
-    if (swipe.mode === 'side') { if (!sideways) e.preventDefault(); return; } // elsewhere a sideways swipe does nothing
-    if (swipe.mode !== 'drag') return; // normal scrolling
+    if (swipe.mode !== 'drag') return; // normal scrolling; sideways does nothing
     e.preventDefault();
     swipe.dy = Math.max(0, dy);
-    panel.style.transform = `translateY(${swipe.dy}px)`;
+    panel.style.transform = `translate3d(0, ${swipe.dy}px, 0)`;
+    dim.style.opacity = String(1 - swipe.dy / panel.offsetHeight);
   }, { passive: false });
   const swipeEnd = () => {
     if (!swipe || swipe.mode !== 'drag') { swipe = null; return; }
     const v = swipe.dy / Math.max(1, performance.now() - swipe.t); // px per ms
     const far = swipe.dy > Math.min(160, panel.offsetHeight * 0.25);
-    panel.classList.remove('is-dragging');
-    const dismissed = far || v > 0.5;
+    dlg.classList.remove('is-drag');
     swipe = null;
-    if (dismissed) {
-      // Leave from where the finger let go, the way it came in.
-      panel.style.transform = 'translateY(100%)';
-      panel.addEventListener('transitionend', () => close(), { once: true });
-      setTimeout(close, 450); // in case no transition runs
-    } else panel.style.transform = '';
+    if (far || v > 0.5) { close(); return; } // it leaves from where the finger let go
+    panel.style.transform = '';
+    dim.style.opacity = '';
   };
   panel.addEventListener('touchend', swipeEnd);
   panel.addEventListener('touchcancel', swipeEnd);
@@ -1168,11 +1142,9 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     else { zoomAt(s, e.clientX, e.clientY); applyZoom(); }
   }, { passive: false });
 
-  // ---------- Back button: the full-screen view first, then the sheet ----------
+  // ---------- Back button: the full-screen view first, then the sheet (panel.js) ----------
   addEventListener('popstate', () => {
-    const s = history.state ?? {};
-    if (pv.open && !s.pv) pv.close();
-    if (dlg.open && !s.pw) dlg.close();
+    if (pv.open && !history.state?.pv) pv.close();
   });
 
   // ---------- Keep in step with the cart, the sheet and the screen size ----------
@@ -1204,39 +1176,23 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
 </script>
 
 <style>
-  /* ================= Window shell ================= */
-  .pw {
-    --d: 200ms;
-    width: min(100% - 2rem, 75rem); max-width: none; height: min(100dvh - 2rem, 54rem); max-height: none;
-    margin: auto; padding: 0; border: 0; overflow: hidden;
-    background: var(--paper); color: var(--body);
-    box-shadow: 0 40px 100px -30px rgb(20 15 10 / 0.55);
-    opacity: 0; transform: scale(0.98);
-    transition:
-      opacity var(--d) var(--ease), transform var(--d) var(--ease),
-      display var(--d) allow-discrete, overlay var(--d) allow-discrete;
-  }
-  .pw[open] { --d: 260ms; opacity: 1; transform: none; }
-  @starting-style { .pw[open] { opacity: 0; transform: scale(0.98); } }
-  .pw::backdrop { background: rgb(20 18 16 / 0); transition: background-color 260ms ease, display 260ms allow-discrete, overlay 260ms allow-discrete; }
-  .pw[open]::backdrop { background: rgb(20 18 16 / 0.5); }
-  @starting-style { .pw[open]::backdrop { background: rgb(20 18 16 / 0); } }
-
-  /* Desktop: the pictures on the left, the options scroll on the right. */
-  .pw__panel {
-    position: relative; height: 100%; overflow: hidden;
-    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); grid-template-rows: minmax(0, 1fr) auto;
-    grid-template-areas: 'media side' 'media bar';
-  }
-  .pw__handle { display: none; }
-  .pw__x {
-    position: absolute; top: 0.75rem; inset-inline-end: 0.75rem; z-index: 5;
-    display: grid; place-items: center; width: 2.75rem; height: 2.75rem;
-    font-size: 1.3rem; color: var(--ink); background: color-mix(in srgb, var(--paper) 90%, transparent);
-    transition: background-color var(--dur-hover) ease;
-  }
-  @media (hover: hover) and (pointer: fine) { .pw__x:hover { background: var(--paper-alt); } }
+  /* ================= Window shell (.pnl in global.css). Phones: a sheet from below ================= */
+  .pw__panel { color: var(--body); }
   .pw [hidden] { display: none !important; }
+  @media (max-width: 63.99rem) { .pw__wide { display: none !important; } } /* the poster, its choices, one button: nothing else */
+
+  /* Computers: in the middle; the picture on the left, the options scroll on the right. */
+  @media (min-width: 64rem) {
+    .pw .pw__panel {
+      inset: 0; margin: auto; width: min(100% - 2rem, 75rem); height: min(100dvh - 2rem, 54rem); overflow: hidden;
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); grid-template-rows: minmax(0, 1fr) auto;
+      grid-template-areas: 'media side' 'media bar';
+      box-shadow: 0 40px 100px -30px rgb(20 15 10 / 0.55);
+      opacity: 0; transform: scale(0.98); transition: opacity 280ms var(--ease), transform 280ms var(--ease);
+    }
+    .pw.is-in .pw__panel { opacity: 1; transform: none; }
+    .pw__handle, .pw__bq { display: none; }
+  }
 
   /* ================= The pictures ================= */
   .pw__media { grid-area: media; position: relative; min-width: 0; min-height: 0; background: var(--wall-2); }
@@ -1387,54 +1343,34 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
   .pw__bar .btn { flex: none; min-height: 2.875rem; padding-inline: 1.125rem; white-space: nowrap; }
   @media (min-width: 64rem) { .pw__bar.is-off { display: none; } }
 
-  /* ================= Phone: bottom sheet, up-and-down only ================= */
+  /* ================= Phone: up and down only ================= */
   @media (max-width: 63.99rem) {
-    .pw {
-      width: 100%; max-width: 100vw; height: auto; max-height: 94dvh; margin: auto 0 0;
-      opacity: 1; transform: translateY(100%);
-      transition: transform var(--d) var(--ease-drawer), display var(--d) allow-discrete, overlay var(--d) allow-discrete;
-    }
-    .pw[open] { --d: 400ms; transform: none; }
-    @starting-style { .pw[open] { transform: translateY(100%); } }
-    .pw__panel {
-      display: block; height: auto; max-height: 94dvh; width: 100%;
-      overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
-      touch-action: pan-y; /* the sheet itself never pans sideways */
-      transition: transform 300ms var(--ease-drawer);
-    }
-    .pw__panel.is-dragging { transition: none; }
+    .pw__panel { max-width: 40rem; max-height: 94dvh; margin-inline: auto; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
     .pw__handle { display: block; position: sticky; top: 0; z-index: 4; height: 1.4rem; margin-block-end: -1.4rem; pointer-events: none; }
-    .pw__handle::before { content: ''; position: absolute; top: 0.5rem; left: 50%; width: 2.25rem; height: 2px; margin-left: -1.125rem; background: var(--ink); opacity: 0.35; }
+    .pw__handle::before { content: ''; position: absolute; top: 0.5rem; left: 50%; width: 2.25rem; height: 3px; margin-left: -1.125rem; background: var(--ink); opacity: 0.35; }
+    .pw__x { background: none; }
 
     .pw__media { background: none; }
-    .pw__stage { height: min(400px, 56vh); height: min(400px, 56svh); }
-    .pw__media.is-mine .pw__stage { height: min(340px, 48vh); height: min(340px, 48svh); }
+    .pw__stage { height: min(19rem, 36svh); }
+    .pw__fr { --k: min(1.5, calc((min(19rem, 36svh) - 3.25rem) / 176px)); }
+    .pw__dims { display: none; } /* the two size buttons just below say it */
 
     .pw__side { overflow: visible; }
-    .pw__info { padding: 1.375rem var(--gutter) 2.5rem; }
-    .pw__title { padding-inline-end: 0; }
-    .pw__pack { padding: 3.25rem var(--gutter); }
-    .pw__wall3 { margin-inline: calc(-1 * var(--gutter)); }
-    .pw__more { padding: 3.25rem var(--gutter) 2.5rem; }
-
-    /* The first posters in a row to swipe; "See all" opens the whole grid. */
-    .pw__grid:not(.is-open) {
-      display: flex; gap: var(--pc-gap); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x pan-y;
-      margin-inline: calc(-1 * var(--gutter)); padding: 0 var(--gutter) 0.4rem; scroll-padding-inline: var(--gutter);
-    }
-    .pw__grid:not(.is-open)::-webkit-scrollbar { display: none; }
-    .pw__grid:not(.is-open) :global(.tile) { flex: none; width: var(--pc-col); scroll-snap-align: start; }
-    @media (max-width: 47.99rem) { .pw__grid.is-open { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    .pw__iris { align-items: flex-start; }
+    .pw__info { gap: 0.875rem; padding: 0.875rem var(--gutter) 1.125rem; }
+    .pw__title { padding: 0; }
+    .pw__cat { margin-block-end: 0.125rem; }
+    .pw__name, :global(html[lang='ar']) .pw__name[lang='en'] { font-size: 1.75rem; line-height: 1.1; }
+    .pw__price { margin-block-start: 0.25rem; }
+    .pw__block { gap: 0.4375rem; }
+    .pw__two .opt { min-height: 3.5rem; }
+    .pw__two .opt--size { align-items: center; padding: 0.5rem 0.75rem; }
 
     .pw__bar {
-      position: sticky; bottom: 0; z-index: 3; background: color-mix(in srgb, var(--paper) 97%, transparent);
-      padding: 0.625rem var(--gutter) max(0.625rem, env(safe-area-inset-bottom));
+      position: sticky; bottom: 0; z-index: 3; background: var(--paper);
+      padding: 0.625rem var(--gutter) max(0.75rem, env(safe-area-inset-bottom));
     }
-    .pw__bar.is-off { transform: translateY(100%); opacity: 0; visibility: hidden; }
-  }
-  @media (max-width: 23.99rem) {
-    .pw__bar .btn { padding-inline: 0.875rem; letter-spacing: 0.08em; }
+    .pw__bar .btn { flex: 1; min-height: 3.25rem; font-size: 0.8125rem; }
+    .pw__bar .stepper { flex: none; height: 3.25rem; }
   }
 
   /* ================= Full-screen view ================= */

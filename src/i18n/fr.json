@@ -515,6 +515,12 @@
       "appliedFree": "Offre appliquée ✓ · Livraison offerte",
       "more": "Ajouter une autre affiche",
       "keep": "Continuez d'ajouter : A4 {a4} · A3 {a3} l'affiche"
+    },
+    "order": "Commander · {total}, payé à la livraison",
+    "toast": {
+      "added": "Ajouté",
+      "see": "Voir le panier",
+      "undo": "Annuler"
     }
   },
   "design": {
@@ -817,7 +823,8 @@
       "Payé à la livraison",
       "2 à 5 jours",
       "Appel de confirmation"
-    ]
+    ],
+    "noteAdd": "Ajouter une note (facultatif)"
   },
   "thanks": {
     "eyebrow": "Merci",

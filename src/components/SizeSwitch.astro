@@ -23,6 +23,7 @@ const T = t(lang, Astro.locals.dialect);
     const host = sw.closest<HTMLElement>('[data-size]');
     if (!to || !host) return;
     host.dataset.size = to;
+    host.dataset.switched = '';
     sw.querySelectorAll('[data-size-to]').forEach((b) => b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.sizeTo === to)));
     host.dispatchEvent(new CustomEvent('size', { detail: to }));
   }));

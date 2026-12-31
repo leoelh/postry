@@ -1,6 +1,4 @@
 ---
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
 import Base from '../layouts/Base.astro';
 import PosterFrame from '../components/PosterFrame.astro';
 import ProductCard from '../components/ProductCard.astro';
@@ -49,8 +47,6 @@ const [line1, line2] = T.hero.giant;
 const Y = T.yd;
 const IH = T.irisHome;
 const ST = T.hero.story;
-// The opening photo, in two crops: `p` for phones, `d` (the band with the frames) for computers.
-const set = (crop: string, widths: number[], ext: string) => widths.map((w) => `/photos/hero-room-${crop}-${w}.${ext} ${w}w`).join(', ');
 const example = '/images/examples/example-1.webp'; // the owner's own drawing: "you send" and "you receive"
 
 // Three stories: her room, the cars (an A4 beside an A3, at the same scale), your own photo.
@@ -59,15 +55,9 @@ const { cars: bigCar } = storyPosters(products);
 const smallCar = carBeside(products);
 const catLink = (c: string) => `${href(lang, 'catalogue')}?cat=${encodeURIComponent(c)}`;
 
-// The hero's film: public/media/hero-real-phone.mp4 (1080 x 1920) and hero-real-desktop.mp4 (1920 x 1080),
-// each with its .webm and its -poster.webp. Each takes the photo's place as soon as its files are there.
-const WIDE = '(min-width: 48rem)';
-const filmOf = (k: string) => {
-  const at = `hero-real-${k}`;
-  const has = (end: string) => existsSync(join(process.cwd(), 'public/media', at + end));
-  return has('.mp4') && has('-poster.webp') ? `/media/${at}` : undefined;
-};
-const film = { phone: filmOf('phone'), desktop: filmOf('desktop') };
+// The hero's film, one for each layout, each with its first picture. The film and the layout change at the same width.
+const WIDE = '(min-width: 64rem)';
+const film = { phone: '/media/hero-real-phone', desktop: '/media/hero-real-desktop' };
 
 // Section numbers (I, II, III…). The photo gifts have one only once they are open.
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
@@ -76,28 +66,20 @@ const next = () => ROMAN[at++];
 const N = { stories: next(), start: next(), packs: next(), reviews: next(), design: next(), gifts: giftsOpen(S) ? next() : '', favs: next(), iris: next(), prices: next(), how: next(), faq: next() };
 ---
 <Base lang={lang}>
-  <!-- ============ HERO: it stays still while the rest of the page slides up over it (.over), on every
-       screen. Phones: full screen, the words over it. From 768 px: the words on the left; the film fills
-       the width behind them, or, until there is one, the photo keeps to the right half, never enlarged. ============ -->
-  <section class:list={['hero', film.desktop ? 'hero--wide' : 'hero--split']}>
+  <!-- ============ HERO: it scrolls away with the page. Below 1024 px: the upright film, full screen, the
+       words at its dark foot. From 1024 px: the wide film, the words on the left. ============ -->
+  <section class="hero">
     <div class="hero__media">
       <picture>
-        {film.desktop
-          ? <source media={WIDE} type="image/webp" srcset="/media/hero-real-desktop-poster.webp" />
-          : ['avif', 'webp'].map((x) => <source media={WIDE} type={`image/${x}`} srcset={set('d', [640, 800, 960, 1200], x)} sizes="(max-aspect-ratio: 1/1) 74vh, 50vw" />)}
-        {!film.phone && ['avif', 'webp'].map((x) => <source type={`image/${x}`} srcset={set('p', [640, 800, 1080, 1200], x)} sizes="(max-aspect-ratio: 72/100) 72vh, 100vw" />)}
-        <img src={film.phone ? '/media/hero-real-phone-poster.webp' : '/photos/hero-room-p-1080.webp'} alt={T.ph.heroAlt} width="1080" height={film.phone ? 1920 : 1488} fetchpriority="high" decoding="async" />
+        <source media={WIDE} type="image/webp" srcset={`${film.desktop}-poster.webp`} width="1920" height="1080" />
+        <img src={`${film.phone}-poster.webp`} alt={T.ph.heroAlt} width="1080" height="1920" fetchpriority="high" decoding="async" />
       </picture>
-      {(film.phone || film.desktop) && (
-        <video autoplay muted loop playsinline preload="metadata" aria-hidden="true" data-hero-video data-phone={film.phone} data-desktop={film.desktop} data-wide={WIDE}></video>
-      )}
+      <video autoplay muted loop playsinline preload="metadata" aria-hidden="true" data-hero-video data-phone={film.phone} data-desktop={film.desktop} data-wide={WIDE}></video>
     </div>
-    {(film.phone || film.desktop) && (
-      <button type="button" class="hero__pause" data-hero-pause aria-pressed="false" aria-label={T.hero.pause} data-label-pause={T.hero.pause} data-label-play={T.hero.play} hidden>
-        <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg>
-        <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
-      </button>
-    )}
+    <button type="button" class="hero__pause" data-hero-pause aria-pressed="false" aria-label={T.hero.pause} data-label-pause={T.hero.pause} data-label-play={T.hero.play} hidden>
+      <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg>
+      <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
+    </button>
     <div class="container hero__inner">
       <p class="hero__eyebrow rise">{T.hero.madeIn}</p>
       <h1 class="hero__title rise" style="--i:1" lang={lang === 'ar' ? 'en' : undefined} dir={lang === 'ar' ? 'ltr' : undefined}>{line1} <em>{line2}</em><span class="visually-hidden"> {T.hero.hidden}</span></h1>
@@ -111,7 +93,7 @@ const N = { stories: next(), start: next(), packs: next(), reviews: next(), desi
     <span class="hero__cue" aria-hidden="true"></span>
   </section>
 
-  <div class="over" data-lazy-sections>
+  <div data-lazy-sections>
   <!-- ============ THREE STORIES ============ -->
   <section class="stories tone-plum" aria-labelledby="stories-title">
     <div class="container head">
@@ -354,15 +336,20 @@ const N = { stories: next(), start: next(), packs: next(), reviews: next(), desi
   import { quickAdds } from '../scripts/quick-add.js';
 
   // ---------- The hero's film: the phone's or the computer's, never both ----------
-  const video = document.querySelector<HTMLVideoElement>('[data-hero-video]');
-  const pauseBtn = document.querySelector<HTMLButtonElement>('[data-hero-pause]');
-  if (video && pauseBtn) {
-    const src = matchMedia(video.dataset.wide!).matches ? video.dataset.desktop : video.dataset.phone;
-    if (src) {
-      video.dataset.src = src; // chosen before anything is loaded
-      import('../lib/video.js').then((m) => m.backgroundVideo(video, pauseBtn));
-    } else video.remove(); // this screen still has the photo
-  }
+  const video = document.querySelector<HTMLVideoElement>('[data-hero-video]')!;
+  const pauseBtn = document.querySelector<HTMLButtonElement>('[data-hero-pause]')!;
+  video.dataset.src = matchMedia(video.dataset.wide!).matches ? video.dataset.desktop : video.dataset.phone; // chosen before anything is loaded
+  video.poster = `${video.dataset.src}-poster.webp`; // the picture already on screen
+  import('../lib/video.js').then((m) => m.backgroundVideo(video, pauseBtn));
+
+  // ---------- A link to a section (#faq): the sections above take their real height first, so that it lands there ----------
+  const exact = () => document.querySelector('[data-lazy-sections]')?.removeAttribute('data-lazy-sections');
+  const here = (x: { pathname: string }) => x.pathname.replace(/\/$/, '');
+  if (location.hash) exact();
+  document.addEventListener('click', (e) => {
+    const a = (e.target as Element).closest?.('a[href*="#"]') as HTMLAnchorElement | null;
+    if (a?.hash && here(a) === here(location)) exact();
+  }, true);
 
   // ---------- Favourites, from the Products sheet ----------
   const favs = document.querySelector<HTMLElement>('[data-favs]')!;
@@ -404,27 +391,32 @@ const N = { stories: next(), start: next(), packs: next(), reviews: next(), desi
 <style>
   .section { padding-block: var(--s-9); }
   .head { display: grid; gap: 0.75rem; }
+  /* About how high each long section is, before it is laid out (global.css): the page keeps its length. */
+  .favs { --est: 1600px; }
+  .how { --est: 1200px; }
+  .packs, .proof, .iris, .prices { --est: 890px; }
+  @media (min-width: 64rem) { .favs { --est: 1270px; } .how { --est: 790px; } .proof { --est: 935px; } .packs, .prices, .iris { --est: 690px; } .yd { --est: 505px; } }
 
   /* =================== HERO =================== */
-  /* Always still, whatever the phone's motion setting. On a screen lower than the hero (a phone on its
-     side) it first scrolls to its end, so that every word can be read, and stays there. */
   .hero {
-    position: sticky; top: min(0px, calc(100svh - var(--hero-h))); z-index: 0; isolation: isolate; overflow: hidden; display: grid; align-items: end;
+    position: relative; isolation: isolate; overflow: hidden; display: grid; align-items: end;
     min-height: var(--hero-h); color: #f7f4ef; background: var(--dark);
   }
-  .over { position: relative; z-index: 1; background: var(--paper); box-shadow: 0 -20px 44px -16px rgb(20 15 10 / 0.5); }
   .hero__media { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
-  .hero__media :is(img, video), .hero__media :global(canvas) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  .hero__media img { object-position: 90% 100%; transform-origin: 50% 100%; }
+  /* Kept to the right (the fourth frame of the gallery wall) and to the bottom (where the film is dark, under the words). */
+  .hero__media :is(img, video), .hero__media :global(canvas) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 90% 100%; }
+  .hero__media img { transform-origin: 50% 100%; }
   .hero__media video { opacity: 0; transition: opacity 900ms ease; }
   .hero__media video.is-playing { opacity: 1; }
-  /* Short phones: the photo a little higher, so the frames stay above the words. */
-  @media (max-width: 47.99rem) and (max-height: 46rem) { .hero__media img[src*='room'] { top: -13%; height: 113%; } }
-  .hero__media::after { content: ''; position: absolute; inset: auto 0 0; height: 74%; background: linear-gradient(to top, rgb(14 12 10 / 0.93), rgb(14 12 10 / 0.72) 48%, rgb(14 12 10 / 0.5) 70%, rgb(14 12 10 / 0)); }
-  @media (max-width: 47.99rem) and (max-height: 46rem) { .hero__media::after { height: 86%; background: linear-gradient(to top, rgb(14 12 10 / 0.93), rgb(14 12 10 / 0.78) 48%, rgb(14 12 10 / 0.66) 80%, rgb(14 12 10 / 0)); } }
-  .hero__media::before { content: ''; position: absolute; z-index: 1; inset: 0 0 auto; height: 10rem; background: linear-gradient(rgb(20 18 16 / 0.7), rgb(20 18 16 / 0.5) 35%, rgb(20 18 16 / 0)); }
+  /* The film is already dark at its foot: only a light shade more, for the words. */
+  .hero__media::after { content: ''; position: absolute; inset: auto 0 0; height: 68%; background: linear-gradient(to top, rgb(14 12 10 / 0.6), rgb(14 12 10 / 0.56) 60%, rgb(14 12 10 / 0.5) 78%, rgb(14 12 10 / 0)); }
+  /* Short phones: the words reach higher, over the frames. */
+  @media (max-width: 47.99rem) and (max-height: 46rem) { .hero__media::after { height: 84%; background: linear-gradient(to top, rgb(14 12 10 / 0.66), rgb(14 12 10 / 0.64) 78%, rgb(14 12 10 / 0)); } }
+  /* A phone on its side: the words are all over the film. */
+  @media (max-width: 63.99rem) and (max-height: 30rem) { .hero__media::after { height: 100%; background: rgb(14 12 10 / 0.62); } }
+  .hero__media::before { content: ''; position: absolute; z-index: 1; inset: 0 0 auto; height: 8rem; background: linear-gradient(rgb(20 18 16 / 0.62), rgb(20 18 16 / 0.42) 40%, rgb(20 18 16 / 0)); }
   .hero__inner { padding-block: 7rem calc(var(--tabs-h) + env(safe-area-inset-bottom) + 1.75rem); }
-  .hero__eyebrow { font-size: var(--fs-eyebrow); font-weight: 600; letter-spacing: var(--tracking-caps); text-transform: uppercase; color: #e6ded1; }
+  .hero__eyebrow { font-size: var(--fs-eyebrow); font-weight: 700; letter-spacing: var(--tracking-caps); text-transform: uppercase; color: #f7f4ef; text-shadow: 0 0 10px rgb(14 12 10 / 0.75), 0 0 2px rgb(14 12 10 / 0.6); }
   .hero__title { margin-block: 0.875rem 1rem; font-size: clamp(3.25rem, 14.9vw, 5.5rem); line-height: 0.95; color: #f7f4ef; }
   .hero__title em { display: block; }
   .hero__text { max-width: 30rem; font-size: 0.9375rem; line-height: 1.55; color: #e6ded1; }
@@ -451,37 +443,31 @@ const N = { stories: next(), start: next(), packs: next(), reviews: next(), desi
   .hero__pause[aria-pressed='true'] .i-pause { display: none; }
   .hero__pause[aria-pressed='true'] .i-play { display: block; }
   .hero__pause[hidden] { display: none; }
-  /* From 768 px: the words on one half (left; right in Arabic), on the dark. */
-  @media (min-width: 48rem) {
-    .hero { align-items: center; }
-    .hero__inner { padding-block: 7rem calc(var(--tabs-h) + 2rem); }
-    .hero__inner > * { max-width: min(27rem, 50vw - var(--gutter) - 1.5rem); }
-    .hero__title { max-width: calc(min(50vw, var(--container) / 2) - var(--gutter)); font-size: clamp(3.25rem, 6.9vw, 6.75rem); }
-    .hero__media::after { inset: 0; height: auto; }
-    .hero__pause { top: auto; bottom: calc(var(--tabs-h) + 1rem); inset-inline-end: 1rem; }
-    .hero__cue { left: auto; inset-inline-start: max(var(--gutter), (100% - var(--container)) / 2); }
-    /* The photo: the other half, full height, up to its 1200 real pixels. */
-    .hero--split .hero__media { inset-inline: 50% 0; max-width: 1200px; margin-inline-start: auto; }
-    .hero--split .hero__media img { object-position: 90% 75%; }
-    .hero--split .hero__media::after { background: linear-gradient(to right, var(--dark), rgb(20 18 16 / 0.25) 16%, rgb(20 18 16 / 0) 34%); }
-    :global([dir='rtl']) .hero--split .hero__media::after { background: linear-gradient(to left, var(--dark), rgb(20 18 16 / 0.25) 16%, rgb(20 18 16 / 0) 34%); }
-    /* The film: the whole width, up to its 1920 real pixels, a soft dark side under the words. */
-    .hero--wide .hero__media { max-width: 1920px; margin-inline: auto; }
-    .hero--wide .hero__media img { object-position: 50%; }
-    .hero--wide .hero__media::after { background: linear-gradient(to right, rgb(20 18 16 / 0.92), rgb(20 18 16 / 0.72) 34%, rgb(20 18 16 / 0.12) 66%, rgb(20 18 16 / 0.05)); }
-    :global([dir='rtl']) .hero--wide .hero__media::after { background: linear-gradient(to left, rgb(20 18 16 / 0.92), rgb(20 18 16 / 0.72) 34%, rgb(20 18 16 / 0.12) 66%, rgb(20 18 16 / 0.05)); }
+  /* Tablets: still the upright film; a little higher, so that no wall is cut. */
+  @media (min-width: 48rem) and (max-width: 63.99rem) {
+    .hero__media :is(img, video), .hero__media :global(canvas) { object-position: 50% 45%; }
+    .hero__inner > * { max-width: 34rem; }
+    .hero__title { font-size: 5.5rem; }
   }
-  /* Wider than the film: its two sides melt into the dark. */
-  @media (min-width: 120.0625rem) { .hero--wide .hero__media { mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent); } }
+  /* From 1024 px: the wide film over the whole width, up to its 1920 real pixels; the words on the left
+     (right in Arabic) over a soft dark side. */
   @media (min-width: 64rem) {
+    .hero { align-items: center; }
     .hero__inner { padding-block: 8rem 5rem; }
-    .hero__title { margin-block: 1.25rem 1.5rem; }
+    .hero__inner > * { max-width: min(27rem, 50vw - var(--gutter) - 1.5rem); }
+    .hero__title { max-width: calc(min(50vw, var(--container) / 2) - var(--gutter)); margin-block: 1.25rem 1.5rem; font-size: clamp(3.25rem, 6.9vw, 6.75rem); }
     .hero__text { font-size: 1.0625rem; }
     .hero__ctas { margin-block-start: 2rem; }
     .hero__trust { margin-block-start: 2.25rem; font-size: 0.75rem; }
-    .hero__cue { bottom: 1.5rem; height: 2rem; }
-    .hero__pause { bottom: 1.5rem; inset-inline-end: 1.5rem; }
+    .hero__media { max-width: 1920px; margin-inline: auto; }
+    .hero__media :is(img, video) { object-position: 50%; }
+    .hero__media::after { inset: 0; height: auto; background: linear-gradient(to right, rgb(20 18 16 / 0.92), rgb(20 18 16 / 0.72) 34%, rgb(20 18 16 / 0.12) 66%, rgb(20 18 16 / 0.05)); }
+    :global([dir='rtl']) .hero__media::after { background: linear-gradient(to left, rgb(20 18 16 / 0.92), rgb(20 18 16 / 0.72) 34%, rgb(20 18 16 / 0.12) 66%, rgb(20 18 16 / 0.05)); }
+    .hero__cue { left: auto; inset-inline-start: max(var(--gutter), (100% - var(--container)) / 2); bottom: 1.5rem; height: 2rem; }
+    .hero__pause { top: auto; bottom: 1.5rem; inset-inline-end: 1.5rem; }
   }
+  /* Wider than the film: its two sides melt into the dark. */
+  @media (min-width: 120.0625rem) { .hero__media { mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent); } }
   @keyframes cue { 0% { transform: scaleY(0); transform-origin: top; } 45% { transform: scaleY(1); transform-origin: top; } 55% { transform: scaleY(1); transform-origin: bottom; } 100% { transform: scaleY(0); transform-origin: bottom; } }
   .hero__media img { animation: settle 9s var(--ease) both; }
   .rise { animation: rise 1.1s var(--ease) calc(var(--i, 0) * 150ms) both; }

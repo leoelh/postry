@@ -64,7 +64,7 @@ const lead = fill(G.pageLead, { cm: `<bdi dir="ltr" data-frame-cm="a4">${frameCm
         {CATEGORIES.map((c) => <button type="button" class="chip" data-cat={c} aria-pressed="false" hidden={!count(c)}>{G.cats[c]} <small class="num" data-n>{count(c)}</small></button>)}
       </div>
 
-      <ul class="gifts__grid" role="list" data-grid>
+      <ul class="gifts__grid is-long" role="list" data-grid>
         {list.map((x) => (
           <li data-id={x.id} data-category={x.category} hidden={!x.active || late.has(x.id)}>
             <GiftCard t={x} own={x.free} href={go(x.id)} tag={x.free ? G.own.tag : undefined} label={fill(G.goA, { name: x.name })}>{x.free ? G.freePhotos : plural(G.photos, x.photos, lang)} · <span class="gt__p" data-from>{fill(T.featured.from, { price: from(x.id) })}</span></GiftCard>
@@ -184,7 +184,7 @@ const lead = fill(G.pageLead, { cm: `<bdi dir="ltr" data-frame-cm="a4">${frameCm
 
   .gifts :global(.gifts__h) { margin-block: 2.5rem 1rem; font-size: 2rem; }
   :lang(ar) .gifts :global(.gifts__h:not([lang='en'])) { font-size: 1.5rem; }
-  .gifts__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.875rem var(--pc-gap); margin-block-start: 1.5rem; }
+  .gifts__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.875rem var(--pc-gap); margin-block-start: 1.5rem; --row: 1.28rem; /* no button on the price line */ }
   .gifts__grid > li { display: flex; flex-direction: column; min-width: 0; }
   .gifts__grid > li[hidden] { display: none; }
   .gt__p { white-space: nowrap; }

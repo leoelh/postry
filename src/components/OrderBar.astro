@@ -1,0 +1,86 @@
+---
+/**
+ * The slim bar at the bottom of every shop page once something is in the cart:
+ * "3 affiches · 327 DH · Commander", with the way to free delivery. A tap opens
+ * the cart, where the order form is. (Base.astro; the ad landing pages and the
+ * photo gift editor have their own.)
+ */
+import Icon from './Icon.astro';
+import { t } from '../i18n/index.js';
+interface Props { lang: string }
+const { lang } = Astro.props;
+const T = t(lang, Astro.locals.dialect);
+---
+<button type="button" class="obar" data-order-bar data-ship data-cart-open aria-haspopup="dialog" inert>
+  <span class="pbar obar__line" aria-hidden="true"><i data-ship-bar></i></span>
+  <span class="obar__t">
+    <b><span data-ship-n></span> · <span class="num" data-order-total></span></b>
+    <span class="obar__m"><span data-ship-m></span><span class="obar__keep" data-ship-keep></span></span>
+  </span>
+  <span class="obar__go">{T.cart.checkout} <Icon name="arrow" /></span>
+</button>
+
+<script>
+  import * as cart from '../lib/cart.js';
+  import { priceCart } from '../lib/pricing.js';
+  import { state, T, lang } from '../lib/store.js';
+  import { money, plural } from '../lib/format.js';
+  import { shipBar } from '../scripts/tier-boost.js';
+
+  const bar = document.querySelector<HTMLElement>('[data-order-bar]')!;
+  const $ = (sel: string) => bar.querySelector<HTMLElement>(sel)!;
+  function paint() {
+    const items = cart.read();
+    const n = cart.count(items);
+    if (n) {
+      const r = priceCart(items, state.settings);
+      const ship = shipBar(items, state.settings);
+      // Only posters: "3 affiches"; with an Iris or a photo gift among them: "3 articles".
+      $('[data-ship-n]').textContent = plural(r.posterCount === n ? T.cart.bar.n : T.cart.items, n, lang);
+      $('[data-order-total]').textContent = money(r.total, lang);
+      $('[data-ship-m]').textContent = ship.msg;
+      $('[data-ship-keep]').textContent = ship.keep;
+      $('[data-ship-bar]').style.transform = `scaleX(${ship.pct / 100})`;
+    }
+    bar.classList.toggle('is-on', n > 0);
+    bar.inert = !n;
+    document.documentElement.classList.toggle('has-order', n > 0);
+  }
+  document.addEventListener('cart:change', paint);
+  document.addEventListener('store:update', paint);
+  paint();
+</script>
+
+<style>
+  .obar {
+    position: fixed; inset-inline: 0; bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom)); z-index: 39; overflow: hidden;
+    display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; height: var(--obar-h); padding-inline: var(--gutter) 0.5rem;
+    text-align: start; color: #f7f4ef; background: var(--green-bg);
+    transform: translateY(calc(100% + var(--tabs-h) + 2rem)); visibility: hidden; transition: transform 280ms var(--ease-drawer), visibility 0s linear 280ms;
+  }
+  .obar.is-on { transform: none; visibility: visible; transition-delay: 0s; }
+  .obar__line { position: absolute; inset: 0 0 auto; background: var(--green-line); }
+  .obar__line > i { background: var(--rose-on-dark); }
+  .obar__t { display: grid; min-width: 0; font-size: 0.875rem; line-height: 1.35; white-space: nowrap; }
+  .obar__m { overflow: hidden; text-overflow: ellipsis; font-size: 0.71875rem; font-weight: 600; color: #f3dcd5; }
+  .obar__keep { display: none; }
+  .obar__go {
+    flex: none; display: inline-flex; align-items: center; gap: 0.375rem; height: calc(var(--obar-h) - 0.875rem); padding-inline: 0.875rem;
+    font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #191715; background: #f7f4ef;
+  }
+  .obar:active { scale: none; }
+  .obar:active .obar__go { scale: 0.96; }
+  :lang(ar) .obar__go { letter-spacing: 0; font-size: 0.875rem; text-transform: none; }
+  :global([dir='rtl']) .obar__go :global(.icon) { transform: scaleX(-1); }
+
+  /* Out of the way while typing in the page, and when "Your design" shows its own bar. */
+  :global(body:has(main :is(input:not([type='checkbox'], [type='radio'], [type='file']), textarea, select):focus)) .obar,
+  :global(html.has-selection) .obar { display: none; }
+
+  @media (max-width: 63.99rem) { :global(html.has-order body[data-tabs]) { padding-block-end: calc(var(--tabs-h) + var(--obar-h) + env(safe-area-inset-bottom)); } }
+  /* Computers: the same bar, in the corner. */
+  @media (min-width: 64rem) {
+    .obar { inset-inline: auto 1.5rem; bottom: 1.25rem; min-width: 25rem; padding-inline-start: 1.25rem; box-shadow: 0 18px 40px -16px rgb(20 15 10 / 0.6); }
+    .obar__keep { display: inline; margin-inline-start: 0.5rem; color: var(--on-green-muted); }
+  }
+</style>

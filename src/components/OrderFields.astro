@@ -1,0 +1,121 @@
+---
+/**
+ * The fields of an order: name, phone, city, address, a note. In the cart
+ * (`compact`), on the checkout page and on the ad landing pages: one form per
+ * page. Behaviour: src/scripts/order-form.js, which also reads the texts here.
+ */
+import Icon from './Icon.astro';
+import { t } from '../i18n/index.js';
+import { citiesFor } from '../data/cities.js';
+interface Props { lang: string; compact?: boolean }
+const { lang, compact = false } = Astro.props;
+const T = t(lang, Astro.locals.dialect);
+const C = T.checkout;
+// The cart is on every page: its list of cities comes with its script (CartDrawer.astro).
+const cities = compact ? [] : citiesFor(lang);
+const texts = {
+  sending: C.sending, uploading: C.uploading, submit: C.submit, payOn: C.payOn, waIntro: C.waIntro, waImages: C.waImages,
+  design: T.cart.design,
+  cm: T.cart.cm,
+  orient: T.cart.orient,
+  mat: T.cart.mat, edge: T.cart.edge,
+  irisNames: T.cart.irisNames,
+  eyes: T.cart.eyes,
+  discount: T.cart.discount,
+  delivery: T.cart.delivery,
+  free: T.cart.free,
+  total: T.cart.total,
+  each: T.cart.each,
+};
+---
+<div class:list={['fields', compact && 'fields--compact']}>
+  <p class="co__errsum" data-errsum role="alert" hidden><Icon name="alert" /> {C.errors.summary}</p>
+
+  <fieldset class="box">
+    <legend class="visually-hidden">{C.contact}</legend>
+    <div class="f">
+      <label for="f-name">{C.name}</label>
+      <input id="f-name" name="name" type="text" autocomplete="name" autocapitalize="words" enterkeyhint="next" maxlength="80" placeholder={C.namePh} required aria-describedby="e-name" />
+      <p class="f__err" id="e-name" data-err="name">{C.errors.name}</p>
+    </div>
+    <div class="f">
+      <label for="f-phone">{C.phone}</label>
+      <input id="f-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" enterkeyhint="next" dir="ltr" maxlength="20" placeholder="06 12 34 56 78" required aria-describedby="h-phone e-phone" />
+      <p class="f__hint" id="h-phone">{C.phoneHint}</p>
+      <p class="f__err" id="e-phone" data-err="phone">{C.errors.phone}</p>
+    </div>
+  </fieldset>
+
+  <fieldset class="box">
+    <legend class="visually-hidden">{C.delivery}</legend>
+    <div class="f">
+      <label for="f-city">{C.city}</label>
+      <div class="select">
+        <select id="f-city" name="city" autocomplete="address-level2" required aria-describedby="e-city">
+          <option value="">{C.cityPick}</option>
+          {cities.map((c) => <option value={c.fr}>{lang === 'ar' ? c.ar : c.fr}</option>)}
+          <option value="__other">{C.cityOther}</option>
+        </select>
+      </div>
+      <p class="f__err" id="e-city" data-err="city">{C.errors.city}</p>
+    </div>
+    <div class="f" data-other hidden>
+      <label for="f-city-other">{C.cityOtherLabel}</label>
+      <input id="f-city-other" name="cityOther" type="text" autocomplete="address-level2" maxlength="60" aria-describedby="e-cityOther" />
+      <p class="f__err" id="e-cityOther" data-err="cityOther">{C.errors.cityOther}</p>
+    </div>
+    <div class="f">
+      <label for="f-address">{C.address}</label>
+      <textarea id="f-address" name="address" rows="2" autocomplete="street-address" maxlength="300" placeholder={C.addressHint} required aria-describedby="e-address"></textarea>
+      <p class="f__err" id="e-address" data-err="address">{C.errors.address}</p>
+    </div>
+    {compact ? (
+      <details class="note">
+        <summary>{C.noteAdd}</summary>
+        <div class="f"><label for="f-note" class="visually-hidden">{C.note}</label><textarea id="f-note" name="note" rows="2" maxlength="500" placeholder={C.notePh}></textarea></div>
+      </details>
+    ) : (
+      <div class="f">
+        <label for="f-note">{C.note}</label>
+        <textarea id="f-note" name="note" rows="2" maxlength="500" placeholder={C.notePh}></textarea>
+      </div>
+    )}
+  </fieldset>
+</div>
+<script type="application/json" id="co-t" set:html={JSON.stringify(texts).replace(/</g, '\\u003c')}></script>
+
+<style>
+  .fields [hidden] { display: none; }
+  .co__errsum { display: flex; gap: 0.5rem; align-items: center; margin-block-start: 1rem; padding: 0.75rem 1rem; font-size: var(--fs-sm); font-weight: 600; color: #8a2f23; background: #fbeeea; }
+
+  .box { display: grid; gap: 0.875rem; min-width: 0; margin: 0.875rem 0 0; padding: 0; border: 0; }
+  .f { display: grid; gap: 0.4375rem; }
+  .f label { font-size: 0.65625rem; font-weight: 700; letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--body); }
+  :lang(ar) .f label { font-size: var(--fs-sm); }
+  .f input, .f textarea, .f select {
+    width: 100%; min-height: 3.125rem; padding: 0.75rem 0.875rem; font: inherit; font-size: 1rem; font-weight: 500; color: var(--ink);
+    background: var(--field); border: 1px solid var(--line-2); border-radius: 0; -webkit-appearance: none; appearance: none;
+    transition: border-color var(--dur-hover) ease;
+  }
+  .f textarea { resize: vertical; min-height: 5.25rem; line-height: 1.5; }
+  .f textarea[name='note'] { min-height: 4.25rem; }
+  .f input:focus, .f textarea:focus, .f select:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+  .f ::placeholder { color: var(--muted); opacity: 1; }
+  :global([dir='rtl']) .f input[dir='ltr'] { text-align: right; }
+  .select { position: relative; }
+  .select select { padding-inline-end: 2.5rem; cursor: pointer; }
+  .select::after { content: ''; position: absolute; inset-inline-end: 1rem; top: 50%; width: 0.5rem; height: 0.5rem; border: solid var(--ink); border-width: 0 1.5px 1.5px 0; transform: translateY(-70%) rotate(45deg); pointer-events: none; }
+  .f__hint { font-size: 0.75rem; line-height: 1.5; color: var(--body); }
+  .f__err { display: none; font-size: 0.75rem; font-weight: 700; color: #8a2f23; }
+  :global(:root[data-theme='dark']) .f__err { color: #f0a79b; }
+  .f.is-bad .f__err { display: block; }
+  .f.is-bad input, .f.is-bad textarea, .f.is-bad select { border-color: #b3412f; box-shadow: 0 0 0 1px #b3412f; }
+
+  /* In the cart: the same fields, closer together. */
+  .fields--compact .box { gap: 0.75rem; margin-block-start: 0.75rem; }
+  .fields--compact .f { gap: 0.3125rem; }
+  .fields--compact .f textarea { min-height: 4rem; }
+  .fields--compact .f__hint { display: none; }
+  .note > summary { display: flex; align-items: center; width: fit-content; min-height: 2.75rem; font-size: 0.8125rem; font-weight: 600; color: var(--body); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; list-style: none; }
+  .note > summary::-webkit-details-marker { display: none; }
+</style>

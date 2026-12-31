@@ -55,7 +55,7 @@ const gifts = giftsOpen(S); // hidden until the owner opens them (store.js follo
       </div>
       <PriceStrip lang={lang} />
 
-      <ul class="pgrid cat__grid" role="list" data-grid data-quick-list>
+      <ul class="pgrid is-long cat__grid" role="list" data-grid data-quick-list>
         {first.map((x, i) => (
           <li data-id={x.id} data-cat={x.category}>
             <ProductCard lang={lang} level={2} product={x} link={`${href(lang, 'catalogue')}?p=${encodeURIComponent(x.id)}`} eager={i < EAGER} />
@@ -68,20 +68,13 @@ const gifts = giftsOpen(S); // hidden until the owner opens them (store.js follo
 
       <div class="cat__more" data-more hidden={count <= FIRST}>
         <p class="small num" data-shown>{fill(C.shown, { n: Math.min(FIRST, count), total: count })}</p>
-        <span class="pbar" aria-hidden="true"><i data-shown-bar style={`width:${Math.round((Math.min(FIRST, count) / Math.max(1, count)) * 100)}%`}></i></span>
+        <span class="pbar" aria-hidden="true"><i data-shown-bar style={`transform:scaleX(${Math.min(FIRST, count) / Math.max(1, count)})`}></i></span>
         <button type="button" class="btn btn--outline btn--block" data-more-go>{C.moreBtn}</button>
       </div>
 
       <!-- Clone source for the cards the HTML does not carry. -->
       <template id="card-tpl"><li><ProductCard lang={lang} level={2} /><QuickAdd lang={lang} /></li></template>
     </div>
-
-    <!-- What the cart has, and what is missing for free delivery: above the phone's menu. -->
-    <button type="button" class="ship" data-ship data-cart-open hidden>
-      <span class="ship__row"><span data-ship-n></span><span class="ship__m" data-ship-m></span></span>
-      <span class="pbar" aria-hidden="true"><i data-ship-bar></i></span>
-      <span class="ship__keep" data-ship-keep hidden></span>
-    </button>
   </section>
 
   <!-- Not a poster? The other ways to buy. -->
@@ -104,12 +97,11 @@ const gifts = giftsOpen(S); // hidden until the owner opens them (store.js follo
 </Base>
 
 <script>
-  import * as cart from '../lib/cart.js';
   import { state, T, lang, catLabel, retryLive, builtIn } from '../lib/store.js';
   import { cardSig, fillCard } from '../lib/card.js';
   import { fill, plural } from '../lib/format.js';
-  import { shipBar } from '../scripts/tier-boost.js';
   import { quickAdds } from '../scripts/quick-add.js';
+  import { painted } from '../scripts/panel.js';
 
   const C = T.catalog;
   const $ = (sel: string): any => document.querySelector(sel);
@@ -142,8 +134,6 @@ const gifts = giftsOpen(S); // hidden until the owner opens them (store.js follo
   // The HTML has the first ones; the others are made when they are shown.
   const tpl = $('#card-tpl') as HTMLTemplateElement;
   const cards = new Map<string, HTMLElement>(); // what a card shows (cardSig) -> the card
-  let glide = 0;
-  const setGlide = (li: HTMLElement) => li.style.setProperty('view-transition-name', `p-${++glide}`);
   const quick = quickAdds(grid);
   function cardFor(p: any) {
     const key = cardSig([p]);
@@ -154,16 +144,12 @@ const gifts = giftsOpen(S); // hidden until the owner opens them (store.js follo
       li.dataset.cat = p.category;
       fillCard(li, p);
       quick.wire(li, p);
-      setGlide(li);
       cards.set(key, li);
     }
     return li;
   }
   // The cards already in the HTML: the first posters, in the same order.
-  [...grid.children].forEach((li, i) => {
-    cards.set(cardSig([builtIn[i]]), li as HTMLElement);
-    setGlide(li as HTMLElement);
-  });
+  [...grid.children].forEach((li, i) => cards.set(cardSig([builtIn[i]]), li as HTMLElement));
 
   // ---------- Filter ----------
   // Search by name, in any of the 3 languages, accents ignored.
@@ -189,7 +175,7 @@ const gifts = giftsOpen(S); // hidden until the owner opens them (store.js follo
     $('[data-empty]').hidden = list.length > 0;
     moreEl.hidden = list.length <= limit;
     $('[data-shown]').textContent = fill(C.shown, { n: now.length, total: list.length });
-    $('[data-shown-bar]').style.width = `${list.length ? Math.max(3, Math.round((now.length / list.length) * 100)) : 0}%`;
+    $('[data-shown-bar]').style.transform = `scaleX(${list.length ? now.length / list.length : 0})`;
   }
 
   chipsBox.addEventListener('click', (e) => {
@@ -199,12 +185,12 @@ const gifts = giftsOpen(S); // hidden until the owner opens them (store.js follo
     limit = FIRST;
     keepLimit();
     setParam('cat', current || null);
-    // Cards glide to their new places (View Transitions), where supported.
-    if ((document as any).startViewTransition) (document as any).startViewTransition(paint);
-    else paint();
+    paint();
+    grid.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
   });
 
-  $('[data-more-go]').addEventListener('click', () => {
+  $('[data-more-go]').addEventListener('click', async () => {
+    await painted();
     const at = grid.children.length;
     limit += STEP;
     keepLimit();
@@ -249,22 +235,7 @@ const gifts = giftsOpen(S); // hidden until the owner opens them (store.js follo
     paintChips();
     paint();
     if (backTo) { scrollTo({ top: backTo, behavior: 'instant' }); backTo = 0; }
-    paintShip();
   }
-
-  // ---------- Free delivery, as the cart stands ----------
-  const ship = $('[data-ship]') as HTMLElement;
-  function paintShip() {
-    const b = shipBar(cart.read(), state.settings);
-    ship.hidden = !b.posters;
-    $('[data-ship-n]').textContent = plural(b.on ? T.cart.bar.n : T.cart.bar.inCart, b.posters, lang);
-    $('[data-ship-m]').textContent = b.msg;
-    $('[data-ship-bar]').style.width = `${b.pct}%`;
-    // From 3 posters: the offer is applied, and the list goes on.
-    $('[data-ship-keep]').hidden = !b.on;
-    $('[data-ship-keep]').textContent = b.keep;
-  }
-  document.addEventListener('cart:change', paintShip);
 
   document.addEventListener('store:update', onStore);
   $('[data-retry]').addEventListener('click', () => retryLive());
@@ -292,33 +263,17 @@ const gifts = giftsOpen(S); // hidden until the owner opens them (store.js follo
   .cat__bar :global(.seg button) { min-width: 4rem; }
 
   .cat__grid { margin-block-start: 1.5rem; }
-  .cat__grid[hidden], .cat__empty[hidden], .cat__more[hidden], .ship[hidden], .cat__go li[hidden] { display: none; }
+  .cat__grid[hidden], .cat__empty[hidden], .cat__more[hidden], .cat__go li[hidden] { display: none; }
   .cat__empty { padding-block: var(--s-8); text-align: center; }
   .cat__more { display: grid; justify-items: center; max-width: 27rem; margin: 1.875rem auto 0; }
   .cat__more .pbar { width: 160px; margin-block: 0.625rem 1.25rem; }
   .cat .container { padding-block-end: 2.125rem; }
 
-  /* Cards gliding between filter states */
-  :global(::view-transition-group(*)) { animation-duration: 420ms; animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1); }
-  :global(::view-transition-old(root)), :global(::view-transition-new(root)) { animation: none; }
-
-  /* The cart's way to free delivery, on the page while the posters are on screen. */
-  .ship {
-    position: sticky; bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom)); z-index: 5; display: block; width: 100%; padding: 0.75rem var(--gutter) 0.875rem;
-    text-align: start; background: var(--green-bg); color: #efe9df;
-  }
-  .ship__row { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; font-size: 0.78125rem; font-weight: 600; line-height: 1.5; }
-  .ship__m { color: #f3dcd5; }
-  .ship__keep { display: block; margin-block-start: 0.5rem; font-size: 0.78125rem; line-height: 1.4; color: var(--on-green-muted); }
-  .ship__keep[hidden] { display: none; }
-  .ship .pbar { display: block; margin-block-start: 0.625rem; background: var(--green-line); }
-  .ship .pbar > i { background: var(--rose-on-dark); }
   @media (min-width: 64rem) {
     .cat { padding-block-start: 3.5rem; }
     .cat__grid { margin-block-start: 2rem; }
     .cat__more { margin-block-start: 3rem; }
     .cat .container { padding-block-end: 4rem; }
-    .ship { bottom: 0; padding-inline: max(var(--gutter), (100% - var(--container)) / 2); }
     .cat__goin { display: grid; grid-template-columns: 1fr 1.2fr; gap: 4rem; align-items: start; }
   }
 </style>

@@ -4,6 +4,7 @@ import { count as cartCount } from '../lib/cart.js';
 import { loadLive } from '../lib/store.js';
 import { posterRescue } from '../lib/catalog-data.js';
 import { captureSource } from '../lib/source.js';
+import { slidePanel, swipeBack, painted } from './panel.js';
 // ---- Header changes colour once the page has scrolled ----
 const sentinel = document.querySelector('[data-scroll-sentinel]');
 if (sentinel && 'IntersectionObserver' in window) {
@@ -12,25 +13,35 @@ if (sentinel && 'IntersectionObserver' in window) {
   }).observe(sentinel);
 }
 
-// ---- The phone's menu and its language list: two buttons, each opens its own thing only ----
-/** A button that shows and hides a panel. Opening one closes the others. */
-const panels = [];
-function togglePanel(btn, panel, { outside = false } = {}) {
-  if (!btn || !panel) return;
-  const isOpen = () => panel.classList.contains('is-open');
-  const setOpen = (open) => {
-    if (open) panels.forEach((p) => p.panel !== panel && p.setOpen(false));
-    btn.setAttribute('aria-expanded', String(open));
-    panel.classList.toggle('is-open', open);
-  };
-  panels.push({ panel, setOpen });
-  btn.addEventListener('click', () => setOpen(!isOpen()));
-  panel.addEventListener('click', (e) => { if (e.target.closest('a')) setOpen(false); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) { setOpen(false); btn.focus(); } });
-  if (outside) document.addEventListener('click', (e) => { if (isOpen() && !btn.contains(e.target) && !panel.contains(e.target)) setOpen(false); });
+// ---- The phone's menu: a panel, like the cart ----
+const menu = document.querySelector('[data-menu]');
+const menuBtn = document.querySelector('[data-menu-btn]');
+if (menu && menuBtn) {
+  const p = slidePanel(menu, {
+    key: 'menu', links: true,
+    onOpen: () => menuBtn.setAttribute('aria-expanded', 'true'),
+    onClose: () => menuBtn.setAttribute('aria-expanded', 'false'),
+  });
+  swipeBack(menu, p);
+  menuBtn.addEventListener('click', () => painted().then(p.open));
 }
-togglePanel(document.querySelector('[data-menu-btn]'), document.querySelector('[data-menu]'));
-togglePanel(document.querySelector('[data-lang-open]'), document.querySelector('[data-lang-list]'), { outside: true });
+
+// ---- The language: its own button, its own small list ----
+const langBtn = document.querySelector('[data-lang-open]');
+const langList = document.querySelector('[data-lang-list]');
+if (langBtn && langList) {
+  const isOpen = () => langList.classList.contains('is-open');
+  const setOpen = (open) => {
+    langBtn.setAttribute('aria-expanded', String(open));
+    langList.classList.toggle('is-open', open);
+  };
+  langBtn.addEventListener('click', () => setOpen(!isOpen()));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) { setOpen(false); langBtn.focus(); } });
+  document.addEventListener('click', (e) => { if (isOpen() && !langBtn.contains(e.target)) setOpen(false); }); // on a language, or outside
+}
+
+// ---- iPhone: what is under the finger only answers (:active) on a page that listens to touches ----
+document.addEventListener('touchstart', () => {}, { passive: true });
 
 // ---- Remember the chosen language ----
 document.querySelectorAll('[data-lang-link]').forEach((a) =>

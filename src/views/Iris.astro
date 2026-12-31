@@ -227,7 +227,7 @@ const sizeTitle = fill(I.size.title, { cm: irisCm(/[؀-ۿ]/.test(I.size.title) |
     position: fixed; inset-inline: 0; bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom)); z-index: 39;
     display: flex; align-items: center; gap: 0.75rem; padding: 0.625rem var(--gutter); background: color-mix(in srgb, var(--paper) 97%, transparent); border-block-start: 1px solid var(--line-3);
   }
-  .ibar[hidden] { display: none; }
+  .ibar[hidden], :global(html.has-order) .ibar { display: none; } /* one bar at a time: the order's */
   .ibar p { flex: 1; min-width: 0; }
   .ibar b { display: block; font-size: 1.125rem; line-height: 1.15; color: var(--ink); }
   .ibar p span { font-size: 0.71875rem; line-height: 1.5; color: var(--body); }
