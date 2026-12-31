@@ -80,7 +80,7 @@ const pageData = JSON.stringify({
     {!full && <Header lang={lang} slug={slug} landing={landing} wa={wa} langPaths={langPaths} />}
     <p class="closed-bar" data-closed-bar role="status" hidden={!closedNow}>{T.catalog.closed}</p>
     {langPaths && <KeepQuery />}
-    <main id="main" data-lazy-sections={home || undefined}><slot /></main>
+    <main id="main"><slot /></main>
     {!full && <Footer lang={lang} slug={slug} landing={landing} />}
     {tabs && <TabBar lang={lang} slug={slug} />}
     <CartDrawer lang={lang} />
@@ -91,4 +91,6 @@ const pageData = JSON.stringify({
 
 <style>
   .scroll-sentinel { position: absolute; top: 0; height: 8px; width: 1px; }
+  /* Home: the header stays clear over the opening photo until the page has slid up to it. */
+  [data-home] .scroll-sentinel { height: calc(var(--hero-h) + 2rem - var(--header-h)); }
 </style>

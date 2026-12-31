@@ -25,7 +25,7 @@
     "new": "New",
     "irisRow": "Your eye as art · A6",
     "pack": {
-      "name": "{name} pack",
+      "name": "Your pack of 3", "tag": "A pack of 3, on the wall",
       "line": "3 A4 posters · {cm} cm · {price} each, {ship}.",
       "free": "free delivery",
       "paid": "delivery included",
@@ -114,7 +114,10 @@
     "packaging": "Packaging photo coming soon",
     "roomAlt": "A framed Postry poster resting on a bed",
     "frameAlt": "A Postry poster in its black frame, held in a hand",
-    "wallAlt": "Wall of framed Postry posters above a plant"
+    "wallAlt": "Wall of framed Postry posters above a plant",
+    "heroAlt": "A wall of Postry frames in a bright room",
+    "packAlt": "Three framed Postry posters above a bed",
+    "closeAlt": "Two framed Postry posters, seen up close"
   },
   "cat": {
     "Humour": "Funny",

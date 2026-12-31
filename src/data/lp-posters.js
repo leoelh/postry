@@ -109,9 +109,8 @@ export const PACKS = {
   gamer: { n: 3, mode: 'mix', own: 1, group: 'gamer' },
   motivation: { n: 2, mode: 'a3', own: 0, group: 'motivation' },
 };
-// Which packs each page shows, in order. home: the one pack on the home page's wall; shop: the Packs page.
+// Which packs each page shows, in order. shop: the Packs page.
 export const PAGE_PACKS = {
-  home: ['dark'],
   shop: ['dark', 'duo', 'football', 'family', 'pink', 'cars', 'anime', 'memories', 'series', 'music', 'fanme', 'cats', 'gamer', 'motivation'],
   gift: ['duo', 'family', 'football', 'pink', 'cars', 'anime', 'cats', 'music'],
   fan: ['football', 'fanme', 'anime', 'cars', 'series', 'music', 'gamer', 'motivation'],

@@ -29,9 +29,10 @@ picture { display: contents; } /* the <img> inside keeps the layout (PosterImage
 /* Home (long): sections below the first screens are laid out when they come near,
    which halves the work before the page answers a tap. Not on the landing
    pages: their buttons scroll to the order form, which needs exact heights. */
-[data-lazy-sections] > section:nth-of-type(n + 4) { content-visibility: auto; contain-intrinsic-size: auto 780px; }
-/* The packs row comes third (right after the four tiles) but is the heaviest to lay out: also when near. */
-[data-lazy-sections] > section[data-store-packs] { content-visibility: auto; contain-intrinsic-size: auto 1000px; }
+[data-lazy-sections] > section:nth-of-type(n + 3) { content-visibility: auto; contain-intrinsic-size: auto 780px; }
+/* The first screen of the home page: all of it but the green line above. */
+[data-home] { --hero-h: max(36rem, calc(100svh - 2rem)); }
+@media (min-width: 64rem) { [data-home] { --hero-h: clamp(36rem, calc(100svh - 2rem), 56rem); } }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; background: none; border: 0; padding: 0; }
 a { color: inherit; text-decoration: none; }
@@ -112,7 +113,7 @@ p { text-wrap: pretty; max-width: 62ch; }
 :lang(ar) .btn { text-transform: none; }
 .btn:active { transform: scale(0.985); }
 .btn .icon { flex: none; font-size: 1.05rem; transition: transform var(--dur-hover) var(--ease); }
-[dir='rtl'] .btn .icon, [dir='rtl'] .link-arrow .arrow { transform: scaleX(-1); }
+[dir='rtl'] .btn .icon--arrow, [dir='rtl'] .link-arrow .arrow { transform: scaleX(-1); }
 /* A "back" arrow points against the reading direction. */
 .btn .icon.flip { transform: scaleX(-1); }
 [dir='rtl'] .btn .icon.flip { transform: none; }

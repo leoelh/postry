@@ -25,7 +25,7 @@
     "new": "Nouveau",
     "irisRow": "Votre œil en tableau · A6",
     "pack": {
-      "name": "Pack {name}",
+      "name": "Votre pack de 3", "tag": "Un pack de 3, au mur",
       "line": "3 affiches A4 · {cm} cm · {price} l'affiche, {ship}.",
       "free": "livraison offerte",
       "paid": "livraison comprise",
@@ -114,7 +114,10 @@
     "packaging": "Photo de l'emballage à venir",
     "roomAlt": "Affiche Postry encadrée, posée sur un lit",
     "frameAlt": "Affiche Postry dans son cadre noir, tenue à la main",
-    "wallAlt": "Mur d’affiches Postry encadrées, au-dessus d’une plante"
+    "wallAlt": "Mur d’affiches Postry encadrées, au-dessus d’une plante",
+    "heroAlt": "Un mur de cadres Postry dans une chambre lumineuse",
+    "packAlt": "Trois affiches Postry encadrées au-dessus d'un lit",
+    "closeAlt": "Deux affiches Postry encadrées, vues de près"
   },
   "cat": {
     "Humour": "Humour",

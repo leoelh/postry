@@ -95,7 +95,7 @@ const menu = ([['votre-design', 'photo'], ['catalogue', 'posters'], ['cadeau-pho
     border-block-end: 1px solid var(--line-3);
     transition: background-color var(--dur-ui) ease, border-color var(--dur-ui) ease, color var(--dur-ui) ease;
   }
-  /* Home: over the opening video until the visitor scrolls (or opens the menu). */
+  /* Home: over the opening photo until the page slides up over it (or the menu opens). */
   :global(body[data-home]:not(:has(> .closed-bar:not([hidden])))) .site-header { margin-block-end: calc(-1 * var(--header-h) - 1px); }
   :global(html:not(.is-scrolled) body[data-home]:not(:has(> .closed-bar:not([hidden])))) .site-header:not(:has(.mnav.is-open)) {
     --hc: #f7f4ef; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; border-color: transparent;
