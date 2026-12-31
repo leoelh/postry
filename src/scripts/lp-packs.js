@@ -33,16 +33,13 @@ const packs = $$('[data-lp-pack]').map((el) => ({
 export const builder = packs.find((p) => p.main);
 
 // ---------- Painting ----------
-function paintSlot(li, x, i, size, mat) {
+function paintSlot(li, x, i, size, mat) { // size: a4 | a3
   const p = x?.p && findProduct(x.p);
   const btn = li.querySelector('[data-slot-btn]');
   const img = li.querySelector('img');
-  const frame = li.querySelector('.frame');
   const state_ = x?.busy ? 'busy' : x?.u || p ? 'on' : 'empty';
   li.dataset.state = state_;
-  li.classList.toggle('is-big', size === 'big');
-  frame.classList.toggle('frame--land', (x?.u ? x.u.orient : p?.orient) === 'landscape');
-  frame.classList.toggle('frame--mat', mat && state_ === 'on');
+  li.querySelector('[data-fr]').className = ['fr', `fr--${size}`, (x?.u ? x.u.orient : p?.orient) === 'landscape' && 'fr--land', mat && state_ === 'on' && 'fr--mat'].filter(Boolean).join(' ');
   const n = i + 1;
   btn.setAttribute('aria-label', state_ === 'on' ? fill(K.changeA, { n, name: x.u ? K.mine : productName(p) }) : fill(K.emptyA, { n }));
   if (p) paintPoster(img, p);
@@ -61,7 +58,8 @@ function render(pack, { slots = true } = {}) {
   if (slots) {
     while (wall.children.length > n) wall.lastElementChild.remove();
     while (wall.children.length < n) wall.append(tpl.content.firstElementChild.cloneNode(true));
-    [...wall.children].forEach((li, i) => paintSlot(li, pack.slots[i], i, mode === 'mix' && i === 0 ? 'big' : '', pack.mat));
+    const sizes = packSizes(n, mode);
+    [...wall.children].forEach((li, i) => paintSlot(li, pack.slots[i], i, sizes[i], pack.mat));
   }
   $$('[data-pk-n]', el).forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.pkN) === n)));
   $$('[data-pk-mode]', el).forEach((b) => {

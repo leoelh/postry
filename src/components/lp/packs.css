@@ -1,4 +1,4 @@
-/* Packs of frames: the ad landing pages, the shop's Packs page and the home page. */
+/* Packs of frames: the ad landing pages and the shop's Packs page. */
 /* The two ways in: own photo, all designs. */
 .lpo { display: grid; gap: var(--s-2); width: 100%; margin-block-start: var(--s-2); }
 .lpo--flip > :last-child { order: -1; }
@@ -8,95 +8,116 @@
 
 /* Packs (LpPack.astro). Colours come from the section, so they also work on the dark one. */
 /* Few grids on purpose: each grid inside a grid is measured again and again, which froze slow phones. */
-.lpk { display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; padding: var(--s-4); background: var(--cream-3); border-radius: 8px; }
-.lpk__t { font-size: 1.25rem; line-height: 1.3; }
-/* The wall is always light, also on a dark page: the frames are black. */
-.lpk__stage { --cream-2: #ebe4d9; --cream-3: #fbf8f3; --ink-deep: #1b1a17; --ink: #2c2a26; --focus: #163d33; display: flex; align-items: center; justify-content: center; padding: var(--s-5) var(--s-4); border-radius: 6px; background: linear-gradient(180deg, #ebe4d9, #ddd3c4); }
-.lpk__wall { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); width: 100%; max-width: 26rem; }
-.lpk__wall[data-n='1'] { grid-template-columns: 1fr; max-width: 12.5rem; }
-.lpk__wall[data-n='2'], .lpk__wall[data-n='4'] { grid-template-columns: 1fr 1fr; max-width: 19rem; }
-.lpk__slot { min-width: 0; }
-.lpk__slot.is-big { grid-column: span 2; grid-row: span 2; }
-.lpk__btn { position: relative; display: flex; align-items: center; width: 100%; aspect-ratio: 3 / 4; transition: transform var(--dur-press) var(--ease-out); }
-.lpk__slot.is-big .lpk__btn { aspect-ratio: auto; height: 100%; }
-.lpk__btn:active { transform: scale(0.98); }
-.lpk__btn > .frame { width: 100%; }
-.lpk__empty, .lpk__busy { position: absolute; inset: 6%; display: none; }
-.lpk__slot[data-state='empty'] .lpk__empty { display: grid; place-content: center; justify-items: center; gap: var(--s-1); padding: 4px; border: 1.5px dashed rgb(27 26 23 / 0.4); background: #fbf8f3; color: #163d33; font-size: 0.72rem; font-weight: 800; line-height: 1.3; text-align: center; }
-.lpk__empty .icon { font-size: 1.7rem; }
-.lpk__edit { position: absolute; inset-block-end: 7%; left: 50%; display: none; align-items: center; gap: 0.25rem; max-width: 92%; padding: 0.3rem 0.6rem; border-radius: var(--pill); background: rgb(20 19 17 / 0.82); color: #fbf8f3; font-size: 0.7rem; font-weight: 700; line-height: 1.2; white-space: nowrap; transform: translateX(-50%); }
+.lpk { display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; margin-block-start: var(--s-5); }
+.lpk [hidden] { display: none !important; }
+.lpk__t { font-size: 1.625rem; line-height: 1.1; }
+:lang(ar) .lpk__t { font-size: 1.2rem; line-height: 1.5; }
+
+/* The wall: every frame at the shop's scale, so an A3 is really bigger than an A4. --pk fits the pack in its wall. */
+.lpk__stage { --pk: 1; min-height: 300px; padding: 1.75rem 0.5rem; }
+.lpk:not(.lpk--slim) > .lpk__stage { margin-inline: calc(-1 * var(--gutter)); }
+.lpk__wall { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; width: 100%; max-width: 23rem; } /* three across */
+.lpk__wall[data-n='1'] { --pk: 1.6; }
+.lpk__wall[data-n='2'] { --pk: 1.25; }
+.lpk__wall[data-n='4'] { --pk: 1.1; max-width: 22rem; }
+.lpk__wall[data-n='4'][data-mode='a4'] { max-width: 16rem; }
+.lpk__wall[data-mode='a3'] { --pk: 0.8; }
+.lpk__wall[data-mode='a3'][data-n='1'] { --pk: 1.3; }
+.lpk__wall[data-mode='a3'][data-n='2'] { --pk: 1.1; }
+.lpk__wall[data-mode='a3'][data-n='4'] { --pk: 1; }
+.lpk__wall[data-mode='mix'] { --pk: 0.92; }
+.lpk__wall .fr { --k: var(--pk); transition: none; }
+@media (max-width: 23.99rem) { .lpk__wall { gap: 8px; } .lpk__wall:not([data-n='1'], [data-n='2'], [data-n='4']) { --pk: 0.88; } .lpk__wall[data-mode='a3']:not([data-n='1'], [data-n='2'], [data-n='4']) { --pk: 0.72; } }
+.lpk__slot { flex: none; }
+.lpk__btn { position: relative; display: block; }
+.lpk__empty, .lpk__busy { position: absolute; inset: 3px; display: none; }
+.lpk__slot[data-state='empty'] .lpk__empty { display: grid; place-content: center; justify-items: center; gap: var(--s-1); padding: 4px; background: #fffdfa; outline: 1px dashed #b8aea0; outline-offset: -8px; color: #191715; font-size: 0.6875rem; font-weight: 700; line-height: 1.3; text-align: center; }
+.lpk__empty .icon { font-size: 1.35rem; }
+.lpk__edit { position: absolute; inset-block-end: 9px; left: 50%; display: none; align-items: center; gap: 0.25rem; max-width: calc(100% - 14px); padding: 0.25rem 0.5rem; background: #f7f4ef; color: #191715; font-size: 0.6875rem; font-weight: 700; line-height: 1.25; white-space: nowrap; transform: translateX(-50%); }
 .lpk__slot[data-state='on'] .lpk__edit { display: inline-flex; }
 .lpk__edit .icon { flex: none; }
-.lpk__wall:not([data-n='1'], [data-n='2']) .lpk__slot:not(.is-big) .lpk__edit .icon { display: none; }
-.lpk__slot[data-state='busy'] .lpk__busy { display: grid; place-items: center; background: #fbf8f3; }
-.lpk__busy::after { content: ''; width: 1.6rem; height: 1.6rem; border: 2.5px solid rgb(22 61 51 / 0.25); border-top-color: #163d33; border-radius: 50%; animation: lpk-spin 800ms linear infinite; }
+.lpk__wall:not([data-n='1'], [data-n='2']) .lpk__edit .icon { display: none; }
+.lpk__slot[data-state='busy'] .lpk__busy { display: grid; place-items: center; background: #fffdfa; }
+.lpk__busy::after { content: ''; width: 1.6rem; height: 1.6rem; border: 2px solid rgb(63 97 83 / 0.25); border-top-color: #3f6153; border-radius: 50%; animation: lpk-spin 800ms linear infinite; }
 @keyframes lpk-spin { to { rotate: 360deg; } }
-.lpk__themes { display: flex; gap: var(--s-2); margin-inline: calc(-1 * var(--s-4)); padding-inline: var(--s-4); overflow-x: auto; scrollbar-width: none; }
-.lpk__themes button { flex: none; display: inline-flex; align-items: center; gap: 0.35rem; min-height: 2.6rem; padding-inline: var(--s-4); border: 1.5px solid var(--line-strong); border-radius: var(--pill); font-size: var(--fs-sm); font-weight: 700; color: var(--ink-deep); }
-.lpk__themes button[aria-pressed='true'] { background: var(--green); border-color: var(--green); color: var(--cream-3); }
+@media (prefers-reduced-motion: reduce) { .lpk__busy::after { animation: none; } }
+
+.lpk__themes { display: flex; gap: var(--s-2); margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); overflow-x: auto; scrollbar-width: none; }
+.lpk__themes::-webkit-scrollbar { display: none; }
+.lpk__themes button { flex: none; display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.75rem; padding-inline: 0.875rem; border: 1px solid var(--line-2); font-size: 0.8125rem; font-weight: 600; color: var(--ink); transition: background-color var(--dur-hover) ease, color var(--dur-hover) ease; }
+.lpk__themes button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 .lpk__photo { position: relative; width: 100%; cursor: pointer; }
-.lpk__opts { display: flex; flex-direction: column; gap: var(--s-2); }
-.lpk__row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 2.6rem; }
-.lpk__l { font-size: var(--fs-sm); font-weight: 700; line-height: 1.35; color: var(--ink-deep); }
+
+.lpk__opts { display: flex; flex-direction: column; border-block-start: 1px solid var(--line); }
+.lpk__row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 3.75rem; border-block-end: 1px solid var(--line); }
+.lpk__l { font-size: 0.8125rem; font-weight: 600; line-height: 1.35; color: var(--ink); }
 .lpk .seg { flex: none; direction: ltr; }
-.lpk .seg button { min-width: 2.7rem; height: 2.3rem; }
-.lpk__n.seg button { min-width: 2.15rem; padding-inline: var(--s-2); font-size: var(--fs-sm); }
-@media (max-width: 22rem) { .lpk__row { flex-wrap: wrap; } }
+.lpk .seg button { min-width: 2.875rem; min-height: 2.75rem; }
+.lpk__n.seg button { min-width: 2.3rem; padding-inline: 0; }
+@media (max-width: 23.99rem) { .lpk__row { flex-wrap: wrap; padding-block: 0.5rem; } }
 .lpk__mat { cursor: pointer; }
-.lpk__mat input { width: 1.5rem; height: 1.5rem; margin-inline-end: 0.4rem; accent-color: var(--green); }
-.lpk__buy { display: flex; flex-direction: column; gap: var(--s-3); padding-block-start: var(--s-3); border-block-start: 1px solid var(--line); }
+.lpk__mat input { width: 1.5rem; height: 1.5rem; margin-inline-end: 0.4rem; accent-color: var(--ink); }
+
+.lpk__buy { display: flex; flex-direction: column; gap: 0.875rem; }
 .lpk__price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s-3); max-width: none; line-height: 1.5; }
-.lpk__price b { font-size: 1.6rem; line-height: 1.2; color: var(--accent-ink); }
-.lpk__price small { font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
-.lpk__add { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 3.25rem; border-radius: var(--pill); background: var(--green); color: var(--cream-3); font-weight: 800; transition: transform var(--dur-press) var(--ease-out); }
-.lpk__add:active { transform: scale(0.98); }
+.lpk__price b { font-size: 1.375rem; font-weight: 700; line-height: 1.3; color: var(--ink); }
+.lpk__price small { font-size: 0.78125rem; font-weight: 600; color: var(--green); }
+/* "One at a time: 482 MAD · you save 185 MAD": the pack against buying them one by one. */
+.lpk__price .lpk__save { flex-basis: 100%; color: var(--body); }
+.lpk__price .lpk__save b { font-size: inherit; line-height: inherit; color: var(--green); }
+.lpk__add { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: var(--btn-h, 3.25rem); padding-inline: 1rem; background: var(--ink); color: var(--paper); font-size: var(--fs-btn); font-weight: 700; letter-spacing: var(--tracking-btn); text-transform: uppercase; transition: opacity var(--dur-hover) ease; }
+:lang(ar) .lpk__add { letter-spacing: 0; font-size: var(--fs-base); }
 .lpk__add:disabled { opacity: 0.6; }
-.lpk { margin-block-start: var(--s-5); }
-@media (min-width: 56rem) {
-  .lpk:not(.lpk--slim) { display: grid; align-content: start; grid-template-columns: 1.15fr 1fr; gap: var(--s-4) var(--s-6); padding: var(--s-5); }
-  .lpk:not(.lpk--slim) > .lpk__themes { grid-column: 1 / -1; flex-wrap: wrap; }
-  .lpk:not(.lpk--slim) > .lpk__stage { grid-row: span 4; min-height: 30rem; }
+@media (hover: hover) and (pointer: fine) { .lpk__add:not(:disabled):hover { opacity: 0.88; } }
+
+@media (min-width: 64rem) {
+  .lpk:not(.lpk--slim) { display: grid; align-content: start; grid-template-columns: 1.2fr 1fr; gap: 1.25rem 3.5rem; }
+  .lpk:not(.lpk--slim) > .lpk__themes { grid-column: 1 / -1; flex-wrap: wrap; margin-inline: 0; padding-inline: 0; }
+  .lpk:not(.lpk--slim) > .lpk__stage { grid-row: span 4; min-height: 32rem; margin-inline: 0; }
+  /* Room for bigger frames. */
+  .lpk:not(.lpk--slim) .lpk__wall { --pk: 1.6; gap: 16px; max-width: 36rem; }
+  .lpk:not(.lpk--slim) .lpk__wall[data-mode='mix'] { --pk: 1.35; }
+  .lpk:not(.lpk--slim) .lpk__wall[data-mode='a3'] { --pk: 1.2; }
+  .lpk:not(.lpk--slim) .lpk__wall[data-n='1'] { --pk: 1.6; }
+  .lpk:not(.lpk--slim) .lpk__wall[data-n='2'] { --pk: 1.6; }
+  .lpk:not(.lpk--slim) .lpk__wall[data-n='4'] { --pk: 1.35; max-width: 24rem; }
+  .lpk:not(.lpk--slim) .lpk__wall[data-n='4'][data-mode='a3'] { --pk: 1.2; }
+  .lpk:not(.lpk--slim) .lpk__wall:is([data-n='6'], [data-n='9']) { --pk: 1.15; max-width: 30rem; }
 }
 /* Ready packs: swipe through them. */
-ul.lpks { display: flex; gap: var(--s-4); margin-block-start: var(--s-4); margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: var(--gutter); scrollbar-width: none; }
+ul.lpks { display: flex; align-items: flex-start; gap: 14px; margin-block-start: var(--s-5); margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: var(--gutter); scrollbar-width: none; }
+ul.lpks::-webkit-scrollbar { display: none; }
 .lpks .lpk { flex: none; width: min(86%, 22rem); margin: 0; scroll-snap-align: start; }
-.lpks .lpk__opts > :first-child { flex-direction: column; align-items: stretch; gap: var(--s-1); }
+.lpks .lpk__opts > :first-child { flex-direction: column; align-items: stretch; justify-content: center; gap: 0.4rem; padding-block: 0.75rem; }
 .lpks .lpk__n.seg button { flex: 1; }
-.lpks .lpk__stage { flex: 1 0 auto; padding: var(--s-4); }
-.lpk [hidden] { display: none !important; }
+.lpks .lpk__stage { flex: 1 0 auto; min-height: 320px; }
+.lpks .lpk__wall { gap: 8px; max-width: 18rem; }
+.lpks .lpk__wall[data-n='4'] { max-width: 15rem; }
+.lpks .lpk__wall[data-n='4'][data-mode='a3'] { --pk: 0.85; }
+.lpks .lpk__wall:not([data-n='1'], [data-n='2'], [data-n='4']) { --pk: 0.82; }
+.lpks .lpk__wall[data-mode='mix'] { --pk: 0.76; }
+.lpks .lpk__wall[data-mode='a3']:not([data-n='1'], [data-n='2'], [data-n='4']) { --pk: 0.64; }
+.lpks .lpk__wall[data-n='2'] { --pk: 1.1; }
+.lpks .lpk__wall[data-mode='a3'][data-n='2'] { --pk: 0.95; }
+@media (max-width: 23.99rem) {
+  .lpks .lpk__wall:not([data-n='1'], [data-n='2'], [data-n='4']) { --pk: 0.76; }
+  .lpks .lpk__wall[data-mode='mix'] { --pk: 0.7; }
+  .lpks .lpk__wall[data-mode='a3']:not([data-n='1'], [data-n='2'], [data-n='4']) { --pk: 0.6; }
+}
 /* On the Packs page a wide screen shows them all; a phone swipes. */
 @media (min-width: 48rem) {
-  ul.lpks--wrap { flex-wrap: wrap; margin-inline: 0; padding-inline: 0; overflow: visible; gap: var(--s-5); }
-  .lpks--wrap .lpk { width: calc((100% - var(--s-5)) / 2); }
+  ul.lpks--wrap { flex-wrap: wrap; align-items: stretch; margin-inline: 0; padding-inline: 0; overflow: visible; gap: 3rem 1.5rem; }
+  .lpks--wrap .lpk { width: calc((100% - 1.5rem) / 2); }
 }
-@media (min-width: 72rem) { .lpks--wrap .lpk { width: calc((100% - 2 * var(--s-5)) / 3); } }
-/* Home: "Build your own 3-pack", first in the row of ready packs. Three empty
-   frames point to the Packs page builder, where any 3 posters (or own photos) go. */
-.lpk--own { background: var(--green); color: var(--cream-3); --line: rgb(251 248 243 / 0.22); }
-.lpk--own .lpk__t { color: var(--cream-3); }
-.lpk__ownwall { text-decoration: none; }
-/* 3 A4 frames (the 297 MAD offer), all the same size: black frames, empty inside, like an empty slot. */
-.lpk__ownwall .lpk__wall { gap: var(--s-2); max-width: none; }
-.lpk__ghost { display: grid; place-items: center; aspect-ratio: 3 / 4; padding: 7%; background: #1b1a17; box-shadow: 0 10px 18px -10px rgb(27 26 23 / 0.5); }
-.lpk__ghost::before { content: ''; grid-area: 1 / 1; width: 100%; height: 100%; border: 1.5px dashed rgb(27 26 23 / 0.4); background: #fbf8f3; }
-.lpk__ghost .icon { grid-area: 1 / 1; position: relative; color: #163d33; font-size: 1.4rem; }
-.lpk__ownd { font-size: var(--fs-sm); line-height: 1.5; color: inherit; opacity: 0.88; }
-.lpk--own .lpk__price { font-size: var(--fs-md); font-weight: 700; color: var(--cream-3); }
-.lpk--own .lpk__price .price { color: var(--cream-3); font-weight: 800; white-space: nowrap; }
-.lpk--own .lpk__add { background: var(--cream-3); color: var(--green); text-decoration: none; }
-.lpk--own .lpk__add .icon { transition: transform var(--dur-press) var(--ease-out); }
-:dir(rtl) .lpk--own .lpk__add .icon { transform: scaleX(-1); }
-@media (hover: hover) and (pointer: fine) { .lpk--own .lpk__add:hover .icon { transform: translateX(3px); } :dir(rtl) .lpk--own .lpk__add:hover .icon { transform: scaleX(-1) translateX(3px); } }
-/* "One at a time: 482 MAD · you save 185 MAD": the pack against buying them one by one. */
-.lpk__save { flex-basis: 100%; font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); }
-.lpk__price .lpk__save b { font-size: inherit; line-height: inherit; color: var(--accent-ink); font-weight: 800; }
+@media (min-width: 72rem) { .lpks--wrap .lpk { width: calc((100% - 3rem) / 3); } }
+
 /* The 3-pack first in an ad page's hero (LpOffer3.astro); one poster comes second, smaller. */
 .lp3 { display: grid; gap: var(--s-3); width: 100%; min-width: 0; max-width: 40rem; }
-.lp3__offer { font-size: var(--fs-md); font-weight: 800; line-height: 1.4; color: var(--ink-deep); text-wrap: balance; }
+.lp3__offer { font-size: 0.9375rem; font-weight: 700; line-height: 1.5; color: var(--ink); text-wrap: balance; }
 .lp3__offer .price { color: var(--green); white-space: nowrap; }
-.lp3__cta { min-height: 3.4rem; white-space: normal; text-align: center; }
+.lp3__cta { white-space: normal; text-align: center; }
 .lp3__one { display: grid; gap: var(--s-1); }
-.lp3__or { font-size: var(--fs-xs); font-weight: 700; color: var(--ink-2); }
+.lp3__or { font-size: 0.75rem; font-weight: 600; color: var(--body); }
 .lpo--small { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin-block-start: 0; }
-.lpo--small .btn { min-height: 2.75rem; gap: var(--s-2); padding-inline: var(--s-3); font-size: var(--fs-xs); letter-spacing: 0; text-transform: none; }
+.lpo--small .btn { min-height: 2.75rem; gap: var(--s-2); padding-inline: var(--s-3); font-size: 0.75rem; letter-spacing: 0; text-transform: none; }
 .lpo--small .btn .icon { font-size: 1rem; }

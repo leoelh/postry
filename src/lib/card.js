@@ -6,6 +6,15 @@ import { lang, links, catLabel, productName, paintPoster, paintPrices } from './
 /** What a list of posters shows; two equal lists need no new cards. */
 export const cardSig = (list) => list.map((p) => `${p.id}|${p.image}|${p.category}|${productName(p)}`).join(',');
 
+/** A name in the cart or a list. On the Arabic pages, one in Latin letters keeps the English look and word order. */
+export function paintName(el, text) {
+  el.textContent = text;
+  if (lang !== 'ar') return;
+  const latin = !/[\u0600-\u06ff]/.test(text);
+  el.lang = latin ? 'en' : 'ar';
+  el.dir = latin ? 'ltr' : 'rtl';
+}
+
 /** Fill a cloned card. `plain`: no link and no language marks (landing pages). */
 export function fillCard(li, p, { plain = false, eager = false } = {}) {
   const name = productName(p);

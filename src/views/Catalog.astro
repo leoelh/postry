@@ -5,8 +5,12 @@ import ProductCard from '../components/ProductCard.astro';
 import Icon from '../components/Icon.astro';
 import SplitText from '../components/SplitText.astro';
 import PriceStrip from '../components/PriceStrip.astro';
-import { t, href, fill, priceTag, enAttrs } from '../i18n/index.js';
+import SizeSwitch from '../components/SizeSwitch.astro';
+import ListRow from '../components/ListRow.astro';
+import QuickAdd from '../components/QuickAdd.astro';
+import { t, href, fill, enAttrs } from '../i18n/index.js';
 import { plural } from '../lib/format.js';
+import { frameCm } from '../lib/frames.js';
 import { giftsOpen } from '../lib/gift-open.js';
 import { bakedCatalog, SETTINGS as S } from '../lib/catalog-data.js';
 
@@ -14,77 +18,84 @@ interface Props { lang: string }
 const { lang } = Astro.props;
 const T = t(lang, Astro.locals.dialect);
 const C = T.catalog;
-const p = (key: keyof typeof S) => priceTag(key, S[key] as number, lang);
-// The first posters are in the HTML (from the catalog built into the site); the
-// script adds the rest once the page is up, and follows the sheet if it changed.
-const FIRST = 24;
+// The first posters are in the HTML (from the catalog built into the site); "Show
+// more" adds the next ones, and the script follows the sheet if it changed.
+const FIRST = 12;
 const EAGER = 2; // a phone's first row
 const { products } = bakedCatalog();
 const first = products.slice(0, FIRST);
 const catNames = lang === 'ar' ? t('en').cat : T.cat;
 const categories = [...new Set(products.map((x) => x.category))].filter(Boolean);
+const inCat = (c: string) => products.filter((x) => x.category === c).length;
 const count = products.length;
+const cm = (z: 'a4' | 'a3') => `<bdi dir="ltr" data-frame-cm="${z}">${frameCm(z, undefined, S)}</bdi>`;
+const lead = fill(C.lead, { n: `<span data-count-all>${count}</span>`, a4: cm('a4'), a3: cm('a3') });
 const gifts = giftsOpen(S); // hidden until the owner opens them (store.js follows the live sheet)
 ---
-<Base lang={lang} slug="catalogue" title={C.title} description={C.lead}>
-  <section class="cat tone-plum">
+<Base lang={lang} slug="catalogue" title={C.title.replace(/\.$/, '')} description={lead.replace(/<[^>]+>/g, '')}>
+  <section class="cat tone-plum" data-size="a4">
     <div class="container">
       <header class="cat__head">
-        <div class="cat__intro">
-          <p class="eyebrow">{C.eyebrow}</p>
-          <SplitText as="h1" text={C.title} lang={lang} onload class="cat__title" />
-          <p class="cat__lead">{C.lead}</p>
-        </div>
-        <PriceStrip lang={lang} />
+        <p class="eyebrow">{C.eyebrow}</p>
+        <SplitText as="h1" text={C.title} em={C.titleEm} lang={lang} onload />
+        <p class="lead" set:html={lead} />
+        <label class="search">
+          <Icon name="search" />
+          <input type="search" data-search placeholder={C.search} aria-label={C.searchA} enterkeyhint="search" autocomplete="off" />
+        </label>
       </header>
 
-      <!-- Not a poster? The other ways, before the 300 posters rather than after them. -->
-      <nav class="cat__go" aria-label={T.go.title}>
-        <a href={href(lang, 'votre-design')} data-pw-upload><img src="/media/nav-photo.webp" alt="" width="112" height="112" decoding="async" /><span><b>{T.go.photo.t}</b><small>{T.go.photo.d}</small></span></a>
-        <a href={href(lang, 'iris')}><img src="/media/nav-iris.webp" alt="" width="112" height="112" decoding="async" /><span><b>{T.go.iris.t}</b><small>{T.go.iris.d}</small></span></a>
-        <a class="cat__gift" href={href(lang, 'cadeau-photo')} data-gift-link hidden={!gifts}><img src="/media/nav-gift.webp" alt="" width="112" height="112" decoding="async" /><span><b>{T.go.gift.t}</b><small>{T.go.gift.d}</small></span></a>
-      </nav>
-
-      <label class="search">
-        <Icon name="search" />
-        <input type="search" data-search placeholder={C.search} aria-label={C.search} enterkeyhint="search" autocomplete="off" />
-      </label>
-      <div class="cat__bar">
-        <div class="chips" role="group" aria-label={C.filter} data-chips>
-          <button type="button" class="chip" data-cat="" aria-pressed="true">{C.all}</button>
-          {categories.map((c) => <button type="button" class="chip" data-cat={c} aria-pressed="false">{catNames[c] ?? c}</button>)}
-        </div>
-        <p class="cat__count" data-count aria-live="polite">{count ? plural(C.count, count, lang) : C.loading}</p>
+      <div class="chips" role="group" aria-label={C.filter} data-chips>
+        <button type="button" class="chip" data-cat="" aria-pressed="true"><span>{C.all}</span> <small class="num">{count}</small></button>
+        {categories.map((c) => <button type="button" class="chip" data-cat={c} aria-pressed="false"><span>{catNames[c] ?? c}</span> <small class="num">{inCat(c)}</small></button>)}
       </div>
+      <div class="cat__bar">
+        <p class="cat__count" data-count aria-live="polite">{count ? plural(C.count, count, lang) : C.loading}</p>
+        <SizeSwitch lang={lang} />
+      </div>
+      <PriceStrip lang={lang} />
 
-      <ul class="grid" role="list" data-grid>
+      <ul class="pgrid cat__grid" role="list" data-grid data-quick-list>
         {first.map((x, i) => (
-          <li class="grid__item" data-id={x.id} data-cat={x.category}>
+          <li data-id={x.id} data-cat={x.category}>
             <ProductCard lang={lang} level={2} product={x} link={`${href(lang, 'catalogue')}?p=${encodeURIComponent(x.id)}`} eager={i < EAGER} />
+            <QuickAdd lang={lang} product={x} />
           </li>
         ))}
       </ul>
       <p class="cat__empty" data-empty hidden>{C.empty}</p>
       <p class="cat__empty" data-load-fail hidden>{C.loadFail} <button type="button" class="link-arrow" data-retry>{C.retry}</button></p>
 
+      <div class="cat__more" data-more hidden={count <= FIRST}>
+        <p class="small num" data-shown>{fill(C.shown, { n: Math.min(FIRST, count), total: count })}</p>
+        <span class="pbar" aria-hidden="true"><i data-shown-bar style={`width:${Math.round((Math.min(FIRST, count) / Math.max(1, count)) * 100)}%`}></i></span>
+        <button type="button" class="btn btn--outline btn--block" data-more-go>{C.moreBtn}</button>
+      </div>
+
       <!-- Clone source for the cards the HTML does not carry. -->
-      <template id="card-tpl"><li class="grid__item"><ProductCard lang={lang} level={2} /></li></template>
+      <template id="card-tpl"><li><ProductCard lang={lang} level={2} /><QuickAdd lang={lang} /></li></template>
     </div>
+
+    <!-- What the cart has, and what is missing for free delivery: above the phone's menu. -->
+    <button type="button" class="ship" data-ship data-cart-open hidden>
+      <span class="ship__row"><span data-ship-n></span><span class="ship__m" data-ship-m></span></span>
+      <span class="pbar" aria-hidden="true"><i data-ship-bar></i></span>
+    </button>
   </section>
 
-  <!-- Your own image / Iris: the other two ways to buy, kept short. -->
-  <section class="more tone-plum tone-alt">
-    <div class="container more__inner" data-reveal>
-      <div>
-        <h2 class="more__title" {...enAttrs(C.more.title, lang)}>{C.more.title}</h2>
-        <p>{C.more.text}</p>
+  <!-- Not a poster? The other ways to buy. -->
+  <section class="section tone-plum tone-alt cat__go">
+    <div class="container cat__goin" data-reveal>
+      <div class="section-head">
+        <h2 {...enAttrs(C.more.title, lang)}>{C.more.title}</h2>
+        <p class="lead">{C.more.text}</p>
       </div>
-      <div class="more__links">
-        <a class="btn btn--outline" href={href(lang, 'votre-design')} data-pw-upload>{C.more.link} <Icon name="arrow" /></a>
-        <a class="link-arrow" href={href(lang, 'packs')}>{T.packs.all} <Icon name="arrow" class="arrow" /></a>
-        <a class="link-arrow" href={href(lang, 'cadeau-photo')} data-gift-link hidden={!gifts}>{T.gift.nav} <Icon name="arrow" class="arrow" /></a>
-        <a class="link-arrow" href={href(lang, 'iris')}>{C.more.iris} <Icon name="arrow" class="arrow" /></a>
-      </div>
+      <ul role="list">
+        <li><ListRow href={href(lang, 'votre-design')} title={T.go.photo.t} line={T.go.photo.m} src="/media/nav-photo.webp" data-pw-upload /></li>
+        <li data-gift-link hidden={!gifts}><ListRow href={href(lang, 'cadeau-photo')} title={T.go.gift.t} line={T.go.gift.m} src="/media/nav-gift.webp" /></li>
+        <li><ListRow href={href(lang, 'iris')} title={T.go.iris.t} line={T.home.irisRow} dark><img src="/media/nav-iris.webp" alt="" width="112" height="112" loading="lazy" decoding="async" /></ListRow></li>
+        <li><ListRow href={href(lang, 'packs')} title={T.go.packs.t} line={T.go.packs.m} src="/media/nav-packs.webp" /></li>
+      </ul>
     </div>
   </section>
 
@@ -92,16 +103,20 @@ const gifts = giftsOpen(S); // hidden until the owner opens them (store.js follo
 </Base>
 
 <script>
+  import * as cart from '../lib/cart.js';
   import { state, T, lang, catLabel, retryLive, builtIn } from '../lib/store.js';
   import { cardSig, fillCard } from '../lib/card.js';
-  import { plural } from '../lib/format.js';
+  import { fill, plural } from '../lib/format.js';
+  import { shipBar } from '../scripts/tier-boost.js';
+  import { quickAdds } from '../scripts/quick-add.js';
 
   const C = T.catalog;
+  const $ = (sel: string): any => document.querySelector(sel);
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const grid = document.querySelector<HTMLElement>('[data-grid]')!;
-  const chipsBox = document.querySelector<HTMLElement>('[data-chips]')!;
-  const countEl = document.querySelector<HTMLElement>('[data-count]')!;
-  const emptyEl = document.querySelector<HTMLElement>('[data-empty]')!;
+  const grid = $('[data-grid]') as HTMLElement;
+  const chipsBox = $('[data-chips]') as HTMLElement;
+  const countEl = $('[data-count]') as HTMLElement;
+  const moreEl = $('[data-more]') as HTMLElement;
   const params = new URLSearchParams(location.search);
   let current = params.get('cat') ?? '';
 
@@ -111,219 +126,194 @@ const gifts = giftsOpen(S); // hidden until the owner opens them (store.js follo
     history.replaceState(history.state, '', u);
   };
 
-  // ---------- Filter ----------
-  // Search by name, in any of the 3 languages, accents ignored.
-  const norm = (s: string) => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-  const searchEl = document.querySelector<HTMLInputElement>('[data-search]')!;
-  let query = '';
-  searchEl.addEventListener('input', () => { buildAll(); query = norm(searchEl.value); applyFilter(current); });
-
-  function applyFilter(cat: string) {
-    current = cat;
-    let shown = 0;
-    const visible = new Set<string>();
-    for (const p of state.products as any[]) {
-      if ((cat && p.category !== cat) || (query && !namesOf(p).includes(query))) continue;
-      visible.add(cardSig([p]));
-      shown++;
-    }
-    cards.forEach((li, key) => {
-      const on = visible.has(key);
-      if (li.hidden === on) li.hidden = !on;
-    });
-    chipsBox.querySelectorAll<HTMLElement>('.chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cat === cat)));
-    countEl.textContent = plural(C.count, shown, lang);
-    emptyEl.hidden = shown > 0;
-  }
-  chipsBox.addEventListener('click', (e) => {
-    const chip = (e.target as Element).closest<HTMLElement>('.chip');
-    if (!chip || chip.dataset.cat === current) return;
-    const cat = chip.dataset.cat ?? '';
-    buildAll();
-    setParam('cat', cat || null);
-    // Cards glide to their new places (View Transitions), where supported.
-    const run = () => applyFilter(cat);
-    if ((document as any).startViewTransition && !reduceMotion) (document as any).startViewTransition(run);
-    else run();
-  });
+  // ---------- How many posters are on the page ----------
+  // The first ones, then 24 more per tap on "Show more". The number stays with
+  // the page's history entry, so Back comes back to the same place in the list.
+  const FIRST = grid.children.length;
+  const STEP = 24;
+  let limit = Math.max(FIRST, Number(history.state?.posters) || 0);
+  // Coming Back to a longer list: the browser looks for the old place before the
+  // extra posters are there, so the place is kept too.
+  let backTo = limit > FIRST ? Number(history.state?.y) || 0 : 0;
+  addEventListener('pagehide', () => history.replaceState({ ...(history.state ?? {}), y: Math.round(scrollY) }, ''));
+  const keepLimit = () => history.replaceState({ ...(history.state ?? {}), posters: limit }, '');
 
   // ---------- Cards ----------
-  // The HTML has the first ones. The rest wait for the visitor's first move, then
-  // are added in small batches when the browser is idle (or at once on a search
-  // or a filter), so the page is quick to show and to answer.
-  const tpl = document.querySelector<HTMLTemplateElement>('#card-tpl')!;
+  // The HTML has the first ones; the others are made when they are shown.
+  const tpl = $('#card-tpl') as HTMLTemplateElement;
+  const cards = new Map<string, HTMLElement>(); // what a card shows (cardSig) -> the card
+  let glide = 0;
+  const setGlide = (li: HTMLElement) => li.style.setProperty('view-transition-name', `p-${++glide}`);
+  const quick = quickAdds(grid);
+  function cardFor(p: any) {
+    const key = cardSig([p]);
+    let li = cards.get(key);
+    if (!li) {
+      li = tpl.content.firstElementChild!.cloneNode(true) as HTMLElement;
+      li.dataset.id = p.id;
+      li.dataset.cat = p.category;
+      fillCard(li, p);
+      quick.wire(li, p);
+      setGlide(li);
+      cards.set(key, li);
+    }
+    return li;
+  }
+  // The cards already in the HTML: the first posters, in the same order.
+  [...grid.children].forEach((li, i) => {
+    cards.set(cardSig([builtIn[i]]), li as HTMLElement);
+    setGlide(li as HTMLElement);
+  });
+
+  // ---------- Filter ----------
+  // Search by name, in any of the 3 languages, accents ignored.
+  const norm = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   const names = new Map<any, string>(); // by poster object: two rows of the sheet can share an id by mistake
-  function namesOf(p: any) {
+  const namesOf = (p: any) => {
     let n = names.get(p);
     if (n === undefined) names.set(p, (n = norm([p.name?.fr, p.name?.en, p.name?.ar, p.id].filter(Boolean).join(' '))));
     return n;
-  }
-  const BATCH = 12;
-  const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 50));
-  let waiting: any[] = [];
-  let cards = new Map<string, HTMLElement>(); // what a card shows (cardSig) -> the card
-  let glide = 0;
-  const setGlide = (li: HTMLElement) => li.style.setProperty('view-transition-name', `p-${++glide}`);
-  const makeCard = (p: any) => {
-    const li = tpl.content.firstElementChild!.cloneNode(true) as HTMLElement;
-    li.dataset.id = p.id;
-    li.dataset.cat = p.category;
-    fillCard(li, p);
-    setGlide(li);
-    cards.set(cardSig([p]), li);
-    return li;
   };
-  // The cards already in the HTML: the first posters, in the same order.
-  const inHtml = grid.querySelectorAll<HTMLElement>('.grid__item');
-  inHtml.forEach((li, i) => {
-    cards.set(cardSig([builtIn[i]]), li);
-    setGlide(li);
+  const searchEl = $('[data-search]') as HTMLInputElement;
+  let query = '';
+  searchEl.addEventListener('input', () => { query = norm(searchEl.value); limit = FIRST; paint(); });
+
+  function paint() {
+    const list = (state.products as any[]).filter((p) => (!current || p.category === current) && (!query || namesOf(p).includes(query)));
+    const now = list.slice(0, limit).map(cardFor);
+    // Same cards, same order: nothing to do (the page as it was built).
+    if (now.length !== grid.children.length || now.some((li, i) => grid.children[i] !== li)) grid.replaceChildren(...now);
+    chipsBox.querySelectorAll<HTMLElement>('.chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cat === current)));
+    const n = plural(C.count, list.length, lang);
+    countEl.textContent = current ? fill(C.countIn, { count: n, cat: catLabel(current) }) : n;
+    $('[data-empty]').hidden = list.length > 0;
+    moreEl.hidden = list.length <= limit;
+    $('[data-shown]').textContent = fill(C.shown, { n: now.length, total: list.length });
+    $('[data-shown-bar]').style.width = `${list.length ? Math.max(3, Math.round((now.length / list.length) * 100)) : 0}%`;
+  }
+
+  chipsBox.addEventListener('click', (e) => {
+    const chip = (e.target as Element).closest<HTMLElement>('.chip');
+    if (!chip || chip.dataset.cat === current) return;
+    current = chip.dataset.cat ?? '';
+    limit = FIRST;
+    keepLimit();
+    setParam('cat', current || null);
+    // Cards glide to their new places (View Transitions), where supported.
+    if ((document as any).startViewTransition && !reduceMotion) (document as any).startViewTransition(paint);
+    else paint();
   });
 
-  function addCards(n: number) {
-    const part = waiting.splice(0, n);
-    if (!part.length) return;
-    grid.append(...part.map((p) => {
-      const li = makeCard(p);
-      li.hidden = Boolean(current) && p.category !== current;
-      return li;
+  $('[data-more-go]').addEventListener('click', () => {
+    const at = grid.children.length;
+    limit += STEP;
+    keepLimit();
+    paint();
+    // Keyboard and screen readers go on from the first new poster.
+    grid.children[at]?.querySelector<HTMLElement>('a')?.focus({ preventScroll: true });
+  });
+
+  let shownCats = [...chipsBox.querySelectorAll<HTMLElement>('.chip')].map((b) => `${b.dataset.cat}:${b.querySelector('small')!.textContent}`).join('|');
+  function paintChips() {
+    const n = new Map<string, number>();
+    (state.products as any[]).forEach((p) => p.category && n.set(p.category, (n.get(p.category) ?? 0) + 1));
+    const want = [['', state.products.length], ...n] as [string, number][];
+    const sig = want.map((x) => x.join(':')).join('|');
+    // A ?cat= link to a category that is gone shows everything.
+    if (current && !n.has(current)) current = '';
+    if (sig === shownCats) return;
+    shownCats = sig;
+    const all = chipsBox.querySelector<HTMLElement>('[data-cat=""]')!;
+    chipsBox.replaceChildren(...want.map(([c, k]) => {
+      const b = c ? (all.cloneNode(true) as HTMLElement) : all;
+      b.dataset.cat = c;
+      b.querySelector('span')!.textContent = c ? catLabel(c) : C.all;
+      b.querySelector('small')!.textContent = String(k);
+      return b;
     }));
-  }
-  function buildAll() { addCards(waiting.length); }
-  function buildSoon() {
-    if (waiting.length) idle(() => { addCards(BATCH); buildSoon(); });
+    document.querySelectorAll('[data-count-all]').forEach((el) => (el.textContent = String(state.products.length)));
   }
 
-  let shownSig = cardSig(builtIn);
-  let shownCats = [...chipsBox.querySelectorAll<HTMLElement>('.chip')].map((b) => b.dataset.cat).filter(Boolean).join('|');
-  function renderGrid() {
-    const next = cardSig(state.products);
-    if (next !== shownSig) {
-      // The sheet changed: keep the cards that are the same, make the others.
-      shownSig = next;
-      waiting = [];
-      names.clear();
-      const old = cards;
-      cards = new Map();
-      grid.replaceChildren(...state.products.map((p: any) => {
-        const had = old.get(cardSig([p]));
-        if (!had) return makeCard(p);
-        cards.set(cardSig([p]), had);
-        return had;
-      }));
-    }
-    const cats = [...new Set(state.products.map((p: any) => p.category))].filter(Boolean) as string[];
-    if (cats.join('|') !== shownCats) {
-      shownCats = cats.join('|');
-      const all = chipsBox.querySelector<HTMLElement>('[data-cat=""]')!;
-      chipsBox.replaceChildren(all, ...cats.map((c) => {
-        const b = all.cloneNode(false) as HTMLElement; // keeps Astro's scoped-style attribute
-        b.dataset.cat = c;
-        b.textContent = catLabel(c);
-        return b;
-      }));
-    }
-    // A ?cat= link to a category that is gone shows everything.
-    if (current && !cats.includes(current)) current = '';
-    applyFilter(current);
-  }
-  const failEl = document.querySelector<HTMLElement>('[data-load-fail]')!;
+  const failEl = $('[data-load-fail]') as HTMLElement;
   function onStore() {
     if (!state.ready) {
       failEl.hidden = !state.failed;
       grid.hidden = state.failed;
+      if (state.failed) moreEl.hidden = true;
       countEl.textContent = state.failed ? '' : C.loading;
       return;
     }
     failEl.hidden = true;
     grid.hidden = false;
-    renderGrid();
+    names.clear();
+    paintChips();
+    paint();
+    if (backTo) { scrollTo({ top: backTo, behavior: 'instant' }); backTo = 0; }
+    paintShip();
   }
-  document.addEventListener('store:update', onStore);
-  document.querySelector('[data-retry]')!.addEventListener('click', () => retryLive());
 
-  // ---------- Start ----------
-  waiting = builtIn.slice(inHtml.length);
-  if (current) buildAll(); // a ?cat= link needs every card of that category now
+  // ---------- Free delivery, as the cart stands ----------
+  const ship = $('[data-ship]') as HTMLElement;
+  function paintShip() {
+    const b = shipBar(cart.read(), state.settings);
+    ship.hidden = !b.posters;
+    $('[data-ship-n]').textContent = plural(T.cart.bar.inCart, b.posters, lang);
+    $('[data-ship-m]').textContent = b.msg;
+    $('[data-ship-bar]').style.width = `${b.pct}%`;
+  }
+  document.addEventListener('cart:change', paintShip);
+
+  document.addEventListener('store:update', onStore);
+  $('[data-retry]').addEventListener('click', () => retryLive());
   onStore();
-  const MOVES = ['scroll', 'touchstart', 'pointerdown', 'pointermove', 'wheel', 'keydown'];
-  const firstMove = () => { MOVES.forEach((m) => removeEventListener(m, firstMove)); buildSoon(); };
-  if (scrollY > 0) buildSoon(); // came back to a place further down
-  else MOVES.forEach((m) => addEventListener(m, firstMove, { passive: true }));
 </script>
 
 <style>
-  .cat { padding-block: var(--s-7) var(--s-9); }
-  .cat__head { display: grid; gap: var(--s-6); margin-block-end: var(--s-7); }
-  .cat__intro { display: grid; gap: var(--s-4); justify-items: start; }
-  .cat :global(.cat__title) { font-size: var(--fs-xl); line-height: 1.05; }
-  .cat__lead { max-width: 52ch; color: var(--ink); }
+  .cat { padding-block-start: 2.125rem; }
+  .cat__head { display: grid; justify-items: start; }
+  .cat__head .eyebrow { margin-block-end: 0.75rem; }
+  .cat__head .lead { margin-block-start: 0.875rem; max-width: 46ch; }
 
-  @media (min-width: 64rem) {
-    .cat__head { grid-template-columns: 1fr minmax(0, 34rem); align-items: end; gap: var(--s-8); }
-  }
-
-  .cat__go { display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem; margin-block-end: var(--s-5); }
-  .cat__go a { display: flex; align-items: center; gap: var(--s-3); min-width: 0; padding: 0.5rem; border: 1px solid var(--line); border-radius: 10px; background: var(--cream-3); transition: transform var(--dur-press) var(--ease-out), border-color var(--dur-hover) ease; }
-  .cat__go a:active { transform: scale(0.98); }
-  .cat__go img { flex: none; width: 3rem; height: 3rem; object-fit: cover; border-radius: 6px; }
-  .cat__go span { display: grid; min-width: 0; }
-  .cat__go b { font-size: var(--fs-sm); font-weight: 800; line-height: 1.35; color: var(--ink-deep); }
-  .cat__go small { font-size: 0.6875rem; font-weight: 600; line-height: 1.35; color: var(--ink-2); }
-  @media (hover: hover) and (pointer: fine) { .cat__go a:hover { border-color: var(--brass); } }
-  .cat__go a[hidden], .more__links a[hidden] { display: none; }
-  @media (max-width: 47.99rem) { .cat__gift { grid-column: 1 / -1; } }
-  @media (min-width: 48rem) { .cat__go { grid-template-columns: repeat(auto-fit, 17rem); } }
-  @media (max-width: 47.99rem) { .cat { padding-block-start: var(--s-5); } .cat__head { gap: var(--s-4); margin-block-end: var(--s-4); } .cat__intro { gap: var(--s-3); } .cat__lead { display: none; } }
-
-  /* Filter bar */
   .search {
-    display: flex; align-items: center; gap: var(--s-3); margin-block-end: var(--s-4);
-    padding-inline: var(--s-4); min-height: 3.1rem; max-width: 34rem;
-    background: var(--cream-3); border: 1px solid var(--line-strong); border-radius: var(--pill);
-    color: var(--ink-2); font-size: 1.15rem;
+    display: flex; align-items: center; gap: 0.625rem; width: 100%; max-width: 34rem; min-height: 3.125rem; margin-block-start: 1.375rem; padding-inline: 0.875rem;
+    background: var(--field); border: 1px solid var(--line-2); color: var(--muted); font-size: 1.1rem;
+    transition: border-color var(--dur-hover) ease;
   }
-  .search:focus-within { border-color: var(--green); box-shadow: 0 0 0 1px var(--green); }
-  .search input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: 1rem; color: var(--ink-deep); outline: none; }
-  .search input::placeholder { color: var(--ink-2); }
-  .cat__bar {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-4);
-    margin-block-end: var(--s-6);
-  }
-  .chips { display: flex; gap: var(--s-2); overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); }
-  .chips::-webkit-scrollbar { display: none; }
-  .chip {
-    flex: none; min-height: 2.5rem; padding-inline: var(--s-5);
-    font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase;
-    color: var(--ink-deep); border: 1px solid var(--line-strong); border-radius: var(--pill);
-    transition: background-color var(--dur-hover) ease, color var(--dur-hover) ease, border-color var(--dur-hover) ease, transform var(--dur-press) var(--ease-out);
-  }
-  :lang(ar) .chip { letter-spacing: 0; font-size: var(--fs-sm); }
-  .chip:active { transform: scale(0.96); }
-  .chip[aria-pressed='true'] { background: var(--green); border-color: var(--green); color: var(--cream-3); }
-  @media (hover: hover) and (pointer: fine) { .chip[aria-pressed='false']:hover { border-color: var(--ink-deep); } }
-  .cat__count { font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); }
-  @media (min-width: 48rem) { .chips { margin-inline: 0; padding-inline: 0; } }
+  .search:focus-within { border-color: var(--ink); }
+  .search input { flex: 1; min-width: 0; min-height: 3rem; border: 0; background: none; font: inherit; font-size: 1rem; color: var(--ink); outline: none; }
+  .search input::placeholder { font-size: 0.875rem; color: var(--muted); opacity: 1; }
 
-  /* Grid */
-  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-7) var(--s-4); }
-  .grid__item[hidden] { display: none; }
-  .grid__item:nth-child(n + 7) { content-visibility: auto; contain-intrinsic-size: auto 20rem; } /* laid out when near */
-  @media (min-width: 48rem) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-7) var(--s-5); } }
-  @media (min-width: 72rem) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-8) var(--s-6); } }
-  .grid[hidden], .cat__empty[hidden] { display: none; }
-  .cat__empty { padding-block: var(--s-8); text-align: center; color: var(--ink-2); }
+  .chips { margin-block-start: 1.125rem; }
+  .cat__bar { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-block: 1.25rem 1rem; }
+  .cat__count { font-size: 0.78125rem; font-weight: 600; color: var(--ink); }
+  .cat__bar :global(.seg button) { min-width: 4rem; }
+
+  .cat__grid { margin-block-start: 1.5rem; }
+  .cat__grid[hidden], .cat__empty[hidden], .cat__more[hidden], .ship[hidden], .cat__go li[hidden] { display: none; }
+  .cat__empty { padding-block: var(--s-8); text-align: center; }
+  .cat__more { display: grid; justify-items: center; max-width: 27rem; margin: 1.875rem auto 0; }
+  .cat__more .pbar { width: 160px; margin-block: 0.625rem 1.25rem; }
+  .cat .container { padding-block-end: 2.125rem; }
 
   /* Cards gliding between filter states */
-  :global(::view-transition-group(*)) { animation-duration: 420ms; animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+  :global(::view-transition-group(*)) { animation-duration: 420ms; animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1); }
   :global(::view-transition-old(root)), :global(::view-transition-new(root)) { animation: none; }
 
-  /* Other ways to buy */
-  .more { padding-block: var(--s-8); }
-  .more__inner { display: grid; gap: var(--s-5); align-items: center; }
-  .more__title { font-size: var(--fs-lg); margin-block-end: var(--s-2); }
-  .more p { color: var(--ink); max-width: 46ch; }
-  .more__links { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-5); }
-  @media (min-width: 60rem) { .more__inner { grid-template-columns: 1fr auto; } }
-
+  /* The cart's way to free delivery, on the page while the posters are on screen. */
+  .ship {
+    position: sticky; bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom)); z-index: 5; display: block; width: 100%; padding: 0.75rem var(--gutter) 0.875rem;
+    text-align: start; background: var(--green-bg); color: #efe9df;
+  }
+  .ship__row { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; font-size: 0.78125rem; font-weight: 600; line-height: 1.5; }
+  .ship__m { color: #f3dcd5; }
+  .ship .pbar { display: block; margin-block-start: 0.625rem; background: var(--green-line); }
+  .ship .pbar > i { background: var(--rose-on-dark); }
+  @media (min-width: 64rem) {
+    .cat { padding-block-start: 3.5rem; }
+    .cat__grid { margin-block-start: 2rem; }
+    .cat__more { margin-block-start: 3rem; }
+    .cat .container { padding-block-end: 4rem; }
+    .ship { bottom: 0; padding-inline: max(var(--gutter), (100% - var(--container)) / 2); }
+    .cat__goin { display: grid; grid-template-columns: 1fr 1.2fr; gap: 4rem; align-items: start; }
+  }
 </style>

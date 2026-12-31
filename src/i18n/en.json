@@ -25,7 +25,8 @@
     "new": "New",
     "irisRow": "Your eye as art · A5",
     "pack": {
-      "name": "Your pack of 3", "tag": "A pack of 3, on the wall",
+      "name": "Your pack of 3",
+      "tag": "A pack of 3, on the wall",
       "line": "3 A4 posters · {cm} cm · {price} each, {ship}.",
       "free": "free delivery",
       "paid": "delivery included",
@@ -164,13 +165,34 @@
     "text": "{n} posters or your own photo, framed by hand and delivered to your door. From {price}.",
     "photo": "Frame my photo",
     "story": {
-      "titles": ["Soft, pink, hers.", "A Ferrari on the wall.", "Send it. We frame it."],
-      "blocks": [
-        { "eyebrow": "For her room", "text": "A whole Girls collection: leopards, cats, quotes and soft colours. Made to hang in threes.", "cta": "Shop Girls" },
-        { "eyebrow": "For the car lover", "text": "F1 and supercar posters in A4 and A3, in the same black frame.", "cta": "Shop cars & F1" },
-        { "eyebrow": "Your own photo", "text": "Upload a photo or send it on WhatsApp. We print it, frame it by hand and bring it to your door.", "cta": "Frame my photo" }
+      "titles": [
+        "Soft, pink, hers.",
+        "A Ferrari on the wall.",
+        "Send it. We frame it."
       ],
-      "labels": ["Postry · framed by hand", "{name} · A4 from {price}", "{name} · A3 from {price}", "Your photo · from {price}"]
+      "blocks": [
+        {
+          "eyebrow": "For her room",
+          "text": "A whole Girls collection: leopards, cats, quotes and soft colours. Made to hang in threes.",
+          "cta": "Shop Girls"
+        },
+        {
+          "eyebrow": "For the car lover",
+          "text": "F1 and supercar posters in A4 and A3, in the same black frame.",
+          "cta": "Shop cars & F1"
+        },
+        {
+          "eyebrow": "Your own photo",
+          "text": "Upload a photo or send it on WhatsApp. We print it, frame it by hand and bring it to your door.",
+          "cta": "Frame my photo"
+        }
+      ],
+      "labels": [
+        "Postry · framed by hand",
+        "{name} · A4 from {price}",
+        "{name} · A3 from {price}",
+        "Your photo · from {price}"
+      ]
     }
   },
   "ways": {
@@ -262,7 +284,11 @@
     ]
   },
   "how": {
-    "short": ["Name, phone, address.", "By phone or WhatsApp, to confirm.", "In cash, to the courier."],
+    "short": [
+      "Name, phone, address.",
+      "By phone or WhatsApp, to confirm.",
+      "In cash, to the courier."
+    ],
     "eyebrow": "Ordering",
     "title": "Simple, with no online payment.",
     "steps": [
@@ -337,8 +363,8 @@
   ],
   "catalog": {
     "eyebrow": "Catalog",
-    "title": "All posters",
-    "lead": "Every poster comes in A4 and A3 and arrives framed. The price drops from the second poster: mix sizes freely.",
+    "title": "All the posters.",
+    "lead": "{n} designs, printed and framed by hand. A4 {a4} cm or A3 {a3} cm.",
     "all": "All",
     "filter": "Filter by category",
     "count": {
@@ -378,33 +404,38 @@
       "off": "−{pct}%"
     },
     "closed": "The shop is closed for now. Back very soon.",
-    "search": "Search posters",
+    "search": "Search a design, a word, a car…",
     "loading": "Loading posters…",
     "loadFail": "We couldn’t load the posters right now.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "searchA": "Search posters",
+    "countIn": "{count} · {cat}",
+    "shown": "{n} of {total}",
+    "moreBtn": "Show more",
+    "titleEm": "the posters."
   },
   "cart": {
     "gift": "Photo gift",
     "edit": "Edit",
     "tiers": {
-        "start": "3 posters: {each} each + free delivery",
-        "one": "Add {n} more → {each} each + free delivery",
-        "oneNoFree": "Add {n} more → {each} each",
-        "two": "Add 1 more poster for only {x} more and get free delivery",
-        "twoNoFree": "Add 1 more poster for only {x} more: {each} each",
-        "best": "You unlocked the best price ✓",
-        "bestNext": "You unlocked the best price ✓ · {n} more for an extra −{pct}%",
-        "bestDiscount": "Best price unlocked ✓ + an extra −{pct}% on your posters",
-        "step3": "{each} each + free delivery",
-        "step3NoFree": "{each} each",
-        "label": "Price per poster",
-        "setTitle": "Complete your set",
-        "setLead": "3 posters: {each} each + free delivery",
-        "setLeadNoFree": "3 posters: {each} each",
-        "setAdd": "Add",
-        "setAddA": "Add “{name}” ({size})",
-        "setAdded": "Added"
-      },
+      "start": "3 posters: {each} each + free delivery",
+      "one": "Add {n} more → {each} each + free delivery",
+      "oneNoFree": "Add {n} more → {each} each",
+      "two": "Add 1 more poster for only {x} more and get free delivery",
+      "twoNoFree": "Add 1 more poster for only {x} more: {each} each",
+      "best": "You unlocked the best price ✓",
+      "bestNext": "You unlocked the best price ✓ · {n} more for an extra −{pct}%",
+      "bestDiscount": "Best price unlocked ✓ + an extra −{pct}% on your posters",
+      "step3": "{each} each + free delivery",
+      "step3NoFree": "{each} each",
+      "label": "Price per poster",
+      "setTitle": "Complete your set",
+      "setLead": "3 posters: {each} each + free delivery",
+      "setLeadNoFree": "3 posters: {each} each",
+      "setAdd": "Add",
+      "setAddA": "Add “{name}” ({size})",
+      "setAdded": "Added"
+    },
     "title": "Your cart",
     "items": {
       "one": "{n} item",
@@ -463,7 +494,26 @@
     },
     "orientLabel": "Orientation",
     "mat": "white margin",
-    "frameOf": "{size} frame"
+    "frameOf": "{size} frame",
+    "eyebrow": "Cart",
+    "headline": "Your wall, almost ready.",
+    "go": "Check out · {total}",
+    "together": "A4 and A3 count together for the pack price.",
+    "offFrom": "−{pct}% from {n} posters",
+    "bar": {
+      "n": {
+        "one": "{n} poster",
+        "other": "{n} posters"
+      },
+      "inCart": {
+        "one": "{n} poster in your cart",
+        "other": "{n} posters in your cart"
+      },
+      "left": "{n} more → free delivery",
+      "leftPrice": "{n} more → pack price",
+      "free": "Free delivery ✓",
+      "best": "Pack price ✓"
+    }
   },
   "design": {
     "eyebrow": "Your design",
@@ -710,7 +760,7 @@
     "edit": "Edit cart",
     "pay": "Cash on delivery",
     "payText": "You pay the courier in cash. No online payment.",
-    "submit": "Confirm order",
+    "submit": "Confirm",
     "sending": "Sending your order…",
     "uploading": "Your order is saved. Sending your images {n}/{total}…",
     "keepOpen": "Keep this page open while it sends.",
@@ -725,7 +775,17 @@
     "agree": "By confirming, you accept our {terms}.",
     "terms": "terms of sale",
     "showSummary": "Show summary",
-    "hideSummary": "Hide summary"
+    "hideSummary": "Hide summary",
+    "whereEyebrow": "Delivery",
+    "where": "Where shall we deliver?",
+    "noCard": "No bank card. We call you to confirm, then you pay on delivery.",
+    "payOn": "{total} on delivery",
+    "namePh": "First and last name",
+    "trust": [
+      "Pay on delivery",
+      "2 to 5 days",
+      "Confirmation call"
+    ]
   },
   "thanks": {
     "eyebrow": "Thank you",
@@ -907,15 +967,15 @@
   },
   "win": {
     "tiers": {
-        "title": "Price per poster",
-        "n1": "1 poster",
-        "n2": "2 posters",
-        "n3": "3+ posters",
-        "each": "{price} each",
-        "free": "free delivery",
-        "note": "A4 and A3 count together.",
-        "pack3": "Make it a 3-pack"
-      },
+      "title": "Price per poster",
+      "n1": "1 poster",
+      "n2": "2 posters",
+      "n3": "3+ posters",
+      "each": "{price} each",
+      "free": "free delivery",
+      "note": "A4 and A3 count together.",
+      "pack3": "Make it a 3-pack"
+    },
     "how": "How do you want it?",
     "finish": "Finish",
     "fit": "Fit the frame",
@@ -975,11 +1035,58 @@
     "viewer": "Poster, full screen",
     "closeView": "Close the full-screen view",
     "zoomHint": "Pinch or double-tap to zoom",
-    "zoomHintMouse": "Double-click to zoom, drag to move"
+    "zoomHintMouse": "Double-click to zoom, drag to move",
+    "framed": "Framed poster",
+    "frameIncl": "Black frame included",
+    "deal": "{price} each from 3",
+    "dealOn": "Pack price applied",
+    "line": "{n} × {size} at {price}",
+    "already": "Already in your cart",
+    "addShort": "Add",
+    "left": {
+      "one": "{n} more poster for free delivery and the pack price.",
+      "other": "{n} more posters for free delivery and the pack price."
+    },
+    "leftPrice": {
+      "one": "{n} more poster for the pack price.",
+      "other": "{n} more posters for the pack price."
+    },
+    "reached": "Free delivery and pack price applied.",
+    "reachedPrice": "Pack price applied.",
+    "room": "Three framed Postry posters above a bed",
+    "acc": {
+      "size": [
+        "Dimensions",
+        "A4: {a4} cm. A3: {a3} cm. Black frame included, ready to hang."
+      ],
+      "print": [
+        "Print and frame",
+        "High-definition print, framed in our studio and checked by hand before it ships."
+      ],
+      "ship": [
+        "Delivery and payment",
+        "Delivered in 2 to 5 days. {fee}, free from {n} posters. You pay in cash, on delivery.",
+        "Delivered in 2 to 5 days. Delivery: {fee}. You pay in cash, on delivery."
+      ]
+    },
+    "pack": {
+      "eyebrow": "Complete the wall",
+      "title": "In threes, it's {price} each.",
+      "name": "Your wall",
+      "free": "Free delivery · tap a poster to change it.",
+      "paid": "Tap a poster to change it.",
+      "add": "Add all 3",
+      "swap": "Change “{name}”"
+    },
+    "alike": "You may also like"
   },
   "yd": {
     "short": "Upload it and see it in its frame before you order.",
-    "mini": ["Upload", "Choose the size", "Approve on WhatsApp"],
+    "mini": [
+      "Upload",
+      "Choose the size",
+      "Approve on WhatsApp"
+    ],
     "eyebrow": "Your design",
     "title": "Your photo. Printed & framed.",
     "send": "You send",
@@ -1132,7 +1239,13 @@
           "polaroid": "Polaroid",
           "torn": "Torn"
         },
-        "bg": "Background", "bgPhoto": "Background photo", "bgAdd": "Put a photo in the background", "show": "Opacity", "bgHint": "Drag the poster to move the background photo, pinch to zoom.", "bgRead": "A text is hard to read? Tap it in the next step and turn on “Strip behind the text”.", "bgSoft": "This background photo is small: it may print blurry. Lower the opacity or choose a bigger one.",
+        "bg": "Background",
+        "bgPhoto": "Background photo",
+        "bgAdd": "Put a photo in the background",
+        "show": "Opacity",
+        "bgHint": "Drag the poster to move the background photo, pinch to zoom.",
+        "bgRead": "A text is hard to read? Tap it in the next step and turn on “Strip behind the text”.",
+        "bgSoft": "This background photo is small: it may print blurry. Lower the opacity or choose a bigger one.",
         "items": "Your texts",
         "itemsHint": "Tap a text or a decoration on the poster to change it, drag it to move it.",
         "addText": "Add a text",

@@ -1,9 +1,8 @@
 ---
-import Frame from './Frame.astro';
 import Icon from './Icon.astro';
 import TierBar from './TierBar.astro';
 import CompleteSet from './CompleteSet.astro';
-import { t, href, fill } from '../i18n/index.js';
+import { t, href, fill, enAttrs } from '../i18n/index.js';
 import { CITIES } from '../data/cities.js';
 import { SETTINGS as DEFAULT_SETTINGS } from '../lib/catalog-data.js';
 import { money } from '../lib/format.js';
@@ -38,14 +37,37 @@ const pageT = {
 };
 ---
 <form class="co__grid" data-form novalidate data-landing={landing || undefined}>
-  <div class="co__main">
+  <!-- What is ordered -->
+  <div class="co__cart">
+    {landing && <p class="olines__empty" data-lp-empty>{emptyText ?? T.lp?.orderEmpty}</p>}
+    <TierBar lang={lang} />
+    <ul class="olines" role="list" data-lines></ul>
+    <button type="button" class="co__edit" data-cart-open>{C.edit}</button>
+    <CompleteSet lang={lang} />
+    <div class="co__sums">
+      <dl class="sum">
+        <div><dt>{T.cart.subtotal}</dt><dd class="num" data-sum="subtotal"></dd></div>
+        <div data-row="discount" hidden><dt data-discount-label></dt><dd class="num" data-sum="discount"></dd></div>
+        <div><dt>{T.cart.delivery}</dt><dd class="num" data-sum="delivery"></dd></div>
+        <div class="sum__total"><dt class="serif">{T.cart.total}</dt><dd class="num" data-sum="total"></dd></div>
+      </dl>
+      <p class="small co__together">{T.cart.together}</p>
+    </div>
+  </div>
+
+  <!-- Where it goes -->
+  <div class="co__where">
+    <p class="eyebrow">{C.whereEyebrow}</p>
+    <h2 class="co__h" {...enAttrs(C.where, lang)}>{C.where}</h2>
+    <p class="small co__nocard">{C.noCard}</p>
+    <p class="co__adv" data-advance-note hidden={!(Number(DEFAULT_SETTINGS.advance_amount) > 0)}><span data-advance-text>{fill(T.cart.advance, { amount: money(Number(DEFAULT_SETTINGS.advance_amount) || 0, lang) })}</span></p>
     <p class="co__errsum" data-errsum role="alert" hidden><Icon name="alert" /> {C.errors.summary}</p>
 
     <fieldset class="box">
-      <legend class="box__title"><span class="box__n num">1</span>{C.contact}</legend>
+      <legend class="visually-hidden">{C.contact}</legend>
       <div class="f">
         <label for="f-name">{C.name}</label>
-        <input id="f-name" name="name" type="text" autocomplete="name" maxlength="80" required aria-describedby="e-name" />
+        <input id="f-name" name="name" type="text" autocomplete="name" maxlength="80" placeholder={C.namePh} required aria-describedby="e-name" />
         <p class="f__err" id="e-name" data-err="name">{C.errors.name}</p>
       </div>
       <div class="f">
@@ -57,7 +79,7 @@ const pageT = {
     </fieldset>
 
     <fieldset class="box">
-      <legend class="box__title"><span class="box__n num">2</span>{C.delivery}</legend>
+      <legend class="visually-hidden">{C.delivery}</legend>
       <div class="f">
         <label for="f-city">{C.city}</label>
         <div class="select">
@@ -85,56 +107,43 @@ const pageT = {
       </div>
     </fieldset>
 
-    <div class="pay">
-      <span class="pay__icon" aria-hidden="true"><Icon name="cash" /></span>
-      <div><p class="pay__t">{C.pay}</p><p class="pay__d">{C.payText}</p>
-        <p class="pay__d pay__adv" data-advance-note hidden={!(Number(DEFAULT_SETTINGS.advance_amount) > 0)}><span data-advance-text>{fill(T.cart.advance, { amount: money(Number(DEFAULT_SETTINGS.advance_amount) || 0, lang) })}</span></p></div>
+    <button type="submit" class="btn btn--solid btn--block co__submit" data-submit>
+      <span data-submit-label>{C.submit}</span><span class="co__price num" data-submit-price></span>
+    </button>
+    <div class="progress" data-progress hidden aria-live="polite">
+      <span class="progress__bar"><span data-bar></span></span>
+      <p class="progress__t" data-progress-text></p>
+      <p class="progress__keep">{C.keepOpen}</p>
     </div>
+    <div class="fail" data-fail hidden role="alert" tabindex="-1">
+      <p class="fail__t"><Icon name="alert" /> {C.failTitle}</p>
+      <p>{C.failText}</p>
+      <div class="fail__actions">
+        <button type="button" class="btn btn--outline" data-retry>{C.retry}</button>
+        <a class="btn btn--solid" data-wa-fallback href="#" target="_blank" rel="noopener"><Icon name="whatsapp" /> {C.whatsapp}</a>
+      </div>
+    </div>
+    <p class="co__closed" data-closed hidden>{T.catalog.closed}</p>
+    <ul class="trust co__trust" role="list">{C.trust.map((x: string) => <li>{x}</li>)}</ul>
+    <p class="agree" set:html={agree} />
   </div>
-
-  <aside class="co__aside">
-    <div class="sumcard">
-      <div class="sumcard__head">
-        <h2 class="sumcard__title">{C.summary}</h2>
-        <button type="button" class="sumcard__edit" data-cart-open>{C.edit}</button>
-      </div>
-      {landing && <p class="olines__empty" data-lp-empty>{emptyText ?? T.lp?.orderEmpty}</p>}
-      <TierBar lang={lang} />
-      <ul class="olines" role="list" data-lines></ul>
-      <CompleteSet lang={lang} />
-      <dl class="sum">
-        <div><dt>{T.cart.subtotal}</dt><dd class="num" data-sum="subtotal"></dd></div>
-        <div data-row="discount" hidden><dt data-discount-label></dt><dd class="num sum__off" data-sum="discount"></dd></div>
-        <div><dt>{T.cart.delivery}</dt><dd class="num" data-sum="delivery"></dd></div>
-        <div class="sum__total"><dt>{T.cart.total}</dt><dd class="num" data-sum="total"></dd></div>
-      </dl>
-      <button type="submit" class="btn btn--solid btn--block co__submit" data-submit>
-        <span data-submit-label>{C.submit}</span><span class="co__price num" data-submit-price></span>
-      </button>
-      <div class="progress" data-progress hidden aria-live="polite">
-        <span class="progress__bar"><span data-bar></span></span>
-        <p class="progress__t" data-progress-text></p>
-        <p class="progress__keep">{C.keepOpen}</p>
-      </div>
-      <div class="fail" data-fail hidden role="alert" tabindex="-1">
-        <p class="fail__t"><Icon name="alert" /> {C.failTitle}</p>
-        <p>{C.failText}</p>
-        <div class="fail__actions">
-          <button type="button" class="btn btn--outline" data-retry>{C.retry}</button>
-          <a class="btn btn--solid" data-wa-fallback href="#" target="_blank" rel="noopener"><Icon name="whatsapp" /> {C.whatsapp}</a>
-        </div>
-      </div>
-      <p class="co__closed" data-closed hidden>{T.catalog.closed}</p>
-      <p class="agree" set:html={agree} />
-    </div>
-  </aside>
 </form>
 
 <template id="oline-tpl">
   <li class="oline">
-    <div class="oline__thumb"><Frame size="a4"><img data-img src="" alt="" width="300" height="424" loading="lazy" /></Frame><span class="oline__qty num" data-qty></span></div>
-    <div class="oline__info"><p class="oline__name" data-name></p><p class="oline__meta" data-meta></p></div>
-    <p class="oline__total num" data-total></p>
+    <span class="wall oline__thumb"><span class="fr" data-fr><img data-img src="" alt="" width="300" height="400" loading="lazy" decoding="async" /></span></span>
+    <div class="oline__info">
+      <div class="oline__top"><p class="serif oline__name" data-name></p><p class="oline__total num" data-total></p></div>
+      <p class="oline__meta" data-meta></p>
+      <div class="oline__end">
+        <div class="stepper" data-stepper>
+          <button type="button" data-dec aria-label={T.cart.decrease}><Icon name="minus" /></button>
+          <span class="num" data-qty aria-live="polite"></span>
+          <button type="button" data-inc aria-label={T.cart.increase}><Icon name="plus" /></button>
+        </div>
+        <p class="oline__each num" data-each></p>
+      </div>
+    </div>
   </li>
 </template>
 <script type="application/json" id="co-t" set:html={JSON.stringify(pageT).replace(/</g, '\\u003c')}></script>
@@ -152,7 +161,8 @@ const pageT = {
   import { getSource, sourceLabel } from '../lib/source.js';
   import { track } from '../lib/track.js';
   import { step } from '../lib/steps.js';
-  import { mountBoost } from '../scripts/tier-boost.js';
+  import { paintName } from '../lib/card.js';
+  import { mountBoost, paintDiscount } from '../scripts/tier-boost.js';
 
   const C = JSON.parse(document.getElementById('co-t')!.textContent!);
   const $ = (sel: string, root: ParentNode = document): any => root.querySelector(sel);
@@ -176,7 +186,8 @@ const pageT = {
       // Ad landing page: the form stays; an empty cart points back to the picker.
       $('[data-lp-empty]').hidden = !empty;
       list.hidden = empty;
-      $('.sum').hidden = empty;
+      $('.co__sums').hidden = empty;
+      $('.co__edit').hidden = empty;
       if (empty) {
         list.replaceChildren();
         $('[data-submit-price]').textContent = '';
@@ -198,34 +209,52 @@ const pageT = {
         const meta =
           l.type === 'iris' ? plural(C.eyes, l.eyes, lang)
           : [sizeLine(l, state.settings, C), l.type === 'design' ? l.fileName ?? '' : l.type === 'template' ? C.gift : catLabel(p?.category ?? l.category ?? '')].filter(Boolean).join(' · ');
-        $('[data-name]', li).textContent = name;
+        paintName($('[data-name]', li), name);
         $('[data-meta]', li).textContent = meta;
         $('[data-total]', li).textContent = money(l.total, lang);
-        $('[data-qty]', li).textContent = l.qty > 1 ? String(l.qty) : '';
         const img = $('[data-img]', li);
         img.src = imgAt(p?.image ?? l.image ?? '', 640);
         if (l.fit === 'contain') img.style.objectFit = 'contain';
-        $('.frame', li).classList.toggle('frame--land', l.orient === 'landscape');
-        $('.frame', li).classList.toggle('frame--mat', Boolean(l.mat));
-        $('.frame', li).classList.toggle('frame--dark', l.type === 'iris' && l.bg !== 'white');
+        const iris = l.type === 'iris';
+        $('[data-fr]', li).className = ['fr', `fr--${iris ? 'a5' : l.size === 'a3' ? 'a3' : 'a4'}`, l.orient === 'landscape' && 'fr--land', l.mat && 'fr--mat', iris && l.bg !== 'white' && 'fr--dark'].filter(Boolean).join(' ');
+        li.dataset.key = l.key;
+        $('[data-stepper]', li).hidden = iris;
+        $('[data-qty]', li).textContent = String(l.qty);
+        $('[data-dec]', li).disabled = busy || l.qty <= 1;
+        $('[data-inc]', li).disabled = busy || l.qty >= cart.MAX_QTY;
+        $('[data-each]', li).textContent = iris ? '' : fill(C.each, { price: money(l.unit, lang) });
         return li;
       }),
     );
     $('[data-sum="subtotal"]').textContent = money(r.subtotal, lang);
-    $('[data-row="discount"]').hidden = r.discount === 0;
-    $('[data-discount-label]').textContent = fill(C.discount, { pct: String(state.settings.discount_percent) });
-    $('[data-sum="discount"]').textContent = `−${money(r.discount, lang)}`;
+    paintDiscount(form, r, state.settings);
     $('[data-sum="delivery"]').textContent = r.delivery === 0 ? C.free : money(r.delivery, lang);
     $('[data-sum="delivery"]').classList.toggle('is-free', r.delivery === 0);
     $('[data-sum="total"]').textContent = money(r.total, lang);
     if (!busy) {
       $('[data-submit-label]').textContent = C.submit;
-      $('[data-submit-price]').textContent = `· ${money(r.total, lang)}`;
+      // "Confirm · 347 DH on delivery"; with an advance asked first, only the total.
+      const total = money(r.total, lang);
+      $('[data-submit-price]').textContent = `· ${Number(state.settings.advance_amount) > 0 ? total : fill(C.payOn, { total })}`;
     }
     const open = storeOpen();
     $('[data-closed]').hidden = open;
     $('[data-submit]').disabled = !open || busy;
   }
+
+  // - 1 + on a line; taking a poster out or changing its size is in the cart ("Edit the cart").
+  list.addEventListener('click', (e: Event) => {
+    const b = (e.target as Element).closest<HTMLButtonElement>('[data-dec], [data-inc]');
+    const key = b?.closest<HTMLElement>('.oline')?.dataset.key;
+    const item = key && cart.read().find((i: any) => i.key === key);
+    if (!b || !item || busy) return;
+    const up = b.hasAttribute('data-inc');
+    cart.setQty(key, item.qty + (up ? 1 : -1));
+    // The list was drawn again: the finger or the keyboard stays on the same button.
+    const li = list.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`);
+    const same = li?.querySelector<HTMLButtonElement>(up ? '[data-inc]' : '[data-dec]');
+    (same?.disabled ? li?.querySelector<HTMLButtonElement>(up ? '[data-dec]' : '[data-inc]') : same)?.focus({ preventScroll: true });
+  });
 
   // ---------- Fields ----------
   const F = (name: string): any => form.elements.namedItem(name);
@@ -412,100 +441,86 @@ const pageT = {
 
 <style>
   .co__grid[hidden] { display: none; }
+  .co__grid :is([data-lines], [data-lp-empty], .co__sums, .co__edit, .co__adv, .co__errsum, .f, .progress, .fail, .co__closed, [data-stepper])[hidden] { display: none; }
 
-  .co__grid { display: grid; gap: var(--s-6); align-items: start; }
-  @media (min-width: 64rem) { .co__grid { grid-template-columns: minmax(0, 1fr) 25rem; gap: var(--s-8); } }
-  .co__main { display: grid; gap: var(--s-5); min-width: 0; }
+  /* ---------- What is ordered ---------- */
+  .co__cart { min-width: 0; }
+  .olines__empty { padding: 1rem; font-size: var(--fs-sm); font-weight: 600; color: var(--ink); background: var(--paper-alt); }
+  .olines { margin-block-start: 0.5rem; }
+  .olines :global(.oline) { display: flex; gap: 0.875rem; padding-block: 1rem; border-block-end: 1px solid var(--line); }
+  .olines :global(.oline__thumb) { flex: none; width: 84px; height: 104px; }
+  .olines :global(.oline__thumb .fr) { --k: 0.4356; border-width: 2px; box-shadow: 0 8px 12px -8px rgb(20 15 10 / 0.6); transition: none; }
+  .olines :global(.oline__thumb .fr--a5) { --k: 0.78; }
+  .olines :global(.oline__info) { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .olines :global(.oline__top) { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; color: var(--ink); }
+  .olines :global(.oline__name) { min-width: 0; font-size: 1.1875rem; line-height: 1.15; overflow-wrap: anywhere; }
+  .olines:lang(ar) :global(.oline__name) { font-size: 1.05rem; line-height: 1.5; }
+  .olines :global(.oline__total) { flex: none; font-size: 0.84375rem; font-weight: 700; white-space: nowrap; }
+  .olines :global(.oline__meta) { margin-block-start: 0.15rem; font-size: 0.75rem; line-height: 1.55; color: var(--body); overflow-wrap: anywhere; }
+  .olines :global(.oline__end) { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-block-start: auto; padding-block-start: 0.5rem; }
+  .olines :global(.oline__end .stepper) { height: 2.875rem; }
+  .olines :global([data-stepper][hidden]) { display: none; }
+  .olines :global(.oline__each) { margin-inline-start: auto; font-size: 0.71875rem; color: var(--body); }
+  .co__edit { min-height: 2.75rem; font-size: 0.75rem; font-weight: 600; color: var(--body); text-decoration: underline; text-underline-offset: 3px; }
+  .co__sums { padding-block-start: 0.5rem; }
+  .co__together { margin-block-start: 0.375rem; font-size: 0.75rem; }
 
-  .co__errsum { display: flex; gap: var(--s-2); align-items: center; padding: var(--s-3) var(--s-4); font-size: var(--fs-sm); font-weight: 600; color: #8a2f23; background: #fbeeea; border-radius: var(--radius); }
-  .co__errsum[hidden] { display: none; }
+  /* ---------- Where it goes ---------- */
+  .co__where { min-width: 0; margin: 2.125rem calc(-1 * var(--gutter)) 0; padding: var(--s-9) var(--gutter); background: var(--paper-alt); }
+  .co__where .eyebrow { margin-block-end: 0.75rem; }
+  .co__h { font-size: 2rem; }
+  .co__nocard { margin-block-start: 0.625rem; font-size: 0.84375rem; }
+  .co__adv { margin-block-start: 0.5rem; font-size: 0.84375rem; font-weight: 700; color: var(--ink); }
+  .co__errsum { display: flex; gap: 0.5rem; align-items: center; margin-block-start: 1rem; padding: 0.75rem 1rem; font-size: var(--fs-sm); font-weight: 600; color: #8a2f23; background: #fbeeea; }
 
-  .box { display: grid; gap: var(--s-4); margin: 0; padding: var(--s-5); background: var(--cream-3); border: 1px solid var(--line); border-radius: 6px; min-width: 0; }
-  .box__title { display: flex; align-items: center; gap: var(--s-3); float: left; width: 100%; margin-block-end: var(--s-2); padding: 0;
-    font-family: var(--display); text-transform: var(--display-case); font-size: 1.35rem; line-height: 1.1; color: var(--ink-deep); }
-  :lang(ar) .box__title { font-size: 1.15rem; font-weight: 700; line-height: 1.5; }
-  .box__title + * { clear: both; }
-  .box__n { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; font-family: var(--sans); font-size: 0.8rem; font-weight: 800; color: var(--cream-3); background: var(--green); }
-
-  .f { display: grid; gap: 0.35rem; }
-  .f[hidden] { display: none; }
-  .f label { font-size: var(--fs-xs); font-weight: 800; letter-spacing: 0.08em; color: var(--ink-deep); }
-  :lang(ar) .f label { letter-spacing: 0; font-size: var(--fs-sm); }
+  .box { display: grid; gap: 0.875rem; min-width: 0; margin: 0.875rem 0 0; padding: 0; border: 0; }
+  .f { display: grid; gap: 0.4375rem; }
+  .f label { font-size: 0.65625rem; font-weight: 700; letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--muted); }
+  .co__where .f label { color: var(--body); }
+  :lang(ar) .f label { font-size: var(--fs-sm); }
   .f input, .f textarea, .f select {
-    width: 100%; min-height: 3.1rem; padding: 0.75rem var(--s-4);
-    font: inherit; font-size: 1rem; color: var(--ink-deep);
-    background: var(--field); border: 1px solid var(--line-strong); border-radius: var(--radius);
-    transition: border-color var(--dur-hover) ease, box-shadow var(--dur-hover) ease;
+    width: 100%; min-height: 3.125rem; padding: 0.75rem 0.875rem; font: inherit; font-size: 1rem; font-weight: 500; color: var(--ink);
+    background: var(--field); border: 1px solid var(--line-2); border-radius: 0; -webkit-appearance: none; appearance: none;
+    transition: border-color var(--dur-hover) ease;
   }
-  .f textarea { resize: vertical; min-height: 4.5rem; line-height: 1.5; }
-  .f input:focus, .f textarea:focus, .f select:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 1px var(--green); }
-  .f ::placeholder { color: rgb(106 100 91 / 0.6); }
+  .f textarea { resize: vertical; min-height: 5.25rem; line-height: 1.5; }
+  .f textarea[name='note'] { min-height: 4.25rem; }
+  .f input:focus, .f textarea:focus, .f select:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+  .f ::placeholder { color: var(--muted); opacity: 1; }
   :global([dir='rtl']) .f input[dir='ltr'] { text-align: right; }
   .select { position: relative; }
-  .select select { appearance: none; padding-inline-end: 2.5rem; cursor: pointer; }
-  .select::after { content: ''; position: absolute; inset-inline-end: 1rem; top: 50%; width: 0.5rem; height: 0.5rem; border: solid var(--ink-2); border-width: 0 1.5px 1.5px 0; transform: translateY(-70%) rotate(45deg); pointer-events: none; }
-  .f__hint { font-size: var(--fs-xs); color: var(--ink-2); }
-  .f__err { display: none; font-size: var(--fs-xs); font-weight: 700; color: #8a2f23; }
+  .select select { padding-inline-end: 2.5rem; cursor: pointer; }
+  .select::after { content: ''; position: absolute; inset-inline-end: 1rem; top: 50%; width: 0.5rem; height: 0.5rem; border: solid var(--ink); border-width: 0 1.5px 1.5px 0; transform: translateY(-70%) rotate(45deg); pointer-events: none; }
+  .f__hint { font-size: 0.75rem; line-height: 1.5; color: var(--body); }
+  .f__err { display: none; font-size: 0.75rem; font-weight: 700; color: #8a2f23; }
+  :global(:root[data-theme='dark']) .f__err { color: #f0a79b; }
   .f.is-bad .f__err { display: block; }
   .f.is-bad input, .f.is-bad textarea, .f.is-bad select { border-color: #b3412f; box-shadow: 0 0 0 1px #b3412f; }
 
-  .pay { display: flex; gap: var(--s-4); align-items: center; padding: var(--s-4) var(--s-5); background: var(--green-2); color: var(--on-dark-2); border-radius: 6px; }
-  .pay__icon { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; font-size: 1.35rem; color: var(--cream-3); border: 1px solid var(--line-dark); border-radius: 50%; }
-  .pay__t { font-weight: 800; color: var(--cream-3); }
-  .pay__d { font-size: var(--fs-sm); }
-  .pay__adv { margin-block-start: var(--s-2); font-weight: 700; color: var(--cream-3); }
-  .pay__adv[hidden] { display: none; }
-
-  /* ---------- Summary ---------- */
-  @media (min-width: 64rem) { .co__aside { position: sticky; top: calc(var(--header-h) + var(--s-5)); } }
-  .sumcard { display: grid; gap: var(--s-4); padding: var(--s-5); background: var(--cream-3); border: 1px solid var(--line); border-radius: 6px; }
-  .sumcard__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); }
-  .sumcard__title { font-size: 1.35rem; line-height: 1.1; }
-  :lang(ar) .sumcard__title { font-size: 1.15rem; line-height: 1.5; }
-  .sumcard__edit { font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; }
-  .olines { display: grid; gap: var(--s-3); max-height: 22rem; overflow-y: auto; padding-block: var(--s-2); border-block: 1px solid var(--line); }
-  .olines :global(.oline) { display: grid; grid-template-columns: 3rem 1fr auto; gap: var(--s-3); align-items: center; }
-  .olines :global(.oline__thumb) { position: relative; }
-  .olines :global(.oline__thumb .frame__art) { background: #fff; }
-  .olines :global(.oline__qty) { position: absolute; top: -0.4rem; inset-inline-end: -0.4rem; min-width: 1.2rem; height: 1.2rem; padding-inline: 0.25rem; display: grid; place-items: center; font-size: 0.65rem; font-weight: 800; color: var(--cream-3); background: var(--ink-deep); border-radius: 999px; }
-  .olines :global(.oline__qty:empty) { display: none; }
-  .olines :global(.oline__info) { min-width: 0; }
-  .olines :global(.oline__name) { font-size: var(--fs-sm); font-weight: 700; color: var(--ink-deep); }
-  .olines :global(.oline__meta) { font-size: var(--fs-xs); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .olines :global(.oline__total) { font-size: var(--fs-sm); font-weight: 800; color: var(--ink-deep); white-space: nowrap; }
-
-  .sum { display: grid; gap: var(--s-2); font-size: var(--fs-sm); }
-  .sum > div { display: flex; justify-content: space-between; gap: var(--s-4); }
-  .sum > div[hidden], .sum[hidden], .olines[hidden] { display: none; }
-  .olines__empty { padding: var(--s-4); font-size: var(--fs-sm); font-weight: 600; color: var(--ink); background: var(--cream-2); border-radius: var(--radius); }
-  .olines__empty[hidden] { display: none; }
-  .sum dt { color: var(--ink-2); }
-  .sum dd { font-weight: 700; color: var(--ink-deep); }
-  .sum dd.is-free, .sum__off { color: var(--green); }
-  .sum__total { padding-block-start: var(--s-3); margin-block-start: var(--s-1); border-block-start: 1px solid var(--line); }
-  .sum__total dt { color: var(--ink-deep); font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; font-size: var(--fs-xs); align-self: center; }
-  :lang(ar) .sum__total dt { letter-spacing: 0; font-size: var(--fs-sm); }
-  .sum__total dd { font-family: var(--display); font-weight: 400; font-size: 1.8rem; line-height: 1; color: var(--green); }
-  :lang(ar) .sum__total dd { font-family: var(--sans); font-weight: 700; font-size: 1.45rem; }
-  .co__submit { min-height: 3.5rem; flex-wrap: wrap; column-gap: 0.4em; white-space: normal; text-align: center; line-height: 1.3; letter-spacing: 0.12em; }
+  .co__submit { margin-block-start: 1.375rem; flex-wrap: wrap; column-gap: 0.4em; }
   .co__price { white-space: nowrap; }
+  .co__trust { margin-block-start: 1.125rem; }
 
-  .progress { display: grid; gap: var(--s-2); }
-  .progress[hidden] { display: none; }
-  .progress__bar { height: 3px; background: var(--line); border-radius: 3px; overflow: hidden; }
-  .progress__bar span { display: block; height: 100%; background: var(--green); transform: scaleX(0); transform-origin: left; transition: transform 500ms var(--ease-out); }
+  .progress { display: grid; gap: 0.5rem; margin-block-start: 1rem; }
+  .progress__bar { height: 3px; background: var(--line); overflow: hidden; }
+  .progress__bar span { display: block; height: 100%; background: var(--green); transform: scaleX(0); transform-origin: left; transition: transform 500ms var(--ease); }
   :global([dir='rtl']) .progress__bar span { transform-origin: right; }
-  .progress__t { font-size: var(--fs-sm); font-weight: 700; color: var(--ink-deep); }
-  .progress__keep { font-size: var(--fs-xs); color: var(--ink-2); }
-  .co__closed { font-size: var(--fs-sm); font-weight: 600; color: var(--green); }
-  .agree { font-size: var(--fs-xs); color: var(--ink-2); }
-  .agree :global(a) { color: var(--ink-deep); text-decoration: underline; text-underline-offset: 2px; }
+  .progress__t { font-size: var(--fs-sm); font-weight: 700; color: var(--ink); }
+  .progress__keep { font-size: 0.75rem; }
+  .co__closed { margin-block-start: 1rem; font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
+  .agree { margin-block-start: 1rem; font-size: 0.75rem; line-height: 1.55; }
+  .agree :global(a) { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
 
-  .fail { display: grid; gap: var(--s-3); padding: var(--s-4); background: var(--cream-3); border: 1px solid var(--brass); border-radius: 6px; outline: none; }
-  .fail[hidden] { display: none; }
+  .fail { display: grid; gap: 0.75rem; margin-block-start: 1rem; padding: 1rem; background: var(--field); border: 1px solid var(--ink); outline: none; }
   .fail > p { font-size: var(--fs-sm); }
-  .fail__t { display: flex; align-items: center; gap: var(--s-2); font-weight: 800; color: var(--ink-deep); }
-  .fail__t :global(.icon) { color: var(--brass); font-size: 1.2rem; }
-  .fail__actions { display: grid; gap: var(--s-2); }
-  .fail__actions .btn { width: 100%; justify-content: center; }
+  .fail__t { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; color: var(--ink); }
+  .fail__t :global(.icon) { flex: none; font-size: 1.2rem; }
+  .fail__actions { display: grid; gap: 0.5rem; }
+
+  /* Computer: the form on the left, what is ordered stays beside it. */
+  @media (min-width: 64rem) {
+    .co__grid { display: grid; grid-template-columns: minmax(0, 1fr) 26.5rem; gap: 4rem; align-items: start; }
+    .co__cart { grid-column: 2; grid-row: 1; position: sticky; top: calc(var(--header-h) + 1.5rem); max-height: calc(100dvh - var(--header-h) - 3rem); overflow-y: auto; scrollbar-width: thin; }
+    .co__where { grid-column: 1; grid-row: 1; margin: 0; padding: 3rem; }
+  }
 </style>

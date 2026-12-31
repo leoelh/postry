@@ -36,6 +36,7 @@ const EN_TITLES = [
   'packs.title', 'packs.ready', 'packs.home',
   'catalog.title', 'catalog.more.title', 'design.title', 'design.tips.title',
   'irisPage.title', 'irisPage.how.title', 'checkout.title', 'thanks.title', 'win.wall', 'gift.title',
+  'catalog.titleEm', 'cart.headline', 'checkout.where', 'win.pack.title', 'win.alike',
 ];
 const at = (o, path) => path.split('.').reduce((v, k) => v?.[k], o);
 const withEnglishTitles = (base) => {

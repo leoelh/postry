@@ -1,7 +1,8 @@
 ---
 /**
  * A price ladder in one quiet line; prices refresh from the sheet.
- * Default: the A4 poster tiers. Pass `items` for another ladder (Iris).
+ * Default: the poster tiers, A4 or A3 as the switch around it says. Pass
+ * `items` for another ladder (Iris).
  */
 import { t, fill, priceTag } from '../i18n/index.js';
 import { SETTINGS as S } from '../lib/catalog-data.js';
@@ -13,14 +14,14 @@ const p = (key: keyof typeof S) => priceTag(key, S[key] as number, lang);
 ---
 {items ? (
   <ol class="strip" role="list">
-    {items.map((it) => <li><span class="strip__k">{it.k}</span><span class="strip__v" set:html={it.v} />{it.x && <span class="strip__x">{it.x}</span>}</li>)}
+    {items.map((it) => <li><span class="strip__k">{it.k}</span> <b class="strip__v" set:html={it.v} />{it.x && <span class="strip__x">{it.x}</span>}</li>)}
   </ol>
 ) : (
-  <ol class="strip strip--four" role="list">
-    <li><span class="strip__k">{C.strip.one}</span><span class="strip__v" set:html={p('a4_price_1')} /></li>
-    <li><span class="strip__k">{C.strip.two}</span><span class="strip__v" set:html={p('a4_price_2')} /></li>
-    <li><span class="strip__k">{C.strip.three}</span><span class="strip__v" set:html={p('a4_price_3plus')} /><span class="strip__x">{C.strip.free}</span></li>
-    <li><span class="strip__k" data-strip-five>{fill(C.strip.five, { n: String(S.discount_from) })}</span><span class="strip__v" data-strip-off>{fill(C.strip.off, { pct: String(S.discount_percent) })}</span></li>
+  <ol class="strip" role="list">
+    {([['one', '1'], ['two', '2'], ['three', '3plus']] as const).map(([k, tier]) => (
+      <li><span class="strip__k">{C.strip[k]}</span> <b class:list={['strip__v', { 'strip__v--best': k === 'three' }]}><span class="for-a4" set:html={p(`a4_price_${tier}` as any)} /><span class="for-a3" set:html={p(`a3_price_${tier}` as any)} /></b></li>
+    ))}
+    <li class="strip__five"><span class="strip__k" data-strip-five>{fill(C.strip.five, { n: String(S.discount_from) })}</span> <b class="strip__v strip__v--best" data-strip-off>{fill(C.strip.off, { pct: String(S.discount_percent) })}</b></li>
   </ol>
 )}
 
@@ -37,32 +38,13 @@ const p = (key: keyof typeof S) => priceTag(key, S[key] as number, lang);
 </script>
 
 <style>
-  /* Price ladder in one quiet line */
-  .strip {
-    display: grid; grid-template-columns: repeat(2, 1fr);
-    border-block: 1px solid var(--line-strong);
-  }
-  .strip li { display: grid; gap: 0.15rem; align-content: start; padding: var(--s-4) var(--s-4) var(--s-4) 0; }
-  .strip li:nth-child(n + 3) { border-block-start: 1px solid var(--line); }
-  .strip__k { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-2); }
-  :lang(ar) .strip__k { letter-spacing: 0; font-size: var(--fs-xs); }
-  .strip__v { font-family: var(--display); font-size: 1.6rem; line-height: 1.1; color: var(--green); }
-  :lang(ar) .strip__v { font-family: var(--sans); font-weight: 700; font-size: 1.3rem; }
-  .strip__v :global(.cur) { font-family: var(--sans); font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.08em; }
-  .strip__x { font-size: var(--fs-xs); font-weight: 600; color: var(--brass); }
-  /* Phones: the four poster prices side by side, so the posters start higher. */
-  @media (max-width: 47.99rem) {
-    .strip--four { grid-template-columns: repeat(4, auto); justify-content: space-between; }
-    .strip--four li { padding: var(--s-3) 0; border: 0 !important; }
-    .strip--four .strip__k { letter-spacing: 0; }
-    .strip--four .strip__v { font-size: 1.35rem; white-space: nowrap; }
-    :lang(ar) .strip--four .strip__v { font-size: 0.95rem; line-height: 1.6; }
-    .strip--four .strip__v :global(.cur) { font-size: 0.625rem; letter-spacing: 0; }
-    .strip--four .strip__x { max-width: 5.5rem; font-size: 0.6875rem; line-height: 1.3; }
-  }
-  @media (min-width: 48rem) {
-    .strip { grid-template-columns: repeat(4, 1fr); }
-    .strip li { padding-inline: var(--s-5); border-inline-start: 1px solid var(--line); border-block-start: 0 !important; }
-    .strip li:first-child { border-inline-start: 0; padding-inline-start: 0; }
-  }
+  .strip { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.15rem 0.75rem; padding: 0.75rem 0.875rem; background: var(--paper-alt); }
+  :global(.tone-alt) .strip { background: var(--paper); }
+  .strip li { font-size: 0.71875rem; font-weight: 600; line-height: 1.5; color: var(--body); white-space: nowrap; }
+  .strip__v { font-weight: 700; color: var(--ink); }
+  .strip__v--best { color: var(--green); }
+  .strip__x { margin-inline-start: 0.35rem; }
+  /* The fourth price (the extra % from 5 posters) where the line has room for it. */
+  @media (max-width: 47.99rem) { .strip__five { display: none; } }
+  @media (min-width: 48rem) { .strip { justify-content: flex-start; gap: 0.25rem 2.5rem; padding-block: 0.875rem; } .strip li { font-size: 0.8125rem; } }
 </style>
