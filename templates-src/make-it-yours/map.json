@@ -1,0 +1,10 @@
+{
+ "id": "make-it-yours",
+ "name": "Make it yours",
+ "category": "minimal-text",
+ "shape": "A4",
+ "free": {
+  "photos": 12
+ },
+ "note": "The fully editable gift: no design.svg. src/lib/gift-free.js draws it from the customer's choices (photos, layout, shapes, background, texts, decorations)."
+}

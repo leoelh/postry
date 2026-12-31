@@ -132,7 +132,7 @@ export async function printGift(o, i) {
     const g = await openGift(o, i, say);
     const photoBlob = async (n, p) => {
       const f = g.byName.get(p.id);
-      if (!f) throw Object.assign(new Error('photo'), { say: `Photo ${n} is not in the order’s folder. Use “Open in editor” to add it.` });
+      if (!f) throw Object.assign(new Error('photo'), { say: `${n ? `Photo ${n}` : 'The background photo'} is not in the order’s folder. Use “Open in editor” to add it.` });
       return blobOf(o, i, f);
     };
     await print(o, i, { ...g, photoBlob }, say);

@@ -2,7 +2,7 @@
 // WhatsApp fallback message. Pure functions: unit-tested in tests/order.test.mjs.
 import { priceCart } from './pricing.js';
 import { frameCm } from './frames.js';
-import { giftUploads } from './gift.js';
+import { giftUploads, shortened, writtenText } from './gift.js';
 
 // Arabic-Indic (٠-٩) and Persian (۰-۹) digits typed on Arabic keyboards.
 const toLatinDigits = (s) =>
@@ -69,7 +69,7 @@ export function buildOrder({ items, customer, settings, lang, token, source }) {
         const P = l.project ?? {};
         return {
           ...base, id: l.id, name: clean(l.name, 60), size: l.size, orient: 'portrait', theme: clean(l.theme, 40),
-          message: String(P.message?.text ?? '').trim().slice(0, 300), year: clean(P.texts?.year, 4), photos: (l.files ?? []).length,
+          message: shortened(writtenText(P)), year: clean(P.texts?.year, 4), photos: (l.files ?? []).length,
         };
       }
       return {

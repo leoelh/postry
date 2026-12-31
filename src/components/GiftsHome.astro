@@ -36,7 +36,7 @@ const list = homeGifts(LIST, bakedCatalog().templates, 4);
           <a class="gh__a lift-host" href={`${href(lang, 'cadeau-photo/creer')}?t=${x.id}`} aria-label={fill(G.goA, { name: x.name })}>
             <Frame src={mockOf(x)} alt="" />
             <span class="gh__n" lang="en" dir="ltr">{x.name}</span>
-            <span class="gh__w">{plural(G.photos, x.photos, lang)}</span>
+            <span class="gh__w">{x.free ? G.freePhotos : plural(G.photos, x.photos, lang)}</span>
           </a>
         </li>
       ))}

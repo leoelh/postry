@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import * as G from '../src/lib/gift.js';
+import * as F from '../src/lib/gift-free.js';
 import { crc32, pdfFromJpeg, pngChunks, pngWithDpi } from '../src/lib/gift-files.js';
 import { mul, parseTransform, readDesign, rebuild } from '../src/lib/gift-svg.js';
 import { buildOrder, uploadsFor, whatsappText } from '../src/lib/order.js';
@@ -21,8 +22,8 @@ const wide = (text) => [...text].length * 0.5; // a made-up font: half the size 
 // ---------------------------------------------------------------- templates
 
 test('every template: files, numbered slots, one mask each, photos not stretched', () => {
-  assert.equal(LIST.length, 21);
-  for (const t of LIST) {
+  assert.equal(LIST.length, 22);
+  for (const t of LIST.filter((x) => !x.free)) {
     const v = viewOf(t.id);
     assert.equal(v.id, t.id);
     assert.ok(existsSync(new URL(`../public/gift/${t.id}/over.webp`, import.meta.url)), t.id);
@@ -508,4 +509,109 @@ test('privacy: no photo, message or file name in the logs, the alerts to other s
   put('staff', res.id, 0, 'photo', 'photo-01-secret.jpg', 'x');
   const outside = JSON.stringify([env.logs, env.sent.pusher, env.sent.github, env.get('catalog')]);
   for (const word of ['Plage', 'secret', 'anniversaire', 'ميلاد', '-photo-']) assert.equal(outside.includes(word), false, word);
+});
+
+// ---------------------------------------------------------------- the fully editable gift
+
+const FREE = { free: true, id: 'make-it-yours', name: 'Make it yours', vb: [0, 0, ...F.PAGE], slots: [], texts: {} };
+
+test('make it yours: every layout keeps 1 to 12 photos on the page, none too thin to see', () => {
+  for (let n = 1; n <= F.MAX_PHOTOS; n++) {
+    for (const layout of F.layoutsFor(n)) {
+      const cells = F.cells(layout, n);
+      assert.equal(cells.length, n, `${layout} ${n}`);
+      cells.forEach(([x, y, w, h, deg]) => {
+        const r = Math.abs((deg * Math.PI) / 180);
+        const [hw, hh] = [(w * Math.cos(r) + h * Math.sin(r)) / 2, (w * Math.sin(r) + h * Math.cos(r)) / 2];
+        assert.ok(x + w / 2 - hw >= 14 && x + w / 2 + hw <= F.PAGE[0] - 14, `${layout} ${n}: runs under the frame`);
+        assert.ok(y + h / 2 - hh >= 14 && y + h / 2 + hh <= F.PAGE[1] - 14, `${layout} ${n}: runs under the frame`);
+        assert.ok(Math.min(w, h) > 55, `${layout} ${n}: ${w} × ${h}`);
+        assert.ok(w / h > 0.5 && w / h < 2.4, `${layout} ${n}: ratio ${w / h}`);
+      });
+      if (layout !== 'tilt') cells.forEach((a, i) => cells.slice(i + 1).forEach((b) => assert.ok(a[0] + a[2] <= b[0] + 0.01 || b[0] + b[2] <= a[0] + 0.01 || a[1] + a[3] <= b[1] + 0.01 || b[1] + b[3] <= a[1] + 0.01, `${layout} ${n}: photos overlap`)));
+    }
+  }
+});
+
+test('make it yours: shapes are the same each time and stay in their place', () => {
+  for (const shape of F.SHAPES) {
+    const free = { n: 5, layout: 'grid', shape };
+    const slots = F.freeSlots(free);
+    assert.deepEqual(slots, F.freeSlots(free), 'the phone, the admin and the print cut the same paper');
+    slots.forEach((s, i) => {
+      const [, , w, h] = F.cells('grid', 5)[i];
+      const nums = (s.paper ?? s.clip).match(/-?\d+(\.\d+)?/g).map(Number);
+      assert.ok(nums.every((v) => Math.abs(v) <= Math.max(w, h) / 2 + 0.02), shape);
+    });
+  }
+  assert.notEqual(F.freeSlots({ n: 2, layout: 'grid', shape: 'torn' })[0].clip, F.freeSlots({ n: 2, layout: 'grid', shape: 'torn' })[1].clip);
+});
+
+test('make it yours: a saved one is made safe, and goes with the order', () => {
+  const p = G.newProject(FREE, 'a3', 'fr');
+  assert.equal(p.free.texts[0].text, 'Notre histoire');
+  assert.equal(F.examplesLeft(p.free), 3);
+  p.free = {
+    n: 99, layout: 'spiral', shape: 'torn', bg: 'url(x)',
+    texts: [{ id: 't1', text: 'Salut 🎉 toi', font: 'comic', ink: 'red', size: 900, x: -50, y: 1e9, rot: 725 }, null, ...Array.from({ length: 20 }, () => ({ id: 't1', text: 'a', size: 20 }))],
+    deco: [{ kind: 'constructor' }, { kind: 'heart', ink: F.INKS[1], size: 50, x: 10, y: 10, rot: 0 }],
+  };
+  p.photos = { 3: { id: 'x', name: 'a.jpg', w: 100, h: 100 }, 13: { id: 'y', name: 'b.jpg', w: 100, h: 100 } };
+  const r = G.readProject(JSON.parse(JSON.stringify(p)), FREE);
+  assert.deepEqual([r.free.n, r.free.layout, r.free.shape, r.free.bg], [12, 'grid', 'torn', F.BACKGROUNDS[0]]);
+  assert.deepEqual(r.free.texts[0], { id: 't1', text: 'Salut  toi', font: 'simple', ink: F.INKS[0], size: 120, x: 0, y: F.PAGE[1], rot: 5 });
+  assert.equal(r.free.texts.length, F.MAX_TEXTS);
+  assert.equal(new Set(r.free.texts.map((t) => t.id)).size, F.MAX_TEXTS, 'one id each');
+  assert.deepEqual(r.free.deco.map((d) => d.kind), ['heart']);
+  assert.deepEqual(Object.keys(r.photos), ['3']);
+  assert.deepEqual(G.readProject(JSON.parse(JSON.stringify(r)), FREE), r, 'reading it again changes nothing');
+  // The order's line and the server find the words in the same place as for the other designs.
+  const file = G.toFile(r, () => 'f.jpg');
+  assert.match(file.message.text, /^Salut {2}toi\na/);
+  const line = { key: 'k', type: 'template', id: FREE.id, name: FREE.name, size: 'a4', qty: 1, project: r, files: [] };
+  assert.equal(buildOrder({ items: [line], customer: { name: 'A', phone: '0612345678', city: 'Rabat', address: 'x' }, settings: DEFAULT_SETTINGS, lang: 'fr' }).items[0].message, G.writtenText(r));
+  assert.equal(G.shortened('x'.repeat(500)).length, 300);
+});
+
+test('make it yours: a photo behind everything, as strong as the customer wants', () => {
+  const pic = (id) => ({ id, name: `${id}.jpg`, w: 3000, h: 4000, zoom: 1, x: 0, y: 0, rot: 0, fit: 'fill' });
+  const p = { ...G.newProject(FREE, 'a4'), photos: { 0: { ...pic('sea'), show: 0.4 }, 1: pic('us') }, tray: [{ id: 'us', name: 'us.jpg', w: 3000, h: 4000 }] };
+  const r = G.readProject(JSON.parse(JSON.stringify(p)), FREE);
+  assert.deepEqual([r.photos[0].show, r.photos[0].id, 'show' in r.photos[1]], [0.4, 'sea', false]);
+  for (const [show, kept] of [[7, 1], [-1, 0.1], ['x', 0.35]]) assert.equal(G.readProject({ ...p, photos: { 0: { ...pic('sea'), show } } }, FREE).photos[0].show, kept);
+  // Never one of the photos to place, and never counted as a place.
+  assert.deepEqual(G.trayOf({ ...r, tray: [] }).map((x) => x.id), ['us']);
+  const view = { ...FREE, slots: F.freeSlots(r.free) };
+  assert.deepEqual(G.emptySlots(r, view), [2, 3, 4]);
+  const filled = G.autoFill(r, view).photos;
+  assert.deepEqual([filled[0].id, filled[2]], ['sea', undefined]);
+  // It goes with the order, under a name the server takes (GIFT_NAMES.photo in Code.gs).
+  const line = { project: r, size: 'a4', files: [{ slot: 0, fileId: 'sea', name: 'Mer été.jpg', mime: 'image/jpeg' }, { slot: 1, fileId: 'us', name: 'us.jpg', mime: 'image/jpeg' }] };
+  const up = G.giftUploads(line, 1);
+  assert.equal(up[0].name, '01-photo-00-Mer-ete.jpg');
+  assert.match(up[0].name, /^\d{2}-photo-\d{2}-[\p{L}\p{N}._-]{1,70}\.(jpg|png|webp)$/u);
+  assert.deepEqual([up[2].json.photos[0].id, up[2].json.photos[0].show], ['01-photo-00-Mer-ete.jpg', 0.4]);
+  // Moving it never leaves a gap; the other designs have no such photo.
+  const m = G.moved({ ...pic('sea'), zoom: 1 }, F.BEHIND, 5000, 5000);
+  assert.ok(Math.abs(m.x) < 0.5 && Math.abs(m.y) < 0.5);
+  assert.equal(G.readProject({ v: 1, template: 'x', photos: { 0: pic('a') } }, { id: 'x', texts: {}, slots: [{ n: 1 }] }).photos[0], undefined);
+});
+
+test('make it yours: texts can be read on every background, and stay on the page', () => {
+  for (const bg of F.BACKGROUNDS) F.withBackground(F.newFree('en'), bg).texts.forEach((t) => assert.ok(F.contrast(t.ink, bg) >= 3.2, `${t.ink} on ${bg}`));
+  const full = F.withLayout(F.newFree(), 'full');
+  assert.ok(full.texts.every((t) => t.tag));
+  assert.ok(F.withLayout(full, 'grid').texts.every((t) => !t.tag));
+  const at = F.onPage({ x: 0, y: 900, rot: 90 }, [100, 20], true);
+  assert.deepEqual([at.x, at.y], [37, Math.round((F.PAGE[1] - 117) * 100) / 100]);
+  assert.deepEqual([F.turn(190), F.turn(-190), F.turn(360)], [-170, 170, 0]);
+});
+
+test('make it yours: the same words in every language', () => {
+  const own = ['fr', 'en', 'ar', 'ary'].map((l) => JSON.parse(readFileSync(new URL(`../src/i18n/${l}.json`, import.meta.url))).gift.ed.own);
+  const keys = (o, at = '') => Object.entries(o).flatMap(([k, v]) => (typeof v === 'object' ? keys(v, `${at}${k}.`) : [at + k])).sort();
+  own.forEach((o) => {
+    assert.deepEqual(keys(o), keys(own[0]));
+    assert.deepEqual([Object.keys(o.layouts), Object.keys(o.shapes), Object.keys(o.kinds), Object.keys(o.fonts)].map((x) => x.sort()), [F.LAYOUTS, F.SHAPES, F.DECO_KINDS, F.FREE_FONTS].map((x) => [...x].sort()));
+  });
 });

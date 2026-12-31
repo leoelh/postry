@@ -150,6 +150,44 @@
 .ge__year { display: grid; gap: 6px; font-size: 0.75rem; font-weight: 800; }
 .ge .ge__year input { max-width: 9rem; min-height: 3rem; font-weight: 700; letter-spacing: 0.08em; }
 
+/* ---------- the fully editable gift ---------- */
+.ge__count2 { display: flex; align-items: center; gap: 4px; margin-block: -0.25rem 0.375rem; font-size: 0.8125rem; font-weight: 800; }
+.ge__count2 span { flex: 1; }
+.ge__count2 b { min-width: 1.75rem; font-size: 1rem; text-align: center; }
+.ge__count2 [aria-disabled='true'], .ge__chips [aria-disabled='true'], .ge__acts [data-off][aria-disabled='true'] { opacity: 0.4; }
+.ge__acts:has([data-off]) { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.ge__tiles, .ge__decos, .ge__chips { display: flex; gap: 6px; margin: 2px -1rem 5px; padding: 3px 1rem; overflow-x: auto; scrollbar-width: none; }
+.ge :is(.ge__tiles, .ge__decos, .ge__chips, .ge__bgs)::-webkit-scrollbar { display: none; }
+.ge__tiles button { flex: 1 0 3.875rem; display: grid; justify-items: center; gap: 3px; padding: 5px 2px 4px; font-size: 0.6875rem; font-weight: 700; background: var(--e-tile); border-radius: 12px; }
+.ge__tiles [aria-pressed='true'] { background: var(--e-mint); box-shadow: 0 0 0 2px var(--e-green); }
+.ge__ph { fill: #8c8171; }
+.ge__paper { fill: #fff; stroke: #cfc4b3; stroke-width: 1; }
+.ge__decos button { display: grid; place-items: center; flex: none; width: 3rem; height: 3rem; background: var(--e-tile); border-radius: 12px; }
+.ge__chips button { flex: none; max-width: 11rem; min-height: 2.75rem; padding-inline: 12px; font-size: 0.8125rem; font-weight: 700; background: var(--e-field); border: 1px solid var(--e-line); border-radius: 12px; }
+.ge__chips span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ge .ge__chips .is-add { max-width: none; color: var(--e-green); border: 1.5px dashed currentColor; }
+.ge__bgs { flex: none; margin-inline: -0.5rem; overflow-x: auto; scrollbar-width: none; }
+.ge__inks:is(.ge__bgs, [data-part] *) button + button { margin-inline-start: -0.125rem; }
+.ge__inks i { border: 1px solid rgb(0 0 0 / 0.14); }
+.ge [data-view='look'] .ge__main { position: sticky; bottom: 0; }
+.ge__part { display: flex; flex: 1; flex-direction: column; }
+.ge__part .ge__msg { flex: none; margin-block: 0.375rem 0.5rem; }
+.ge__part .ge__fonts { gap: 6px; }
+.ge__part .ge__fonts [data-ffont='handwritten'] { font-size: 1.125rem; }
+.ge__slides { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-block-start: 0.25rem; }
+.ge__slide { display: grid; font-size: 0.75rem; font-weight: 800; }
+.ge .ge__slide input { min-width: 0; height: 2rem; }
+.ge .ge__tag { align-self: flex-start; min-height: 2.75rem; margin-block: 0.25rem 0.625rem; padding-inline: 14px; font-size: 0.75rem; font-weight: 800; border: 1.5px solid var(--e-line); border-radius: 22px; }
+.ge .ge__bgadd { display: inline-flex; align-items: center; gap: 0.5rem; flex: none; }
+.ge__bgp { flex: none; scroll-margin-block-end: 5rem; } /* above the button that stays at the bottom */
+.ge__bgp .ge__row { align-items: center; }
+.ge__bgp .ge__row h2 { flex: 1; }
+.ge__bgp .ge__row > .ge__bgt { flex: 0 0 34px; height: 42px; margin-inline-end: 0.5rem; overflow: hidden; border-radius: 6px; background: var(--e-line); }
+.ge__bgt canvas { display: block; width: 100%; height: 100%; }
+.ge .ge__tag[aria-pressed='true'] { color: var(--e-sheet); background: var(--e-ink); }
+.ge .ge__frame { position: absolute; z-index: 1; border: calc(1.5px * var(--inv, 1)) dashed #17392f; border-radius: calc(4px * var(--inv, 1)); box-shadow: 0 0 0 calc(1.5px * var(--inv, 1)) rgb(251 248 243 / 0.9); pointer-events: none; transition: none; }
+.ge[data-step='text'] .ge__spot { cursor: default; }
+
 .ge__sizes { display: flex; gap: 8px; }
 .ge__sizes button { flex: 1; display: grid; align-content: center; justify-items: center; gap: 2px; min-height: 3.375rem; background: var(--e-field); border: 1.5px solid var(--e-line); border-radius: 12px; }
 .ge__sizes [aria-pressed='true'] { background: var(--e-mint); border-color: var(--e-green); }
@@ -169,11 +207,14 @@
   .ge .ge__main { min-height: 3rem; }
   .ge__acts button { height: 3.125rem; }
   .ge__medal { display: none; }
+  .ge__tiles svg { width: auto; height: 1.5rem; }
+  .ge__tiles { margin-block: 0 2px; }
 }
 /* Typing on a phone: the keyboard takes half the screen, the poster and the text box share the rest. */
 .ge.is-typing { position: fixed; inset-inline: 0; top: var(--vt, 0); z-index: 60; height: var(--vh, 100%); grid-template-rows: minmax(0, 1fr) auto; /* the bar and the steps are gone */ }
 .ge.is-typing :is(.ge__top, .ge__steps, .ge__fonts, .ge__inks, .ge__main) { display: none; }
 .ge.is-typing .ge__view { padding-block-end: 0.5rem; }
+.ge.is-typing .ge__part > :not(.ge__msg, .ge__row) { display: none; }
 
 /* The admin on a computer: the poster takes the room there is, the controls stay beside it. */
 @media (min-width: 60rem) {
