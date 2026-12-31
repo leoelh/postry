@@ -23,3 +23,11 @@ admin-shots/
 # Before/after pictures and the owner's raw video (never published)
 polish-shots/
 public/media/source/
+
+# The redesign brief and its private sample photos (never published)
+design-ref/
+POSTRY-REDESIGN-PROMPT.md
+# Other briefs from the owner
+templates-src/CLAUDE-CODE-PROMPT.md
+templates-src/LANDING-PAGES-PROMPT.md
+templates-src/editor-prototype/

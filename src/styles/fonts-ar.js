@@ -1,6 +1,6 @@
 // Arabic fonts, written into the <head> of Arabic pages only (Base.astro), so
 // the other languages do not even carry their CSS. Arabic characters only:
-// Latin letters and digits use Manrope and Anton (fonts.css).
+// Latin letters and digits use Manrope and Cormorant Garamond (fonts.css).
 // Headings: Noto Kufi Arabic (SIL Open Font License), two weights cut from the
 // variable font; 600-900 share the bold file. Text: IBM Plex Sans Arabic.
 import kufi400 from '../assets/fonts/noto-kufi-arabic-arabic-400.woff2?url';
@@ -18,4 +18,4 @@ export const AR_FONT_CSS = [
   face('IBM Plex Sans Arabic', '400', plex400),
   face('IBM Plex Sans Arabic', '600', plex600),
 ].join('');
-export { kufi700 as AR_DISPLAY_FONT };
+export { kufi400 as AR_DISPLAY_FONT }; // the titles' weight (500)

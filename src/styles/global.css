@@ -14,8 +14,8 @@ html {
 }
 body {
   min-height: 100svh;
-  background: var(--cream);
-  color: var(--ink);
+  background: var(--paper);
+  color: var(--body);
   font-family: var(--sans);
   font-size: var(--fs-base);
   line-height: 1.6;
@@ -29,9 +29,10 @@ picture { display: contents; } /* the <img> inside keeps the layout (PosterImage
 /* Home (long): sections below the first screens are laid out when they come near,
    which halves the work before the page answers a tap. Not on the landing
    pages: their buttons scroll to the order form, which needs exact heights. */
-[data-lazy-sections] > section:nth-of-type(n + 4) { content-visibility: auto; contain-intrinsic-size: auto 780px; }
-/* The packs row comes third (right after the four tiles) but is the heaviest to lay out: also when near. */
-[data-lazy-sections] > section[data-store-packs] { content-visibility: auto; contain-intrinsic-size: auto 1000px; }
+[data-lazy-sections] > section:nth-of-type(n + 3) { content-visibility: auto; contain-intrinsic-size: auto 780px; }
+/* The first screen of the home page: all of it but the green line above. */
+[data-home] { --hero-h: max(36rem, calc(100svh - 2rem)); }
+@media (min-width: 64rem) { [data-home] { --hero-h: clamp(36rem, calc(100svh - 2rem), 56rem); } }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; background: none; border: 0; padding: 0; }
 a { color: inherit; text-decoration: none; }
@@ -40,47 +41,50 @@ ul[role='list'], ol[role='list'] { list-style: none; padding: 0; }
 
 /* ---------- Typography ---------- */
 h1, h2, h3, .display {
-  font-family: var(--display);
-  font-weight: 400;
-  text-transform: var(--display-case);
-  color: var(--fg, var(--plum));
-  line-height: 1.1;
-  letter-spacing: 0.005em;
+  font-family: var(--serif);
+  font-weight: 500;
+  font-variant-numeric: lining-nums;
+  color: var(--fg, var(--ink));
+  line-height: 1.03;
+  letter-spacing: -0.005em;
+  text-wrap: balance;
 }
-:lang(ar) :is(h1, h2, h3, .display) { font-weight: 800; line-height: 1.25; letter-spacing: 0; }
-h1 { font-size: var(--giant); }
+h1 { font-size: var(--giant); line-height: 1; letter-spacing: -0.01em; }
 h2 { font-size: var(--fs-xl); }
-h3 { font-size: var(--fs-lg); line-height: 1.06; }
+h3 { font-size: var(--fs-lg); line-height: 1.12; }
+/* The second line of a title: italic, lighter. Arabic has no italics. */
+:is(h1, h2, h3, .display, .serif) :is(em, i) { font-style: italic; font-weight: 400; }
+:lang(ar) :is(h1, h2, h3, .display) { line-height: 1.35; letter-spacing: 0; }
+:lang(ar) :is(h1, h2, h3, .display, .serif) :is(em, i) { font-style: normal; }
+html[lang='ar'] :is(h1, h2, h3, .display, .serif)[lang='en'] { line-height: 1.03; letter-spacing: -0.005em; }
+html[lang='ar'] [lang='en'] :is(em, i) { font-style: italic; }
+.serif { font-family: var(--serif); font-weight: 500; font-variant-numeric: lining-nums; }
 .lead, p { color: inherit; }
-:lang(ar) h3 { font-size: 1.35rem; }
 p { text-wrap: pretty; max-width: 62ch; }
 
-/* Small spaced capitals, with the short rule from the references. */
+/* Small spaced capitals above a title. */
 .eyebrow {
-  display: inline-flex; align-items: center; gap: var(--s-3);
-  font-family: var(--sans);
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-  color: var(--fg, var(--plum));
+  display: block;
+  font-family: var(--sans); font-size: var(--fs-eyebrow); font-weight: 700; line-height: 1.6;
+  letter-spacing: var(--tracking-caps); text-transform: uppercase;
+  color: var(--accent-ink);
 }
-.eyebrow::before { content: ''; width: 2rem; height: 2px; background: currentColor; flex: none; }
-.eyebrow--plain::before { display: none; }
-:lang(ar) .eyebrow { font-size: var(--fs-sm); text-transform: none; }
-.caps {
-  font-size: var(--fs-sm); font-weight: 700; letter-spacing: var(--tracking-caps);
+:lang(ar) .eyebrow { text-transform: none; }
+.caps, .label {
+  font-size: var(--fs-eyebrow); font-weight: 700; letter-spacing: var(--tracking-label);
   text-transform: uppercase; line-height: 1.55; color: var(--fg);
 }
-:lang(ar) .caps { text-transform: none; font-size: var(--fs-base); }
-.lead { font-size: var(--fs-md); color: var(--fg-2); }
+:lang(ar) :is(.caps, .label) { text-transform: none; }
+.lead { font-size: 0.875rem; line-height: 1.65; color: var(--fg-2); }
+.small { font-size: 0.78125rem; line-height: 1.55; color: var(--fg-2); }
+@media (min-width: 64rem) { .lead { font-size: 1rem; } .small { font-size: 0.84375rem; } }
 
 .num { unicode-bidi: isolate; font-variant-numeric: lining-nums tabular-nums; }
 
 /* ---------- Layout ---------- */
 .container { width: min(100% - 2 * var(--gutter), var(--container)); margin-inline: auto; }
 .section { padding-block: var(--s-9); position: relative; }
-.section-head { display: grid; gap: var(--s-5); margin-block-end: var(--s-7); justify-items: start; }
+.section-head { display: grid; gap: var(--s-3); margin-block-end: 1.75rem; justify-items: start; }
 .section-head--row { grid-template-columns: 1fr auto; align-items: end; }
 @media (max-width: 47.99rem) { .section-head--row { grid-template-columns: 1fr; } }
 .visually-hidden {
@@ -89,90 +93,140 @@ p { text-wrap: pretty; max-width: 62ch; }
 }
 .skip-link {
   position: absolute; inset-inline-start: var(--s-4); top: -100px; z-index: 100;
-  background: var(--ink); color: var(--cream); padding: var(--s-2) var(--s-4);
+  background: var(--ink); color: var(--paper); padding: var(--s-2) var(--s-4);
 }
 .skip-link:focus { top: var(--s-2); }
 
-/* ---------- Buttons (pills, as in the references) ---------- */
+/* ---------- Buttons: ink, or a thin ink outline. Square corners, 52 px high ---------- */
 .btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: var(--s-4);
-  min-height: 3.25rem; padding: 0 var(--s-6);
-  font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase;
-  border-radius: var(--pill); border: 1.5px solid transparent;
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.625rem;
+  min-height: 3.25rem; padding: 0.5rem 1.5rem;
+  font-size: var(--fs-btn); font-weight: 700; line-height: 1.35; letter-spacing: var(--tracking-btn); text-transform: uppercase; text-align: center;
+  border: 1px solid transparent; border-radius: var(--radius);
   transition:
     background-color var(--dur-hover) ease,
     color var(--dur-hover) ease,
     border-color var(--dur-hover) ease,
-    transform var(--dur-press) var(--ease-out);
+    transform var(--dur-press) var(--ease);
   user-select: none;
-  white-space: nowrap;
 }
-:lang(ar) .btn { letter-spacing: 0; font-size: var(--fs-sm); text-transform: none; }
-.btn:active { transform: scale(0.97); }
-.btn .icon { font-size: 1.15rem; transition: transform var(--dur-hover) var(--ease-out); }
-[dir='rtl'] .btn .icon, [dir='rtl'] .link-arrow .arrow { transform: scaleX(-1); }
+:lang(ar) .btn { text-transform: none; }
+.btn:active { transform: scale(0.985); }
+.btn .icon { flex: none; font-size: 1.05rem; transition: transform var(--dur-hover) var(--ease); }
+[dir='rtl'] .btn .icon--arrow, [dir='rtl'] .link-arrow .arrow { transform: scaleX(-1); }
 /* A "back" arrow points against the reading direction. */
 .btn .icon.flip { transform: scaleX(-1); }
 [dir='rtl'] .btn .icon.flip { transform: none; }
-.btn--solid { background: var(--accent); color: var(--cream-3); }
-[class*='solid-'] .btn--solid { color: var(--green-2); }
+.btn--solid { background: var(--accent); color: var(--bg); }
 .btn--outline { border-color: currentColor; color: var(--fg); }
-.btn--light { background: var(--cream-3); color: var(--accent); }
+.btn--light { background: #f7f4ef; color: #191715; }
 @media (hover: hover) and (pointer: fine) {
-  .btn--solid:hover { background: var(--ink); }
+  .btn--solid:hover { background: var(--green); }
+  [class*='solid-'] .btn--solid:hover { background: #fff; }
   .btn--outline:hover { background: var(--fg); color: var(--bg); border-color: var(--fg); }
-  .btn--light:hover { background: var(--on-dark); }
-  .btn:hover .icon { transform: translateX(4px); }
-  [dir='rtl'] .btn:hover .icon { transform: scaleX(-1) translateX(4px); }
+  .btn--light:hover { background: #fff; }
 }
 
-.link-arrow {
-  display: inline-flex; align-items: center; gap: var(--s-2);
-  font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
-  color: var(--fg);
-  border-block-end: 1.5px solid currentColor;
-  padding-block-end: 3px;
+/* A text link with a thin line that shortens under the pointer. */
+.ul, .link-arrow {
+  display: inline-flex; align-items: center; gap: var(--s-2); padding-block-end: 3px;
+  font-size: var(--fs-btn); font-weight: 700; letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--fg);
+  background: linear-gradient(currentColor, currentColor) 0 100% / 100% 1px no-repeat;
+  transition: background-size 450ms var(--ease);
 }
-:lang(ar) .link-arrow { letter-spacing: 0; font-size: var(--fs-sm); }
-.link-arrow .arrow { transition: transform var(--dur-hover) var(--ease-out); }
-@media (hover: hover) and (pointer: fine) {
-  .link-arrow:hover .arrow { transform: translateX(4px); }
-  [dir='rtl'] .link-arrow:hover .arrow { transform: scaleX(-1) translateX(4px); }
-}
+:lang(ar) :is(.ul, .link-arrow) { text-transform: none; }
+[dir='rtl'] :is(.ul, .link-arrow) { background-position: 100% 100%; }
+@media (hover: hover) and (pointer: fine) { :is(.ul, .link-arrow):hover, a:hover .ul { background-size: 35% 1px; } }
 
 .btn--block { width: 100%; }
 .btn:disabled { opacity: 0.45; pointer-events: none; }
 
-/* ---------- Small shop controls (cart drawer, quick view) ---------- */
-/* Quantity stepper: − 1 + inside one outline pill. */
-.stepper {
-  display: inline-flex; align-items: center;
-  height: 2.5rem; border: 1px solid var(--line-strong); border-radius: var(--pill);
-}
+/* ---------- Shop controls ---------- */
+/* Quantity stepper: - 1 + in one thin box, each button 44 px. */
+.stepper { display: inline-flex; align-items: center; height: 2.875rem; border: 1px solid var(--line-2); background: var(--field); }
 .stepper button {
-  display: grid; place-items: center; width: 2.5rem; height: 100%;
-  font-size: 1rem; color: var(--ink-deep); border-radius: var(--pill);
-  transition: background-color var(--dur-hover) ease, transform var(--dur-press) var(--ease-out);
+  display: grid; place-items: center; width: 2.75rem; height: 100%;
+  font-size: 1rem; color: var(--ink);
+  transition: background-color var(--dur-hover) ease;
 }
-.stepper button:active { transform: scale(0.9); }
 .stepper button:disabled { opacity: 0.3; }
-.stepper output, .stepper [data-qty] { min-width: 1.6rem; text-align: center; font-weight: 700; font-size: var(--fs-sm); }
-@media (hover: hover) and (pointer: fine) { .stepper button:not(:disabled):hover { background: var(--cream-2); } }
+.stepper output, .stepper [data-qty] { min-width: 1.6rem; text-align: center; font-weight: 700; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+@media (hover: hover) and (pointer: fine) { .stepper button:not(:disabled):hover { background: var(--paper-alt); } }
 
-/* Segmented size switch: A4 | A3. */
-.seg { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid var(--line-strong); border-radius: var(--pill); }
+/* Segmented control: A4 | A3 (and any small choice). The pressed half is ink. */
+.seg { display: inline-flex; border: 1px solid var(--ink); }
 .seg button {
-  min-width: 2.6rem; height: 1.85rem; padding-inline: var(--s-3);
-  font-size: var(--fs-xs); font-weight: 800; letter-spacing: 0.06em; color: var(--ink-2);
-  border-radius: var(--pill); white-space: nowrap;
-  transition: background-color var(--dur-hover) ease, color var(--dur-hover) ease;
+  min-width: 2.75rem; min-height: 2.625rem; padding-inline: 0.9rem;
+  font-size: var(--fs-btn); font-weight: 700; letter-spacing: 0.12em; color: var(--ink); white-space: nowrap;
+  transition: background-color 400ms var(--ease), color 400ms var(--ease);
 }
-.seg button[aria-pressed='true'] { background: var(--green); color: var(--cream-3); }
-@media (hover: hover) and (pointer: fine) { .seg button[aria-pressed='false']:hover { color: var(--ink-deep); } }
+:lang(ar) .seg button { letter-spacing: 0; }
+.seg button[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
+@media (hover: hover) and (pointer: fine) { .seg button[aria-pressed='false']:hover { background: var(--paper-alt); } }
+@media (pointer: coarse) { .seg button { min-height: 2.75rem; } }
+.seg--wide { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; width: 100%; }
+.seg--wide button { min-height: 2.875rem; padding-inline: var(--s-2); }
+
+/* Filter chips. */
+.chips { display: flex; gap: var(--s-2); overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); }
+.chips::-webkit-scrollbar { display: none; }
+.chips > * { flex: none; }
+.chip {
+  display: inline-flex; align-items: center; gap: 0.45rem; height: 2.75rem; padding-inline: 1rem; border: 1px solid var(--line-2);
+  font-size: 0.78125rem; font-weight: 600; white-space: nowrap; color: var(--ink);
+  transition: background-color 400ms ease, color 400ms ease, border-color 400ms ease;
+}
+.chip small { font-size: 0.65625rem; opacity: 0.7; }
+.chip:is([aria-pressed='true'], [aria-current]) { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+@media (hover: hover) and (pointer: fine) { .chip:hover { border-color: var(--ink); } }
+@media (min-width: 64rem) { .chips { flex-wrap: wrap; overflow: visible; margin-inline: 0; padding-inline: 0; } }
+
+/* ---------- Frames: one scale for the whole site, 4.4 px per cm ----------
+   .fr + a size: fr--a4 (default), fr--a3, fr--a5 (Iris); fr--land hangs it sideways;
+   fr--mat shows the white margin; --k enlarges it (1.6 on a product preview).
+   Inside [data-size='a3'] every fr--auto frame grows to A3. */
+.fr {
+  --k: 1; --w: var(--a4-w); --h: var(--a4-h);
+  display: block; flex: none; box-sizing: border-box; width: calc(var(--w) * var(--k)); height: calc(var(--h) * var(--k)); overflow: hidden;
+  border: calc(3px * var(--k)) solid var(--frame); background: #fff; box-shadow: var(--shadow-frame);
+}
+.fr--a3, [data-size='a3'] .fr--auto { --w: var(--a3-w); --h: var(--a3-h); }
+.fr--a5 { --w: var(--a5-w); --h: var(--a5-h); }
+.fr--land { width: calc(var(--h) * var(--k)); height: calc(var(--w) * var(--k)); }
+.fr--mat { padding: calc(8px * var(--k)); }
+.fr--dark { background: #000; }
+.fr img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.wall { display: flex; align-items: center; justify-content: center; gap: 10px; background: var(--wall); }
+.wall--2 { background: var(--wall-2); }
+.wall--rose { background: var(--rose-light); }
+.dim { margin-block-start: 10px; font-size: 0.65625rem; font-weight: 600; letter-spacing: 0.06em; line-height: 1.5; text-align: center; white-space: nowrap; color: var(--body); }
+:lang(ar) .dim { letter-spacing: 0; font-size: 0.75rem; }
+
+/* Three short promises on one line. */
+.trust { display: flex; border-block: 1px solid var(--line); font-size: 0.6875rem; font-weight: 600; line-height: 1.4; color: var(--fg-2); list-style: none; padding: 0; }
+.trust > * { flex: 1; display: grid; place-content: center; padding: 0.75rem 0.25rem; text-align: center; }
+.trust > * + * { border-inline-start: 1px solid var(--line); }
+
+/* Progress towards free delivery. */
+.pbar { height: 3px; overflow: hidden; background: var(--line); }
+.pbar > i { display: block; height: 100%; background: var(--green); transition: width 700ms var(--ease); }
+
+/* Accordion (<details class="acc">): a plus that turns into a cross. */
+.acc { border-block-end: 1px solid var(--line); }
+.acc > summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 3.5rem; padding-block: 0.875rem; cursor: pointer; list-style: none;
+  font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink);
+}
+:lang(ar) .acc > summary { letter-spacing: 0; text-transform: none; font-size: var(--fs-base); }
+.acc--serif > summary { min-height: 3.75rem; font-family: var(--serif); font-size: 1.3125rem; font-weight: 500; line-height: 1.2; letter-spacing: 0; text-transform: none; }
+:lang(ar) .acc--serif > summary { font-size: 1.05rem; line-height: 1.6; }
+.acc > summary::-webkit-details-marker { display: none; }
+.acc > summary > .icon, .acc > summary > .acc__i { flex: none; font-size: 1.05rem; }
+.acc[open] > summary > :is(.icon, .acc__i) { transform: rotate(45deg); }
 
 /* Orientation switch: a tall and a wide rectangle (vertical | horizontal). */
 .seg--icons button { display: grid; place-items: center; min-width: 2.6rem; }
-.oi { display: block; border: 1.5px solid currentColor; border-radius: 2px; }
+.oi { display: block; border: 1.5px solid currentColor; }
 .oi--tall { width: 0.65rem; height: 0.9rem; }
 .oi--wide { width: 0.9rem; height: 0.65rem; }
 
@@ -194,35 +248,29 @@ html:has(dialog[open]) { overflow: hidden; }
 }
 
 /* ==========================================================================
-   Motion. Everything below is marketing-tier motion: it runs once, on scroll,
-   uses transform/opacity only, and plays for everyone,
-   also with prefers-reduced-motion (owner's choice, 2026-12-10).
+   Motion: calm, one curve, CSS only. All of it is inside "no-preference", and
+   what appears on scroll is inside @supports: where the browser cannot do it,
+   everything is simply there.
    ========================================================================== */
-
-/* Fade + rise on scroll. Hidden state needs html.js, so no-JS shows all. */
-.js [data-reveal] {
-  opacity: 0;
-  transform: translateY(28px);
-  transition:
-    opacity var(--dur-reveal) var(--ease-out),
-    transform var(--dur-reveal) var(--ease-out);
-  transition-delay: calc(var(--i, 0) * var(--stagger));
+.split__word { display: inline-block; white-space: nowrap; }
+@keyframes rise { from { opacity: 0; transform: translateY(22px); } }
+@keyframes settle { from { transform: scale(1.08); } }
+@media (prefers-reduced-motion: no-preference) {
+  .fr { transition: transform 550ms var(--ease), box-shadow 550ms var(--ease), width 600ms var(--ease), height 600ms var(--ease), padding 600ms var(--ease); }
+  .acc > summary > :is(.icon, .acc__i) { transition: transform 450ms var(--ease); }
+  .acc::details-content { block-size: 0; overflow: clip; opacity: 0; transition: block-size 500ms var(--ease), opacity 500ms, content-visibility 500ms allow-discrete; }
+  .acc[open]::details-content { block-size: auto; opacity: 1; }
+  @supports (animation-timeline: view()) {
+    [data-reveal], [data-split] { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 75%; }
+  }
 }
-.js [data-reveal].is-in { opacity: 1; transform: none; }
-
-/* Split headlines: each word (or letter) rises out of its own mask. */
-.split__w {
-  display: inline-block; vertical-align: top;
-  overflow: clip;
-  padding-block: 0.12em 0.04em; margin-block: -0.12em -0.04em; /* room for accents */
+.lift:active .fr, .fr.lift:active { transform: translateY(-5px); }
+@media (hover: hover) and (pointer: fine) {
+  :is(.lift, .lift-host):hover .fr, .fr.lift:hover { transform: translateY(-5px); box-shadow: var(--shadow-frame-lift); }
 }
-.split__i { display: inline-block; }
-.js [data-split] .split__i {
-  transform: translateY(110%);
-  transition: transform 900ms var(--ease-out);
-  transition-delay: calc(var(--i, 0) * 45ms);
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
 }
-.js [data-split].is-in .split__i { transform: none; }
 
 /* Ad landing pages in Arabic: poster names and categories are English, so they
    read left to right (keeping "27 - EGT" in order) while staying right-aligned. */
@@ -232,14 +280,48 @@ html:has(dialog[open]) { overflow: hidden; }
 /* ---------- Shop closed (Settings store_open FALSE) ---------- */
 .closed-bar {
   padding: 0.6rem var(--s-4); text-align: center; text-wrap: balance;
-  font-size: var(--fs-sm); font-weight: 700; line-height: 1.4; color: var(--cream-3); background: var(--green-2);
+  font-size: var(--fs-sm); font-weight: 700; line-height: 1.4; color: var(--on-dark); background: var(--dark);
 }
 .closed-bar[hidden] { display: none; }
 .closed-toast {
   position: fixed; inset-block-start: 5.25rem; inset-inline: 0; z-index: 90; width: fit-content; max-width: calc(100% - 2rem); margin-inline: auto;
-  padding: 0.7rem 1.1rem; border-radius: 999px; text-align: center;
-  font-size: var(--fs-sm); font-weight: 700; color: var(--cream-3); background: var(--green-2); box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.45);
+  padding: 0.7rem 1.1rem; text-align: center;
+  font-size: var(--fs-sm); font-weight: 700; color: var(--on-dark); background: var(--dark); box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.45);
   opacity: 0; transform: translateY(-0.5rem); pointer-events: none;
   transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1), transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .closed-toast.is-on { opacity: 1; transform: none; }
+
+/* ---------- A row of cards: swiped on a phone, four across on a computer ---------- */
+ul.rail {
+  display: flex; gap: 14px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none;
+  padding: 1.75rem var(--gutter) 0.4rem; scroll-padding-inline: var(--gutter);
+}
+.rail::-webkit-scrollbar { display: none; }
+.rail > * { flex: none; scroll-snap-align: start; }
+@media (min-width: 64rem) {
+  ul.rail { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 1.5rem; overflow: visible; width: min(100% - 2 * var(--gutter), var(--container)); margin-inline: auto; padding-inline: 0; }
+}
+
+/* ---------- A grid of posters: two across on a phone, four on a computer ----------
+   The card is a link; the "+ Add" button sits on its price line. */
+.pgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 0.875rem; }
+.pgrid > li { position: relative; display: grid; min-width: 0; }
+.quick {
+  position: absolute; inset-inline-end: 0; bottom: 0; z-index: 1; min-height: 2.75rem; padding-inline-start: 0.5rem;
+  font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; color: var(--ink);
+}
+:lang(ar) .quick { letter-spacing: 0; font-size: 0.8125rem; }
+.quick.is-done { color: var(--green); }
+@media (hover: hover) and (pointer: fine) { .quick:hover { color: var(--green); } }
+@media (min-width: 48rem) { .pgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 64rem) { .pgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2.25rem 1.5rem; } }
+
+/* What follows the A4 / A3 switch besides the frames. */
+.for-a3 { display: none; }
+[data-size='a3'] .for-a3 { display: inline; }
+[data-size='a3'] .for-a4 { display: none; }
+
+/* Small text links: the finger gets 44 px, the line stays where it is. */
+a.ul { position: relative; }
+a.ul::before { content: ''; position: absolute; inset: -0.85rem -0.5rem; }

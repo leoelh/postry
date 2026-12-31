@@ -1,8 +1,8 @@
 // Formatting helpers shared by the build (Astro) and the browser.
 // Kept separate from i18n/index.js so the browser never downloads all three dictionaries.
 
-/** Currency label: "MAD" (fr/en) or "درهم" (ar). */
-export const currency = (lang) => (lang === 'ar' ? 'درهم' : 'MAD');
+/** Currency label: "DH" (fr), "MAD" (en) or "درهم" (ar). */
+export const currency = (lang) => ({ ar: 'درهم', fr: 'DH' })[lang] ?? 'MAD';
 
 /** 139 -> "139"; 49.5 -> "49,50" (fr/ar) or "49.50" (en). Western digits in every language. */
 export const amount = (n, lang) => {

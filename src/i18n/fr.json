@@ -1,4 +1,94 @@
 {
+  "topbar": "Paiement à la livraison · Livraison offerte dès {free}",
+  "home": {
+    "trust": [
+      "Payé à la livraison",
+      "2 à 5 jours",
+      "Encadré main"
+    ],
+    "size": "Format",
+    "stories": {
+      "eyebrow": "Trois histoires",
+      "title": "Un mur pour chacun.",
+      "tags": [
+        "Pour sa chambre · 3 × A4",
+        "Pour les fans de voitures",
+        "Votre propre photo · A4 ou A3"
+      ],
+      "links": [
+        "Collection Girls",
+        "Voitures & F1",
+        "Encadrer ma photo"
+      ]
+    },
+    "start": "Commencer",
+    "new": "Nouveau",
+    "irisRow": "Votre œil en tableau · A5",
+    "pack": {
+      "name": "Votre pack de 3", "tag": "Un pack de 3, au mur",
+      "line": "3 affiches A4 · {cm} cm · {price} l'affiche, {ship}.",
+      "free": "livraison offerte",
+      "paid": "livraison comprise",
+      "cta": "Composer mon pack de 3",
+      "ready": "Voir les packs prêts"
+    },
+    "received": "Vous recevez · A3",
+    "steps": [
+      "Importez",
+      "A4 ou A3",
+      "Validez sur WhatsApp"
+    ],
+    "same": "Même prix que le catalogue · A4 {a4} cm ou A3 {a3} cm",
+    "own": {
+      "tag": "100 % à vous",
+      "line": "Vos photos, vos mots, vos couleurs"
+    },
+    "allGifts": "Voir tous les modèles",
+    "seeAll": "Tout voir",
+    "scale": "Mêmes cadres, à la même échelle · A4 et A3 comptent ensemble",
+    "iris": {
+      "note": "Format A5, la moitié d'une feuille A4. Une pièce unique, faite à partir de la photo de votre œil.",
+      "solo": "Solo",
+      "duo": "Duo",
+      "ship": "Livraison offerte · payé à la livraison"
+    },
+    "formats": {
+      "eyebrow": "Formats & tarifs",
+      "iris": "Iris A5",
+      "note": "Les trois formats à la même échelle · en cm",
+      "tiers": [
+        "1 affiche",
+        "2 affiches",
+        "3 à 4",
+        "5 et plus"
+      ],
+      "each": "Prix par affiche en {cur}, cadre inclus. A4 et A3 comptent ensemble."
+    },
+    "steps3": [
+      "Nom, téléphone, adresse. C'est tout.",
+      "Par téléphone ou WhatsApp, pour confirmer avant l'envoi.",
+      "En espèces, au livreur, en 2 à 5 jours."
+    ],
+    "quality": [
+      [
+        "Impression HD",
+        "Couleurs profondes, détails nets."
+      ],
+      [
+        "Encadré à l'atelier",
+        "Monté à la main, par nos soins."
+      ],
+      [
+        "Vérifié à la main",
+        "Chaque commande, avant l'envoi."
+      ],
+      [
+        "Emballage protégé",
+        "Jusqu'à votre porte."
+      ]
+    ],
+    "wa": "Nous écrire sur WhatsApp"
+  },
   "meta": {
     "title": "Postry · Affiches encadrées premium",
     "description": "Affiches encadrées A4 et A3, votre propre design ou une œuvre Iris à partir de la photo de votre œil. Livraison partout au Maroc, paiement à la livraison."
@@ -24,7 +114,10 @@
     "packaging": "Photo de l'emballage à venir",
     "roomAlt": "Affiche Postry encadrée, posée sur un lit",
     "frameAlt": "Affiche Postry dans son cadre noir, tenue à la main",
-    "wallAlt": "Mur d’affiches Postry encadrées, au-dessus d’une plante"
+    "wallAlt": "Mur d’affiches Postry encadrées, au-dessus d’une plante",
+    "heroAlt": "Un mur de cadres Postry dans une chambre lumineuse",
+    "packAlt": "Trois affiches Postry encadrées au-dessus d'un lit",
+    "closeAlt": "Deux affiches Postry encadrées, vues de près"
   },
   "cat": {
     "Humour": "Humour",
@@ -49,8 +142,8 @@
     "cta2": "Créer votre Iris",
     "note": "Paiement à la livraison · Livraison partout au Maroc",
     "giant": [
-      "Vos murs",
-      "encadrés"
+      "Vos murs,",
+      "encadrés."
     ],
     "hidden": "Affiches encadrées premium",
     "tagline": [
@@ -129,7 +222,7 @@
     "link": "Tout le catalogue",
     "from": "Dès {price}",
     "add": "Ajouter",
-    "addAria": "Ajouter « {name} » au panier (A4)",
+    "addAria": "Ajouter « {name} » au panier ({size})",
     "added": "Ajoutée"
   },
   "iris": {
@@ -909,10 +1002,10 @@
     "cards": {
       "solo": "Solo",
       "duo": "Duo",
-      "family": "Famille 3+",
+      "family": "Famille",
       "soloD": "1 œil",
       "duoD": "2 yeux réunis",
-      "familyD": "3 ou plus",
+      "familyD": "3 yeux et +",
       "from": "dès",
       "loved": "Le plus aimé"
     },

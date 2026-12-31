@@ -1,0 +1,94 @@
+---
+/**
+ * "Make it yours": the design customers build themselves, always first and set
+ * apart from the ready-made ones by its bordeaux card, an editing box on the
+ * picture and a small toolbar. A tile in a grid or a rail; `big` is the card
+ * at the top of the photo gifts page. The caller gives the tag's words.
+ */
+import Icon from './Icon.astro';
+interface Props { href: string; src: string; tag: string; line: string; label?: string; big?: boolean; text?: string; can?: string[]; cta?: string; class?: string; [k: string]: any }
+const { href, src, tag, line, label, big = false, text, can = [], cta, class: cls, ...rest } = Astro.props;
+---
+<a class:list={['miy lift', { 'miy--big': big }, cls]} href={href} aria-label={label} {...rest}>
+  <span class="miy__tag">{big && <Icon name="edit" />}{tag}</span>
+  <span class="miy__row">
+    <span class="miy__wall">
+      <span class="miy__edit">
+        <span class="fr fr--a4"><img src={src} alt="" width="300" height="400" loading="lazy" decoding="async" /></span>
+        <span class="miy__sel" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span class="miy__tools" aria-hidden="true"><span class="sw" style="background:#f2d5d3"></span><span class="sw" style="background:#7a1c2b"></span><span class="sw" style="background:#ebc9c0"></span><span class="sep"></span><span class="aa">Aa<span class="caret"></span></span></span>
+      </span>
+    </span>
+    <span class="miy__words">
+      <span class="miy__name" lang="en" dir="ltr">Make it <em>yours</em></span>
+      <span class="miy__line">{big ? text : line}</span>
+    </span>
+  </span>
+  {big && can.length > 0 && (
+    <span class="miy__can"><span><Icon name="image" />{can[0]}</span><span><b class="serif" aria-hidden="true">Aa</b>{can[1]}</span><span><b class="miy__pie" aria-hidden="true"></b>{can[2]}</span></span>
+  )}
+  {big && cta && <span class="btn miy__cta">{cta}</span>}
+</a>
+
+<style>
+  .miy { position: relative; display: block; color: var(--on-dark); background: var(--bordeaux); outline: 1px solid var(--bordeaux-outline); outline-offset: -5px; }
+  .miy:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+  .miy__tag {
+    position: absolute; z-index: 2; top: 10px; inset-inline-start: 10px; display: flex; align-items: center; gap: 0.35rem; min-height: 1.5rem; padding: 0.15rem 0.55rem; max-width: calc(100% - 20px);
+    font-size: 0.59375rem; font-weight: 700; letter-spacing: 0.12em; line-height: 1.3; text-transform: uppercase; color: var(--bordeaux); background: var(--bordeaux-tint);
+  }
+  :lang(ar) .miy__tag { letter-spacing: 0; font-size: 0.6875rem; text-transform: none; }
+  .miy__row { display: block; }
+  .miy__wall { display: flex; align-items: center; justify-content: center; height: 220px; padding-block-start: 14px; }
+  .miy__edit { position: relative; display: block; width: var(--a4-w); height: var(--a4-h); direction: ltr; }
+  .miy__edit .fr { border-color: #1c0a0e; box-shadow: 0 16px 24px -14px rgb(0 0 0 / 0.6); }
+  .miy__sel { position: absolute; left: 8%; top: 21%; width: 41%; height: 33%; border: 1px dashed var(--bordeaux-tint); }
+  .miy__sel i { position: absolute; width: 6px; height: 6px; background: #f7f4ef; border: 1px solid var(--bordeaux); }
+  .miy__sel i:nth-child(1) { top: -4px; left: -4px; } .miy__sel i:nth-child(2) { top: -4px; right: -4px; }
+  .miy__sel i:nth-child(3) { bottom: -4px; left: -4px; } .miy__sel i:nth-child(4) { bottom: -4px; right: -4px; }
+  .miy__tools { position: absolute; left: 50%; bottom: -16px; transform: translateX(-50%); display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px; color: #191715; background: #f7f4ef; box-shadow: 0 10px 18px -10px rgb(0 0 0 / 0.5); }
+  .sw { position: relative; width: 12px; height: 12px; border-radius: 50%; }
+  .sw::after { content: ''; position: absolute; inset: -3px; border: 1px solid #191715; border-radius: 50%; opacity: 0; }
+  .sep { width: 1px; height: 14px; background: #d6cdbf; }
+  .aa { display: flex; align-items: center; white-space: nowrap; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 15px; font-weight: 600; line-height: 1; }
+  .caret { width: 1.5px; height: 0.95em; margin-inline-start: 1px; background: currentColor; }
+  .miy__words { display: block; padding: 8px 14px 16px; }
+  .miy__name { display: block; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.25rem; font-weight: 500; line-height: 1.15; }
+  .miy:not(.miy--big) .miy__name em { font-style: normal; font-weight: 500; }
+  :global([dir='rtl']) .miy__name { text-align: right; }
+  .miy__line { display: block; margin-block-start: 3px; font-size: 0.71875rem; font-weight: 600; line-height: 1.4; color: var(--rose-on-dark); }
+  :lang(ar) .miy__line { font-size: 0.8125rem; }
+
+  .miy--big { padding: 3.6rem 1.375rem 1.5rem; outline-offset: -7px; }
+  .miy--big .miy__tag { top: 14px; inset-inline-start: 14px; }
+  .miy--big .miy__row { display: flex; align-items: flex-start; gap: 1.25rem; }
+  .miy--big .miy__wall { height: auto; padding: 0 0 16px; }
+  .miy--big .miy__words { flex: 1; min-width: 0; padding: 0; }
+  .miy--big .miy__name { font-size: 2.125rem; line-height: 1; }
+  .miy--big .miy__name em { display: block; font-weight: 400; }
+  .miy--big .miy__line { margin-block-start: 0.6rem; font-size: 0.8125rem; font-weight: 400; line-height: 1.55; color: #f0dfe0; }
+  .miy__can { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; margin-block-start: 1.1rem; border-block: 1px solid var(--bordeaux-outline); font-size: 0.6875rem; font-weight: 600; }
+  .miy__can > span { display: flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 2.5rem; white-space: nowrap; }
+  .miy__can > span + span { padding-inline-start: 0.6rem; border-inline-start: 1px solid var(--bordeaux-outline); }
+  .miy__can :global(.icon) { font-size: 1rem; color: var(--rose-on-dark); }
+  .miy__can b.serif { font-size: 1rem; color: var(--rose-on-dark); }
+  .miy__pie { width: 0.8rem; height: 0.8rem; border-radius: 50%; background: conic-gradient(#f0d3d6 0 33%, #b9878e 0 66%, #ebc9c0 0); }
+  .miy__cta { width: 100%; margin-block-start: 1.1rem; color: var(--bordeaux); background: #f7f4ef; }
+  @media (min-width: 64rem) {
+    .miy--big { padding: 4.2rem 2.5rem 2.25rem; }
+    .miy--big .miy__row { gap: 2.5rem; }
+    .miy--big .miy__edit .fr, .miy--big .miy__edit { --k: 1.3; } .miy--big .miy__edit { width: calc(var(--a4-w) * 1.3); height: calc(var(--a4-h) * 1.3); }
+    .miy--big .miy__name { font-size: 3rem; }
+    .miy--big .miy__line { font-size: 1rem; }
+    .miy__can { font-size: 0.8125rem; }
+  }
+  @keyframes ring { 0%, 30% { opacity: 1; } 36%, 100% { opacity: 0; } }
+  @keyframes blink { 0%, 50% { opacity: 1; } 51%, 100% { opacity: 0; } }
+  @keyframes drift { 50% { transform: translate(2px, -2px); } }
+  @media (prefers-reduced-motion: no-preference) {
+    .sw::after { animation: ring 4.5s infinite; }
+    .sw:nth-child(2)::after { animation-delay: 1.5s; } .sw:nth-child(3)::after { animation-delay: 3s; }
+    .caret { animation: blink 1.1s infinite; }
+    .miy__sel { animation: drift 5s ease-in-out infinite; }
+  }
+</style>

@@ -1,5 +1,5 @@
 ---
-import { t, href, fill } from '../i18n/index.js';
+import { t, href, fill, LANG_META } from '../i18n/index.js';
 import { bakedCatalog, SETTINGS } from '../lib/catalog-data.js';
 import { giftsOpen } from '../lib/gift-open.js';
 import Icon from './Icon.astro';
@@ -52,6 +52,7 @@ const menu = ([['votre-design', 'photo'], ['catalogue', 'posters'], ['cadeau-pho
 
     <div class="header__end">
       <LangSwitch lang={lang} slug={slug} class="header__lang" />
+      <button class="header__cur" type="button" data-lang-open aria-label={T.nav.language}><span lang={lang}>{LANG_META[lang].short}</span></button>
       <button class="icon-btn theme-btn" type="button" data-theme-toggle aria-pressed="false" aria-label={T.nav.theme}>
         <Icon name="moon" class="i-moon" /><Icon name="sun" class="i-sun" />
       </button>
@@ -75,7 +76,12 @@ const menu = ([['votre-design', 'photo'], ['catalogue', 'posters'], ['cadeau-pho
         <a href={`${href(lang)}#faq`}>{T.nav.faq}</a>
         <a href={`https://wa.me/${DEFAULT_SETTINGS.whatsapp}`} target="_blank" rel="noopener" data-wa-link><Icon name="whatsapp" /> WhatsApp</a>
       </div>
-      <LangSwitch lang={lang} slug={slug} class="mnav__lang" />
+      <div class="mnav__end">
+        <LangSwitch lang={lang} slug={slug} class="mnav__lang" />
+        <button class="icon-btn mnav__theme" type="button" data-theme-toggle aria-pressed="false" aria-label={T.nav.theme}>
+          <Icon name="moon" class="i-moon" /><Icon name="sun" class="i-sun" />
+        </button>
+      </div>
     </nav>
   </div>
   </Fragment>)}
@@ -83,124 +89,89 @@ const menu = ([['votre-design', 'photo'], ['catalogue', 'posters'], ['cadeau-pho
 
 <style>
   .site-header {
-    position: sticky; top: 0; z-index: 50;
-    background: var(--header-bg, var(--cream));
-    color: var(--plum);
-    border-block-end: 1px solid transparent;
-    transition: background-color var(--dur-ui) ease, border-color var(--dur-ui) ease;
+    --hc: var(--ink);
+    position: sticky; top: 0; z-index: 50; color: var(--hc);
+    background: color-mix(in srgb, var(--header-bg, var(--paper)) 95%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    border-block-end: 1px solid var(--line-3);
+    transition: background-color var(--dur-ui) ease, border-color var(--dur-ui) ease, color var(--dur-ui) ease;
   }
-  :global(.is-scrolled) .site-header { background: var(--cream); border-block-end-color: var(--line); }
+  /* Home: over the opening photo until the page slides up over it (or the menu opens). */
+  :global(body[data-home]:not(:has(> .closed-bar:not([hidden])))) .site-header { margin-block-end: calc(-1 * var(--header-h) - 1px); }
+  :global(html:not(.is-scrolled) body[data-home]:not(:has(> .closed-bar:not([hidden])))) .site-header:not(:has(.mnav.is-open)) {
+    --hc: #f7f4ef; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; border-color: transparent;
+  }
 
-  .header__inner {
-    height: var(--header-h);
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    align-items: center;
-  }
-  .header__menu { grid-column: 1; justify-self: start; margin-inline-start: calc(-1 * var(--s-2)); }
+  .header__inner { height: var(--header-h); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--s-1); }
+  .header__menu { justify-self: start; margin-inline-start: -0.7rem; }
   .wordmark {
-    grid-column: 2;
-    font-family: 'Anton', Impact, sans-serif;
-    font-size: 1.6rem; line-height: 1;
-    letter-spacing: 0.14em; text-transform: uppercase;
-    color: var(--plum);
-    margin-inline-end: -0.14em;
+    grid-column: 2; padding-inline-start: 0.32em; font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 1.3125rem; font-weight: 500; line-height: 2.75rem; letter-spacing: 0.32em; text-transform: uppercase; color: inherit; direction: ltr;
   }
   .header__nav { display: none; }
-  .header__end { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: var(--s-2); }
-  /* Phones: menu + logo on the start side; language, theme and cart at the end. */
-  .header__inner { grid-template-columns: auto 1fr auto; gap: var(--s-1); }
-  .wordmark { justify-self: start; font-size: 1.35rem; margin-inline-start: var(--s-1); }
-  .header__end { gap: 0; }
-  :global(.header__lang) { gap: 0 !important; }
-  :global(.header__lang a) { min-width: 1.9rem !important; height: 1.9rem !important; padding-inline: 0.3rem !important; font-size: 0.65rem !important; }
-  :global(.header__lang a[lang='ar']) { font-size: 0.9rem !important; }
-  /* The only links of an ad page's header: as tall as the buttons beside them. */
-  :global(.header__lang--lp a) { min-width: 2.2rem !important; height: 2.75rem !important; font-size: 0.75rem !important; opacity: 0.75 !important; }
-  :global(.header__lang--lp a[aria-current]) { opacity: 1 !important; box-shadow: none; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
-  .theme-btn { font-size: 1.25rem; width: 2.4rem; }
-  .theme-btn :global(.i-sun) { display: none; }
-  :global([data-theme='dark']) .theme-btn :global(.i-sun) { display: block; }
-  :global([data-theme='dark']) .theme-btn :global(.i-moon) { display: none; }
+  .header__end { grid-column: 3; justify-self: end; display: flex; align-items: center; margin-inline-end: -0.7rem; }
+  .header__cur { min-width: 2.5rem; height: 2.75rem; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.12em; color: inherit; }
+  :lang(ar) .header__cur { font-size: 1rem; }
+  /* Phones: the three languages and the dark mode switch are in the menu. */
+  @media (max-width: 63.99rem) { :global(.header__lang:not(.header__lang--lp)), .theme-btn { display: none !important; } }
 
-  .icon-btn {
-    position: relative; display: grid; place-items: center;
-    width: 2.75rem; height: 2.75rem; font-size: 1.5rem; color: var(--plum);
-    transition: transform var(--dur-press) var(--ease-out);
-  }
-  .icon-btn:active { transform: scale(0.94); }
+  /* Ad pages: logo at the start, no menu, the languages beside the cart. */
+  :global(body[data-landing]) .header__inner { grid-template-columns: 1fr auto; }
+  :global(body[data-landing]) .wordmark { grid-column: 1; justify-self: start; padding: 0; letter-spacing: 0.24em; font-size: 1.25rem; }
+  :global(body[data-landing]) .header__end { grid-column: 2; }
+  :global(.header__lang--lp) { gap: 0 !important; }
+  :global(.header__lang--lp a) { min-width: 2.2rem !important; height: 2.75rem !important; padding-inline: 0.3rem !important; font-size: 0.6875rem !important; opacity: 0.75 !important; }
+  :global(.header__lang--lp a[lang='ar']) { font-size: 0.95rem !important; }
+  :global(.header__lang--lp a[aria-current]) { opacity: 1 !important; box-shadow: none; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
+
+  .icon-btn { position: relative; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; font-size: 1.4rem; color: inherit; }
+  :is(.theme-btn, .mnav__theme) :global(.i-sun) { display: none; }
+  :global([data-theme='dark']) :is(.theme-btn, .mnav__theme) :global(.i-sun) { display: block; }
+  :global([data-theme='dark']) :is(.theme-btn, .mnav__theme) :global(.i-moon) { display: none; }
   .header__menu :global(.i-close) { display: none; }
   .header__menu[aria-expanded='true'] :global(.i-open) { display: none; }
   .header__menu[aria-expanded='true'] :global(.i-close) { display: block; }
-  .cart-btn { margin-inline-end: calc(-1 * var(--s-2)); }
   .cart-count {
-    position: absolute; top: 0.3rem; inset-inline-end: 0.2rem;
-    min-width: 1.15rem; height: 1.15rem; padding-inline: 0.25rem;
-    display: grid; place-items: center;
-    font-family: 'Manrope Variable', system-ui, sans-serif;
-    font-size: 0.65rem; font-weight: 800; line-height: 1;
-    color: var(--cream-3); background: var(--green); border-radius: 999px;
+    position: absolute; top: 0.4rem; inset-inline-end: 0.3rem; display: grid; place-items: center; min-width: 1rem; height: 1rem; padding-inline: 0.22rem;
+    font-family: 'Manrope Variable', system-ui, sans-serif; font-size: 0.59375rem; font-weight: 700; line-height: 1; color: #f7f4ef; background: var(--green-bg); border-radius: 0.5rem;
   }
   .cart-count[hidden] { display: none; }
 
-  /* Mobile menu: fades and drops in; links follow 40ms apart. */
+  /* The phone's menu: calm rows, a picture and one line for each. */
   .mnav {
-    position: absolute; inset-inline: 0; top: 100%;
-    background: var(--cream);
-    border-block-end: 2px solid var(--plum);
-    opacity: 0; visibility: hidden; transform: translateY(-8px);
-    transition:
-      opacity var(--dur-ui) var(--ease-out),
-      transform var(--dur-ui) var(--ease-out),
-      visibility 0s linear var(--dur-ui);
+    position: absolute; inset-inline: 0; top: 100%; max-height: calc(100dvh - var(--header-h)); overflow-y: auto; overscroll-behavior: contain;
+    color: var(--ink); background: var(--paper); border-block-end: 1px solid var(--line);
+    opacity: 0; visibility: hidden; transition: opacity var(--dur-ui) var(--ease), visibility 0s linear var(--dur-ui);
   }
-  .mnav.is-open { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
-  .mnav__inner { display: grid; padding-block: var(--s-4) var(--s-6); }
-  .mnav__row {
-    display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--s-4);
-    padding-block: var(--s-3); border-block-end: 1px solid var(--line); color: var(--ink-2);
-    transform: translateY(8px); opacity: 0;
-    transition: transform 320ms var(--ease-out), opacity 320ms var(--ease-out);
-  }
-  .mnav__row img { width: 3.5rem; height: 3.5rem; object-fit: cover; border-radius: 8px; background: var(--cream-2); }
-  .mnav__row span { display: grid; gap: 0.15rem; }
-  .mnav__row b { font-family: var(--display); font-size: 1.5rem; font-weight: 400; line-height: 1.1; text-transform: var(--display-case); color: var(--ink-deep); }
-  :lang(ar) .mnav__row b { font-size: 1.15rem; font-weight: 700; line-height: 1.5; }
-  .mnav__row small { font-size: var(--fs-sm); line-height: 1.4; }
-  .mnav__row > :global(.icon) { font-size: 1.2rem; color: var(--brass); }
+  .mnav.is-open { opacity: 1; visibility: visible; transition-delay: 0s; }
+  .mnav__inner { display: grid; padding-block: var(--s-3) var(--s-7); }
+  .mnav__row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--s-4); padding-block: 0.7rem; border-block-end: 1px solid var(--line); }
+  .mnav__row img { width: 3.25rem; height: 3.9rem; object-fit: cover; background: var(--wall); }
+  .mnav__row span { display: grid; gap: 0.1rem; }
+  .mnav__row b { font-family: var(--serif); font-size: 1.5rem; font-weight: 500; line-height: 1.15; }
+  :lang(ar) .mnav__row b { font-size: 1.15rem; line-height: 1.6; }
+  .mnav__row small { font-size: 0.8125rem; line-height: 1.4; color: var(--muted); }
+  .mnav__row > :global(.icon) { font-size: 1.1rem; }
   :global([dir='rtl']) .mnav__row > :global(.icon) { transform: scaleX(-1); }
-  .mnav__row[aria-current] b { color: var(--green); }
-  .mnav.is-open .mnav__row { transform: none; opacity: 1; transition-delay: calc(var(--i) * 35ms); }
-  .mnav__more { display: flex; gap: var(--s-6); padding-block: var(--s-4) 0; font-weight: 700; color: var(--ink-deep); }
+  .mnav__row[aria-current] b { font-style: italic; font-weight: 400; }
+  :lang(ar) .mnav__row[aria-current] b { font-style: normal; color: var(--green); }
   .mnav__row[hidden], .header__nav a[hidden] { display: none; }
+  .mnav__more { display: flex; gap: var(--s-6); padding-block: var(--s-3) 0; font-size: 0.875rem; font-weight: 600; }
   .mnav__more a { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 2.75rem; }
-  .mnav__more :global(.icon) { font-size: 1.25rem; }
-  :global(.mnav__lang) { margin-block-start: var(--s-5); }
-  @media (prefers-reduced-motion: reduce) { .mnav, .mnav__row { transform: none !important; } }
+  .mnav__more :global(.icon) { font-size: 1.2rem; }
+  .mnav__end { display: flex; align-items: center; justify-content: space-between; margin-block-start: var(--s-3); }
+  :global(.mnav__lang a) { min-width: 2.75rem !important; height: 2.75rem !important; }
 
   @media (min-width: 64rem) {
-    :root { --header-h: 5rem; }
-    .header__menu, .mnav { display: none; }
-    .header__inner { grid-template-columns: auto 1fr auto; gap: var(--s-6); }
-    .wordmark { grid-column: 1; font-size: 1.85rem; margin-inline-start: 0; }
-    .header__end { gap: var(--s-2); }
-    :global(.header__lang a) { min-width: 2.25rem !important; height: 2.25rem !important; padding-inline: var(--s-2) !important; font-size: var(--fs-xs) !important; }
-    :global(.header__lang a[lang='ar']) { font-size: var(--fs-base) !important; }
-    .header__nav {
-      grid-column: 2; justify-self: center;
-      display: flex; gap: var(--s-7);
-      font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase;
-    }
-    :lang(ar) .header__nav { letter-spacing: 0; font-size: var(--fs-sm); }
-    .header__nav a { position: relative; padding-block: var(--s-2); color: var(--plum); }
-    /* Underline grows from the start edge on hover / current page. */
-    .header__nav a::after {
-      content: ''; position: absolute; inset-inline: 0; bottom: 0; height: 1.5px; background: var(--brass);
-      transform: scaleX(0); transform-origin: var(--origin, left);
-      transition: transform 300ms var(--ease-out);
-    }
-    :global([dir='rtl']) .header__nav a::after { --origin: right; }
-    .header__nav a[aria-current='page']::after { transform: scaleX(1); }
+    :root { --header-h: 4.75rem; }
+    .header__menu, .header__cur, .mnav { display: none; }
+    .header__inner { grid-template-columns: 1fr auto 1fr; gap: var(--s-6); }
+    .wordmark { grid-column: 1; grid-row: 1; justify-self: start; padding: 0; font-size: 1.625rem; }
+    .header__end { gap: var(--s-1); margin-inline-end: -0.5rem; }
+    .header__nav { grid-column: 2; display: flex; gap: clamp(1.25rem, 2.4vw, 2.5rem); font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; white-space: nowrap; }
+    :lang(ar) .header__nav { letter-spacing: 0; font-size: 0.9375rem; font-weight: 600; }
+    .header__nav a { padding-block: 0.8rem; background: linear-gradient(currentColor, currentColor) 0 78% / 0 1px no-repeat; transition: background-size 450ms var(--ease); }
+    :global([dir='rtl']) .header__nav a { background-position: 100% 82%; }
+    .header__nav a[aria-current='page'] { background-size: 100% 1px; }
   }
-  @media (hover: hover) and (pointer: fine) { .header__nav a:hover::after { transform: scaleX(1); } }
+  @media (hover: hover) and (pointer: fine) { .header__nav a:hover { background-size: 100% 1px; } }
 </style>

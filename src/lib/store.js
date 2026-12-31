@@ -93,6 +93,7 @@ export function hydrate(root = document) {
   root.querySelectorAll('[data-frame-cm]').forEach((n) => {
     n.textContent = frameCm(n.dataset.frameCm, n.dataset.orient, s);
   });
+  root.querySelectorAll('[data-setting]').forEach((n) => { if (s[n.dataset.setting] !== undefined && s[n.dataset.setting] !== '') n.textContent = String(s[n.dataset.setting]); });
   paintClosed();
   paintGifts(root);
   if (s.whatsapp) root.querySelectorAll('[data-wa-link]').forEach((a) => (a.href = `https://wa.me/${s.whatsapp}${a.dataset.waText ? `?text=${encodeURIComponent(a.dataset.waText)}` : ''}`));

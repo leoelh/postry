@@ -5,7 +5,7 @@
 const shot = (n) => ({ src: `/reviews/review-${n}.webp`, w: 720, h: 1480 });
 
 export const HIGHLIGHTS = [
-  { id: 'walls', label: 'walls', cover: { src: '/reviews/review-5.webp' }, items: [5, 6, 2].map(shot) },
-  { id: 'reviews', label: 'reviews', cover: { icon: 'chat' }, items: [10, 9, 16].map(shot) },
+  { id: 'walls', label: 'walls', cover: { src: '/reviews/review-5.webp' }, items: [2, 5, 6].map(shot) },
+  { id: 'reviews', label: 'reviews', cover: { src: '/reviews/review-2.webp' }, items: [10, 9, 16].map(shot) },
   { id: 'delivery', label: 'delivery', cover: { icon: 'truck' }, items: [13, 17].map(shot) },
 ];

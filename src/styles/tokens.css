@@ -1,58 +1,105 @@
 /* ==========================================================================
    Postry design tokens: the single source for colour, type, space, motion.
-   Direction: bold editorial. Giant condensed headlines, flat sunset colour
-   blocks (lilac, peach, rose), deep plum ink, one orange spark.
+   Direction (2027): quiet and premium. Warm paper, black frames on a wall,
+   Cormorant Garamond titles, Manrope for everything else, square corners.
+   Green is for trust (top bar, small labels, delivery), rose for the photo
+   gifts and Iris, bordeaux only for "Make it yours" and "Le plus aimé".
+   No gold anywhere.
    ========================================================================== */
 
 :root {
-  /* Premium palette: warm cream, one deep green, near-black ink,
-     and muted brass for tiny details only (rules, stars, small labels). */
-  --cream: #f4efe7;        /* page base */
-  --cream-2: #ebe4d9;      /* alternate sections */
-  --cream-3: #fbf8f3;      /* cards, tiles */
-  --green: #163d33;        /* the one colour: hero, buttons, prices, footer */
-  --green-2: #0f2d25;      /* darker green for solid blocks */
-  --brass: #a8895c;        /* tiny details only */
-  --ink-deep: #1b1a17;     /* headlines */
-  --ink: #2c2a26;          /* body text */
-  --ink-2: #6a645b;        /* secondary text (4.9:1 on cream) */
-  --night: #121513;        /* Iris artwork tiles */
-  --on-dark: #f4efe7;
-  --on-dark-2: #c9c2b5;
-  --frame: #17161a;
-  --line: rgb(27 26 23 / 0.12);
-  --line-strong: rgb(27 26 23 / 0.26);
-  --line-dark: rgb(244 239 231 / 0.2);
-  --focus: #163d33;
-  /* Legacy names kept so older components resolve to the new palette. */
+  /* Surfaces */
+  --paper: #f7f4ef;        /* page */
+  --paper-alt: #efeae2;    /* alternate sections */
+  --wall: #eae2d6;         /* the wall behind framed posters */
+  --wall-2: #e2d9cc;       /* a deeper wall */
+  --field: #fff;           /* inputs, price cards */
+  --line: #dcd4c7;         /* hairlines */
+  --line-2: #d6cdbf;       /* inputs, options */
+  --line-3: #e3dcd1;       /* header, tab bar */
+
+  /* Text */
+  --ink: #191715;          /* titles, primary buttons */
+  --body: #4f4943;         /* paragraphs */
+  --muted: #6f6860;        /* captions (on paper; on a wall use --body) */
+
+  /* Dark blocks (over the video, footer) */
+  --dark: #141210;
+  --dark-line: #34302b;
+  --on-dark: #efe9df;
+  --on-dark-muted: #a9a297;
+
+  /* Green: trust */
+  --green: #3f6153;        /* text, icons, progress */
+  --green-bg: #3f6153;     /* blocks: the text on it is always light */
+  --green-line: #5e7d70;
+  --on-green-muted: #dce5df;
+  --green-tint: #edf1ec;   /* upload area */
+
+  /* Rose: photo gifts and Iris */
+  --rose: #f4e6e1;
+  --rose-wall: #ebd5ce;
+  --rose-wall-2: #e3c8bf;
+  --rose-line: #e3cfc8;
+  --rose-light: #fbf3f0;
+  --rose-on-dark: #ebc9c0; /* small accents on green or dark */
+
+  /* Bordeaux: "Make it yours" and "Le plus aimé" only */
+  --bordeaux: #5e1f2a;
+  --bordeaux-ink: #5e1f2a;
+  --bordeaux-tint: #f0d3d6;
+  --bordeaux-outline: #b9878e;
+
+  --frame: #151311;        /* the real frames: always black */
+  --focus: #3f6153;
+
+  /* Frames, one scale for the whole site: 4.4 px per cm. */
+  --a4-w: 101px; --a4-h: 132px;   /* 23 x 30 cm */
+  --a3-w: 132px; --a3-h: 176px;   /* 30 x 40 cm */
+  --a5-w: 65px;  --a5-h: 92px;    /* 14.8 x 21 cm, Iris */
+
+  /* Names from before the redesign, kept for the files that use them. */
+  --cream: var(--paper);
+  --cream-2: var(--paper-alt);
+  --cream-3: var(--paper);
+  --ink-deep: var(--ink);
+  --ink-2: var(--muted);
+  --green-2: var(--green-bg);
+  --brass: var(--green);
+  --night: var(--dark);
+  --on-dark-2: var(--on-dark-muted);
+  --line-strong: var(--line-2);
+  --line-dark: var(--dark-line);
+  --plum: var(--ink);
   --teal: var(--green);
   --orange: var(--green);
-  --orange-ink: var(--green);
-  --violet: var(--green);
-  --plum: var(--ink-deep);
-  --peach: var(--brass);
-  --lilac-2: var(--cream-2);
+  --peach: var(--rose-on-dark);
 
-  /* Section tone: each section sets one bold colour; children inherit it. */
-  --bg: var(--cream);
-  --fg: var(--plum);        /* headlines, rules, outlines */
-  --fg-2: var(--ink);       /* body text */
-  --accent: var(--green);   /* solid buttons, highlights */
-  --accent-ink: var(--green);/* accent for small text */
+  /* Section tone: children inherit it. */
+  --bg: var(--paper);
+  --fg: var(--ink);         /* titles, rules, outlines */
+  --fg-2: var(--body);      /* text */
+  --accent: var(--ink);     /* solid buttons */
+  --accent-ink: var(--green);
 
   /* Type */
-  --display: 'Anton', 'Impact', 'Arial Narrow', sans-serif;
+  --serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --display: var(--serif);
   --sans: 'Manrope Variable', 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --tracking-caps: 0.22em;
-  --display-case: uppercase;
+  --tracking-caps: 0.24em;
+  --tracking-btn: 0.16em;
+  --tracking-label: 0.14em;
+  --display-case: none;
 
+  --fs-eyebrow: 0.65625rem;  /* 10.5 px */
+  --fs-btn: 0.71875rem;      /* 11.5 px */
   --fs-xs: 0.75rem;
-  --fs-sm: 0.875rem;
-  --fs-base: 1rem;
-  --fs-md: 1.125rem;
-  --fs-lg: clamp(1.5rem, 1.2rem + 1.2vw, 2.1rem);
-  --fs-xl: clamp(2.1rem, 1.5rem + 2.8vw, 3.75rem);
-  --giant: min(19vw, 15.5rem);
+  --fs-sm: 0.84375rem;       /* 13.5 px */
+  --fs-base: 0.9375rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.625rem;                                   /* h3: 26 px */
+  --fs-xl: clamp(2.375rem, 1.95rem + 1.75vw, 3.5rem);  /* h2: 38 px on a phone */
+  --giant: clamp(2.75rem, 2.1rem + 2.7vw, 4.5rem);     /* h1: 44 px on a phone */
 
   /* Space (4px base) */
   --s-1: 0.25rem;
@@ -63,82 +110,89 @@
   --s-6: 2rem;
   --s-7: 3rem;
   --s-8: 4.5rem;
-  --s-9: clamp(3.5rem, 2.5rem + 4vw, 6.5rem); /* section padding */
+  --s-9: clamp(3.9rem, 3.2rem + 2.6vw, 6.5rem); /* section padding: 62 px on a phone */
 
-  --container: 80rem;
-  --gutter: clamp(1.25rem, 0.8rem + 2vw, 3rem);
-  --radius: 4px;
-  --pill: 999px;
-  --header-h: 4rem;
+  --container: 75rem;
+  --gutter: clamp(1.375rem, 0.9rem + 1.9vw, 3rem); /* 22 px on a phone */
+  --radius: 0px;           /* square corners everywhere */
+  --pill: 0px;
+  --header-h: 3.75rem;
+  --tabs-h: 4.25rem;       /* the phone's bottom menu */
 
-  /* Motion (animate skill curves; never ease-in on UI) */
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  /* Motion: calm, one curve */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-out: var(--ease);
+  --ease-in-out: cubic-bezier(0.6, 0, 0.4, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --dur-press: 140ms;
-  --dur-hover: 200ms;
-  --dur-ui: 240ms;
+  --dur-hover: 300ms;
+  --dur-ui: 300ms;
   --dur-drawer: 400ms;
-  --dur-reveal: 800ms;
-  --stagger: 70ms;
 
-  --shadow-frame:
-    0 2px 2px rgb(26 10 43 / 0.12),
-    0 12px 24px -8px rgb(26 10 43 / 0.3),
-    0 40px 70px -24px rgb(26 10 43 / 0.5);
-  --shadow-frame-lift:
-    0 2px 2px rgb(26 10 43 / 0.12),
-    0 20px 34px -10px rgb(26 10 43 / 0.34),
-    0 56px 90px -28px rgb(26 10 43 / 0.6);
+  --shadow-frame: 0 14px 22px -14px rgb(20 15 10 / 0.55);
+  --shadow-frame-lift: 0 24px 30px -16px rgb(20 15 10 / 0.5);
+  --shadow-card: 0 12px 20px -14px rgb(20 15 10 / 0.45);
 }
 
-/* Arabic: heavy Kufi for display, Plex for text. No letter-spacing and no
-   uppercase (both break Arabic letter joining). */
+/* Arabic: the site's Arabic fonts for titles and text. No letter-spacing and
+   no uppercase (both break Arabic letter joining). */
 :lang(ar) {
-  --display: 'Noto Kufi Arabic Variable', 'Noto Kufi Arabic', 'Manrope Variable', system-ui, sans-serif;
+  --serif: 'Noto Kufi Arabic Variable', 'Noto Kufi Arabic', 'Manrope Variable', system-ui, sans-serif;
   --sans: 'IBM Plex Sans Arabic', 'Manrope Variable', system-ui, sans-serif;
-  --tracking-caps: 0;
-  --display-case: none;
-  --giant: min(20vw, 12rem);
+  --tracking-caps: 0; --tracking-btn: 0; --tracking-label: 0;
+  --fs-eyebrow: 0.8125rem; --fs-btn: 0.875rem;
+  --fs-lg: 1.35rem;
+  --fs-xl: clamp(1.75rem, 1.5rem + 1.2vw, 2.6rem);
+  --giant: clamp(2.1rem, 1.7rem + 1.9vw, 3.4rem);
 }
-:lang(en) { --giant: min(17.5vw, 14.25rem); }
 /* English titles on the Arabic pages (owner's choice): the English look,
    aligned like the Arabic text around them. */
 html[lang='ar'] [lang='en'] {
-  --display: 'Anton', 'Impact', 'Arial Narrow', sans-serif;
+  --serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
   --sans: 'Manrope Variable', 'Manrope', system-ui, sans-serif;
-  --tracking-caps: 0.22em;
-  --display-case: uppercase;
+  --tracking-caps: 0.24em; --tracking-btn: 0.16em; --tracking-label: 0.14em;
+  --fs-lg: 1.625rem;
+  --fs-xl: clamp(2.375rem, 1.95rem + 1.75vw, 3.5rem);
+  --giant: clamp(2.75rem, 2.1rem + 2.7vw, 4.5rem);
 }
-/* …and aligned to the right like the Arabic text around them (centred titles override this). */
 html[lang='ar'] :is(h1, h2, h3)[lang='en'] { text-align: right; }
 
-/* Section tones: headlines in ink, the green as the single accent.
-   (Tone names are historical; they all resolve to the same calm palette.) */
-.tone-plum, .tone-orange, .tone-violet { --bg: var(--cream); --fg: var(--ink-deep); --accent: var(--green); --accent-ink: var(--green); }
-.tone-teal { --bg: var(--cream); --fg: var(--green); --accent: var(--green); --accent-ink: var(--green); }
-.tone-alt  { --bg: var(--cream-2); }
-.solid-orange, .solid-teal { --bg: var(--green-2); --fg: var(--on-dark); --fg-2: var(--on-dark-2); --accent: var(--cream-3); --accent-ink: var(--brass); --line: var(--line-dark); }
+/* Section tones (the names are historical). */
+[class*='tone-'] { --bg: var(--paper); }
+.tone-alt, .tone-plum.tone-alt { --bg: var(--paper-alt); }
+.tone-rose { --bg: var(--rose); --line: var(--rose-line); }
+.solid-teal, .solid-orange {
+  --bg: var(--green-bg); --fg: var(--on-dark); --fg-2: var(--on-green-muted); --accent: var(--on-dark); --accent-ink: var(--rose-on-dark);
+  --line: var(--green-line); --line-strong: var(--green-line);
+}
 [class*='tone-'], [class*='solid-'] { background-color: var(--bg); color: var(--fg-2); }
 
-/* Dark mode (header switch, saved per visitor). Surfaces go warm charcoal,
-   text goes cream, and the green turns to a light sage so it still reads as
-   the accent; buttons invert to sage with dark text. */
-:root { --field: #fff; }
+/* Dark mode (the switch in the menu, saved per visitor): warm charcoal walls,
+   paper-coloured text; the frames stay black, with a thin light edge. */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --cream: #141311;
-  --cream-2: #1b1917;
-  --cream-3: #23201d;
-  --green: #9cc5b2;
-  --brass: #c2a576;
-  --ink-deep: #f2ece2;
-  --ink: #ddd5c9;
-  --ink-2: #a69d8f;
-  --line: rgb(255 255 255 / 0.1);
-  --line-strong: rgb(255 255 255 / 0.22);
-  --focus: #9cc5b2;
-  --field: #1b1917;
-  --shadow-frame: 0 18px 40px -16px rgb(0 0 0 / 0.7);
+  --paper: #161412;
+  --paper-alt: #1d1a17;
+  --wall: #2a2622;
+  --wall-2: #302b26;
+  --field: #1d1a17;
+  --line: #37322c;
+  --line-2: #48423a;
+  --line-3: #2c2824;
+  --ink: #f2ece2;
+  --body: #cfc7bb;
+  --muted: #a69d8f;
+  --green: #a3c2b4;
+  --green-bg: #2b463b;
+  --green-line: #466257;
+  --green-tint: #1f2924;
+  --rose: #241b19;
+  --rose-wall: #3a2a27;
+  --rose-wall-2: #46332f;
+  --rose-line: #4a3833;
+  --rose-light: #2d2220;
+  --bordeaux-ink: #e6a9b1;
+  --focus: #a3c2b4;
+  --shadow-frame: 0 0 0 1px rgb(255 255 255 / 0.12), 0 18px 30px -16px rgb(0 0 0 / 0.8);
+  --shadow-frame-lift: 0 0 0 1px rgb(255 255 255 / 0.16), 0 26px 38px -18px rgb(0 0 0 / 0.85);
 }
-:root[data-theme='dark'] .solid-orange, :root[data-theme='dark'] .solid-teal { --accent: var(--on-dark); }

@@ -13,6 +13,7 @@ export function fillCard(li, p, { plain = false, eager = false } = {}) {
   a.dataset.product = p.id;
   if (plain) a.removeAttribute('href');
   else a.href = `${links.catalog}?p=${encodeURIComponent(p.id)}`;
+  li.querySelector('.fr').classList.toggle('fr--land', p.orient === 'landscape');
   const img = li.querySelector('img');
   if (eager) img.loading = 'eager';
   img.alt = name;

@@ -174,7 +174,6 @@ const categories = [...new Set(products.map((x) => x.category))].filter(Boolean)
   import { backgroundVideo } from '../lib/video.js';
   import { fill } from '../lib/format.js';
   import { track } from '../lib/track.js';
-  import { initTilt } from '../lib/tilt.js';
 
   // ---------- Hero video (same rules as the home page: plays for everyone, pause button) ----------
   const video = document.querySelector<HTMLVideoElement>('[data-lp-video]');
@@ -233,7 +232,6 @@ const categories = [...new Set(products.map((x) => x.category))].filter(Boolean)
     }));
     moreBtn.hidden = list.length <= shown;
     paintButtons();
-    initTilt(grid);
   }
 
   function onStore() {

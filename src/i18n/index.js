@@ -32,7 +32,7 @@ const DARIJA = merge(ar, ary);
 // Rendered with lang="en" (SplitText, enAttrs below) so they get the English look.
 const EN_TITLES = [
   'hero.giant', 'hero.story.titles', 'featured.title', 'ladder.title', 'styles.title', 'yd.title', 'irisHome.title',
-  'how.title', 'faq.title', 'reviews.eyebrow', 'quality.title',
+  'how.title', 'faq.title', 'reviews.title', 'quality.title', 'home.stories.title', 'go.title',
   'packs.title', 'packs.ready', 'packs.home',
   'catalog.title', 'catalog.more.title', 'design.title', 'design.tips.title',
   'irisPage.title', 'irisPage.how.title', 'checkout.title', 'thanks.title', 'win.wall', 'gift.title',

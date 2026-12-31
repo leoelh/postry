@@ -1,4 +1,94 @@
 {
+  "topbar": "Pay on delivery · Free delivery from {free} posters",
+  "home": {
+    "trust": [
+      "Pay on delivery",
+      "2 to 5 days",
+      "Framed by hand"
+    ],
+    "size": "Size",
+    "stories": {
+      "eyebrow": "Three stories",
+      "title": "A wall for everyone.",
+      "tags": [
+        "For her room · 3 × A4",
+        "For car lovers",
+        "Your own photo · A4 or A3"
+      ],
+      "links": [
+        "Girls collection",
+        "Cars & F1",
+        "Frame my photo"
+      ]
+    },
+    "start": "Start here",
+    "new": "New",
+    "irisRow": "Your eye as art · A5",
+    "pack": {
+      "name": "Your pack of 3", "tag": "A pack of 3, on the wall",
+      "line": "3 A4 posters · {cm} cm · {price} each, {ship}.",
+      "free": "free delivery",
+      "paid": "delivery included",
+      "cta": "Make my pack of 3",
+      "ready": "See the ready packs"
+    },
+    "received": "You receive · A3",
+    "steps": [
+      "Upload",
+      "A4 or A3",
+      "Approve on WhatsApp"
+    ],
+    "same": "Same price as the catalog · A4 {a4} cm or A3 {a3} cm",
+    "own": {
+      "tag": "100% yours",
+      "line": "Your photos, your words, your colours"
+    },
+    "allGifts": "See all the designs",
+    "seeAll": "See all",
+    "scale": "Same frames, same scale · A4 and A3 count together",
+    "iris": {
+      "note": "A5 format, half an A4 sheet. A one-of-a-kind piece, made from the photo of your eye.",
+      "solo": "Solo",
+      "duo": "Duo",
+      "ship": "Free delivery · pay on delivery"
+    },
+    "formats": {
+      "eyebrow": "Sizes & prices",
+      "iris": "Iris A5",
+      "note": "The three sizes at the same scale · in cm",
+      "tiers": [
+        "1 poster",
+        "2 posters",
+        "3 to 4",
+        "5 or more"
+      ],
+      "each": "Price per poster in {cur}, frame included. A4 and A3 count together."
+    },
+    "steps3": [
+      "Name, phone, address. That's all.",
+      "By phone or WhatsApp, to confirm before it ships.",
+      "In cash, to the courier, in 2 to 5 days."
+    ],
+    "quality": [
+      [
+        "HD printing",
+        "Deep colours, crisp details."
+      ],
+      [
+        "Framed in our studio",
+        "Fitted by hand, by us."
+      ],
+      [
+        "Checked by hand",
+        "Every order, before it ships."
+      ],
+      [
+        "Protected packaging",
+        "All the way to your door."
+      ]
+    ],
+    "wa": "Write to us on WhatsApp"
+  },
   "meta": {
     "title": "Postry · Premium framed posters",
     "description": "Framed A4 and A3 posters, your own design, or an Iris artwork made from a photo of your eye. Delivery across Morocco, cash on delivery."
@@ -24,7 +114,10 @@
     "packaging": "Packaging photo coming soon",
     "roomAlt": "A framed Postry poster resting on a bed",
     "frameAlt": "A Postry poster in its black frame, held in a hand",
-    "wallAlt": "Wall of framed Postry posters above a plant"
+    "wallAlt": "Wall of framed Postry posters above a plant",
+    "heroAlt": "A wall of Postry frames in a bright room",
+    "packAlt": "Three framed Postry posters above a bed",
+    "closeAlt": "Two framed Postry posters, seen up close"
   },
   "cat": {
     "Humour": "Funny",
@@ -49,8 +142,8 @@
     "cta2": "Create your Iris",
     "note": "Cash on delivery · Delivery across Morocco",
     "giant": [
-      "Your walls",
-      "framed"
+      "Your walls,",
+      "framed."
     ],
     "hidden": "Premium framed posters",
     "tagline": [
@@ -129,7 +222,7 @@
     "link": "The full catalog",
     "from": "From {price}",
     "add": "Add",
-    "addAria": "Add “{name}” to cart (A4)",
+    "addAria": "Add “{name}” to cart ({size})",
     "added": "Added"
   },
   "iris": {
@@ -793,7 +886,7 @@
     "title": "They framed their walls",
     "note": "Real customer messages · names hidden",
     "labels": {
-      "walls": "Your walls",
+      "walls": "Your walls,",
       "reviews": "Reviews",
       "delivery": "Delivery"
     },
@@ -906,10 +999,10 @@
     "cards": {
       "solo": "Solo",
       "duo": "Duo",
-      "family": "Family 3+",
+      "family": "Family",
       "soloD": "1 eye",
       "duoD": "2 eyes merged",
-      "familyD": "3 or more",
+      "familyD": "3 eyes and +",
       "from": "from",
       "loved": "Most loved"
     },

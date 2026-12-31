@@ -1,11 +1,12 @@
 ---
 /**
- * A catalog poster card (home favourites and the catalogue grid).
+ * A catalog poster card (home favourites, the catalogue grid, the poster ad
+ * page): the poster in its frame on a wall, its name and its price. Inside a
+ * [data-size] list it follows the A4 / A3 switch.
  * Rendered without `product` it becomes the blank that the pages clone in the
  * browser (fillCard in src/lib/card.js).
  */
-import Frame from './Frame.astro';
-import PosterImage from './PosterImage.astro';
+import PosterFrame from './PosterFrame.astro';
 import { t, fill, priceTag } from '../i18n/index.js';
 import { SETTINGS as S } from '../lib/catalog-data.js';
 
@@ -15,13 +16,11 @@ interface Props {
   product?: Product;
   link?: string | null; // null: no link (landing pages)
   level?: 2 | 3;
-  ph?: boolean;     // show the "photo to come" placeholder label
   eager?: boolean;
-  sizes?: string;   // how wide the picture is shown (default: the catalogue grid)
+  deep?: boolean;    // the darker wall, on an alternate section
   landing?: boolean; // ad landing page: English categories
 }
-const { lang, product, link = '#', level = 3, ph = false, eager = false, landing = false,
-  sizes = '(min-width: 72rem) 14vw, (min-width: 48rem) 18vw, 27vw' } = Astro.props;
+const { lang, product, link = '#', level = 3, eager = false, deep = false, landing = false } = Astro.props;
 const T = t(lang, Astro.locals.dialect);
 const H = level === 2 ? 'h2' : 'h3';
 const name = product?.name.en || product?.name.fr || ''; // poster names stay in English
@@ -30,36 +29,22 @@ const cats = landing || lang === 'ar' ? t('en').cat : T.cat;
 const cat = product ? (cats[product.category] ?? product.category) : '';
 const en = lang === 'ar' && product && !landing ? { lang: 'en', dir: 'ltr' as const } : {}; // English names keep the English look
 ---
-<a class="product lift-host" href={link} data-product={product?.id}>
-  <div class="product__tile">
-    <div class="product__tilt" data-tilt><Frame size="a4"><PosterImage product={product} alt={name} sizes={sizes} eager={eager} width={300} /></Frame></div>
-    {ph && <span class="ph-label">{T.ph.photo}</span>}
-  </div>
-  <div class="product__meta">
-    <H class="product__name" data-name {...en}>{name}</H>
-    <p class="product__cat"><span data-cat-label>{cat}</span> · A4 · A3</p>
-    <p class="product__price"><span set:html={fill(T.featured.from, { price: priceTag('a4_price_3plus', S.a4_price_3plus, lang) })} /> <span class="product__with">{T.featured.with3}</span></p>
-  </div>
+<a class="product lift" href={link} data-product={product?.id}>
+  <span class:list={['wall product__wall', { 'wall--2': deep }]}><PosterFrame product={product} alt={name} auto eager={eager} /></span>
+  <H class="product__name" data-name {...en}>{name}</H>
+  <span class="visually-hidden" data-cat-label>{cat}</span>
+  <span class="product__price">
+    <span class="for-a4" set:html={fill(T.featured.from, { price: priceTag('a4_price_3plus', S.a4_price_3plus, lang) })} />
+    <span class="for-a3" set:html={fill(T.featured.from, { price: priceTag('a3_price_3plus', S.a3_price_3plus, lang) })} />
+  </span>
 </a>
 
 <style>
-  .product { display: grid; gap: var(--s-3); color: inherit; min-width: 0; }
-  .product__tile {
-    position: relative; display: grid; place-items: center; aspect-ratio: 4 / 5; padding: 14% 20%;
-    background: var(--cream-3); border-radius: var(--radius);
-    transition: border-radius 400ms var(--ease-out), background-color 300ms ease;
-  }
-  .product__tilt { width: 100%; }
-  .product__meta { display: grid; gap: 0.2rem; }
-  /* Two lines kept for every name, so the line under it, the price and the button line up. */
-  .product__name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; min-height: 2.3em; font-size: clamp(1.25rem, 1.05rem + 0.8vw, 1.65rem); line-height: 1.15; overflow-wrap: anywhere; }
-  .product__cat { font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); letter-spacing: 0.04em; }
-  .product__price { font-size: var(--fs-sm); font-weight: 800; color: var(--accent-ink); }
-  .product__with { font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+  .product { display: flex; flex-direction: column; min-width: 0; color: inherit; }
+  .product__wall { flex: none; height: 200px; }
+  .product__name { margin-block-start: 0.625rem; font-size: 1.1875rem; line-height: 1.15; overflow-wrap: anywhere; text-wrap: wrap; }
+  .product__price { display: block; margin-block-start: auto; min-height: 2.75rem; padding-inline-end: 5.6rem; font-size: 0.78125rem; line-height: 2.75rem; white-space: nowrap; color: var(--body); }
   .product:focus-visible { outline: none; }
-  .product:focus-visible .product__tile { outline: 2px solid var(--focus); outline-offset: 3px; }
-  @media (hover: hover) and (pointer: fine) {
-    .product:hover .product__tile { border-radius: 40px; background: var(--cream-2); }
-  }
-  @media (max-width: 47.99rem) { .product__tile .ph-label { display: none; } }
+  .product:focus-visible .product__wall { outline: 2px solid var(--focus); outline-offset: 3px; }
+  @media (min-width: 64rem) { .product__wall { height: 260px; } .product__name { font-size: 1.3125rem; } }
 </style>
