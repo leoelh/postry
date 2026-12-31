@@ -9,8 +9,9 @@ import Icon from './Icon.astro';
 import { HIGHLIGHTS } from '../data/reviews.js';
 import { t, href, fill } from '../i18n/index.js';
 
-interface Props { lang: string }
-const { lang } = Astro.props;
+// shot: a large screenshot under the circles; a tap opens the stories of highlight `shotOf`.
+interface Props { lang: string; shot?: string; shotOf?: number }
+const { lang, shot, shotOf = 0 } = Astro.props;
 const T = t(lang, Astro.locals.dialect);
 const R = T.reviews;
 const data = HIGHLIGHTS.map((h) => ({ id: h.id, label: R.labels[h.label as keyof typeof R.labels], items: h.items }));
@@ -36,6 +37,11 @@ const ui = { alt: R.alt, pause: R.pause, play: R.play };
       );
     })}
   </ul>
+  {shot && (
+    <button type="button" class="hl__shot" data-story-open={shotOf} aria-haspopup="dialog" aria-label={fill(R.open, { label: R.labels[HIGHLIGHTS[shotOf].label as keyof typeof R.labels] })} data-reveal>
+      <img src={shot} alt={R.alt} width="720" height="1480" loading="lazy" decoding="async" />
+    </button>
+  )}
   <p class="hl__note">{R.note}</p>
 
   <dialog class="sv" data-sv aria-label={R.eyebrow}>
@@ -175,24 +181,18 @@ const ui = { alt: R.alt, pause: R.pause, play: R.play };
 </script>
 
 <style>
-  .hl { display: grid; gap: var(--s-3); justify-items: center; }
-  .hl__row { display: flex; gap: var(--s-5); justify-content: center; overflow-x: auto; scrollbar-width: none; padding: var(--s-1); max-width: 100%; }
-  .hl__item { display: grid; justify-items: center; gap: var(--s-2); width: 5.25rem; color: inherit; -webkit-tap-highlight-color: transparent; }
-  .hl__ring {
-    display: grid; place-items: center; width: 4.75rem; aspect-ratio: 1; border-radius: 50%; padding: 3px;
-    background: conic-gradient(from 210deg, var(--green), var(--brass), var(--green));
-    transition: transform var(--dur-press) var(--ease-out);
-  }
-  .hl__ring.is-seen { background: var(--line-strong); }
-  .hl__cover {
-    display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; overflow: hidden;
-    border: 3px solid var(--bg); background: var(--cream-3); color: var(--green); font-size: 1.75rem;
-  }
+  .hl { display: grid; justify-items: center; }
+  .hl__row { display: flex; gap: 22px; justify-content: center; margin-block-start: 1.1rem; }
+  .hl__item { display: grid; justify-items: center; gap: 0.5rem; min-width: 72px; color: inherit; }
+  .hl__ring { display: block; width: 72px; height: 72px; padding: 3px; border: 1.5px solid var(--green); border-radius: 50%; transition: border-color var(--dur-hover) ease; }
+  .hl__ring.is-seen { border-color: var(--line-2); }
+  .hl__cover { display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; border-radius: 50%; background: var(--paper-alt); color: var(--ink); font-size: 1.6rem; }
   .hl__cover img { width: 100%; height: 100%; object-fit: cover; }
-  .hl__item:active .hl__ring { transform: scale(0.95); }
-  .hl__label { font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; }
-  .hl__note { font-size: var(--fs-xs); color: var(--ink-2); text-align: center; }
-  @media (hover: hover) and (pointer: fine) { .hl__item:hover .hl__ring { transform: scale(1.04); } }
+  .hl__label { font-size: 0.75rem; font-weight: 600; white-space: nowrap; color: var(--ink); }
+  .hl__shot { display: block; width: 236px; height: 420px; margin-block-start: 1.6rem; overflow: hidden; border: 6px solid #191715; border-radius: 26px; background: #0b1014; box-shadow: 0 26px 40px -22px rgb(20 15 10 / 0.55); }
+  .hl__shot img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
+  .hl__note { margin-block-start: 1.1rem; font-size: 0.75rem; color: var(--muted); text-align: center; }
+  @media (hover: hover) and (pointer: fine) { .hl__item:hover .hl__ring { border-color: var(--ink); } }
 
   /* ---- Viewer ---- */
   .sv {
@@ -210,7 +210,7 @@ const ui = { alt: R.alt, pause: R.pause, play: R.play };
     width: 100%; height: 100%; background: #0d0d0c;
   }
   @media (min-width: 40rem) {
-    .sv__card { width: auto; height: min(92dvh, 52rem); aspect-ratio: 9 / 17.5; border-radius: 14px; }
+    .sv__card { width: auto; height: min(92dvh, 52rem); aspect-ratio: 9 / 17.5; }
   }
   .sv__bars { position: absolute; z-index: 3; top: max(env(safe-area-inset-top), 0.6rem); inset-inline: 0.6rem; display: flex; gap: 4px; }
   .sv__bars :global(span) { flex: 1; height: 2.5px; border-radius: 2px; background: rgb(255 255 255 / 0.35); overflow: hidden; }
@@ -221,7 +221,7 @@ const ui = { alt: R.alt, pause: R.pause, play: R.play };
     display: flex; align-items: center; gap: var(--s-1);
   }
   .sv__who { display: flex; align-items: center; gap: var(--s-2); margin-inline-end: auto; font-size: var(--fs-sm); font-weight: 700; text-shadow: 0 1px 4px rgb(0 0 0 / 0.6); }
-  .sv__dot { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; background: #163d33; color: #f4efe7; font-family: 'Anton', Impact, sans-serif; font-size: 0.95rem; }
+  .sv__dot { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; background: #3f6153; color: #f7f4ef; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.1rem; }
   .sv__icon { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; color: #fff; font-size: 1.35rem; filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.6)); }
   .sv__icon svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .sv__icon .i-play { fill: currentColor; }
@@ -240,14 +240,13 @@ const ui = { alt: R.alt, pause: R.pause, play: R.play };
   .sv__cta {
     display: flex; align-items: center; justify-content: center; gap: var(--s-2);
     margin: var(--s-3) var(--s-4) calc(max(env(safe-area-inset-bottom), 0px) + var(--s-4));
-    padding: 0.95rem 1rem; border-radius: var(--pill); background: #f4efe7; color: #163d33;
-    font-size: var(--fs-sm); font-weight: 800; letter-spacing: 0.04em;
+    min-height: 3.25rem; padding: 0.5rem 1rem; background: #f7f4ef; color: #191715;
+    font-size: var(--fs-btn); font-weight: 700; letter-spacing: var(--tracking-btn); text-transform: uppercase;
   }
   :global([dir='rtl']) .sv__cta :global(.icon) { transform: scaleX(-1); }
 
   @media (prefers-reduced-motion: reduce) {
     .sv:not([open]) { transform: none; }
     @starting-style { .sv[open] { transform: none; } }
-    .hl__ring { transition: none; }
   }
 </style>

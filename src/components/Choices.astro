@@ -1,129 +1,57 @@
 ---
 /**
- * "What would you like to frame?": the things the shop sells, as picture
- * tiles right after the opening video of the home page. One tap each: your photo opens
- * the upload window (ProductWindow), the others their page. The photo gifts'
- * tile is there once the owner has switched them on (data-gift-link, store.js).
+ * "What would you like to frame?": the things the shop sells, as calm rows
+ * with a real picture. Your photo opens the upload window (ProductWindow), the
+ * others their page. The photo gifts' row is there once the owner has switched
+ * them on (data-gift-link, store.js).
  */
-import Icon from './Icon.astro';
+import ListRow from './ListRow.astro';
 import PosterImage from './PosterImage.astro';
+import SplitText from './SplitText.astro';
 import { t, href, fill } from '../i18n/index.js';
 import { bakedCatalog, favourites, SETTINGS } from '../lib/catalog-data.js';
 import { homeGifts, thumbOf } from '../lib/gift.js';
 import { giftsOpen } from '../lib/gift-open.js';
 import LIST from '../data/templates.json';
-import { readyPacks } from '../lib/ready-packs.js';
 
-interface Props { lang: string }
-const { lang } = Astro.props;
-const G = t(lang, Astro.locals.dialect).go;
+interface Props { lang: string; n: string }
+const { lang, n: roman } = Astro.props;
+const T = t(lang, Astro.locals.dialect);
+const G = T.go;
 const { products, templates } = bakedCatalog();
-const upright = products.filter((x) => x.orient !== 'landscape');
-const fan = favourites(upright, 3);
-const wall = readyPacks(['football'], upright)[0]?.pool.slice(0, 3) ?? upright.slice(3, 6);
-const n = String(products.length);
-const gifts = homeGifts(LIST, templates, 3);
+const [poster, ...others] = favourites(products.filter((x) => x.orient !== 'landscape'), 4);
+const n = `<span class="num">${products.length}</span>`;
+const gift = homeGifts(LIST, templates, 1)[0];
 ---
-<section class="ways" aria-labelledby="ways-title">
-  <div class="container">
-    <h2 class="ways__h" id="ways-title">{G.title}</h2>
-    <ul class="ways__grid" role="list">
-      <li><a class="way way--photo" href={href(lang, 'votre-design')} data-pw-upload>
-        <span class="way__art" aria-hidden="true">
-          <span class="way__phone"><img src="/media/t-photo.webp" alt="" width="240" height="320" decoding="async" /></span>
-          <Icon name="arrow" class="way__to" />
-          <span class="way__fr way__fr--lg"><img src="/media/t-photo.webp" alt="" width="240" height="320" decoding="async" /></span>
-        </span>
-        <span class="way__t">{G.photo.t}</span><span class="way__d">{G.photo.d}</span>
-      </a></li>
-      <li><a class="way" href={href(lang, 'catalogue')}>
-        <span class="way__art way__art--fan" aria-hidden="true">
-          {fan.map((p) => <span class="way__fr"><PosterImage product={p} alt="" width={120} sizes="5rem" /></span>)}
-        </span>
-        <span class="way__t">{G.posters.t}</span><span class="way__d num">{fill(G.posters.d, { n })}</span>
-      </a></li>
-      <li class="ways__gift" data-gift-link hidden={!giftsOpen(SETTINGS)}><a class="way way--gift" href={href(lang, 'cadeau-photo')}>
-        <span class="way__art way__art--fan" aria-hidden="true">
-          {gifts.map((x) => <span class="way__fr"><img src={thumbOf(x)} alt="" width="280" height="396" loading="lazy" decoding="async" /></span>)}
-        </span>
-        <span class="way__t">{G.gift.t}</span><span class="way__d">{G.gift.d}</span>
-      </a></li>
-      <li><a class="way way--iris" href={href(lang, 'iris')}>
-        <span class="way__art" aria-hidden="true"><span class="way__fr way__fr--lg"><img src="/media/t-iris.webp" alt="" width="240" height="320" decoding="async" /></span></span>
-        <span class="way__t">{G.iris.t}</span><span class="way__d">{G.iris.d}</span>
-      </a></li>
-      <li><a class="way way--packs" href={href(lang, 'packs')}>
-        <span class="way__art way__art--wall" aria-hidden="true">
-          {wall.map((p, i) => <span class:list={['way__fr', { 'way__fr--lg': i === 0 }]}><PosterImage product={p} alt="" width={120} sizes="5rem" /></span>)}
-        </span>
-        <span class="way__t">{G.packs.t}</span><span class="way__d">{G.packs.d}</span>
-      </a></li>
+<section class="ways tone-plum" aria-labelledby="ways-title">
+  <div class="container ways__grid">
+    <div class="ways__head">
+      <p class="eyebrow" data-reveal>{roman} · {T.home.start}</p>
+      <SplitText as="h2" id="ways-title" text={G.title} lang={lang} plain />
+    </div>
+    <ul role="list" data-reveal>
+      <li><ListRow href={href(lang, 'votre-design')} title={G.photo.t} line={G.photo.m} src="/media/t-photo.webp" data-pw-upload /></li>
+      <li><ListRow href={href(lang, 'catalogue')} title={G.posters.t} line={fill(G.posters.m, { n })}>
+        <span class="lrow__fr">{poster && <PosterImage product={poster} alt="" width={120} sizes="36px" />}</span>
+      </ListRow></li>
+      <li data-gift-link hidden={!giftsOpen(SETTINGS)}><ListRow href={href(lang, 'cadeau-photo')} title={G.gift.t} line={G.gift.m} tag={T.home.new} src={thumbOf(gift)} /></li>
+      <li><ListRow href={href(lang, 'iris')} title={G.iris.t} line={T.home.irisRow} dark>
+        <img src="/media/t-iris.webp" alt="" width="240" height="320" loading="lazy" decoding="async" />
+      </ListRow></li>
+      <li><ListRow href={href(lang, 'packs')} title={G.packs.t} line={G.packs.m}>
+        {others.slice(0, 3).map((p) => <span class="lrow__fr lrow__fr--s"><PosterImage product={p} alt="" width={120} sizes="15px" /></span>)}
+      </ListRow></li>
     </ul>
   </div>
 </section>
 
 <style>
-  .ways { padding-block: 0.8rem var(--s-5); background: var(--cream); }
-  .ways__h { margin-block-end: 0.6rem; font-family: var(--sans); font-size: var(--fs-base); font-weight: 800; letter-spacing: 0; text-transform: none; line-height: 1.4; text-align: center; color: var(--ink-deep); }
-  .ways__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.625rem; }
-  .way {
-    --frame-w: 2.7rem;
-    display: grid; grid-template: auto auto 1fr / minmax(0, 1fr); justify-items: center; height: 100%; padding: 0.7rem var(--s-2) 0.6rem; overflow: hidden;
-    border: 1px solid var(--line); border-radius: 10px; background: var(--cream-3); color: var(--ink-2); text-align: center;
-    transition: transform var(--dur-press) var(--ease-out), border-color var(--dur-hover) ease;
-  }
-  .way:active { transform: scale(0.975); }
-  .way__art { display: flex; align-items: center; justify-content: center; gap: var(--s-2); --h: clamp(3.6rem, 21vw, 7.5rem); width: 100%; height: var(--h); margin-block-end: 0.4rem; }
-  .way__t { font-family: var(--display); font-size: 1.3rem; line-height: 1.15; text-transform: var(--display-case); color: var(--ink-deep); }
-  :lang(ar) .way__t { font-size: 1.05rem; font-weight: 700; line-height: 1.5; }
-  .way__d { font-size: 0.75rem; font-weight: 600; line-height: 1.4; }
-
-  /* Small black frames, like the real ones. */
-  .way__fr { display: block; flex: none; width: var(--frame-w); aspect-ratio: 3 / 4; border: 3px solid #141312; background: #fbf8f3; box-shadow: 0 8px 14px -7px rgb(22 20 15 / 0.65); }
-  .way__fr--lg { height: 100%; width: auto; }
-  .way__art :global(img) { width: 100%; height: 100%; object-fit: cover; }
-  .way__phone { flex: none; height: 78%; aspect-ratio: 9 / 17; padding: 2px; border-radius: 6px; background: #16140f; transform: rotate(-6deg); }
-  .way__phone img { border-radius: 4px; }
-  .way :global(.way__to) { flex: none; font-size: 0.95rem; color: var(--brass); }
-  :global([dir='rtl']) .way :global(.way__to) { transform: scaleX(-1); }
-  .way__art--fan { gap: 0; direction: ltr; }
-  .way__art--fan .way__fr { width: auto; height: 80%; }
-  /* Side posters tucked under the middle one: the fan is about 1.6 times its height, so it always fits in the tile. */
-  .way__art--fan .way__fr:nth-child(1) { transform: rotate(-6deg); margin-inline-end: calc(var(--h) * -0.2); transform-origin: 100% 100%; }
-  .way__art--fan .way__fr:nth-child(2) { z-index: 1; height: 100%; }
-  .way__art--fan .way__fr:nth-child(3) { transform: rotate(6deg); margin-inline-start: calc(var(--h) * -0.2); transform-origin: 0 100%; }
-  .way__art--wall { display: grid; grid-template: 1fr 1fr / auto auto; gap: 5px 6px; }
-  .way__art--wall .way__fr { height: 100%; width: auto; min-height: 0; border-width: 2px; }
-  .way__art--wall .way__fr--lg { grid-row: span 2; border-width: 3px; }
-
-  .way--iris { border-color: #0f0e0c; background: radial-gradient(80% 60% at 50% 34%, #3a3020, #0f0e0c 75%); color: #cfc7b8; }
-  .way--iris .way__t { color: #e2c68c; }
-  .way--iris .way__fr { border-color: #000; box-shadow: 0 0 0 1px rgb(226 198 140 / 0.35), 0 10px 18px -8px #000; }
-  .way--packs { border-color: #163d33; background: #163d33; color: #d8d6c8; }
-  .way--packs .way__t { color: #fbf8f3; }
-
-  .way--gift .way__fr { aspect-ratio: 210 / 297; }
-  @media (max-width: 63.99rem) {
-    /* Five tiles, two by two: the photo gifts take a whole row, picture beside the words. */
-    .ways__gift { grid-column: 1 / -1; }
-    .way--gift { grid-template: 1fr auto auto 1fr / minmax(0, 1fr) minmax(0, 1fr); column-gap: 0.625rem; padding-block: 0.7rem; }
-    .way--gift .way__art { grid-row: 1 / -1; margin-block-end: 0; }
-    .way--gift .way__t { grid-area: 2 / 2; }
-    .way--gift .way__d { grid-area: 3 / 2; }
-  }
-  @media (hover: hover) and (pointer: fine) { .way:hover { border-color: var(--brass); } }
+  .ways { padding-block: 0.5rem var(--s-9); }
+  .ways__head { display: grid; gap: 0.75rem; margin-block-end: 1.4rem; }
+  .ways__head :global(h2) { text-wrap: pretty; } /* never cut at the hyphen of "voulez-vous" */
+  li[hidden] { display: none; }
   @media (min-width: 64rem) {
-    .ways { padding-block: var(--s-7); }
-    .ways__h { margin-block-end: var(--s-5); font-size: var(--fs-lg); }
-    .ways__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-5); }
-    .ways__grid:has(> .ways__gift:not([hidden])) { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s-4); }
-    .way { padding: var(--s-6) var(--s-4) var(--s-5); }
-    .way__art { --h: min(10.5vw, 10rem); margin-block-end: var(--s-5); gap: var(--s-4); }
-    .ways__grid:has(> .ways__gift:not([hidden])) .way__art { --h: min(8.6vw, 8.4rem); gap: var(--s-2); }
-    .way .way__art--fan { gap: 0; }
-    .way__art--wall { gap: 8px 10px; }
-    .way__fr { border-width: 5px; }
-    .way__t { font-size: 1.7rem; }
-    .way__d { font-size: var(--fs-sm); }
+    .ways { padding-block-start: var(--s-7); }
+    .ways__grid { display: grid; grid-template-columns: 5fr 7fr; gap: var(--s-8); align-items: start; }
   }
 </style>

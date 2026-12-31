@@ -1,4 +1,94 @@
 {
+  "topbar": "Pay on delivery · Free delivery from {free} posters",
+  "home": {
+    "trust": [
+      "Pay on delivery",
+      "2 to 5 days",
+      "Framed by hand"
+    ],
+    "size": "Size",
+    "stories": {
+      "eyebrow": "Three stories",
+      "title": "A wall for everyone.",
+      "tags": [
+        "For her room · 3 × A4",
+        "For car lovers",
+        "Your own photo · A4 or A3"
+      ],
+      "links": [
+        "Girls collection",
+        "Cars & F1",
+        "Frame my photo"
+      ]
+    },
+    "start": "Start here",
+    "new": "New",
+    "irisRow": "Your eye as art · A6",
+    "pack": {
+      "name": "{name} pack",
+      "line": "3 A4 posters · {cm} cm · {price} each, {ship}.",
+      "free": "free delivery",
+      "paid": "delivery included",
+      "cta": "Make my pack of 3",
+      "ready": "See the ready packs"
+    },
+    "received": "You receive · A3",
+    "steps": [
+      "Upload",
+      "A4 or A3",
+      "Approve on WhatsApp"
+    ],
+    "same": "Same price as the catalog · A4 {a4} cm or A3 {a3} cm",
+    "own": {
+      "tag": "100% yours",
+      "line": "Your photos, your words, your colours"
+    },
+    "allGifts": "See all the designs",
+    "seeAll": "See all",
+    "scale": "Same frames, same scale · A4 and A3 count together",
+    "iris": {
+      "note": "A6 format, the size of a postcard. A one-of-a-kind piece, made from the photo of your eye.",
+      "solo": "Solo",
+      "duo": "Duo",
+      "ship": "Free delivery · pay on delivery"
+    },
+    "formats": {
+      "eyebrow": "Sizes & prices",
+      "iris": "Iris A6",
+      "note": "The three sizes at the same scale · in cm",
+      "tiers": [
+        "1 poster",
+        "2 posters",
+        "3 to 4",
+        "5 or more"
+      ],
+      "each": "Price per poster in {cur}, frame included. A4 and A3 count together."
+    },
+    "steps3": [
+      "Name, phone, address. That's all.",
+      "By phone or WhatsApp, to confirm before it ships.",
+      "In cash, to the courier, in 2 to 5 days."
+    ],
+    "quality": [
+      [
+        "HD printing",
+        "Deep colours, crisp details."
+      ],
+      [
+        "Framed in our studio",
+        "Fitted by hand, by us."
+      ],
+      [
+        "Checked by hand",
+        "Every order, before it ships."
+      ],
+      [
+        "Protected packaging",
+        "All the way to your door."
+      ]
+    ],
+    "wa": "Write to us on WhatsApp"
+  },
   "meta": {
     "title": "Postry · Premium framed posters",
     "description": "Framed A4 and A3 posters, your own design, or an Iris artwork made from a photo of your eye. Delivery across Morocco, cash on delivery."
@@ -49,8 +139,8 @@
     "cta2": "Create your Iris",
     "note": "Cash on delivery · Delivery across Morocco",
     "giant": [
-      "Your walls",
-      "framed"
+      "Your walls,",
+      "framed."
     ],
     "hidden": "Premium framed posters",
     "tagline": [
@@ -98,7 +188,7 @@
     "iris": {
       "tag": "Signature",
       "title": "Iris",
-      "text": "A photo of your eye becomes a one-of-a-kind artwork. Solo, as a couple or as a family, in an A5 frame.",
+      "text": "A photo of your eye becomes a one-of-a-kind artwork. Solo, as a couple or as a family, in an A6 frame.",
       "price": "From {price} · free delivery",
       "link": "Discover Iris",
       "photoAlt": "Iris Duo frame held in a hand: two irises side by side"
@@ -129,7 +219,7 @@
     "link": "The full catalog",
     "from": "From {price}",
     "add": "Add",
-    "addAria": "Add “{name}” to cart (A4)",
+    "addAria": "Add “{name}” to cart ({size})",
     "added": "Added"
   },
   "iris": {
@@ -138,7 +228,7 @@
     "text": "Photograph your eye with your phone. We turn it into a work of art, on its own or brought together with the eyes of your partner or family.",
     "points": [
       "Solo, duo or family",
-      "A5 frame, free delivery",
+      "A6 frame, free delivery",
       "Approved by you on WhatsApp before printing"
     ],
     "solo": "Solo",
@@ -433,7 +523,7 @@
   "irisPage": {
     "eyebrow": "Iris · Postry signature",
     "title": "Your gaze, made art",
-    "lead": "Photograph your eye with your phone. We turn it into a one-of-a-kind piece, alone or together with the eyes of the people you love, framed in A5.",
+    "lead": "Photograph your eye with your phone. We turn it into a one-of-a-kind piece, alone or together with the eyes of the people you love, framed in A6.",
     "start": "Create my Iris",
     "from": "From {price} · free delivery",
     "steps": [
@@ -571,7 +661,7 @@
         },
         {
           "t": "You receive",
-          "d": "Printed and framed in A5, delivered free across Morocco. Cash on delivery."
+          "d": "Printed and framed in A6, delivered free across Morocco. Cash on delivery."
         }
       ]
     },
@@ -793,7 +883,7 @@
     "title": "They framed their walls",
     "note": "Real customer messages · names hidden",
     "labels": {
-      "walls": "Your walls",
+      "walls": "Your walls,",
       "reviews": "Reviews",
       "delivery": "Delivery"
     },
@@ -871,7 +961,7 @@
     "designAdded": "Added to your cart",
     "iris": {
       "t": "Iris · signature gift",
-      "d": "A close-up photo of your eye becomes a unique A5 artwork. Alone, as a couple or with the whole family.",
+      "d": "A close-up photo of your eye becomes a unique A6 artwork. Alone, as a couple or with the whole family.",
       "cta": "Create my Iris",
       "solo": "Solo",
       "duo": "Duo",
@@ -901,21 +991,21 @@
     "title": "The colours of your eye, framed forever.",
     "solo": "Solo · 1 eye",
     "duo": "Duo · two eyes merged",
-    "soloAlt": "Iris Solo: one eye turned into an artwork, in a black A5 frame",
+    "soloAlt": "Iris Solo: one eye turned into an artwork, in a black A6 frame",
     "duoAlt": "Iris Duo: two eyes merged into one artwork",
     "cards": {
       "solo": "Solo",
       "duo": "Duo",
-      "family": "Family 3+",
+      "family": "Family",
       "soloD": "1 eye",
       "duoD": "2 eyes merged",
-      "familyD": "3 or more",
+      "familyD": "3 eyes and +",
       "from": "from",
       "loved": "Most loved"
     },
     "cta": "Create my Iris",
-    "small": "A5 framed · free delivery · {advance} advance",
-    "smallNoAdv": "A5 framed · free delivery"
+    "small": "A6 framed · free delivery · {advance} advance",
+    "smallNoAdv": "A6 framed · free delivery"
   },
   "packs": {
     "buildOwn": "Build your own 3-pack",

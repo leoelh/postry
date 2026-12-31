@@ -71,6 +71,10 @@ export const GROUPS = {
     first: ['Stormy – OMEGA', 'Inkonnu', 'Starboy – The Weeknd', 'Take Care – Drake', '27 – EGT', 'DAMN. – Kendrick Lamar', 'The Beatles', 'Thriller – Michael Jackson', 'Travis Scott – Cactus Jack', 'Trône – Booba'],
     cats: ['Musique'],
   },
+  dark: {
+    first: ['The Wandering Samurai', 'Knight in the Flowers', 'Wolf Among Sheep', 'Reaching Hands', 'The Thinker'],
+    cats: ['Art'], words: /samurai|knight|wolf|dark|night|skull|raven/i,
+  },
   art: {
     first: ['Girl with a Pearl Earring – Geometric', 'Red Shapes', 'Line Faces', 'Hibiscus Flower', 'Reaching Hands', 'The Thinker', 'Capri, Italy', 'Koi Fish – Sun & Moon'],
     cats: ['Art'],
@@ -90,6 +94,7 @@ export const THEMES = ['football', 'couple', 'anime', 'f1', 'cars', 'series', 'm
 //   group: where the other posters come from (GROUPS); none = all their own photos
 // Names: common.pk.packs in src/i18n/lp.*.json. A pack its group cannot fill is hidden.
 export const PACKS = {
+  dark: { n: 3, mode: 'a4', own: 0, group: 'dark' },
   duo: { n: 3, mode: 'mix', own: 1, group: 'couple' },
   family: { n: 4, mode: 'a4', own: 4 },
   memories: { n: 6, mode: 'mix', own: 6 },
@@ -104,10 +109,10 @@ export const PACKS = {
   gamer: { n: 3, mode: 'mix', own: 1, group: 'gamer' },
   motivation: { n: 2, mode: 'a3', own: 0, group: 'motivation' },
 };
-// Which packs each page shows, in order. home and shop: the store's home page and its Packs page.
+// Which packs each page shows, in order. home: the one pack on the home page's wall; shop: the Packs page.
 export const PAGE_PACKS = {
-  home: ['duo', 'football', 'family', 'pink', 'cars', 'anime'],
-  shop: ['duo', 'football', 'family', 'pink', 'cars', 'anime', 'memories', 'series', 'music', 'fanme', 'cats', 'gamer', 'motivation'],
+  home: ['dark'],
+  shop: ['dark', 'duo', 'football', 'family', 'pink', 'cars', 'anime', 'memories', 'series', 'music', 'fanme', 'cats', 'gamer', 'motivation'],
   gift: ['duo', 'family', 'football', 'pink', 'cars', 'anime', 'cats', 'music'],
   fan: ['football', 'fanme', 'anime', 'cars', 'series', 'music', 'gamer', 'motivation'],
   pack: ['football', 'duo', 'pink', 'memories', 'music', 'anime', 'cars', 'series'],

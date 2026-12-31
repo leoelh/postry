@@ -19,7 +19,7 @@
 import Frame from './Frame.astro';
 import Icon from './Icon.astro';
 import EmptyPhoto from './EmptyPhoto.astro';
-import { t, href, fill, enAttrs } from '../i18n/index.js';
+import { t, href, fill, enAttrs, currency } from '../i18n/index.js';
 import { SETTINGS as S } from '../lib/catalog-data.js';
 import { tierRows } from '../lib/tiers.js';
 import { money } from '../lib/format.js';
@@ -171,9 +171,9 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
               <p class="pw__iris-t">{W.iris.t}</p>
               <p class="pw__iris-d">{W.iris.d}</p>
               <ul class="pw__iris-fmts" role="list">
-                <li><a href={`${winT.irisHref}?f=solo#creer`}><span>{W.iris.solo}</span><b data-price="iris_price_1"><span class="num">{S.iris_price_1}</span> <span class="cur">{lang === 'ar' ? 'درهم' : 'MAD'}</span></b></a></li>
-                <li><a href={`${winT.irisHref}?f=duo#creer`}><span>{W.iris.duo}</span><b data-price="iris_price_2"><span class="num">{S.iris_price_2}</span> <span class="cur">{lang === 'ar' ? 'درهم' : 'MAD'}</span></b></a></li>
-                <li><a href={`${winT.irisHref}?f=family#creer`}><span>{W.iris.family}</span><b data-price="iris_price_3"><span class="num">{S.iris_price_3}</span> <span class="cur">{lang === 'ar' ? 'درهم' : 'MAD'}</span></b></a></li>
+                <li><a href={`${winT.irisHref}?f=solo#creer`}><span>{W.iris.solo}</span><b data-price="iris_price_1"><span class="num">{S.iris_price_1}</span> <span class="cur">{currency(lang)}</span></b></a></li>
+                <li><a href={`${winT.irisHref}?f=duo#creer`}><span>{W.iris.duo}</span><b data-price="iris_price_2"><span class="num">{S.iris_price_2}</span> <span class="cur">{currency(lang)}</span></b></a></li>
+                <li><a href={`${winT.irisHref}?f=family#creer`}><span>{W.iris.family}</span><b data-price="iris_price_3"><span class="num">{S.iris_price_3}</span> <span class="cur">{currency(lang)}</span></b></a></li>
               </ul>
               <a class="btn btn--light pw__iris-cta" href={`${winT.irisHref}#creer`}>{W.iris.cta} <Icon name="arrow" /></a>
             </div>

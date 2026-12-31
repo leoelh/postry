@@ -1,0 +1,29 @@
+---
+/**
+ * The A4 / A3 switch of a list of frames. It sets data-size on the nearest
+ * [data-size]: every .fr--auto frame inside grows or shrinks and the prices
+ * follow (.for-a4 / .for-a3), all in CSS. Listeners get a "size" event.
+ */
+import { t } from '../i18n/index.js';
+import { frameCm } from '../lib/frames.js';
+import { SETTINGS as S } from '../lib/catalog-data.js';
+interface Props { lang: string; wide?: boolean; class?: string }
+const { lang, wide = false, class: cls } = Astro.props;
+const T = t(lang, Astro.locals.dialect);
+---
+<div class:list={['seg', { 'seg--wide': wide }, cls]} role="group" aria-label={T.home.size} data-size-switch>
+  {(['a4', 'a3'] as const).map((s) => (
+    <button type="button" data-size-to={s} aria-pressed={s === 'a4' ? 'true' : 'false'}>{s.toUpperCase()}{wide && <Fragment> · <span data-frame-cm={s}>{frameCm(s, undefined, S)}</span> cm</Fragment>}</button>
+  ))}
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-size-switch]').forEach((sw) => sw.addEventListener('click', (e) => {
+    const to = (e.target as Element).closest<HTMLElement>('[data-size-to]')?.dataset.sizeTo;
+    const host = sw.closest<HTMLElement>('[data-size]');
+    if (!to || !host) return;
+    host.dataset.size = to;
+    sw.querySelectorAll('[data-size-to]').forEach((b) => b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.sizeTo === to)));
+    host.dispatchEvent(new CustomEvent('size', { detail: to }));
+  }));
+</script>

@@ -1,8 +1,10 @@
 ---
 import '../styles/fonts.css';
 import { AR_FONT_CSS, AR_DISPLAY_FONT } from '../styles/fonts-ar.js';
-import antonLatin from '@fontsource/anton/files/anton-latin-400-normal.woff2?url';
+import serif from '@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff2?url';
+import serifItalic from '@fontsource/cormorant-garamond/files/cormorant-garamond-latin-400-italic.woff2?url';
 import '../styles/global.css';
+import TopBar from '../components/TopBar.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import CartDrawer from '../components/CartDrawer.astro';
@@ -18,9 +20,10 @@ import { LANGS, LANG_META, href, t } from '../i18n/index.js';
 // preloadImage: the picture that fills the first screen (the largest thing shown).
 interface Props { lang: string; slug?: string; title?: string; description?: string; headerBg?: string; noindex?: boolean; landing?: boolean; path?: string; wa?: boolean | string; preloadImage?: string; langPaths?: Record<string, string> }
 const { lang, slug = '', title, description, headerBg, noindex = false, landing = false, path, wa = false, preloadImage, langPaths } = Astro.props;
-// One font is preloaded: the headline's. The Arabic shop pages have English
-// headlines (owner's choice); the Arabic landing pages have Arabic ones.
-const displayFont = lang === 'ar' && landing ? AR_DISPLAY_FONT : antonLatin;
+// Preloaded: the headline's fonts (upright, then the italic second line). The Arabic shop
+// pages have English headlines (owner's choice); the Arabic landing pages have Arabic ones.
+const titleFonts = lang === 'ar' && landing ? [AR_DISPLAY_FONT] : [serif, serifItalic];
+const home = slug === '' && !landing; // the header lies over the opening video
 const T = t(lang, Astro.locals.dialect);
 // Settings store_open FALSE (from the admin): a strip under the header on every page.
 const closedNow = SETTINGS.store_open !== undefined && SETTINGS.store_open !== '' && String(SETTINGS.store_open).trim().toUpperCase() !== 'TRUE' && SETTINGS.store_open !== true;
@@ -62,21 +65,22 @@ const pageData = JSON.stringify({
     <meta property="og:description" content={pageDesc} />
     <meta property="og:locale" content={meta.locale} />
     <meta property="og:url" content={canonical} />
-    <meta name="theme-color" content="#f4ede4" />
+    <meta name="theme-color" content="#f7f4ef" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     {preloadImage && <link rel="preload" href={preloadImage} as="image" fetchpriority="high" />}
-    <link rel="preload" href={displayFont} as="font" type="font/woff2" crossorigin />
+    {titleFonts.map((f) => <link rel="preload" href={f} as="font" type="font/woff2" crossorigin />)}
     {lang === 'ar' && <style is:inline set:html={AR_FONT_CSS}></style>}
     <script is:inline>document.documentElement.classList.add('js');try{if(localStorage.getItem('postry-theme')==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script>
     <Pixels />
   </head>
-  <body style={headerBg ? `--header-bg:${headerBg}` : undefined} data-landing={landing || undefined} data-tabs={tabs || undefined}>
+  <body style={headerBg ? `--header-bg:${headerBg}` : undefined} data-landing={landing || undefined} data-tabs={tabs || undefined} data-home={home || undefined}>
     <a class="skip-link" href="#main">{T.nav.skip}</a>
     <span class="scroll-sentinel" data-scroll-sentinel aria-hidden="true"></span>
+    {home && <TopBar lang={lang} />}
     {!full && <Header lang={lang} slug={slug} landing={landing} wa={wa} langPaths={langPaths} />}
     <p class="closed-bar" data-closed-bar role="status" hidden={!closedNow}>{T.catalog.closed}</p>
     {langPaths && <KeepQuery />}
-    <main id="main" data-lazy-sections={(slug === '' && !landing) || undefined}><slot /></main>
+    <main id="main" data-lazy-sections={home || undefined}><slot /></main>
     {!full && <Footer lang={lang} slug={slug} landing={landing} />}
     {tabs && <TabBar lang={lang} slug={slug} />}
     <CartDrawer lang={lang} />

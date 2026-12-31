@@ -95,7 +95,6 @@ const gifts = giftsOpen(S); // hidden until the owner opens them (store.js follo
   import { state, T, lang, catLabel, retryLive, builtIn } from '../lib/store.js';
   import { cardSig, fillCard } from '../lib/card.js';
   import { plural } from '../lib/format.js';
-  import { initTilt } from '../lib/tilt.js';
 
   const C = T.catalog;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -189,7 +188,6 @@ const gifts = giftsOpen(S); // hidden until the owner opens them (store.js follo
       li.hidden = Boolean(current) && p.category !== current;
       return li;
     }));
-    initTilt(grid);
   }
   function buildAll() { addCards(waiting.length); }
   function buildSoon() {
@@ -213,7 +211,6 @@ const gifts = giftsOpen(S); // hidden until the owner opens them (store.js follo
         cards.set(cardSig([p]), had);
         return had;
       }));
-      initTilt(grid);
     }
     const cats = [...new Set(state.products.map((p: any) => p.category))].filter(Boolean) as string[];
     if (cats.join('|') !== shownCats) {

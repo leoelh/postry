@@ -1,56 +1,9 @@
-// Site-wide behaviour: scroll reveals, pointer tilt, price count-up,
-// header state, mobile menu, cart count.
-import { initTilt } from '../lib/tilt.js';
+// Site-wide behaviour: header state, mobile menu, cart count.
+// (What fades up on scroll is CSS only: global.css.)
 import { count as cartCount } from '../lib/cart.js';
 import { loadLive } from '../lib/store.js';
 import { posterRescue } from '../lib/catalog-data.js';
 import { captureSource } from '../lib/source.js';
-
-// ---- Scroll reveal (marketing sections only; runs once per element) ----
-// "?reveal=off" shows everything at once (handy for full-page screenshots).
-const revealOff = new URLSearchParams(location.search).get('reveal') === 'off';
-if (revealOff) document.documentElement.classList.remove('js');
-
-const revealEls = document.querySelectorAll('[data-reveal], [data-split], [data-countup]');
-const onReveal = (el) => {
-  el.classList.add('is-in');
-  if (el.hasAttribute('data-countup')) countUp(el);
-};
-if ('IntersectionObserver' in window && !revealOff) {
-  const io = new IntersectionObserver(
-    (entries) => {
-      for (const e of entries) {
-        if (!e.isIntersecting) continue;
-        onReveal(e.target);
-        io.unobserve(e.target);
-      }
-    },
-    { rootMargin: '0px 0px -8% 0px', threshold: 0.12 },
-  );
-  revealEls.forEach((el) => io.observe(el));
-} else {
-  revealEls.forEach((el) => el.classList.add('is-in'));
-}
-
-// ---- Prices count up once when the pricing section appears ----
-function countUp(section) {
-  if (revealOff) return;
-  const nums = section.querySelectorAll('.tier__price .num');
-  const start = performance.now();
-  const DURATION = 1100;
-  const targets = [...nums].map((n) => ({ n, to: Number(n.textContent) || 0 }));
-  const ease = (x) => 1 - Math.pow(1 - x, 4); // strong ease-out
-  const frame = (now) => {
-    const k = Math.min(1, (now - start) / DURATION);
-    for (const { n, to } of targets) n.textContent = String(Math.round(to * ease(k)));
-    if (k < 1) requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
-}
-
-// ---- Pointer tilt on framed posters (mouse only) ----
-initTilt();
-
 // ---- Header changes colour once the page has scrolled ----
 const sentinel = document.querySelector('[data-scroll-sentinel]');
 if (sentinel && 'IntersectionObserver' in window) {
@@ -69,6 +22,7 @@ if (menuBtn && menu) {
   };
   menuBtn.addEventListener('click', () => setOpen(menuBtn.getAttribute('aria-expanded') !== 'true'));
   menu.addEventListener('click', (e) => { if (e.target.closest('a')) setOpen(false); });
+  document.querySelector('[data-lang-open]')?.addEventListener('click', () => setOpen(menuBtn.getAttribute('aria-expanded') !== 'true'));
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && menu.classList.contains('is-open')) { setOpen(false); menuBtn.focus(); }
   });
@@ -130,15 +84,15 @@ document.addEventListener('error', (e) => {
 }, true);
 
 // ---- Dark mode switch (the choice is saved; the page starts light) ----
-const themeBtn = document.querySelector('[data-theme-toggle]');
-if (themeBtn) {
+const themeBtns = document.querySelectorAll('[data-theme-toggle]');
+if (themeBtns.length) {
   const root = document.documentElement;
-  const sync = () => themeBtn.setAttribute('aria-pressed', String(root.dataset.theme === 'dark'));
+  const sync = () => themeBtns.forEach((b) => b.setAttribute('aria-pressed', String(root.dataset.theme === 'dark')));
   sync();
-  themeBtn.addEventListener('click', () => {
+  themeBtns.forEach((b) => b.addEventListener('click', () => {
     const dark = root.dataset.theme !== 'dark';
     if (dark) root.dataset.theme = 'dark'; else delete root.dataset.theme;
     try { localStorage.setItem('postry-theme', dark ? 'dark' : 'light'); } catch {}
     sync();
-  });
+  }));
 }

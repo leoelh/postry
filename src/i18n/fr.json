@@ -1,4 +1,94 @@
 {
+  "topbar": "Paiement à la livraison · Livraison offerte dès {free}",
+  "home": {
+    "trust": [
+      "Payé à la livraison",
+      "2 à 5 jours",
+      "Encadré main"
+    ],
+    "size": "Format",
+    "stories": {
+      "eyebrow": "Trois histoires",
+      "title": "Un mur pour chacun.",
+      "tags": [
+        "Pour sa chambre · 3 × A4",
+        "Pour les fans de voitures",
+        "Votre propre photo · A4 ou A3"
+      ],
+      "links": [
+        "Collection Girls",
+        "Voitures & F1",
+        "Encadrer ma photo"
+      ]
+    },
+    "start": "Commencer",
+    "new": "Nouveau",
+    "irisRow": "Votre œil en tableau · A6",
+    "pack": {
+      "name": "Pack {name}",
+      "line": "3 affiches A4 · {cm} cm · {price} l'affiche, {ship}.",
+      "free": "livraison offerte",
+      "paid": "livraison comprise",
+      "cta": "Composer mon pack de 3",
+      "ready": "Voir les packs prêts"
+    },
+    "received": "Vous recevez · A3",
+    "steps": [
+      "Importez",
+      "A4 ou A3",
+      "Validez sur WhatsApp"
+    ],
+    "same": "Même prix que le catalogue · A4 {a4} cm ou A3 {a3} cm",
+    "own": {
+      "tag": "100 % à vous",
+      "line": "Vos photos, vos mots, vos couleurs"
+    },
+    "allGifts": "Voir tous les modèles",
+    "seeAll": "Tout voir",
+    "scale": "Mêmes cadres, à la même échelle · A4 et A3 comptent ensemble",
+    "iris": {
+      "note": "Format A6, la taille d'une carte postale. Une pièce unique, faite à partir de la photo de votre œil.",
+      "solo": "Solo",
+      "duo": "Duo",
+      "ship": "Livraison offerte · payé à la livraison"
+    },
+    "formats": {
+      "eyebrow": "Formats & tarifs",
+      "iris": "Iris A6",
+      "note": "Les trois formats à la même échelle · en cm",
+      "tiers": [
+        "1 affiche",
+        "2 affiches",
+        "3 à 4",
+        "5 et plus"
+      ],
+      "each": "Prix par affiche en {cur}, cadre inclus. A4 et A3 comptent ensemble."
+    },
+    "steps3": [
+      "Nom, téléphone, adresse. C'est tout.",
+      "Par téléphone ou WhatsApp, pour confirmer avant l'envoi.",
+      "En espèces, au livreur, en 2 à 5 jours."
+    ],
+    "quality": [
+      [
+        "Impression HD",
+        "Couleurs profondes, détails nets."
+      ],
+      [
+        "Encadré à l'atelier",
+        "Monté à la main, par nos soins."
+      ],
+      [
+        "Vérifié à la main",
+        "Chaque commande, avant l'envoi."
+      ],
+      [
+        "Emballage protégé",
+        "Jusqu'à votre porte."
+      ]
+    ],
+    "wa": "Nous écrire sur WhatsApp"
+  },
   "meta": {
     "title": "Postry · Affiches encadrées premium",
     "description": "Affiches encadrées A4 et A3, votre propre design ou une œuvre Iris à partir de la photo de votre œil. Livraison partout au Maroc, paiement à la livraison."
@@ -49,8 +139,8 @@
     "cta2": "Créer votre Iris",
     "note": "Paiement à la livraison · Livraison partout au Maroc",
     "giant": [
-      "Vos murs",
-      "encadrés"
+      "Vos murs,",
+      "encadrés."
     ],
     "hidden": "Affiches encadrées premium",
     "tagline": [
@@ -98,7 +188,7 @@
     "iris": {
       "tag": "Signature",
       "title": "Iris",
-      "text": "La photo de votre œil devient une œuvre unique. Seul, à deux ou en famille, dans un cadre A5.",
+      "text": "La photo de votre œil devient une œuvre unique. Seul, à deux ou en famille, dans un cadre A6.",
       "price": "Dès {price} · livraison offerte",
       "link": "Découvrir Iris",
       "photoAlt": "Cadre Iris Duo tenu à la main : deux iris côte à côte"
@@ -129,7 +219,7 @@
     "link": "Tout le catalogue",
     "from": "Dès {price}",
     "add": "Ajouter",
-    "addAria": "Ajouter « {name} » au panier (A4)",
+    "addAria": "Ajouter « {name} » au panier ({size})",
     "added": "Ajoutée"
   },
   "iris": {
@@ -138,7 +228,7 @@
     "text": "Photographiez votre œil avec votre téléphone. Nous le transformons en œuvre d'art, seul ou réuni avec les yeux de votre partenaire ou de votre famille.",
     "points": [
       "Solo, duo ou famille",
-      "Cadre A5, livraison offerte",
+      "Cadre A6, livraison offerte",
       "Validée par vous sur WhatsApp avant l'impression"
     ],
     "solo": "Solo",
@@ -433,7 +523,7 @@
   "irisPage": {
     "eyebrow": "Iris · Signature Postry",
     "title": "Votre regard, en œuvre d'art",
-    "lead": "Photographiez votre œil avec votre téléphone. Nous en faisons une œuvre unique, seule ou réunie avec les yeux de ceux que vous aimez, encadrée en A5.",
+    "lead": "Photographiez votre œil avec votre téléphone. Nous en faisons une œuvre unique, seule ou réunie avec les yeux de ceux que vous aimez, encadrée en A6.",
     "start": "Créer mon Iris",
     "from": "Dès {price} · livraison offerte",
     "steps": [
@@ -571,7 +661,7 @@
         },
         {
           "t": "Vous recevez",
-          "d": "Imprimée et encadrée en A5, livrée gratuitement partout au Maroc. Paiement à la livraison."
+          "d": "Imprimée et encadrée en A6, livrée gratuitement partout au Maroc. Paiement à la livraison."
         }
       ]
     },
@@ -874,7 +964,7 @@
     "designAdded": "Ajoutée au panier",
     "iris": {
       "t": "Iris · le cadeau signature",
-      "d": "Une photo en gros plan de votre œil devient une œuvre unique en A5. Seul, à deux ou avec toute la famille.",
+      "d": "Une photo en gros plan de votre œil devient une œuvre unique en A6. Seul, à deux ou avec toute la famille.",
       "cta": "Créer mon Iris",
       "solo": "Solo",
       "duo": "Duo",
@@ -904,21 +994,21 @@
     "title": "Les couleurs de votre œil, encadrées pour toujours.",
     "solo": "Solo · 1 œil",
     "duo": "Duo · deux yeux réunis",
-    "soloAlt": "Iris Solo : un œil devenu œuvre, dans un cadre A5 noir",
+    "soloAlt": "Iris Solo : un œil devenu œuvre, dans un cadre A6 noir",
     "duoAlt": "Iris Duo : deux yeux réunis dans une seule œuvre",
     "cards": {
       "solo": "Solo",
       "duo": "Duo",
-      "family": "Famille 3+",
+      "family": "Famille",
       "soloD": "1 œil",
       "duoD": "2 yeux réunis",
-      "familyD": "3 ou plus",
+      "familyD": "3 yeux et +",
       "from": "dès",
       "loved": "Le plus aimé"
     },
     "cta": "Créer mon Iris",
-    "small": "A5 encadré · livraison offerte · avance de {advance}",
-    "smallNoAdv": "A5 encadré · livraison offerte"
+    "small": "A6 encadré · livraison offerte · avance de {advance}",
+    "smallNoAdv": "A6 encadré · livraison offerte"
   },
   "packs": {
     "buildOwn": "Composez votre pack de 3",

@@ -11,9 +11,9 @@ const gifts = giftsOpen(S);
 const legalSlugs = ['conditions', 'livraison-retours', 'confidentialite'];
 ---
 {landing ? (
-<footer class="site-footer site-footer--lp solid-teal">
+<footer class="site-footer site-footer--lp">
   <div class="container lp-foot">
-    <a class="btn btn--solid" href={`https://wa.me/${S.whatsapp}`} target="_blank" rel="noopener" data-wa-link><Icon name="whatsapp" /> WhatsApp</a>
+    <a class="btn btn--outline" href={`https://wa.me/${S.whatsapp}`} target="_blank" rel="noopener" data-wa-link><Icon name="whatsapp" /> WhatsApp</a>
     <ul role="list" class="lp-foot__legal">
       {T.footer.legal.map((label, i) => <li><a href={href(lang, legalSlugs[i])} target="_blank" rel="noopener">{label}</a></li>)}
     </ul>
@@ -21,83 +21,64 @@ const legalSlugs = ['conditions', 'livraison-retours', 'confidentialite'];
   </div>
 </footer>
 ) : (
-<footer class="site-footer solid-teal">
-  <div class="container footer__grid">
-    <div class="footer__brand">
-      <p class="caps">{T.footer.tagline}</p>
-      <div class="footer__social">
-        <a class="btn btn--outline" href={S.instagram} target="_blank" rel="noopener" data-setting-href="instagram"><Icon name="instagram" /> Instagram</a>
-        <a class="btn btn--solid" href={`https://wa.me/${S.whatsapp}`} target="_blank" rel="noopener" data-wa-link><Icon name="whatsapp" /> WhatsApp</a>
+<footer class="site-footer">
+  <div class="container">
+    <p class="footer__mark" translate="no">Postry</p>
+    <p class="footer__line">{T.footer.tagline}</p>
+    <div class="footer__grid">
+      <nav aria-label={T.footer.shop}>
+        <p class="footer__title">{T.footer.shop}</p>
+        <ul role="list">
+          <li><a href={href(lang, 'catalogue')}>{T.nav.catalog}</a></li>
+          <li><a href={href(lang, 'packs')}>{T.nav.packs}</a></li>
+          <li><a href={href(lang, 'votre-design')}>{T.nav.design}</a></li>
+          <li data-gift-link hidden={!gifts}><a href={href(lang, 'cadeau-photo')}>{T.gift.nav}</a></li>
+          <li><a href={href(lang, 'iris')}>{T.nav.iris}</a></li>
+        </ul>
+      </nav>
+      <nav aria-label={T.footer.help}>
+        <p class="footer__title">{T.footer.help}</p>
+        <ul role="list">
+          <li><a href={`${href(lang)}#faq`}>{T.nav.faq}</a></li>
+          <li><a href={href(lang, legalSlugs[1])}>{T.footer.legal[1]}</a></li>
+          <li><a href={`https://wa.me/${S.whatsapp}`} target="_blank" rel="noopener" data-wa-link>WhatsApp</a></li>
+          <li><a href={S.instagram} target="_blank" rel="noopener" data-setting-href="instagram">Instagram</a></li>
+        </ul>
+      </nav>
+      <div>
+        <p class="footer__title">{T.nav.language}</p>
+        <LangSwitch lang={lang} slug={slug} class="footer__lang" />
       </div>
     </div>
-    <nav aria-label={T.footer.shop}>
-      <p class="footer__title">{T.footer.shop}</p>
-      <ul role="list">
-        <li><a href={href(lang, 'catalogue')}>{T.nav.catalog}</a></li>
-        <li><a href={href(lang, 'packs')}>{T.nav.packs}</a></li>
-        <li><a href={href(lang, 'votre-design')}>{T.nav.design}</a></li>
-        <li data-gift-link hidden={!gifts}><a href={href(lang, 'cadeau-photo')}>{T.gift.nav}</a></li>
-        <li><a href={href(lang, 'iris')}>{T.nav.iris}</a></li>
-      </ul>
-    </nav>
-    <nav aria-label={T.footer.help}>
-      <p class="footer__title">{T.footer.help}</p>
-      <ul role="list">
-        <li><a href={`${href(lang)}#faq`}>{T.nav.faq}</a></li>
-        {T.footer.legal.map((label, i) => <li><a href={href(lang, legalSlugs[i])}>{label}</a></li>)}
-      </ul>
-    </nav>
-    <div>
-      <p class="footer__title">{T.nav.language}</p>
-      <LangSwitch lang={lang} slug={slug} />
+    <div class="footer__bottom">
+      <a href={href(lang, legalSlugs[0])}>{T.footer.legal[0]}</a>
+      <a href={href(lang, legalSlugs[2])}>{T.footer.legal[2]}</a>
+      <span>{T.footer.rights}</span>
     </div>
-  </div>
-
-  <!-- Giant wordmark, filled with the sunset gradient -->
-  <p class="footer__giant" aria-hidden="true" data-reveal>Postry</p>
-
-  <div class="container footer__bottom">
-    <p>{T.footer.rights}</p>
   </div>
 </footer>
 )}
 
 <style>
-  .site-footer { padding-block: var(--s-8) var(--s-5); font-size: var(--fs-sm); overflow: hidden; }
-  .footer__grid { display: grid; gap: var(--s-7) var(--s-6); grid-template-columns: 1fr 1fr; }
-  .footer__brand { grid-column: 1 / -1; display: grid; gap: var(--s-5); justify-items: start; }
-  .footer__brand .caps { color: var(--on-dark); max-width: 26ch; }
-  .footer__social { display: flex; flex-wrap: wrap; gap: var(--s-3); }
-  .footer__title {
-    font-size: var(--fs-xs); font-weight: 800; letter-spacing: var(--tracking-caps); text-transform: uppercase;
-    color: var(--peach); margin-block-end: var(--s-4);
-  }
-  ul { display: grid; gap: var(--s-2); }
-  ul a { color: var(--on-dark-2); transition: color var(--dur-hover) ease; }
-  @media (hover: hover) and (pointer: fine) { ul a:hover { color: var(--on-dark); } }
-  .site-footer :global(.lang-switch) { color: var(--on-dark); }
-
-  .footer__giant {
-    max-width: none;
-    margin-block: var(--s-8) var(--s-6);
-    text-align: center;
-    font-family: 'Anton', Impact, sans-serif; text-transform: uppercase;
-    font-size: min(15vw, 10rem); line-height: 1; letter-spacing: 0.06em;
-    /* Tone-on-tone: a quiet signature rather than a shout. */
-    color: rgb(244 239 231 / 0.14);
-    user-select: none;
-  }
-  .footer__bottom {
-    position: relative;
-    padding-block-start: var(--s-5); border-block-start: 1px solid var(--line-dark);
-    color: var(--on-dark-2); font-size: var(--fs-xs);
-  }
-  .site-footer--lp { padding-block: var(--s-7) calc(var(--s-7) + 5rem); }
-  .lp-foot { display: grid; gap: var(--s-4); justify-items: center; text-align: center; }
-  .lp-foot__legal { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2) var(--s-5); }
-  .lp-foot__rights { color: var(--on-dark-2); font-size: var(--fs-xs); }
-  @media (min-width: 60rem) {
-    .footer__grid { grid-template-columns: 2fr 1fr 1fr 1fr; }
-    .footer__brand { grid-column: auto; }
-  }
+  .site-footer { padding-block: 3.25rem 1.5rem; font-size: 0.8125rem; color: var(--on-dark-muted); background: var(--dark); }
+  :lang(ar) .site-footer { font-size: 0.9375rem; }
+  .footer__mark { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.875rem; font-weight: 500; line-height: 1.1; letter-spacing: 0.32em; text-transform: uppercase; color: var(--on-dark); }
+  :global([dir='rtl']) .footer__mark { direction: ltr; text-align: right; }
+  .footer__line { margin-block: 0.75rem 1.75rem; line-height: 1.6; }
+  .footer__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.6rem 1rem; }
+  .footer__title { margin-block-end: 0.4rem; font-size: 0.65625rem; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--rose-on-dark); }
+  :lang(ar) .footer__title { letter-spacing: 0; font-size: 0.8125rem; }
+  ul a { display: inline-flex; align-items: center; min-height: 2.1rem; color: var(--on-dark); }
+  @media (pointer: coarse) { ul a { min-height: 2.75rem; } }
+  :global(.footer__lang) { color: var(--on-dark); margin-inline-start: -0.4rem; }
+  :global(.footer__lang a) { min-width: 2.75rem !important; height: 2.75rem !important; }
+  .footer__bottom { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; margin-block-start: 1.75rem; padding-block-start: 0.75rem; border-block-start: 1px solid var(--dark-line); font-size: 0.71875rem; }
+  .footer__bottom a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+  @media (hover: hover) and (pointer: fine) { ul a:hover, .footer__bottom a:hover { text-decoration: underline; text-underline-offset: 4px; } }
+  .site-footer--lp { padding-block: 2.5rem calc(2rem + 5rem); }
+  .site-footer--lp .btn { border-color: var(--on-dark-muted); color: var(--on-dark); }
+  .lp-foot { display: grid; gap: var(--s-3); justify-items: center; text-align: center; }
+  .lp-foot__legal { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 var(--s-5); }
+  .lp-foot__rights { font-size: 0.71875rem; }
+  @media (min-width: 60rem) { .footer__grid { grid-template-columns: 2fr 2fr 1fr; } }
 </style>

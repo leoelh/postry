@@ -1,0 +1,33 @@
+---
+/** A calm row: a small picture on its wall, a name, a line and an arrow. The picture goes in the slot (or `src`, framed). */
+import Icon from './Icon.astro';
+interface Props { href: string; title: string; line: string; tag?: string; src?: string; dark?: boolean; [k: string]: any }
+const { href, title, line, tag, src, dark = false, ...rest } = Astro.props;
+---
+<a class="lrow" href={href} {...rest}>
+  <span class:list={['lrow__pic', { 'lrow__pic--dark': dark }]} aria-hidden="true"><slot>{src && <span class="lrow__fr"><img src={src} alt="" width="240" height="320" loading="lazy" decoding="async" /></span>}</slot></span>
+  <span class="lrow__w"><span class="lrow__t">{title}{tag && <small>{tag}</small>}</span><span class="lrow__d" set:html={line} /></span>
+  <Icon name="arrow" />
+</a>
+
+<style>
+  .lrow { display: flex; align-items: center; gap: 1rem; padding-block: 1rem; border-block-start: 1px solid var(--line); color: var(--ink); }
+  :global(li:last-child) > .lrow { border-block-end: 1px solid var(--line); }
+  .lrow__pic { flex: none; display: flex; align-items: center; justify-content: center; gap: 3px; width: 56px; height: 70px; background: var(--wall); }
+  .lrow__pic--dark { background: #141210; }
+  .lrow__pic :global(.lrow__fr) { display: block; width: 36px; height: 47px; border: 2px solid var(--frame); overflow: hidden; background: #fff; }
+  .lrow__pic :global(.lrow__fr--s) { width: 15px; height: 20px; border-width: 1.5px; }
+  .lrow__pic :global(img) { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .lrow__w { flex: 1; min-width: 0; display: grid; gap: 2px; }
+  .lrow__t { font-family: var(--serif); font-size: 1.5rem; font-weight: 500; line-height: 1.15; }
+  :lang(ar) .lrow__t { font-size: 1.15rem; line-height: 1.6; }
+  .lrow__t small { display: inline-block; margin-inline-start: 0.6rem; padding: 0.2rem 0.4rem; border: 1px solid var(--green); font-family: var(--sans); font-size: 0.59375rem; font-weight: 700; letter-spacing: 0.14em; line-height: 1.2; text-transform: uppercase; vertical-align: middle; color: var(--green); }
+  :lang(ar) .lrow__t small { letter-spacing: 0; font-size: 0.6875rem; }
+  .lrow__d { font-size: 0.8125rem; line-height: 1.45; color: var(--muted); }
+  .lrow > :global(.icon) { flex: none; font-size: 1.125rem; transition: transform 400ms var(--ease); }
+  :global([dir='rtl']) .lrow > :global(.icon) { transform: scaleX(-1); }
+  @media (hover: hover) and (pointer: fine) {
+    .lrow:hover > :global(.icon) { transform: translateX(5px); }
+    :global([dir='rtl']) .lrow:hover > :global(.icon) { transform: scaleX(-1) translateX(5px); }
+  }
+</style>

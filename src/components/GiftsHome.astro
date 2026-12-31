@@ -1,11 +1,11 @@
 ---
 /**
- * The photo gifts on the home page: four designs in their frames and the way
- * to all of them. Hidden until the owner switches the photo gifts on
- * (data-gift-link, store.js). The Featured designs come first.
+ * The photo gifts on the home page, on rose: "Make it yours" first, then the
+ * ready designs in their frames, and the way to all of them. Hidden until the
+ * owner switches the photo gifts on (data-gift-link, store.js).
  */
-import Frame from './Frame.astro';
-import Icon from './Icon.astro';
+import MakeItYours from './MakeItYours.astro';
+import PosterFrame from './PosterFrame.astro';
 import SplitText from './SplitText.astro';
 import LIST from '../data/templates.json';
 import { t, href, fill } from '../i18n/index.js';
@@ -14,57 +14,55 @@ import { bakedCatalog, SETTINGS } from '../lib/catalog-data.js';
 import { homeGifts, mockOf } from '../lib/gift.js';
 import { giftsFree, giftsOpen } from '../lib/gift-open.js';
 
-interface Props { lang: string }
-const { lang } = Astro.props;
-const G = t(lang, Astro.locals.dialect).gift;
-const list = homeGifts(LIST, bakedCatalog().templates, 4);
+interface Props { lang: string; n: string }
+const { lang, n } = Astro.props;
+const T = t(lang, Astro.locals.dialect);
+const G = T.gift;
+const all = homeGifts(LIST, bakedCatalog().templates, 99);
+const own = all.find((x) => x.free);
+const list = all.filter((x) => !x.free).slice(0, 7);
+const go = (id: string) => `${href(lang, 'cadeau-photo/creer')}?t=${id}`;
 ---
-<section class="section gh tone-plum tone-alt" aria-labelledby="gifts-title" data-gift-link hidden={!giftsOpen(SETTINGS)}>
-  <div class="container row">
-    <div class="section-head section-head--row">
-      <div class="head-stack">
-        <p class="eyebrow" data-reveal>{G.eyebrow}</p>
-        <SplitText as="h2" id="gifts-title" text={G.title} lang={lang} />
-        <p>{G.card.d}</p>
-        <p class="gh__free" data-gift-free hidden={!giftsFree(SETTINGS)}><Icon name="truck" /> {G.free}</p>
-      </div>
-      <a class="btn btn--outline" href={href(lang, 'cadeau-photo')} data-reveal>{G.card.cta} <Icon name="arrow" /></a>
-    </div>
-    <ul class="gh__grid" role="list">
-      {list.map((x) => (
-        <li>
-          <a class="gh__a lift-host" href={`${href(lang, 'cadeau-photo/creer')}?t=${x.id}`} aria-label={fill(G.goA, { name: x.name })}>
-            <Frame src={mockOf(x)} alt="" />
-            <span class="gh__n" lang="en" dir="ltr">{x.name}</span>
-            <span class="gh__w">{x.free ? G.freePhotos : plural(G.photos, x.photos, lang)}</span>
-          </a>
-        </li>
-      ))}
-    </ul>
+<section class="section gh tone-rose" aria-labelledby="gifts-title" data-gift-link hidden={!giftsOpen(SETTINGS)}>
+  <div class="container gh__head">
+    <p class="eyebrow" data-reveal>{n} · {G.eyebrow}</p>
+    <SplitText as="h2" id="gifts-title" text={G.title} lang={lang} plain />
+    <p class="lead">{G.lead}</p>
+  </div>
+  <ul class="rail" role="list">
+    {own && <li><MakeItYours href={go(own.id)} src={mockOf(own)} tag={T.home.own.tag} line={T.home.own.line} label={fill(G.goA, { name: own.name })} /></li>}
+    {list.map((x) => (
+      <li>
+        <a class="gt lift" href={go(x.id)} aria-label={fill(G.goA, { name: x.name })}>
+          <span class="wall wall--rose gt__wall"><PosterFrame src={mockOf(x)} alt="" /></span>
+          <span class="gt__n" lang="en" dir="ltr">{x.name}</span>
+          <span class="gt__d">{plural(G.photos, x.photos, lang)} · A4</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+  <div class="container gh__end" data-reveal>
+    <p class="gh__free" data-gift-free hidden={!giftsFree(SETTINGS)}>{G.free}</p>
+    <a class="btn btn--outline" href={href(lang, 'cadeau-photo')}>{T.home.allGifts}</a>
   </div>
 </section>
 
 <style>
-  /* The same rhythm as the home page's other sections (Home.astro). */
-  .gh { --pad: var(--s-9); }
-  .head-stack { display: grid; gap: var(--s-5); justify-items: start; }
-  @media (max-width: 47.99rem) {
-    .gh { --pad: 2.5rem; padding-block: var(--pad); }
-    .head-stack { gap: var(--s-3); }
-    /* On a phone the button comes after the designs. */
-    .row { display: flex; flex-direction: column; }
-    .row .section-head { display: contents; }
-    .row .head-stack { margin-block-end: var(--s-5); }
-    .row .section-head > .btn { order: 2; margin-block-start: var(--s-5); justify-content: center; }
+  .gh { padding-block: var(--s-9); }
+  .gh[hidden], .gh__free[hidden] { display: none; }
+  .gh__head { display: grid; gap: 0.75rem; }
+  .rail > li { width: 180px; }
+  .rail :global(.miy) { height: 100%; }
+  .gt { display: block; }
+  .gt__wall { height: 220px; }
+  .gt__n { display: block; margin-block-start: 0.75rem; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.25rem; font-weight: 500; line-height: 1.15; color: var(--ink); }
+  :global([dir='rtl']) .gt__n { text-align: right; }
+  .gt__d { display: block; margin-block-start: 2px; font-size: 0.75rem; color: var(--body); }
+  .gh__end { display: grid; gap: 1rem; margin-block-start: 1.4rem; }
+  .gh__free { font-size: 0.8125rem; font-weight: 600; color: var(--green); }
+  @media (min-width: 64rem) {
+    .rail > li { width: auto; }
+    .rail > li:nth-child(n + 5) { display: none; }
+    .gh__end { grid-template-columns: 1fr auto; align-items: center; }
   }
-  .gh__free { display: inline-flex; align-items: center; gap: var(--s-2); font-weight: 800; color: var(--green); }
-  .gh__free[hidden] { display: none; }
-  .gh__free :global(.icon) { flex: none; font-size: 1.25rem; }
-  .gh[hidden] { display: none; }
-  .gh__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-5) var(--s-4); }
-  .gh__a { display: grid; justify-items: center; text-align: center; }
-  .gh__a :global(.frame) { width: 100%; margin-block-end: var(--s-3); }
-  .gh__n { font-size: var(--fs-sm); font-weight: 800; line-height: 1.35; color: var(--ink-deep); }
-  .gh__w { font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); }
-  @media (min-width: 60rem) { .gh__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-6); } }
 </style>
