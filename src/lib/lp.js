@@ -34,15 +34,26 @@ export function readParams(search) {
   return { v: String(q.get('v') || '').toLowerCase() === 'b' ? 'b' : 'a', c: FAN.includes(key) ? key : 'fav' };
 }
 
-// ---------- Packs: 1 to 9 frames, each a poster or the customer's photo ----------
+// ---------- Packs: any number of frames, each a poster or the customer's photo ----------
+/** The quick choices. A pack is never limited to them: "Add another poster" goes on from any of these. */
 export const COUNTS = [1, 2, 3, 4, 6, 9];
 /** One big A3 (two rows high) and the rest in A4 only tiles well in threes. */
 export const mixable = (n) => n >= 3 && n % 3 === 0;
 /** The size of each frame of a pack. */
 export const packSizes = (n, mode) =>
   Array.from({ length: n }, (_, i) => (mode === 'a3' || (mode === 'mix' && mixable(n) && i === 0) ? 'a3' : 'a4'));
-/** The smallest pack that holds n frames. */
-export const nextCount = (n) => COUNTS.find((c) => c >= n) ?? COUNTS[COUNTS.length - 1];
+/** What a list of sizes is called: all A4, all A3, or a mix. */
+export const packMode = (sizes) => (sizes.every((z) => z === 'a4') ? 'a4' : sizes.every((z) => z === 'a3') ? 'a3' : 'mix');
+/**
+ * The sizes of a pack with another number of frames. One with the usual sizes
+ * keeps its pattern (3 -> 6 in a mix: two rows of the same); one the customer
+ * put together keeps every size chosen, and new frames are A4 (A3 in an A3 pack).
+ */
+export function resizeSizes(sizes, n) {
+  const mode = packMode(sizes);
+  if (String(sizes) === String(packSizes(sizes.length, mode)) && (mode !== 'mix' || mixable(n))) return packSizes(n, mode);
+  return Array.from({ length: n }, (_, i) => sizes[i] ?? (mode === 'a3' ? 'a3' : 'a4'));
+}
 
 /** What a pack costs on its own, from Settings. `each` is the rounded price of one frame. */
 export function packPrice(sizes, s) {

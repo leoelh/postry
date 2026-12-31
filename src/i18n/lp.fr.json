@@ -42,7 +42,9 @@
         "other": "encore {n} pour la livraison offerte"
       },
       "free": "livraison offerte",
-      "go": "Commander · {total}"
+      "go": "Commander · {total}",
+      "applied": "offre appliquée ✓ livraison offerte",
+      "appliedPrice": "offre appliquée ✓"
     },
     "faq": {
       "delay": {
@@ -140,7 +142,13 @@
         "gamer": "La chambre de gamer",
         "motivation": "Deux rappels en grand"
       },
-      "save": "À l'unité : {single} · vous économisez {save}"
+      "save": "À l'unité : {single} · vous économisez {save}",
+      "another": "Ajouter une autre affiche",
+      "see": "Voir mon pack",
+      "frames": {
+        "one": "{n} cadre",
+        "other": "{n} cadres"
+      }
     },
     "pick": {
       "open": "Voir les {n} designs",

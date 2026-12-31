@@ -13,8 +13,8 @@
 .lpk__t { font-size: 1.625rem; line-height: 1.1; }
 :lang(ar) .lpk__t { font-size: 1.2rem; line-height: 1.5; }
 
-/* The wall: every frame at the shop's scale, so an A3 is really bigger than an A4. --pk fits the pack in its wall. */
-.lpk__stage { --pk: 1; min-height: 300px; padding: 1.75rem 0.5rem; }
+/* The frames hang straight on the page, at one scale: an A3 is really bigger than an A4. --pk fits the pack in its width. */
+.lpk__stage { --pk: 1; display: flex; align-items: center; justify-content: center; min-height: 280px; padding: 1rem 0.5rem 1.25rem; }
 .lpk:not(.lpk--slim) > .lpk__stage { margin-inline: calc(-1 * var(--gutter)); }
 .lpk__wall { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; width: 100%; max-width: 23rem; } /* three across */
 .lpk__wall[data-n='1'] { --pk: 1.6; }
@@ -26,7 +26,7 @@
 .lpk__wall[data-mode='a3'][data-n='2'] { --pk: 1.1; }
 .lpk__wall[data-mode='a3'][data-n='4'] { --pk: 1; }
 .lpk__wall[data-mode='mix'] { --pk: 0.92; }
-.lpk__wall .fr { --k: var(--pk); transition: none; }
+.lpk__wall .fr { --k: var(--pk); border-width: 4px; box-shadow: var(--shadow-pc); }
 @media (max-width: 23.99rem) { .lpk__wall { gap: 8px; } .lpk__wall:not([data-n='1'], [data-n='2'], [data-n='4']) { --pk: 0.88; } .lpk__wall[data-mode='a3']:not([data-n='1'], [data-n='2'], [data-n='4']) { --pk: 0.72; } }
 .lpk__slot { flex: none; }
 .lpk__btn { position: relative; display: block; }
@@ -40,13 +40,15 @@
 .lpk__slot[data-state='busy'] .lpk__busy { display: grid; place-items: center; background: #fffdfa; }
 .lpk__busy::after { content: ''; width: 1.6rem; height: 1.6rem; border: 2px solid rgb(63 97 83 / 0.25); border-top-color: #3f6153; border-radius: 50%; animation: lpk-spin 800ms linear infinite; }
 @keyframes lpk-spin { to { rotate: 360deg; } }
-@media (prefers-reduced-motion: reduce) { .lpk__busy::after { animation: none; } }
 
 .lpk__themes { display: flex; gap: var(--s-2); margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); overflow-x: auto; scrollbar-width: none; }
 .lpk__themes::-webkit-scrollbar { display: none; }
 .lpk__themes button { flex: none; display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.75rem; padding-inline: 0.875rem; border: 1px solid var(--line-2); font-size: 0.8125rem; font-weight: 600; color: var(--ink); transition: background-color var(--dur-hover) ease, color var(--dur-hover) ease; }
 .lpk__themes button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 .lpk__photo { position: relative; width: 100%; cursor: pointer; }
+/* A pack is never full: one more, as many times as they like. */
+.lpk__more { display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; min-height: 2.875rem; padding-inline: 1rem; border: 1px dashed var(--muted); font-size: 0.8125rem; font-weight: 700; color: var(--ink); transition: border-color var(--dur-hover) ease; }
+@media (hover: hover) and (pointer: fine) { .lpk__more:hover { border-style: solid; border-color: var(--ink); } }
 
 .lpk__opts { display: flex; flex-direction: column; border-block-start: 1px solid var(--line); }
 .lpk__row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 3.75rem; border-block-end: 1px solid var(--line); }
@@ -73,7 +75,7 @@
 @media (min-width: 64rem) {
   .lpk:not(.lpk--slim) { display: grid; align-content: start; grid-template-columns: 1.2fr 1fr; gap: 1.25rem 3.5rem; }
   .lpk:not(.lpk--slim) > .lpk__themes { grid-column: 1 / -1; flex-wrap: wrap; margin-inline: 0; padding-inline: 0; }
-  .lpk:not(.lpk--slim) > .lpk__stage { grid-row: span 4; min-height: 32rem; margin-inline: 0; }
+  .lpk:not(.lpk--slim) > .lpk__stage { grid-row: span 5; min-height: 30rem; margin-inline: 0; }
   /* Room for bigger frames. */
   .lpk:not(.lpk--slim) .lpk__wall { --pk: 1.6; gap: 16px; max-width: 36rem; }
   .lpk:not(.lpk--slim) .lpk__wall[data-mode='mix'] { --pk: 1.35; }
@@ -90,7 +92,7 @@ ul.lpks::-webkit-scrollbar { display: none; }
 .lpks .lpk { flex: none; width: min(86%, 22rem); margin: 0; scroll-snap-align: start; }
 .lpks .lpk__opts > :first-child { flex-direction: column; align-items: stretch; justify-content: center; gap: 0.4rem; padding-block: 0.75rem; }
 .lpks .lpk__n.seg button { flex: 1; }
-.lpks .lpk__stage { flex: 1 0 auto; min-height: 320px; }
+.lpks .lpk__stage { flex: 1 0 auto; min-height: 300px; }
 .lpks .lpk__wall { gap: 8px; max-width: 18rem; }
 .lpks .lpk__wall[data-n='4'] { max-width: 15rem; }
 .lpks .lpk__wall[data-n='4'][data-mode='a3'] { --pk: 0.85; }

@@ -12,21 +12,25 @@ if (sentinel && 'IntersectionObserver' in window) {
   }).observe(sentinel);
 }
 
-// ---- Mobile menu ----
-const menuBtn = document.querySelector('[data-menu-btn]');
-const menu = document.querySelector('[data-menu]');
-if (menuBtn && menu) {
+// ---- The phone's menu and its language list: two buttons, each opens its own thing only ----
+/** A button that shows and hides a panel. Opening one closes the others. */
+const panels = [];
+function togglePanel(btn, panel, { outside = false } = {}) {
+  if (!btn || !panel) return;
+  const isOpen = () => panel.classList.contains('is-open');
   const setOpen = (open) => {
-    menuBtn.setAttribute('aria-expanded', String(open));
-    menu.classList.toggle('is-open', open);
+    if (open) panels.forEach((p) => p.panel !== panel && p.setOpen(false));
+    btn.setAttribute('aria-expanded', String(open));
+    panel.classList.toggle('is-open', open);
   };
-  menuBtn.addEventListener('click', () => setOpen(menuBtn.getAttribute('aria-expanded') !== 'true'));
-  menu.addEventListener('click', (e) => { if (e.target.closest('a')) setOpen(false); });
-  document.querySelector('[data-lang-open]')?.addEventListener('click', () => setOpen(menuBtn.getAttribute('aria-expanded') !== 'true'));
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && menu.classList.contains('is-open')) { setOpen(false); menuBtn.focus(); }
-  });
+  panels.push({ panel, setOpen });
+  btn.addEventListener('click', () => setOpen(!isOpen()));
+  panel.addEventListener('click', (e) => { if (e.target.closest('a')) setOpen(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) { setOpen(false); btn.focus(); } });
+  if (outside) document.addEventListener('click', (e) => { if (isOpen() && !btn.contains(e.target) && !panel.contains(e.target)) setOpen(false); });
 }
+togglePanel(document.querySelector('[data-menu-btn]'), document.querySelector('[data-menu]'));
+togglePanel(document.querySelector('[data-lang-open]'), document.querySelector('[data-lang-list]'), { outside: true });
 
 // ---- Remember the chosen language ----
 document.querySelectorAll('[data-lang-link]').forEach((a) =>

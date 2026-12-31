@@ -169,7 +169,6 @@ const pageT = {
   const form = $('[data-form]') as HTMLFormElement;
   const list = $('[data-lines]');
   const tpl = $('#oline-tpl') as HTMLTemplateElement;
-  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let busy = false;
   const boost = mountBoost(form);
 
@@ -335,7 +334,7 @@ const pageT = {
     $('[data-wa-fallback]').href = `https://wa.me/${state.settings.whatsapp}?text=${encodeURIComponent(text)}`;
     $('[data-fail]').hidden = false;
     $('[data-fail]').focus();
-    $('[data-fail]').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' });
+    $('[data-fail]').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
   async function submit() {
@@ -350,7 +349,7 @@ const pageT = {
     const items = cart.read();
     if (!items.length) {
       // Nothing chosen yet (landing page): take them to the posters.
-      document.querySelector('[data-lp-pick]')?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+      document.querySelector('[data-lp-pick]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return render();
     }
     const c = customer();

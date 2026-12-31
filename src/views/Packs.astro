@@ -7,7 +7,6 @@
 import Base from '../layouts/Base.astro';
 import PriceStrip from '../components/PriceStrip.astro';
 import SplitText from '../components/SplitText.astro';
-import Photo from '../components/Photo.astro';
 import LpPack from '../components/lp/LpPack.astro';
 import LpPackKit from '../components/lp/LpPackKit.astro';
 import { t } from '../i18n/index.js';
@@ -38,11 +37,6 @@ const { products } = bakedCatalog();
     </div>
   </section>
 
-  <!-- A pack of 3 in a real room -->
-  <section class="pks__room" aria-label={T.home.pack.tag}>
-    <div class="container"><figure><Photo name="/photos/pack-bedroom" widths={[640, 1080]} width={1080} height={1440} alt={T.ph.packAlt} sizes="(min-width: 64rem) 72rem, 100vw" /><figcaption class="caps">{T.home.pack.tag}</figcaption></figure></div>
-  </section>
-
   <section class="section tone-plum tone-alt" aria-labelledby="ready-title">
     <div class="container">
       <SplitText as="h2" id="ready-title" text={P.ready} lang={lang} plain />
@@ -64,10 +58,5 @@ const { products } = bakedCatalog();
   .pks__head .lead { margin-block: 0.875rem 1.375rem; max-width: 50ch; }
   .pks__build { scroll-margin-top: calc(var(--header-h) + 1rem); }
   .pks__lead { margin-block-start: 0.75rem; max-width: 46ch; }
-  .pks__room figure { position: relative; margin: 0; }
-  .pks__room :global(img) { width: 100%; height: 440px; object-fit: cover; object-position: 60% 30%; }
-  .pks__room figcaption { position: absolute; inset-inline-start: 1.125rem; bottom: 1rem; padding: 0.4rem 0.625rem; background: #f7f4ef; color: #191715; font-size: 0.625rem; }
-  :lang(ar) .pks__room figcaption { font-size: 0.8125rem; }
-  @media (max-width: 63.99rem) { .pks__room .container { width: 100%; } }
-  @media (min-width: 64rem) { .pks { padding-block: 3.5rem 4rem; } .pks__room { padding-block-end: 5rem; } .pks__room :global(img) { height: 560px; } }
+  @media (min-width: 64rem) { .pks { padding-block: 3.5rem 4rem; } }
 </style>

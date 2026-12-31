@@ -4,14 +4,13 @@
  * ready designs in their frames, and the way to all of them. Hidden until the
  * owner switches the photo gifts on (data-gift-link, store.js).
  */
-import MakeItYours from './MakeItYours.astro';
-import PosterFrame from './PosterFrame.astro';
+import GiftCard from './GiftCard.astro';
 import SplitText from './SplitText.astro';
 import LIST from '../data/templates.json';
 import { t, href, fill } from '../i18n/index.js';
 import { plural } from '../lib/format.js';
 import { bakedCatalog, SETTINGS } from '../lib/catalog-data.js';
-import { homeGifts, thumbOf } from '../lib/gift.js';
+import { homeGifts } from '../lib/gift.js';
 import { giftsFree, giftsOpen } from '../lib/gift-open.js';
 
 interface Props { lang: string; n: string }
@@ -30,15 +29,9 @@ const go = (id: string) => `${href(lang, 'cadeau-photo/creer')}?t=${id}`;
     <p class="lead">{G.lead}</p>
   </div>
   <ul class="rail" role="list">
-    {own && <li><MakeItYours href={go(own.id)} src={thumbOf(own)} tag={T.home.own.tag} line={T.home.own.line} label={fill(G.goA, { name: own.name })} /></li>}
+    {own && <li><GiftCard t={own} own href={go(own.id)} tag={G.own.tag} label={fill(G.goA, { name: own.name })}>{G.freePhotos} · A4</GiftCard></li>}
     {list.map((x) => (
-      <li>
-        <a class="gt lift" href={go(x.id)} aria-label={fill(G.goA, { name: x.name })}>
-          <span class="wall wall--rose gt__wall"><PosterFrame src={thumbOf(x)} alt="" /></span>
-          <span class="gt__n" lang="en" dir="ltr">{x.name}</span>
-          <span class="gt__d">{plural(G.photos, x.photos, lang)} · A4</span>
-        </a>
-      </li>
+      <li><GiftCard t={x} href={go(x.id)} label={fill(G.goA, { name: x.name })}>{plural(G.photos, x.photos, lang)} · A4</GiftCard></li>
     ))}
   </ul>
   <div class="container gh__end" data-reveal>
@@ -51,13 +44,8 @@ const go = (id: string) => `${href(lang, 'cadeau-photo/creer')}?t=${id}`;
   .gh { padding-block: var(--s-9); }
   .gh[hidden], .gh__free[hidden] { display: none; }
   .gh__head { display: grid; gap: 0.75rem; }
-  .rail > li { width: 180px; }
-  .rail :global(.miy) { height: 100%; }
-  .gt { display: block; }
-  .gt__wall { height: 220px; }
-  .gt__n { display: block; margin-block-start: 0.75rem; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.25rem; font-weight: 500; line-height: 1.15; color: var(--ink); }
-  :global([dir='rtl']) .gt__n { text-align: right; }
-  .gt__d { display: block; margin-block-start: 2px; font-size: 0.75rem; color: var(--body); }
+  .rail > li { width: var(--pc-col); }
+  .gh :global(.pcm) { color: var(--body); } /* on rose the muted grey is too light */
   .gh__end { display: grid; gap: 1rem; margin-block-start: 1.4rem; }
   .gh__free { font-size: 0.8125rem; font-weight: 600; color: var(--green); }
   @media (min-width: 64rem) {

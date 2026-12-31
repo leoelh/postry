@@ -3,13 +3,13 @@
  * Product window: opens over the page when a poster is clicked (home
  * favourites, catalogue), or in "My design" mode from an upload button.
  *
- *   The poster in its frame (the site's one scale, x1.6: A3 is really bigger
- *   than A4) and a real room; size, finish, "as shown / my design" and quantity;
+ *   One preview: the poster in its frame (the site's one scale, x1.6: A3 is
+ *   really bigger than A4), following the size and the finish; size, finish, "as shown / my design" and quantity;
  *   what it comes to with the cart as it is; "Add to cart"; a wall of 3 in one
  *   tap; then every active poster with + A4 / + A3 quick adds, same category first.
- *   Desktop: a large modal, pictures left, options scrolling on the right.
+ *   Desktop: a large modal, the preview left, options scrolling on the right.
  *   Phone: a bottom sheet that only scrolls up and down (swipe down from the
- *   top to close); the pictures and the rows of posters swipe sideways.
+ *   top to close); only the row of posters at the end swipes sideways.
  *   The browser's Back button closes the full-screen view, then the sheet.
  *
  * Open it with a click on any a.product[data-product] (ProductCard), on an
@@ -17,7 +17,6 @@
  * or with document.dispatchEvent(new CustomEvent('pw:open', { detail: { id, mode } })).
  * Prices, tiers and frame sizes come from the Settings tab (src/lib/pricing.js, frames.js).
  */
-import Photo from './Photo.astro';
 import Icon from './Icon.astro';
 import EmptyPhoto from './EmptyPhoto.astro';
 import { t, href, enAttrs, currency } from '../i18n/index.js';
@@ -45,26 +44,22 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     <span class="pw__handle" aria-hidden="true"></span>
     <button class="pw__x" type="button" data-pw-close aria-label={T.nav.close}><Icon name="close" /></button>
 
-    <!-- ============ The poster in its frame, then a real room: swiped on phones, one above the other on desktop ============ -->
+    <!-- ============ The poster in its frame: the one preview, it follows the size and the finish ============ -->
     <div class="pw__media is-loading" data-pw-media>
-      <div class="pw__rail" data-pw-rail>
-        <div class="pw__stage">
-          <div class="pw__frame" data-pw-frame data-size="a4">
-            <span class="fr fr--auto pw__fr" data-pw-fr>
-              <span class="pw__shimmer" aria-hidden="true"></span>
-              <img class="pw__img" data-pw-img alt="" width="600" height="800" decoding="async" />
-              <label class="pw__empty" data-pw-empty hidden>
-                <input class="visually-hidden" type="file" accept={accept} data-pw-file />
-                <EmptyPhoto tap={W.tapPhoto} drop={W.dropPhoto} busy={W.busy} />
-              </label>
-            </span>
-          </div>
-          <p class="pw__dims num" data-pw-dims></p>
-          <button type="button" class="pw__zoom" data-pw-zoom aria-label={W.enlarge} title={W.enlarge} hidden><Icon name="expand" /></button>
+      <div class="pw__stage">
+        <div class="pw__frame" data-pw-frame data-size="a4">
+          <span class="fr fr--auto pw__fr" data-pw-fr>
+            <span class="pw__shimmer" aria-hidden="true"></span>
+            <img class="pw__img" data-pw-img alt="" width="600" height="800" decoding="async" />
+            <label class="pw__empty" data-pw-empty hidden>
+              <input class="visually-hidden" type="file" accept={accept} data-pw-file />
+              <EmptyPhoto tap={W.tapPhoto} drop={W.dropPhoto} busy={W.busy} />
+            </label>
+          </span>
         </div>
-        <div class="pw__room" data-pw-room><Photo name="/photos/pack-bedroom" widths={[640, 1080]} width={1080} height={1440} alt={W.room} sizes="(min-width: 64rem) 38rem, 100vw" /></div>
+        <p class="pw__dims num" data-pw-dims></p>
+        <button type="button" class="pw__zoom" data-pw-zoom aria-label={W.enlarge} title={W.enlarge} hidden><Icon name="expand" /></button>
       </div>
-      <span class="pw__dots" data-pw-dots aria-hidden="true"><i class="is-on"></i><i></i></span>
     </div>
 
     <div class="pw__side" data-pw-side>
@@ -233,8 +228,8 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
 
 <template id="pw-tile-tpl">
   <li class="tile lift-host">
-    <button type="button" class="wall tile__view" data-view><span class="fr"><img alt="" width="150" height="200" loading="lazy" decoding="async" /></span></button>
-    <p class="serif tile__name" data-name></p>
+    <button type="button" class="tile__view" data-view><span class="pcs"><span class="fr"><img alt="" width="150" height="196" loading="lazy" decoding="async" /></span></span></button>
+    <p class="pcn tile__name" data-name></p>
     <p class="tile__in" data-in></p>
     <div class="tile__adds">
       <button type="button" class="tile__add" data-add="a4">+ A4</button>
@@ -244,9 +239,9 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
 </template>
 <template id="pw-extra-tpl">
   <li class="tile tile--design">
-    <span class="wall tile__view"><span class="fr"><img alt="" width="150" height="200" decoding="async" /></span></span>
+    <span class="pcs"><span class="fr"><img alt="" width="150" height="196" decoding="async" /></span></span>
     <div class="tile__dbody">
-      <p class="serif tile__name">{W.designTile}</p>
+      <p class="pcn tile__name">{W.designTile}</p>
       <p class="small num" data-cm></p>
       <p class="tile__in" data-in></p>
       <div class="seg seg--icons" role="group" aria-label={C.orientLabel}>
@@ -278,7 +273,6 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
   const dlg = document.querySelector<HTMLDialogElement>('[data-pw]')!;
   const $ = (sel: string, root: ParentNode = dlg): any => root.querySelector(sel);
   const $$ = (sel: string, root: ParentNode = dlg): any[] => [...root.querySelectorAll(sel)];
-  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const phone = matchMedia('(max-width: 63.99rem)');
   const tilesShown = () => (phone.matches ? 10 : 6); // before "See all"
 
@@ -378,17 +372,10 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
   // will be printed (tap: the whole picture, full screen). The card-size file
   // (already in the browser cache) shows first, then the sharp one replaces it.
   const media = $('[data-pw-media]');
-  const rail = $('[data-pw-rail]') as HTMLElement;
   const frameEl = $('[data-pw-frame]');
   const frEl = $('[data-pw-fr]') as HTMLElement;
   const mainImg = $('[data-pw-img]') as HTMLImageElement;
   let loadToken = 0;
-  // Phone: which of the two pictures is on screen (the two small lines under them).
-  const dots = [...$('[data-pw-dots]').children] as HTMLElement[];
-  rail.addEventListener('scroll', () => {
-    const second = Math.abs(rail.scrollLeft) > rail.clientWidth / 2;
-    dots.forEach((d, i) => d.classList.toggle('is-on', second === (i === 1)));
-  }, { passive: true });
 
   function paintMedia() {
     const p = st.product;
@@ -410,7 +397,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
         mainImg.classList.add('is-loaded');
         media.classList.remove('is-loading');
         // Their photo fades in over the placeholder, inside the same frame.
-        if (mine && !reduceMotion) mainImg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: 'ease' });
+        if (mine) mainImg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: 'ease' });
       };
       mainImg.onerror = () => {
         if (token === loadToken) media.classList.remove('is-loading');
@@ -604,7 +591,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     const nu = r.nudge;
     $('[data-pw-nudge]').textContent = !n ? (r.irisCount ? N.iris : N.start)
       : need ? plural(wins ? W.left : W.leftPrice, need, lang)
-      : [r.freeDelivery ? W.reached : W.reachedPrice, nu?.kind === 'discount' ? plural(N.discount, nu.add, lang, { pct: String(nu.pct) }) + '.' : nu?.pct ? `−${nu.pct} %` : ''].filter(Boolean).join(' ');
+      : [r.freeDelivery ? W.reached : W.reachedPrice, nu?.kind === 'discount' ? plural(N.discount, nu.add, lang, { pct: String(nu.pct) }) + '.' : nu?.pct ? `${fill(N.best, { pct: String(nu.pct) })}.` : ''].filter(Boolean).join(' ');
 
     paintPack(p);
 
@@ -688,7 +675,6 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
       lockPage();
       dlg.showModal();
       panel.scrollTop = 0;
-      rail.scrollLeft = 0;
       $('[data-pw-side]').scrollTop = 0;
     }
     paint();
@@ -873,12 +859,11 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
       const panelEl = $('[data-pw-iris]');
       panelEl.hidden = !panelEl.hidden;
       iris.setAttribute('aria-expanded', String(!panelEl.hidden));
-      if (!panelEl.hidden) panelEl.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
+      if (!panelEl.hidden) panelEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
   });
 
   function flash(btn: HTMLElement) {
-    if (reduceMotion) return;
     btn.animate([{ transform: 'scale(0.94)' }, { transform: 'scale(1)' }], { duration: 160, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
   }
 
@@ -901,7 +886,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     if (t.closest('[data-view]')) {
       // Show this poster on the left (as shown, A4, 1 copy).
       open({ id: p.id, mode: 'shown' });
-      scroller().scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+      scroller().scrollTo({ top: 0, behavior: 'smooth' });
     }
   });
 
@@ -934,7 +919,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     extras.unshift(x);
     extrasEl.prepend(el);
     paintExtra(x);
-    el.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
+    el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
   extrasEl.addEventListener('click', async (e: Event) => {
     const t = e.target as Element;
@@ -968,7 +953,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     if (!phone.matches || e.touches.length !== 1) return;
     // The category chips scroll sideways inside their own row.
     if ((e.target as Element).closest('.pw__chips, input, textarea, select')) return;
-    sideways = Boolean((e.target as Element).closest('.pw__rail, .pw__grid:not(.is-open)')); // the pictures and the row of posters swipe too
+    sideways = Boolean((e.target as Element).closest('.pw__grid:not(.is-open)')); // the row of posters swipes
     const t = e.touches[0];
     swipe = { x: t.clientX, y: t.clientY, t: performance.now(), dy: 0, atTop: panel.scrollTop <= 0, mode: '' };
   }, { passive: true });
@@ -999,7 +984,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
       // Leave from where the finger let go, the way it came in.
       panel.style.transform = 'translateY(100%)';
       panel.addEventListener('transitionend', () => close(), { once: true });
-      setTimeout(close, 450); // in case no transition runs (reduced motion)
+      setTimeout(close, 450); // in case no transition runs
     } else panel.style.transform = '';
   };
   panel.addEventListener('touchend', swipeEnd);
@@ -1019,7 +1004,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
   let hintTimer = 0;
 
   function applyZoom(animate = false) {
-    pvImg.style.transition = animate && !reduceMotion ? 'transform 280ms cubic-bezier(0.23, 1, 0.32, 1)' : 'none';
+    pvImg.style.transition = animate ? 'transform 280ms cubic-bezier(0.23, 1, 0.32, 1)' : 'none';
     pvImg.style.transform = `translate3d(${z.x}px, ${z.y}px, 0) scale(${z.s})`;
     pv.classList.toggle('is-zoomed', z.s > 1.01);
   }
@@ -1256,20 +1241,17 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
   /* ================= The pictures ================= */
   .pw__media { grid-area: media; position: relative; min-width: 0; min-height: 0; background: var(--wall-2); }
   .pw__media.is-over { outline: 2px dashed var(--ink); outline-offset: -10px; }
-  .pw__rail { display: grid; grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr); height: 100%; }
-  .pw__media.is-mine .pw__rail { grid-template-rows: minmax(0, 1fr); }
-  .pw__media.is-mine .pw__room { display: none; }
-  .pw__stage { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; background: var(--wall-2); }
-  .pw__fr { --k: 1.6; position: relative; box-shadow: 0 30px 40px -24px rgb(20 15 10 / 0.6); }
+  .pw__stage { position: relative; display: grid; place-items: center; height: 100%; min-width: 0; min-height: 0; background: var(--wall-2); }
+  .pw__fr { --k: 1.6; position: relative; border-width: 4px; box-shadow: 0 30px 40px -24px rgb(20 15 10 / 0.6); }
   :root[data-theme='dark'] .pw__fr { box-shadow: var(--shadow-frame); }
   .pw__frame.can-zoom { cursor: zoom-in; }
   .pw__dims { position: absolute; inset-inline-start: var(--gutter); bottom: 1rem; font-size: 0.65625rem; font-weight: 600; letter-spacing: 0.08em; color: var(--body); }
   :lang(ar) .pw__dims { letter-spacing: 0; font-size: 0.75rem; }
   .pw__img { position: relative; z-index: 1; opacity: 0; transition: opacity 260ms ease; }
   .pw__img.is-loaded { opacity: 1; }
-  .pw__room { min-width: 0; min-height: 0; background: var(--dark); }
-  .pw__room :global(img) { width: 100%; height: 100%; object-fit: cover; object-position: 60% 34%; }
-  .pw__dots { display: none; }
+  /* A computer has the room: the same scale, larger. */
+  @media (min-width: 64rem) { .pw__fr { --k: 2.4; border-width: 5px; } }
+  @media (min-width: 64rem) and (max-height: 40rem) { .pw__fr { --k: 1.9; } }
   /* Soft loading state while the picture arrives. */
   .pw__shimmer { position: absolute; inset: 0; overflow: hidden; background: var(--paper-alt); opacity: 0; transition: opacity 200ms ease; }
   .pw__media.is-loading .pw__shimmer { opacity: 1; }
@@ -1358,14 +1340,15 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
   .chip--dash[aria-expanded='true'] { background: var(--ink); color: var(--paper); }
   .chip--dash:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-  .pw__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 1.5rem 0.875rem; margin-block-start: 1.75rem; }
+  .pw__more { --pc-gap: 0.875rem; --pc-col: 10.375rem; } /* the phone's frames, also in this window on a computer */
+  @media (max-width: 47.99rem) { .pw__more { --pc-col: calc((100vw - 2 * var(--gutter) - var(--pc-gap)) / 2); } }
+  .pw__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--pc-col), 1fr)); gap: 1.875rem var(--pc-gap); margin-block-start: 1.75rem; }
   .pw__extras { display: grid; gap: 0.875rem; margin-block-start: 1.75rem; }
   .pw__extras:empty { display: none; }
 
-  .tile { display: grid; align-content: start; min-width: 0; }
-  .tile__view { width: 100%; height: 176px; }
+  .tile { display: grid; grid-template-rows: auto auto 1fr auto; min-width: 0; } /* the buttons line up along a row */
+  .tile__view { width: 100%; }
   .tile__view:focus-visible { outline-offset: 2px; }
-  .tile__name { margin-block-start: 0.625rem; font-size: 1.125rem; line-height: 1.15; color: var(--ink); overflow-wrap: anywhere; }
   .tile__in { min-height: 1.1rem; font-size: 0.6875rem; font-weight: 700; line-height: 1.6; color: var(--green); opacity: 0; transition: opacity 300ms ease; }
   .tile.is-in .tile__in { opacity: 1; }
   .tile__adds { display: grid; grid-template-columns: 1fr 1fr; gap: 0.375rem; margin-block-start: auto; }
@@ -1377,7 +1360,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
   @media (hover: hover) and (pointer: fine) { .tile__add:not(:disabled):hover { background: var(--ink); border-color: var(--ink); color: var(--paper); } }
 
   /* Your own image, added from "+ Your design" */
-  .tile--design { grid-template-columns: 9.375rem minmax(0, 1fr); gap: 1rem; padding: 0.75rem; border: 1px dashed var(--line-2); background: var(--field); }
+  .tile--design { grid-template-rows: none; align-content: start; grid-template-columns: var(--pc-col) minmax(0, 1fr); gap: 1rem; padding: 0.75rem; border: 1px dashed var(--line-2); background: var(--field); }
   .tile__dbody { display: grid; gap: 0.375rem; align-content: start; justify-items: start; min-width: 0; }
   .tile__dbody .tile__name { margin: 0; }
   .tile__dbody .tile__adds { width: 100%; max-width: 14rem; }
@@ -1424,16 +1407,8 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     .pw__handle::before { content: ''; position: absolute; top: 0.5rem; left: 50%; width: 2.25rem; height: 2px; margin-left: -1.125rem; background: var(--ink); opacity: 0.35; }
 
     .pw__media { background: none; }
-    .pw__rail {
-      display: flex; height: min(400px, 56vh); height: min(400px, 56svh); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x pan-y;
-    }
-    .pw__rail::-webkit-scrollbar { display: none; }
-    .pw__rail > * { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; }
-    .pw__media.is-mine .pw__rail { height: min(340px, 48vh); height: min(340px, 48svh); }
-    .pw__dots { display: flex; justify-content: center; gap: 8px; padding-block-start: 0.875rem; }
-    .pw__dots i { width: 18px; height: 2px; background: var(--line-2); transition: background-color 300ms ease; }
-    .pw__dots i.is-on { background: var(--ink); }
-    .pw__media.is-mine .pw__dots { display: none; }
+    .pw__stage { height: min(400px, 56vh); height: min(400px, 56svh); }
+    .pw__media.is-mine .pw__stage { height: min(340px, 48vh); height: min(340px, 48svh); }
 
     .pw__side { overflow: visible; }
     .pw__info { padding: 1.375rem var(--gutter) 2.5rem; }
@@ -1444,12 +1419,12 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
 
     /* The first posters in a row to swipe; "See all" opens the whole grid. */
     .pw__grid:not(.is-open) {
-      display: flex; gap: 14px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x pan-y;
+      display: flex; gap: var(--pc-gap); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x pan-y;
       margin-inline: calc(-1 * var(--gutter)); padding: 0 var(--gutter) 0.4rem; scroll-padding-inline: var(--gutter);
     }
     .pw__grid:not(.is-open)::-webkit-scrollbar { display: none; }
-    .pw__grid:not(.is-open) :global(.tile) { flex: none; width: 150px; scroll-snap-align: start; }
-    .pw__grid.is-open { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pw__grid:not(.is-open) :global(.tile) { flex: none; width: var(--pc-col); scroll-snap-align: start; }
+    @media (max-width: 47.99rem) { .pw__grid.is-open { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     .pw__iris { align-items: flex-start; }
 
     .pw__bar {
@@ -1505,13 +1480,4 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
   }
   .pv__hint.is-gone { opacity: 0; }
 
-  @media (prefers-reduced-motion: reduce) {
-    .pw, .pw[open] { transform: none !important; }
-    .pw { opacity: 0; transition: opacity 200ms ease, display 200ms allow-discrete, overlay 200ms allow-discrete; }
-    .pw[open] { opacity: 1; }
-    @starting-style { .pw[open] { opacity: 0; } }
-    .pw__panel { transition: none; }
-    .pw__shimmer::after { animation: none; }
-    @starting-style { .pv[open] .pv__img { transform: none; } }
-  }
 </style>

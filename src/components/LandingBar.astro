@@ -40,10 +40,12 @@ const T = t(lang, Astro.locals.dialect);
 
     function nudgeText(r: any) {
       const n = r.nudge, N = T.cart.nudge;
+      // From 3 posters the offer is applied, and the picker goes on.
+      const on = r.posterCount >= 3 ? `${esc(r.freeDelivery ? T.cart.bar.appliedFree : T.cart.bar.applied)} · ` : '';
       if (!n) return r.irisCount ? esc(T.cart.freeIris) : '';
       if (n.kind === 'tier') return fill(esc(n.unlocksFree ? N.tierFree : N.tier), { a4: strong(money(n.a4, lang)), a3: strong(money(n.a3, lang)) });
-      if (n.kind === 'discount') return plural(N.discount, n.add, lang, { pct: strong(String(n.pct)) });
-      return n.pct ? fill(esc(N.best), { pct: String(n.pct) }) : esc(N.bestNoPct);
+      if (n.kind === 'discount') return on + plural(N.discount, n.add, lang, { pct: strong(String(n.pct)) });
+      return on + (n.pct ? fill(esc(N.best), { pct: String(n.pct) }) : esc(N.bestNoPct));
     }
     function paint() {
       const items = cart.read();
@@ -100,5 +102,4 @@ const T = t(lang, Astro.locals.dialect);
   :global([dir='rtl']) .lpbar__cta :global(.icon) { transform: scaleX(-1); }
   .lpbar__cta:active { transform: scale(0.985); }
   .lpbar__wa { display: grid; place-items: center; flex: none; width: 3.125rem; height: 3.125rem; font-size: 1.35rem; color: var(--green); border: 1px solid var(--line-2); }
-  @media (prefers-reduced-motion: reduce) { .lpbar { transition: none; } }
 </style>

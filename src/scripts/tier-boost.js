@@ -1,5 +1,6 @@
 // The cart's tier bar (1 → 2 → 3 posters: {each} each + free delivery) and
 // "Complete your set" (posters of the same category, one tap to add), in the
+// (three posters are a price, never a limit: past them both keep offering more)
 // cart drawer and on the checkout page (TierBar.astro, CompleteSet.astro). Every
 // number comes from src/lib/tiers.js, that is priceCart and the Settings.
 import * as cart from '../lib/cart.js';
@@ -24,6 +25,7 @@ export function tierText(t) {
     n: String(vars.n ?? ''), pct: String(vars.pct ?? ''),
     each: vars.each !== undefined ? strong(money(vars.each, lang)) : '',
     x: vars.x !== undefined ? strong(money(vars.x, lang)) : '',
+    a4: strong(money(vars.a4, lang)), a3: strong(money(vars.a3, lang)),
   });
 }
 
@@ -31,14 +33,17 @@ export function tierText(t) {
  * The green bar: how many posters, what is missing, how far (in %).
  * "2 affiches · Encore 1 → livraison offerte". Free delivery and the pack price
  * both come with the third poster; where the Settings differ, the words follow.
+ * `on`: the offer is reached; `keep`: what one more costs then ("Keep adding: ...").
  */
 export function shipBar(items, settings) {
   const t = cartTier(items, settings);
   const W = T.cart.bar;
-  const done = t.need === 0 || t.kind === 'gift' || t.kind === 'iris';
+  const on = t.kind === 'best';
+  const done = on || t.need === 0 || t.kind === 'gift' || t.kind === 'iris';
   return {
-    ...t,
-    msg: done ? (t.freeNow ? W.free : W.best) : fill(t.free3 ? W.left : W.leftPrice, { n: String(t.need) }),
+    ...t, on,
+    msg: on ? (t.freeNow ? W.appliedFree : W.applied) : done ? (t.freeNow ? W.free : W.best) : fill(t.free3 ? W.left : W.leftPrice, { n: String(t.need) }),
+    keep: on ? fill(W.keep, { a4: money(t.next.a4, lang), a3: money(t.next.a3, lang) }) : '',
     pct: done ? 100 : Math.round((t.posters / PACK_N) * 100),
   };
 }
@@ -83,6 +88,7 @@ export function setPicks(items, products, max = SET_MAX) {
 export function mountBoost(root) {
   const bar = root.querySelector('[data-tb]');
   const set = root.querySelector('[data-cs]');
+  const more = bar.querySelector('[data-tb-more]');
   const W = T.cart.tiers;
 
   function paintBar(items, t) {
@@ -95,16 +101,19 @@ export function mountBoost(root) {
     // What the next poster brings, in dirhams ("Add 1 poster for only 80 DH more...").
     const msg = bar.querySelector('[data-tb-msg]');
     msg.innerHTML = tierText(t);
-    msg.hidden = t.kind === 'iris' || t.kind === 'gift' || (t.kind === 'best' && !t.discount);
+    msg.hidden = t.kind === 'iris' || t.kind === 'gift';
+    more.hidden = t.posters === 0;
     bar.dataset.kind = t.kind;
   }
 
   function paintSet(items, t) {
     if (!set) return;
-    const picks = t.posters >= 1 && t.posters <= 2 && t.kind !== 'gift' ? setPicks(items, state.products) : [];
+    const picks = t.posters >= 1 && t.kind !== 'gift' ? setPicks(items, state.products) : [];
     set.hidden = picks.length < 2;
     if (set.hidden) return;
-    set.querySelector('[data-cs-lead]').innerHTML = fill(esc(t.free3 || t.freeNow ? W.setLead : W.setLeadNoFree), { each: strong(money(t.each3, lang)) });
+    const on = t.kind === 'best';
+    set.querySelector('[data-cs-t]').textContent = on ? T.cart.bar.more : W.setTitle;
+    set.querySelector('[data-cs-lead]').innerHTML = fill(esc(on ? W.setLeadMore : t.free3 || t.freeNow ? W.setLead : W.setLeadNoFree), { each: strong(money(t.each3, lang)) });
     const size = t.size;
     const price = money(unitPrice(size, t.posters + 1, state.settings), lang);
     const row = set.querySelector('[data-cs-row]');
@@ -116,14 +125,26 @@ export function mountBoost(root) {
         const name = p.name?.en || p.name?.fr || p.id;
         const land = p.orient === 'landscape' ? ' fr--land' : '';
         return `<li class="cs__it">
-          <span class="cs__img wall"><span class="fr fr--${size}${land}"><img src="${esc(imgAt(p.image, 320))}" alt="" width="120" height="160" loading="lazy" decoding="async" /></span></span>
-          <span class="cs__name serif"${lang === 'ar' && !/[\u0600-\u06ff]/.test(name) ? ' lang="en" dir="ltr"' : ''}>${esc(name)}</span>
+          <span class="pcs"><span class="fr fr--${size}${land}"><img src="${esc(imgAt(p.image, 320))}" alt="" width="150" height="196" loading="lazy" decoding="async" /></span></span>
+          <span class="pcn cs__name"${lang === 'ar' && !/[\u0600-\u06ff]/.test(name) ? ' lang="en" dir="ltr"' : ''}>${esc(name)}</span>
           <button type="button" class="cs__add" data-cs-add="${esc(p.id)}" aria-label="${esc(fill(W.setAddA, { name, size: size.toUpperCase() }))}">+ ${esc(W.setAdd)} <span class="cs__sz">${size.toUpperCase()}</span></button>
         </li>`;
       }).join('');
     }
     row.querySelectorAll('[data-cs-add]').forEach((b) => { b.disabled = !storeOpen(); b.title = price; });
   }
+
+  // "Add another poster": an ad page keeps the visitor (its window with every design, or its
+  // own list), the catalogue is right behind the cart; from anywhere else the link goes there.
+  more.addEventListener('click', (e) => {
+    const list = document.querySelector('[data-lp-pick], [data-quick-list]');
+    const window_ = document.body.hasAttribute('data-landing') && document.querySelector('[data-lpp]');
+    if (!window_ && !list) return;
+    e.preventDefault();
+    more.closest('dialog')?.close();
+    if (window_) document.dispatchEvent(new CustomEvent('lp:browse'));
+    else if (list.getBoundingClientRect().bottom < 0 || list.getBoundingClientRect().top > innerHeight) list.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
 
   function render() {
     const items = cart.read();

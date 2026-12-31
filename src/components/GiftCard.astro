@@ -1,0 +1,22 @@
+---
+/**
+ * A photo gift in a list (home page, Photo gifts, the photo gift ad pages):
+ * the design in its big frame, its name, one quiet line (the slot).
+ *   tag   the small label on the frame's top edge; `own`: in bordeaux, for
+ *         "Make it yours", which always comes first
+ */
+import GiftPic from './lp/GiftPic.astro';
+import { CARD_SIZES } from '../lib/frames.js';
+interface Props { t: { id: string; name: string; mock: string }; href: string; label?: string; tag?: string; own?: boolean; [k: string]: any }
+const { t, href, label, tag, own = false, ...rest } = Astro.props;
+---
+<a class="gc lift" href={href} aria-label={label} {...rest}>
+  <span class="pcs">{tag && <span class:list={['ptag', { 'ptag--own': own }]}>{tag}</span>}<GiftPic t={t} sizes={CARD_SIZES} /></span>
+  <span class="pcn" lang="en" dir="ltr">{t.name}</span>
+  <span class="pcm"><slot /></span>
+</a>
+
+<style>
+  .gc { display: block; min-width: 0; color: inherit; }
+  .gc:focus-visible { outline-offset: 4px; }
+</style>

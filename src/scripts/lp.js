@@ -8,13 +8,13 @@ import { money, fill, plural } from '../lib/format.js';
 import { track, lpName } from '../lib/track.js';
 import { toFree, searchable, packPrice, packSizes, offerPrice } from '../lib/lp.js';
 import { withQuery } from '../lib/keep-query.js';
+import { PACK_N } from '../lib/tiers.js';
 import { openPicker, refreshPicker } from './lp-picker.js';
 import { builder, setBuilder, setTheme, photosToBuilder, checkPacks } from './lp-packs.js';
 
 const root = document.querySelector('[data-lp]');
 const UI = JSON.parse(document.getElementById('lp-ui').textContent);
 const $$ = (sel, el = root) => [...el.querySelectorAll(sel)];
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const info = window.postryLp;
 
 // ---------- Laying out the page, one section at a time ----------
@@ -73,10 +73,12 @@ function checkHero(box) {
 }
 
 // ---------- Every design, in one tap ----------
-const goTo = (el) => { settle(); el?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }); };
+const goTo = (el) => { settle(); el?.scrollIntoView({ behavior: 'smooth' }); };
 const toOrder = () => goTo(document.getElementById('order'));
 const toBuilder = () => goTo(builder?.el);
 const ownPhotos = (files) => { settle(); photosToBuilder(files); };
+/** Free delivery, and from 3 posters the offer: "offer applied ✓ free delivery" (more can always be added). */
+const offerText = (r) => (r.posterCount >= PACK_N ? (r.freeDelivery ? UI.bar.applied : UI.bar.appliedPrice) : r.freeDelivery ? UI.bar.free : '');
 function browse(cat = '') {
   openPicker({
     title: UI.pick.title,
@@ -86,10 +88,11 @@ function browse(cat = '') {
       const items = cart.read();
       if (!items.length) return UI.pick.hint;
       const left = toFree(items, state.settings);
-      return [money(priceCart(items, state.settings).total, lang), left ? plural(UI.bar.left, left, lang) : UI.bar.free].join(' · ');
+      const r = priceCart(items, state.settings);
+      return [money(r.total, lang), left ? plural(UI.bar.left, left, lang) : offerText(r)].filter(Boolean).join(' · ');
     },
     onPick: (p, size) => addAll([p.id], size),
-    onFiles: ownPhotos,
+    onFiles: (files) => ownPhotos(files),
     go: () => (cart.read().length ? toOrder() : toBuilder()),
   });
 }
@@ -105,6 +108,7 @@ document.addEventListener('click', (e) => {
   const open = e.target.closest('[data-lp-open]');
   if (open) browse(open.dataset.lpOpen);
 });
+document.addEventListener('lp:browse', () => browse()); // "Add another poster" in the cart (tier-boost.js)
 root.addEventListener('click', (e) => {
   const t = e.target.closest('button');
   if (!t) return;
@@ -219,7 +223,7 @@ function paintBar() {
   } else {
     const r = priceCart(items, state.settings);
     const left = toFree(items, state.settings);
-    barText.textContent = [plural(UI.bar.count, cart.count(items), lang), left ? plural(UI.bar.left, left, lang) : r.freeDelivery ? UI.bar.free : ''].filter(Boolean).join(' · ');
+    barText.textContent = [plural(UI.bar.count, cart.count(items), lang), left ? plural(UI.bar.left, left, lang) : offerText(r)].filter(Boolean).join(' · ');
     cta.href = '#order';
     bar.querySelector('[data-bar-label]').textContent = fill(UI.bar.go, { total: money(r.total, lang) });
   }

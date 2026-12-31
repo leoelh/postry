@@ -31,7 +31,6 @@ const I = {
 const icon = (n, size = 20) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${I[n][1]}" aria-hidden="true">${I[n][0]}</svg>`;
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const copy = (o) => JSON.parse(JSON.stringify(o));
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * mountEditor(root, options) -> { project, missing, focusMissing, snapshot, setProject, note, setSaved, refresh, destroy }
@@ -383,7 +382,7 @@ export async function mountEditor(root, {
     // Sharper at once when it comes closer; lighter again once it has gone back.
     const dots = w0 * k * Math.min(3, devicePixelRatio || 1);
     clearTimeout(shrink);
-    if (!sized || dots >= stage.canvas.width || calm()) { sized = true; if (stage.resize(dots)) draw(); } else shrink = setTimeout(() => { if (!dead && stage.resize(dots)) draw(); }, 480);
+    if (!sized || dots >= stage.canvas.width) { sized = true; if (stage.resize(dots)) draw(); } else shrink = setTimeout(() => { if (!dead && stage.resize(dots)) draw(); }, 480);
     paintRing(k);
   }
   let ringOf = '';

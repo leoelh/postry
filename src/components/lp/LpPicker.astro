@@ -56,8 +56,8 @@ const K = lpT(lang).common.pick;
 <p class="lpp-toast" role="status" data-lp-toast hidden></p>
 <template id="lpp-tile">
   <li class="lpp__c"><button type="button" class="lpp__tile">
-    <span class="wall lpp__img"><span class="fr fr--a4"><PosterImage alt="" width={320} sizes="(min-width: 56rem) 101px, 81px" /></span></span>
-    <span class="lpp__n" lang="en" dir="ltr" data-name></span>
+    <span class="pcs pcs--auto"><span class="fr fr--a4 fr--auto"><PosterImage alt="" width={320} sizes="(min-width: 56rem) 156px, (min-width: 48rem) 27vw, 42vw" /></span></span>
+    <span class="lpp__n pcn" lang="en" dir="ltr" data-name></span>
     <b class="lpp__b num" data-n hidden></b>
   </button></li>
 </template>
@@ -68,7 +68,6 @@ const K = lpT(lang).common.pick;
   .lpp__in { position: absolute; inset: auto 0 0; display: flex; flex-direction: column; height: 94dvh; background: var(--paper); }
   .lpp[open] .lpp__in { animation: lpp-up var(--dur-ui) var(--ease-drawer); }
   @keyframes lpp-up { from { transform: translateY(6%); opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) { .lpp[open] .lpp__in { animation: none; } }
   @media (min-width: 56rem) { .lpp__in { inset: 0; margin: auto; width: min(64rem, 94vw); height: min(88vh, 60rem); } }
   .lpp__head { display: grid; gap: var(--s-3); padding: var(--s-3) var(--s-4); border-block-end: 1px solid var(--line); }
   .lpp__top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
@@ -93,15 +92,15 @@ const K = lpT(lang).common.pick;
   .lpp__rm { min-height: 2.75rem; font-size: 0.8125rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; color: var(--body); }
   .lpp__alert { max-width: none; padding: var(--s-2) var(--s-3); background: var(--paper-alt); font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
   .lpp__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--s-4); }
-  .lpp__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4) var(--s-2); }
-  @media (min-width: 56rem) { .lpp__grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--s-5) var(--s-3); } }
-  .lpp__tile { position: relative; display: grid; gap: 0.4rem; width: 100%; text-align: center; }
-  .lpp__img { height: 8.25rem; }
-  .lpp__img .fr { --k: 0.8; box-shadow: var(--shadow-card); transition: none; }
-  @media (min-width: 56rem) { .lpp__img { height: 11rem; } .lpp__img .fr { --k: 1; } }
-  .lpp__tile:active .lpp__img { opacity: 0.8; }
-  .lpp__tile.is-in .lpp__img { outline: 2px solid var(--ink); outline-offset: -2px; }
-  .lpp__n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.71875rem; font-weight: 600; color: var(--body); }
+  .lpp__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem var(--pc-gap); }
+  @media (max-width: 47.99rem) { .lpp__body { padding-inline: var(--gutter); } } /* the same two columns, and frames, as the pages */
+  @media (min-width: 48rem) and (max-width: 55.99rem) { .lpp__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); --pc-col: calc((100vw - 2 * var(--s-4) - 2 * var(--pc-gap) - 17px) / 3); } }
+  @media (min-width: 56rem) { .lpp__grid { --pc-gap: 1.25rem; --pc-col: calc((min(64rem, 94vw) - 2 * var(--s-4) - 4 * var(--pc-gap) - 17px) / 5); grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+  .lpp__tile { position: relative; display: block; width: 100%; text-align: start; }
+  .lpp__tile:active .fr { transform: translateY(-4px); }
+  .lpp__tile.is-in .fr { outline: 2px solid var(--green); outline-offset: 2px; }
+  @media (hover: hover) and (pointer: fine) { .lpp__tile:hover .fr { transform: translateY(-4px); box-shadow: var(--shadow-pc-lift); } }
+  .lpp__n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lpp__b { position: absolute; inset-block-start: 0; inset-inline-end: 0; display: grid; place-items: center; min-width: 1.7rem; height: 1.7rem; padding-inline: 0.3rem; background: var(--ink); color: var(--paper); font-size: var(--fs-xs); font-weight: 700; }
   .lpp__none { padding-block: var(--s-6); text-align: center; font-weight: 600; }
   .lpp__foot { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4) calc(var(--s-3) + env(safe-area-inset-bottom)); border-block-start: 1px solid var(--line); }

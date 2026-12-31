@@ -191,7 +191,6 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
   import { track } from '../lib/track.js';
 
   const I = JSON.parse(document.getElementById('iris-t')!.textContent!);
-  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const $ = (sel: string, root: ParentNode = document): any => root.querySelector(sel);
   const $$ = (sel: string, root: ParentNode = document): any[] => [...root.querySelectorAll(sel)];
 
@@ -480,7 +479,7 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
     paintNav();
   }
 
-  const intoView = () => $('.b__panel').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+  const intoView = () => $('.b__panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   function goTo(n: number) {
     if (n === st.step || n < 1 || n > 3) return;
@@ -492,11 +491,9 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
     st.reached = Math.max(st.reached, n);
     from.hidden = true;
     to.hidden = false;
-    if (!reduceMotion) {
-      to.animate([{ opacity: 0, transform: `translateX(${dir * 24}px)` }, { opacity: 1, transform: 'none' }], {
-        duration: 320, easing: 'cubic-bezier(0.23, 1, 0.32, 1)',
-      });
-    }
+    to.animate([{ opacity: 0, transform: `translateX(${dir * 24}px)` }, { opacity: 1, transform: 'none' }], {
+      duration: 320, easing: 'cubic-bezier(0.23, 1, 0.32, 1)',
+    });
     paintNav();
     // Bring the step's top into view (mostly for phones), then focus its heading.
     const top = $('.b__panel').getBoundingClientRect().top;
@@ -633,9 +630,6 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
   .pv__line { margin-block-start: 1.375rem; font-size: 0.84375rem; font-weight: 600; text-align: center; color: var(--ink); }
   .pv__line strong { font-weight: 700; }
   .pv__note { font-size: 0.75rem; line-height: 1.5; text-align: center; max-width: 36ch; }
-  @media (prefers-reduced-motion: reduce) {
-    .pv__art :global(.eye) { transition: opacity 200ms ease; }
-  }
 
   /* ---------- Steps header ---------- */
   .b__panel { min-width: 0; scroll-margin-top: calc(var(--header-h) + var(--s-4)); }
@@ -774,7 +768,6 @@ const pageT = { ...I, eyesForms: I.format.eyes, deliveryFree: I.summary.free };
   .slots :global(.slot__link:has(input:focus-visible)) { outline: 2px solid var(--focus); outline-offset: 2px; }
   .slots__hint { font-size: var(--fs-xs); color: var(--ink-2); }
   @media (min-width: 48rem) { .slots :global(.slot) { grid-template-columns: 8.5rem minmax(0, 1fr); } }
-  @media (prefers-reduced-motion: reduce) { .slots :global(.slot), .slots :global(.slot__busy) { animation: none; } }
 
   /* ---------- Step 3 ---------- */
   .iopt { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); padding-block: var(--s-2); border-block-end: 1px solid var(--line); }

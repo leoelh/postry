@@ -15,10 +15,10 @@ const C = lpT(lang).common;
 const name = product.name.en || product.name.fr;
 ---
 <li class="lpc" data-lp-card={product.id} data-extra={hidden || undefined} hidden={hidden}>
-  <button type="button" class="wall lpc__view lift" data-lp-view aria-label={fill(C.view, { name })}>
-    <PosterFrame product={product} alt="" auto eager={eager} />
+  <button type="button" class="lpc__view lift" data-lp-view aria-label={fill(C.view, { name })}>
+    <span class="pcs pcs--auto"><PosterFrame product={product} alt="" auto card eager={eager} /></span>
   </button>
-  <p class="lpc__name" lang="en" dir="ltr">{name}</p>
+  <p class="lpc__name pcn" lang="en" dir="ltr">{name}</p>
   {(['a4', 'a3'] as const).map((s) => (
     <button type="button" class={`lpc__add lpc__add--${s}`} data-lp-add={s} aria-label={fill(C.addA, { name, size: s.toUpperCase() })}>
       <Icon name="plus" /><span>{C.add} · {s.toUpperCase()}</span><b class="num" data-n hidden></b>
@@ -29,9 +29,8 @@ const name = product.name.en || product.name.fr;
 <style>
   .lpc { display: flex; flex-direction: column; min-width: 0; }
   .lpc[hidden] { display: none; }
-  .lpc__view { width: 100%; height: 200px; }
-  .lpc__name { margin-block: 0.625rem 0.5rem; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.1875rem; font-weight: 500; line-height: 1.15; color: var(--ink); }
-  :global([dir='rtl']) .lpc__name { text-align: right; }
+  .lpc__view { width: 100%; }
+  .lpc__name { margin-block-end: 0.625rem; }
   .lpc__add {
     display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; width: 100%; min-height: 2.75rem; margin-block-start: auto;
     border: 1px solid var(--ink); font-size: 0.75rem; font-weight: 700; color: var(--ink);
@@ -44,5 +43,4 @@ const name = product.name.en || product.name.fr;
   .lpc__add b::before { content: '×'; margin-inline-end: 1px; }
   .lpc__add b[hidden] { display: none; }
   @media (hover: hover) and (pointer: fine) { .lpc__add:hover { background: var(--ink); color: var(--paper); } }
-  @media (min-width: 64rem) { .lpc__view { height: 260px; } .lpc__name { font-size: 1.3125rem; } }
 </style>

@@ -4,20 +4,22 @@
  * the same black frame everywhere, A4 always 101 x 132 px, A3 132 x 176.
  *   product  a catalog poster, or `src` for any other picture
  *   size     a4 (default), a3, a5 (Iris); `auto`: follows the A4 / A3 switch around it
+ *   card     on a product card (.pcs, global.css): the big frame, sized by its column
  *   mat      white margin; land: hung sideways; k: enlarged (1.6 on a preview)
  */
 import PosterImage from './PosterImage.astro';
+import { CARD_SIZES } from '../lib/frames.js';
 interface Props {
   product?: { id: string; name?: Record<string, string>; image: string; orient?: string };
-  src?: string; alt?: string; size?: 'a4' | 'a3' | 'a5'; auto?: boolean; mat?: boolean; land?: boolean; dark?: boolean; k?: number;
+  src?: string; alt?: string; size?: 'a4' | 'a3' | 'a5'; auto?: boolean; card?: boolean; mat?: boolean; land?: boolean; dark?: boolean; k?: number;
   eager?: boolean; later?: boolean; class?: string;
 }
-const { product, src, alt, size = 'a4', auto = false, mat = false, land, dark = false, k, eager = false, later = false, class: cls } = Astro.props;
+const { product, src, alt, size = 'a4', auto = false, card = false, mat = false, land, dark = false, k, eager = false, later = false, class: cls } = Astro.props;
 const wide = land ?? product?.orient === 'landscape';
-const px = Math.round({ a4: 101, a3: 132, a5: 65 }[size] * (k ?? 1) * (auto ? 1.31 : 1)); // drawn width: picks the right file
+const px = Math.round({ a4: 101, a3: 132, a5: 65 }[size] * (k ?? 1)); // drawn width: picks the right file
 ---
 <span class:list={['fr', `fr--${size}`, { 'fr--auto': auto, 'fr--mat': mat, 'fr--land': wide, 'fr--dark': dark }, cls]} style={k ? `--k:${k}` : undefined}>
   {src
     ? <img src={src} alt={alt ?? ''} width={wide ? 400 : 300} height={wide ? 300 : 400} loading={eager ? 'eager' : 'lazy'} decoding="async" />
-    : <PosterImage product={product} alt={alt} sizes={`${wide ? Math.round(px * 1.33) : px}px`} width={300} eager={eager} later={later} />}
+    : <PosterImage product={product} alt={alt} sizes={card ? CARD_SIZES : `${wide ? Math.round(px * 1.33) : px}px`} width={300} eager={eager} later={later} />}
 </span>

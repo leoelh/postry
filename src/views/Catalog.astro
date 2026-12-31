@@ -80,6 +80,7 @@ const gifts = giftsOpen(S); // hidden until the owner opens them (store.js follo
     <button type="button" class="ship" data-ship data-cart-open hidden>
       <span class="ship__row"><span data-ship-n></span><span class="ship__m" data-ship-m></span></span>
       <span class="pbar" aria-hidden="true"><i data-ship-bar></i></span>
+      <span class="ship__keep" data-ship-keep hidden></span>
     </button>
   </section>
 
@@ -112,7 +113,6 @@ const gifts = giftsOpen(S); // hidden until the owner opens them (store.js follo
 
   const C = T.catalog;
   const $ = (sel: string): any => document.querySelector(sel);
-  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const grid = $('[data-grid]') as HTMLElement;
   const chipsBox = $('[data-chips]') as HTMLElement;
   const countEl = $('[data-count]') as HTMLElement;
@@ -200,7 +200,7 @@ const gifts = giftsOpen(S); // hidden until the owner opens them (store.js follo
     keepLimit();
     setParam('cat', current || null);
     // Cards glide to their new places (View Transitions), where supported.
-    if ((document as any).startViewTransition && !reduceMotion) (document as any).startViewTransition(paint);
+    if ((document as any).startViewTransition) (document as any).startViewTransition(paint);
     else paint();
   });
 
@@ -257,9 +257,12 @@ const gifts = giftsOpen(S); // hidden until the owner opens them (store.js follo
   function paintShip() {
     const b = shipBar(cart.read(), state.settings);
     ship.hidden = !b.posters;
-    $('[data-ship-n]').textContent = plural(T.cart.bar.inCart, b.posters, lang);
+    $('[data-ship-n]').textContent = plural(b.on ? T.cart.bar.n : T.cart.bar.inCart, b.posters, lang);
     $('[data-ship-m]').textContent = b.msg;
     $('[data-ship-bar]').style.width = `${b.pct}%`;
+    // From 3 posters: the offer is applied, and the list goes on.
+    $('[data-ship-keep]').hidden = !b.on;
+    $('[data-ship-keep]').textContent = b.keep;
   }
   document.addEventListener('cart:change', paintShip);
 
@@ -306,6 +309,8 @@ const gifts = giftsOpen(S); // hidden until the owner opens them (store.js follo
   }
   .ship__row { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; font-size: 0.78125rem; font-weight: 600; line-height: 1.5; }
   .ship__m { color: #f3dcd5; }
+  .ship__keep { display: block; margin-block-start: 0.5rem; font-size: 0.78125rem; line-height: 1.4; color: var(--on-green-muted); }
+  .ship__keep[hidden] { display: none; }
   .ship .pbar { display: block; margin-block-start: 0.625rem; background: var(--green-line); }
   .ship .pbar > i { background: var(--rose-on-dark); }
   @media (min-width: 64rem) {

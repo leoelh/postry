@@ -15,7 +15,7 @@
 import LpShell from '../../components/lp/LpShell.astro';
 import LpPick from '../../components/lp/LpPick.astro';
 import GiftPic from '../../components/lp/GiftPic.astro';
-import MakeItYours from '../../components/MakeItYours.astro';
+import GiftCard from '../../components/GiftCard.astro';
 import Icon from '../../components/Icon.astro';
 import LIST from '../../data/templates.json';
 import REVIEWS from '../../data/reviews.json';
@@ -23,7 +23,7 @@ import { lpT, rich } from '../../i18n/lp.js';
 import { href, plural, priceTag, t } from '../../i18n/index.js';
 import { money } from '../../lib/format.js';
 import { bakedCatalog, SETTINGS as S } from '../../lib/catalog-data.js';
-import { mergeTemplates, thumbOf } from '../../lib/gift.js';
+import { mergeTemplates } from '../../lib/gift.js';
 import { giftsFree, giftsOpen } from '../../lib/gift-open.js';
 import { templatePrice } from '../../lib/pricing.js';
 import { PHOTO_PAGES } from '../../lib/photo-pages.js';
@@ -35,7 +35,7 @@ const D = PHOTO_PAGES[lp] as any;
 const P = D[lang];
 const C = lpT(lang).common as any;
 const G = lpT(lang).gifts as any;
-const { gift: T, home: H } = t(lang, Astro.locals.dialect);
+const { gift: T } = t(lang, Astro.locals.dialect);
 const all = mergeTemplates(LIST, bakedCatalog().templates, { all: true }) as any[];
 const find = (id: string) => {
   const x = all.find((y) => y.id === id);
@@ -124,15 +124,7 @@ const shot = (n: number, w: number, type: string) => `/media/howto/${lang}-${n}-
       <ul class="php" role="list">
         {g.list.map((x) => (
           <li id={`t-${x.id}`} data-design={x.id} data-name={x.name} hidden={!x.active} data-late={late.has(x) ? '' : undefined}>
-            {x.id === OWN_DESIGN
-              ? <MakeItYours href={editor(x.id)} src={thumbOf(x)} tag={H.own.tag} line={T.freePhotos} label={put(G.open, { name: x.name })} data-keep-query />
-              : (
-                <a class="php__a lift" href={editor(x.id)} data-keep-query aria-label={put(G.open, { name: x.name })}>
-                  <span class="wall php__wall">{x.id === D.chosen && <span class="php__most">{G.most}</span>}<GiftPic t={x} sizes="(min-width: 64rem) 131px, 101px" /></span>
-                  <span class="php__n" lang="en" dir="ltr">{x.name}</span>
-                  <span class="php__c">{plural(T.photos, x.photos, lang)} · A4</span>
-                </a>
-              )}
+            <GiftCard t={x} own={x.id === OWN_DESIGN} href={editor(x.id)} tag={x.id === OWN_DESIGN ? T.own.tag : x.id === D.chosen ? G.most : undefined} label={put(G.open, { name: x.name })} data-keep-query>{x.id === OWN_DESIGN ? T.freePhotos : plural(T.photos, x.photos, lang)} · A4</GiftCard>
           </li>
         ))}
       </ul>
@@ -278,17 +270,10 @@ const shot = (n: number, w: number, type: string) => `/media/howto/${lang}-${n}-
   @media (max-width: 47.99rem) { .phk:not(.is-all) [data-late] { display: none; } }
   @media (min-width: 48rem) { .phg__all { display: none; } }
   .phk.is-all .phg__all { display: none; }
-  .php { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.875rem 0.875rem; margin-block-start: 1.5rem; }
+  .php { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.875rem var(--pc-gap); margin-block-start: 1.5rem; }
   .php li { display: flex; flex-direction: column; min-width: 0; scroll-margin-block-start: 6rem; }
-  .php .miy { flex: 1; }
-  .php__a { display: block; }
-  .php__wall { position: relative; height: 200px; background: var(--rose-wall); }
-  .php__most { position: absolute; z-index: 1; inset-block-start: 10px; inset-inline-start: 10px; padding: 0.2rem 0.5rem; font-size: 0.65625rem; font-weight: 700; line-height: 1.4; color: var(--bordeaux); background: var(--bordeaux-tint); }
-  .php__n { display: block; margin-block-start: 0.625rem; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.1875rem; font-weight: 500; line-height: 1.15; color: var(--ink); }
-  [dir='rtl'] .php__n { text-align: right; }
-  .php__c { display: block; margin-block-start: 2px; font-size: 0.75rem; line-height: 1.5; color: var(--body); }
   @media (min-width: 48rem) { .php { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-  @media (min-width: 64rem) { .php { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2.5rem 1.25rem; } .php__wall, .php .miy__wall { height: 270px; } .php__wall .fr { --k: 1.3; } }
+  @media (min-width: 64rem) { .php { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 2.75rem; } }
 
   /* The editor in four pictures, two by two on a phone, one row on a computer. */
   .phs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.75rem 0.875rem; margin-block-start: 1.75rem; }

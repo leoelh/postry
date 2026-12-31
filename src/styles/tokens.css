@@ -58,6 +58,11 @@
   --a3-w: 132px; --a3-h: 176px;   /* 30 x 40 cm */
   --a5-w: 65px;  --a5-h: 92px;    /* 14.8 x 21 cm, Iris */
 
+  /* Product cards (.pcs in global.css): one column of the two-across phone grid.
+     An A4 frame is 88 % of it, an A3 all of it: the same on every page. */
+  --pc-gap: 14px;
+  --pc-col: calc((100vw - 2 * var(--gutter) - var(--pc-gap)) / 2);
+
   /* Names from before the redesign, kept for the files that use them. */
   --cream: var(--paper);
   --cream-2: var(--paper-alt);
@@ -119,7 +124,7 @@
   --header-h: 3.75rem;
   --tabs-h: 4.25rem;       /* the phone's bottom menu */
 
-  /* Motion: calm, one curve */
+  /* Motion: calm, one curve, always on (also when the phone asks for less: owner's decision) */
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --ease-out: var(--ease);
   --ease-in-out: cubic-bezier(0.6, 0, 0.4, 1);
@@ -132,7 +137,11 @@
   --shadow-frame: 0 14px 22px -14px rgb(20 15 10 / 0.55);
   --shadow-frame-lift: 0 24px 30px -16px rgb(20 15 10 / 0.5);
   --shadow-card: 0 12px 20px -14px rgb(20 15 10 / 0.45);
+  --shadow-pc: 0 18px 26px -14px rgb(20 15 10 / 0.5);
+  --shadow-pc-lift: 0 26px 32px -16px rgb(20 15 10 / 0.5);
 }
+@media (min-width: 48rem) { :root { --pc-col: calc((100vw - 2 * var(--gutter) - 2 * var(--pc-gap)) / 3); } }
+@media (min-width: 64rem) { :root { --pc-gap: 1.5rem; --pc-col: calc((min(100vw - 2 * var(--gutter), var(--container)) - 3 * var(--pc-gap)) / 4); } }
 
 /* Arabic: the site's Arabic fonts for titles and text. No letter-spacing and
    no uppercase (both break Arabic letter joining). */
@@ -195,4 +204,6 @@ html[lang='ar'] :is(h1, h2, h3)[lang='en'] { text-align: right; }
   --focus: #a3c2b4;
   --shadow-frame: 0 0 0 1px rgb(255 255 255 / 0.12), 0 18px 30px -16px rgb(0 0 0 / 0.8);
   --shadow-frame-lift: 0 0 0 1px rgb(255 255 255 / 0.16), 0 26px 38px -18px rgb(0 0 0 / 0.85);
+  --shadow-pc: var(--shadow-frame);
+  --shadow-pc-lift: var(--shadow-frame-lift);
 }

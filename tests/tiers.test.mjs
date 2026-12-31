@@ -59,15 +59,16 @@ test('X is always priceCart\'s own difference, whatever the prices', () => {
 });
 
 test('3 posters: best price unlocked, the next −10% from 5; 5 posters: the extra −10% applied', () => {
-  assert.deepEqual(msg([a4(3)]), { key: 'bestNext', vars: { n: 2, pct: 10 } });
-  assert.deepEqual(msg([a4(1), a3(2)]), { key: 'bestNext', vars: { n: 2, pct: 10 } });
-  assert.deepEqual(msg([a4(4)]), { key: 'bestNext', vars: { n: 1, pct: 10 } });
+  const next = { a4: 99, a3: 149 }; // what one more costs: three is a price, not a limit
+  assert.deepEqual(msg([a4(3)]), { key: 'bestNext', vars: { n: 2, pct: 10, ...next } });
+  assert.deepEqual(msg([a4(1), a3(2)]), { key: 'bestNext', vars: { n: 2, pct: 10, ...next } });
+  assert.deepEqual(msg([a4(4)]), { key: 'bestNext', vars: { n: 1, pct: 10, ...next } });
   assert.deepEqual(msg([a4(5)]), { key: 'bestDiscount', vars: { pct: 10 } });
   assert.deepEqual(msg([a4(2), a3(3)]), { key: 'bestDiscount', vars: { pct: 10 } });
   assert.equal(cartTier([a4(5)], S).step, 3);
   // No discount in Settings: just the best price.
-  assert.deepEqual(msg([a4(5)], { ...S, discount_from: 0 }), { key: 'best', vars: {} });
-  assert.deepEqual(msg([a4(3)], { ...S, discount_percent: 0 }), { key: 'best', vars: {} });
+  assert.deepEqual(msg([a4(5)], { ...S, discount_from: 0 }), { key: 'best', vars: next });
+  assert.deepEqual(msg([a4(3)], { ...S, discount_percent: 0 }), { key: 'best', vars: next });
 });
 
 test('no poster: Iris only, or an empty cart', () => {

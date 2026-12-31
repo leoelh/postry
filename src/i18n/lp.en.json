@@ -42,7 +42,9 @@
         "other": "{n} more for free delivery"
       },
       "free": "free delivery",
-      "go": "Order · {total}"
+      "go": "Order · {total}",
+      "applied": "offer applied ✓ free delivery",
+      "appliedPrice": "offer applied ✓"
     },
     "faq": {
       "delay": {
@@ -140,7 +142,13 @@
         "gamer": "The gamer's room",
         "motivation": "Two large reminders"
       },
-      "save": "One at a time: {single} · you save {save}"
+      "save": "One at a time: {single} · you save {save}",
+      "another": "Add another poster",
+      "see": "See my pack",
+      "frames": {
+        "one": "{n} frame",
+        "other": "{n} frames"
+      }
     },
     "pick": {
       "open": "See the {n} designs",

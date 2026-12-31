@@ -2,7 +2,7 @@
 /**
  * A pack of framed prints the customer makes their own: tap any frame to change
  * its picture, choose how many frames, the sizes (A4, A3 or a mix) and a white
- * margin. The price follows the Settings tab. Behaviour: src/scripts/lp-packs.js.
+ * margin. "Add another poster" goes on past the usual counts. The price follows the Settings tab. Behaviour: src/scripts/lp-packs.js.
  *   main    the page's builder: own photos sent from anywhere on the page land here
  *   themes  chips that fill the pack from a theme (src/data/lp-posters.js)
  *   slim    a ready pack in a row of packs: options folded away
@@ -35,7 +35,7 @@ const Tag = slim ? 'li' : 'div';
       {themes.map((x) => <button type="button" data-pk-theme={x.ids.join(',')} data-k={x.k} aria-pressed="false">{(K.themes as any)[x.k]}</button>)}
     </div>
   )}
-  <div class="lpk__stage wall">
+  <div class="lpk__stage">
     <ul class="lpk__wall" role="list" data-wall data-n={n} data-mode={mode}>
       {slots.map((p, i) => <LpSlot lang={lang} product={p ?? undefined} index={i} size={sizes[i]} later={later} />)}
     </ul>
@@ -46,6 +46,7 @@ const Tag = slim ? 'li' : 'div';
       <Icon name="image" /> <span>{photoCta}</span>
     </label>
   )}
+  <button type="button" class="lpk__more" data-pk-more aria-haspopup="dialog"><Icon name="plus" /> <span>{K.another}</span></button>
   <div class="lpk__opts">
     <div class="lpk__row">
       <span class="lpk__l">{K.count}</span>

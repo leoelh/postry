@@ -26,7 +26,7 @@ const W = T.win;
 const C = T.cart;
 // The words the script needs (a page may speak another dialect than the shared bundle).
 const { eyebrow, title, lead, tips, ...words } = D;
-const pageT = { ...words, line: W.line, already: W.already, addTo: W.add, addShort: W.addShort, fitName: W.fit, matName: W.margin, cm: C.cm, items: C.items, n: C.bar.n, free: C.bar.free, best: C.bar.best, freeWord: C.free, discount: C.discount };
+const pageT = { ...words, line: W.line, already: W.already, addTo: W.add, addShort: W.addShort, fitName: W.fit, matName: W.margin, cm: C.cm, items: C.items, n: C.bar.n, free: C.bar.free, best: C.bar.best, applied: C.bar.applied, appliedFree: C.bar.appliedFree, freeWord: C.free, discount: C.discount };
 const max = String(S.max_uploads);
 const sizes = ['a4', 'a3'] as const;
 ---
@@ -166,7 +166,6 @@ const sizes = ['a4', 'a3'] as const;
 
   // This page's words come from the page itself (not the shared bundle).
   const D = JSON.parse(document.getElementById('design-t')!.textContent!);
-  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const root: any = document.querySelector('[data-up]');
   const $ = (sel: string, from: ParentNode = root): any => from.querySelector(sel);
   const $$ = (sel: string, from: ParentNode = root): any[] => [...from.querySelectorAll(sel)];
@@ -237,7 +236,7 @@ const sizes = ['a4', 'a3'] as const;
     img.style.objectFit = p.fit;
     if (p.ready && img.getAttribute('src') !== p.thumb) {
       img.src = p.thumb;
-      if (!reduceMotion) img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease' });
+      img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease' });
     }
     // A soft word when the file is too small for the size; nothing is blocked.
     const q = p.ready ? printQuality(p) : 'ok';
@@ -312,7 +311,7 @@ const sizes = ['a4', 'a3'] as const;
     $$('[data-total]').forEach((b) => text(b, money(r.total, lang)));
 
     const ship = shipBar([...cartItems, ...lines], s);
-    const msg = ship.pct === 100 ? (ship.freeNow ? D.free : D.best) : plural(ship.free3 ? D.bar.left : D.bar.leftPrice, ship.need, lang);
+    const msg = ship.on ? (ship.freeNow ? D.appliedFree : D.applied) : ship.pct === 100 ? (ship.freeNow ? D.free : D.best) : plural(ship.free3 ? D.bar.left : D.bar.leftPrice, ship.need, lang);
     $$('[data-ship-n]').forEach((b) => text(b, plural(D.n, ship.posters, lang)));
     $$('[data-ship-msg]').forEach((b) => text(b, msg));
     $$('[data-ship-fill]').forEach((b) => (b.style.width = `${ship.pct}%`));
@@ -402,7 +401,7 @@ const sizes = ['a4', 'a3'] as const;
     photos = photos.filter((x) => x !== p);
     deleteFile(id);
     const done = () => { p.el.remove(); paint(); };
-    if (!animate || reduceMotion) return done();
+    if (!animate) return done();
     p.el.style.pointerEvents = 'none';
     p.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'ease', fill: 'forwards' }).finished.then(done, done);
   }
