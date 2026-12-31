@@ -122,7 +122,7 @@ const advance = Number(S.advance_amount) || 0;
     img.style.objectFit = line.fit === 'contain' ? 'contain' : '';
     const isIris = line.type === 'iris';
     // The site's frame, small: A3 stays bigger than A4 (an Iris is shown larger, or it could not be seen).
-    $('[data-fr]', li).className = ['fr', `fr--${isIris ? 'a6' : line.size === 'a3' ? 'a3' : 'a4'}`, (p?.orient ?? line.orient) === 'landscape' && 'fr--land', line.mat && 'fr--mat', isIris && line.bg !== 'white' && 'fr--dark'].filter(Boolean).join(' ');
+    $('[data-fr]', li).className = ['fr', `fr--${isIris ? 'a5' : line.size === 'a3' ? 'a3' : 'a4'}`, (p?.orient ?? line.orient) === 'landscape' && 'fr--land', line.mat && 'fr--mat', isIris && line.bg !== 'white' && 'fr--dark'].filter(Boolean).join(' ');
     $('[data-sizes]', li).hidden = isIris;
     li.querySelectorAll<HTMLButtonElement>('[data-size]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.size === line.size)));
     $('[data-stepper]', li).hidden = isIris;
@@ -341,7 +341,7 @@ const advance = Number(S.advance_amount) || 0;
   .line { display: flex; gap: 0.875rem; padding-block: 1rem; border-block-end: 1px solid var(--line); }
   .line__thumb { flex: none; width: 84px; height: 104px; }
   .line__thumb :global(.fr) { --k: 0.4356; border-width: 2px; box-shadow: 0 8px 12px -8px rgb(20 15 10 / 0.6); transition: none; }
-  .line__thumb :global(.fr--a6) { --k: 1.1; }
+  .line__thumb :global(.fr--a5) { --k: 0.78; }
   .line__info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .line__top { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; color: var(--ink); }
   .line__name { min-width: 0; font-size: 1.1875rem; line-height: 1.15; overflow-wrap: anywhere; }
