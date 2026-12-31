@@ -11,7 +11,7 @@ import LIST from '../data/templates.json';
 import { t, href, fill } from '../i18n/index.js';
 import { plural } from '../lib/format.js';
 import { bakedCatalog, SETTINGS } from '../lib/catalog-data.js';
-import { homeGifts, mockOf } from '../lib/gift.js';
+import { homeGifts, thumbOf } from '../lib/gift.js';
 import { giftsFree, giftsOpen } from '../lib/gift-open.js';
 
 interface Props { lang: string; n: string }
@@ -30,11 +30,11 @@ const go = (id: string) => `${href(lang, 'cadeau-photo/creer')}?t=${id}`;
     <p class="lead">{G.lead}</p>
   </div>
   <ul class="rail" role="list">
-    {own && <li><MakeItYours href={go(own.id)} src={mockOf(own)} tag={T.home.own.tag} line={T.home.own.line} label={fill(G.goA, { name: own.name })} /></li>}
+    {own && <li><MakeItYours href={go(own.id)} src={thumbOf(own)} tag={T.home.own.tag} line={T.home.own.line} label={fill(G.goA, { name: own.name })} /></li>}
     {list.map((x) => (
       <li>
         <a class="gt lift" href={go(x.id)} aria-label={fill(G.goA, { name: x.name })}>
-          <span class="wall wall--rose gt__wall"><PosterFrame src={mockOf(x)} alt="" /></span>
+          <span class="wall wall--rose gt__wall"><PosterFrame src={thumbOf(x)} alt="" /></span>
           <span class="gt__n" lang="en" dir="ltr">{x.name}</span>
           <span class="gt__d">{plural(G.photos, x.photos, lang)} · A4</span>
         </a>

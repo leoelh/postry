@@ -590,6 +590,18 @@
     "eyebrow": "Iris · Postry signature",
     "title": "Your gaze, made art",
     "lead": "Photograph your eye with your phone. We turn it into a one-of-a-kind piece, alone or together with the eyes of the people you love, framed in A5.",
+    "pitch": "The photo of your eye, or of the people you love, printed and framed. A piece nobody else will have.",
+    "size": {
+      "eyebrow": "A5 format",
+      "title": "{cm} cm, the size of a notebook.",
+      "text": "An A5 is half an A4 sheet. Perfect for a desk, a shelf or a bedside table."
+    },
+    "pick": {
+      "eyebrow": "Choose your Iris",
+      "title": "One eye, two, or the whole family.",
+      "em": "or the whole family."
+    },
+    "make": "Create",
     "start": "Create my Iris",
     "from": "From {price} · free delivery",
     "steps": [
@@ -1189,6 +1201,9 @@
     "eyebrow": "Photo gifts",
     "title": "Design your gift",
     "lead": "Pick a design, add your photos and your own words. We print it, frame it and deliver it.",
+    "pageTitle": "Your photos, their gift.",
+    "pageLead": "Pick a design, add your photos and your own words. We print it in A4 ({cm} cm), frame it and deliver it.",
+    "how": "How it works",
     "all": "All",
     "filter": "Filter the designs",
     "cats": {
@@ -1202,16 +1217,31 @@
       "one": "{n} photo",
       "other": "{n} photos"
     },
-    "message": "your message",
-    "year": "your year",
+    "message": "+ message",
+    "year": "+ year",
     "price": "From {price}, framed",
     "go": "Personalise",
     "goA": "Personalise “{name}”",
     "steps": [
-      "Pick a design",
-      "Add your photos",
-      "We print and frame it"
+      "Pick a design, or start from scratch",
+      "Add your photos and your message",
+      "We print it, frame it and deliver it"
     ],
+    "video": "Watch the video tutorial",
+    "models": "The designs",
+    "more": "Show all {n} designs",
+    "pay": "Pay on delivery",
+    "own": {
+      "tag": "100% customisable",
+      "text": "No set design: place your photos, write your words, choose your colours.",
+      "can": [
+        "Your photos",
+        "Your words",
+        "Your colours"
+      ],
+      "cta": "Create mine",
+      "line": "It's all yours"
+    },
     "none": "No design here yet.",
     "soon": {
       "t": "Photo gifts are coming soon",
