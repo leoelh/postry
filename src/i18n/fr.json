@@ -593,6 +593,18 @@
     "eyebrow": "Iris · Signature Postry",
     "title": "Votre regard, en œuvre d'art",
     "lead": "Photographiez votre œil avec votre téléphone. Nous en faisons une œuvre unique, seule ou réunie avec les yeux de ceux que vous aimez, encadrée en A5.",
+    "pitch": "La photo de votre œil, ou de ceux que vous aimez, imprimée et encadrée. Une pièce que personne d'autre n'aura.",
+    "size": {
+      "eyebrow": "Format A5",
+      "title": "{cm} cm, la taille d'un carnet.",
+      "text": "Une A5, c'est la moitié d'une feuille A4. Parfait pour un bureau, une étagère ou une table de chevet."
+    },
+    "pick": {
+      "eyebrow": "Choisissez votre Iris",
+      "title": "Un œil, deux, ou toute la famille.",
+      "em": "ou toute la famille."
+    },
+    "make": "Créer",
     "start": "Créer mon Iris",
     "from": "Dès {price} · livraison offerte",
     "steps": [
@@ -1195,6 +1207,9 @@
     "eyebrow": "Cadeaux photo",
     "title": "Créez votre cadeau",
     "lead": "Choisissez un modèle, ajoutez vos photos et vos mots. On l'imprime, on l'encadre et on vous le livre.",
+    "pageTitle": "Vos photos, leur cadeau.",
+    "pageLead": "Choisissez un modèle, ajoutez vos photos et vos mots. On l'imprime en A4 ({cm} cm), on l'encadre et on le livre.",
+    "how": "Comment ça marche",
     "all": "Tous",
     "filter": "Filtrer les modèles",
     "cats": {
@@ -1208,16 +1223,31 @@
       "one": "{n} photo",
       "other": "{n} photos"
     },
-    "message": "votre message",
-    "year": "votre année",
+    "message": "+ message",
+    "year": "+ année",
     "price": "Dès {price}, encadré",
     "go": "Personnaliser",
     "goA": "Personnaliser « {name} »",
     "steps": [
-      "Choisissez un modèle",
-      "Ajoutez vos photos",
-      "On imprime et on encadre"
+      "Choisissez un modèle, ou partez de zéro",
+      "Ajoutez vos photos et votre message",
+      "On imprime, on encadre, on livre"
     ],
+    "video": "Voir le tutoriel vidéo",
+    "models": "Les modèles",
+    "more": "Afficher les {n} modèles",
+    "pay": "Payé à la livraison",
+    "own": {
+      "tag": "100 % personnalisable",
+      "text": "Pas de modèle imposé : placez vos photos, écrivez vos mots, choisissez vos couleurs.",
+      "can": [
+        "Vos photos",
+        "Vos mots",
+        "Vos couleurs"
+      ],
+      "cta": "Créer le mien",
+      "line": "Tout est à vous"
+    },
     "none": "Pas encore de modèle ici.",
     "soon": {
       "t": "Les cadeaux photo arrivent bientôt",

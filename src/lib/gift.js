@@ -350,6 +350,9 @@ export function mergeTemplates(list, rows, { all = false } = {}) {
     .sort((a, b) => Number(b.featured) - Number(a.featured) || a.position - b.position);
 }
 
+/** "Make it yours", the design customers build themselves, always comes first; the rest keeps its order. */
+export const ownFirst = (list) => [...list.filter((t) => t.free), ...list.filter((t) => !t.free)];
+
 // On the home page: the Featured designs, then ones that look good side by side.
 const SHOWCASE = ['the-moment', 'birthday-letter', 'love-letter', 'photo-dump-travel'];
 export function homeGifts(list, rows, n) {

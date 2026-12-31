@@ -448,7 +448,7 @@ export async function mountEditor(root, {
     ring.width = Math.round((w + 2 * pad) * d);
     ring.height = Math.round((h + 2 * pad) * d);
     const ctx = ring.getContext('2d');
-    ctx.drawImage(layer(3.5, '#17392F'), 0, 0);
+    ctx.drawImage(layer(3.5, getComputedStyle(root).getPropertyValue('--e-seal').trim() || '#17392F'), 0, 0);
     ctx.drawImage(layer(1.5, '#FBF8F3'), 0, 0);
     ctx.globalCompositeOperation = 'destination-out';
     put(ctx, 0, 0);

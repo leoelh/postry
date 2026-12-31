@@ -233,8 +233,7 @@ const pages = Object.fromEntries(Object.keys(PHOTO_PAGES).map((k) => [k, lpPath(
 <style>
   /* One phone screen, all of it; a card of the same shape on a computer. */
   :global(html:has([data-mk])) { scrollbar-gutter: auto; }
-  .mk { display: grid; height: 100svh; min-height: 32rem; background: #f3eee6; }
-  :global([data-theme='dark']) .mk { background: var(--cream); }
+  .mk { display: grid; height: 100svh; min-height: 32rem; background: var(--paper); }
   .mk [hidden] { display: none !important; }
   .mk__wait { display: grid; place-content: center; justify-items: center; gap: var(--s-4); padding: var(--s-7) var(--s-4); text-align: center; }
   .mk__back { display: inline-grid; align-items: center; min-height: 2.75rem; font-size: var(--fs-sm); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; color: var(--ink-deep); }

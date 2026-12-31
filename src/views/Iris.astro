@@ -1,66 +1,104 @@
 ---
+/**
+ * The Iris page: the framed Duo on rose, the true size, the builder, the steps.
+ * landing: the older ad page /ar/darija-iris: no menu, its own words, and the
+ * order form on the page right after the builder. (/ar/lp-iris is views/lp/Iris.astro.)
+ */
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
 import SplitText from '../components/SplitText.astro';
+import PosterFrame from '../components/PosterFrame.astro';
 import PriceStrip from '../components/PriceStrip.astro';
 import OrderForm from '../components/OrderForm.astro';
 import LandingBar from '../components/LandingBar.astro';
 import IrisBuilder from '../components/IrisBuilder.astro';
 import { t, fill, priceTag, money, enAttrs } from '../i18n/index.js';
 import { SETTINGS as S } from '../lib/catalog-data.js';
+import { irisCm } from '../lib/frames.js';
 
-// landing: the older ad page /ar/darija-iris: no menu, and the order form on the
-// page right after the builder. (/ar/lp-iris is now views/lp/Iris.astro.)
 interface Props { lang: string; landing?: boolean; slug?: string }
 const { lang, landing = false, slug = 'iris' } = Astro.props;
 const T = t(lang, Astro.locals.dialect);
 const I = T.irisPage;
+const IH = T.irisHome;
 const L = T.lp ?? {}; // landing copy (Arabic only for now)
 const p = (key: keyof typeof S) => priceTag(key, S[key] as number, lang);
+const free = String(S.iris_free_delivery).toUpperCase() === 'TRUE';
 const strip = [
   { k: I.format.solo.t, v: p('iris_price_1') },
   { k: I.format.duo.t, v: p('iris_price_2') },
   { k: I.format.family.t, v: p('iris_price_3'), x: fill(I.format.extra, { price: money(S.iris_extra_eye, lang) }) },
   { k: T.cart.delivery, v: `<span class="num">${T.cart.free}</span>` },
 ];
+// The size title is in English on the Arabic shop page: so is its number.
+const sizeTitle = fill(I.size.title, { cm: irisCm(/[؀-ۿ]/.test(I.size.title) || lang !== 'ar' ? lang : 'en') });
 ---
 <Base lang={lang} slug={slug} title={landing ? L.iris.title : I.title} description={I.lead} landing={landing} noindex={landing}>
-  <section class="ih tone-violet">
-    <div class="container ih__inner">
+  <section class:list={['ih tone-rose', { 'ih--ad': landing }]}>
+    <div class="ih__in">
+      <div class="wall ih__wall"><PosterFrame src="/iris/home-duo.webp" alt={IH.duoAlt} size="a5" land dark k={2.72} eager /></div>
       <div class="ih__intro">
-        <p class="eyebrow">{landing ? L.iris.eyebrow : I.eyebrow}</p>
-        <SplitText as="h1" text={landing ? L.iris.title : I.title} lang={lang} onload class="ih__title" />
-        <p class="ih__lead">{landing ? L.iris.lead : I.lead}</p>
+        <p class="eyebrow">{landing ? L.iris.eyebrow : IH.eyebrow}</p>
+        <SplitText as="h1" text={landing ? L.iris.title : I.title} lang={lang} onload />
+        <p class="lead">{landing ? L.iris.lead : I.pitch}</p>
+        <a class="btn btn--solid ih__cta" href="#creer">{landing ? L.iris.cta : I.start}</a>
         {landing && (
           <Fragment>
-            <a class="btn btn--solid ih__cta" href="#creer">{L.iris.cta} <Icon name="arrow" /></a>
             <ul class="ih__trust" role="list">
               {T.hero.features.map((f, i) => <li><Icon name={(['cash', 'truck', 'pin'] as const)[i]} /><span>{i === 1 ? I.summary.free : f}</span></li>)}
             </ul>
+            <PriceStrip lang={lang} items={strip} />
           </Fragment>
         )}
       </div>
-      <PriceStrip lang={lang} items={strip} />
     </div>
+  </section>
+
+  {!landing && (
+    <section class="is" aria-labelledby="size-title">
+      <div class="container is__in">
+        <div class="is__head">
+          <p class="eyebrow">{I.size.eyebrow}</p>
+          <SplitText as="h2" id="size-title" text={sizeTitle} lang={lang} />
+        </div>
+        <div class="is__row" data-reveal>
+          <span class="lift"><PosterFrame src="/iris/home-solo.webp" alt={IH.soloAlt} size="a5" dark k={1.94} /><span class="dim">{I.format.solo.t}<br /><bdi>{irisCm(lang)} {T.cart.cm}</bdi></span></span>
+          <span class="lift"><PosterFrame src="/iris/home-duo.webp" alt={IH.duoAlt} size="a5" land dark k={1.94} /><span class="dim">{I.format.duo.t}<br /><bdi>{irisCm(lang, true)} {T.cart.cm}</bdi></span></span>
+        </div>
+        <div class="is__half">
+          <span class="is__a4" aria-hidden="true"><span></span></span>
+          <p class="small">{I.size.text}</p>
+        </div>
+      </div>
+    </section>
+  )}
+
+  <section class="shots" aria-labelledby="shots-title">
     <div class="container">
-      <ul class="shots" role="list" aria-label={I.shotsTitle}>
-        <li><img src="/iris/frame-hand.webp" alt={I.shots[0]} width="1000" height="800" decoding="async" fetchpriority="high" /></li>
+      <h2 class="eyebrow" id="shots-title" {...enAttrs(I.shotsTitle, lang)}>{I.shotsTitle}</h2>
+      <ul role="list">
+        <li data-reveal><img src="/iris/frame-hand.webp" alt={I.shots[0]} width="1000" height="800" loading="lazy" decoding="async" /></li>
         <li data-reveal style="--i:1"><img src="/iris/together.webp" alt={I.shots[1]} width="1000" height="667" loading="lazy" decoding="async" /></li>
       </ul>
     </div>
   </section>
 
+  {!landing && (
+    <div class="container ip">
+      <p class="eyebrow">{I.pick.eyebrow}</p>
+      <SplitText as="h2" text={I.pick.title} em={I.pick.em} lang={lang} />
+    </div>
+  )}
   <IrisBuilder lang={lang} />
 
-  <section class="section how tone-violet" aria-labelledby="how-title">
+  <section class="section how tone-plum tone-alt" aria-labelledby="how-title">
     <div class="container">
-      <h2 id="how-title" class="how__title" data-reveal {...enAttrs(I.how.title, lang)}>{I.how.title}</h2>
+      <h2 class="eyebrow" id="how-title" {...enAttrs(I.how.title, lang)}>{I.how.title}</h2>
       <ol class="how__list" role="list">
         {I.how.items.map((it, i) => (
           <li data-reveal style={`--i:${i}`}>
-            <span class="how__num num" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
-            <h3>{it.t}</h3>
-            <p>{it.d}</p>
+            <span class="how__num num" aria-hidden="true">{i + 1}</span>
+            <div><h3>{it.t}</h3><p>{it.d}</p></div>
           </li>
         ))}
       </ol>
@@ -68,47 +106,131 @@ const strip = [
   </section>
 
   {landing && (
-    <section id="order" class="section lp-order tone-violet tone-alt" aria-labelledby="order-title">
+    <section id="order" class="section lp-order tone-plum" aria-labelledby="order-title">
       <div class="container">
         <div class="lp-order__head">
-          <h2 id="order-title" class="lp-order__title">{L.orderTitle}</h2>
-          <p>{L.orderLead}</p>
+          <h2 id="order-title">{L.orderTitle}</h2>
+          <p class="lead">{L.orderLead}</p>
         </div>
         <OrderForm lang={lang} landing />
       </div>
     </section>
   )}
   {landing && <LandingBar lang={lang} idleLabel={L.iris.sticky} idleHref="#creer" />}
+
+  {!landing && (
+    <div class="ibar" data-ibar hidden>
+      <p><b class="serif" data-ibar-name>{I.cart.solo}</b><span>A5{free && <Fragment> · {I.summary.free}</Fragment>}</span></p>
+      <a class="btn btn--solid" href="#creer"><span>{I.make} · <span class="num" data-ibar-price>{money(S.iris_price_1, lang)}</span></span></a>
+    </div>
+  )}
 </Base>
 
+<script>
+  // The phone's bar: the Iris chosen in the builder, its price, and the way to it.
+  // It steps aside while the builder, which has its own buttons, is on screen.
+  import { irisPrice } from '../lib/pricing.js';
+  import { state, lang } from '../lib/store.js';
+  import { money } from '../lib/format.js';
+  const bar = document.querySelector<HTMLElement>('[data-ibar]');
+  const maker = document.getElementById('creer');
+  if (bar && maker) {
+    const names = JSON.parse(document.getElementById('iris-t')!.textContent!).cart;
+    const paint = () => {
+      const n = Number(maker.dataset.eyes) || 1;
+      bar.querySelector('[data-ibar-name]')!.textContent = n > 2 ? names.family : n === 2 ? names.duo : names.solo;
+      bar.querySelector('[data-ibar-price]')!.textContent = money(irisPrice(n, state.settings), lang);
+    };
+    document.addEventListener('iris:eyes', paint);
+    document.addEventListener('store:update', paint);
+    paint();
+    new IntersectionObserver(([e]) => (bar.hidden = e.isIntersecting)).observe(maker);
+  }
+</script>
+
 <style>
-  /* ---------- Intro ---------- */
-  .ih { padding-block: var(--s-7) var(--s-7); }
-  .ih__inner { display: grid; gap: var(--s-6); }
-  .ih__intro { display: grid; gap: var(--s-4); justify-items: start; }
-  .ih :global(.ih__title) { font-size: var(--fs-xl); line-height: 1.05; }
-  .ih__lead { max-width: 54ch; color: var(--ink); }
-  .shots { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); margin-block-start: var(--s-6); }
-  .shots li { border-radius: var(--radius); overflow: hidden; background: var(--night); aspect-ratio: 4 / 3; }
+  /* ---------- The framed Duo, on rose ---------- */
+  .ih { padding-block-end: 2.5rem; }
+  .ih__wall { height: 290px; background: var(--rose-wall); }
+  .ih__wall :global(.fr) { border-width: 4px; box-shadow: 0 30px 40px -22px rgb(60 20 25 / 0.55); }
+  .ih__intro { display: grid; justify-items: start; padding: 1.875rem var(--gutter) 0; }
+  .ih__intro .eyebrow { margin-block-end: 0.75rem; }
+  .ih__intro .lead { margin-block-start: 0.875rem; max-width: 46ch; }
+  .ih__cta { margin-block-start: 1.5rem; }
+  .ih:not(.ih--ad) .ih__cta { display: none; } /* the bar at the bottom of the phone */
+  .ih__trust { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin-block: 1.25rem 1.5rem; font-size: 0.8125rem; font-weight: 600; color: var(--ink); }
+  .ih__trust li { display: flex; align-items: center; gap: 0.5rem; }
+  .ih__trust :global(.icon) { font-size: 1.1rem; color: var(--green); }
+  .ih--ad .ih__cta, .ih--ad :global(.strip) { width: 100%; }
+  .ih--ad .ih__in { display: flex; flex-direction: column-reverse; gap: 2rem; } /* the ad page: its words first */
+  .ih--ad { padding-block-end: 0; }
+  @media (max-width: 22rem) { .ih__wall :global(.fr) { --k: 2.4 !important; } }
+  @media (min-width: 64rem) {
+    .ih { padding-block: 3.5rem; }
+    .ih__in { display: grid; grid-template-columns: 1fr 1.15fr; align-items: center; gap: 4rem; width: min(100% - 2 * var(--gutter), var(--container)); margin-inline: auto; }
+    .ih__wall { order: 2; height: 30rem; }
+    .ih__wall :global(.fr) { --k: 4.4 !important; }
+    .ih__intro { padding: 0; }
+    .ih:not(.ih--ad) .ih__cta { display: inline-flex; }
+    .ih--ad .ih__in { display: grid; }
+    .ih--ad { padding-block-end: 3.5rem; }
+    .ih--ad .ih__cta { width: auto; }
+  }
+
+  /* ---------- The true size ---------- */
+  .is { padding-block: 2.875rem 2.125rem; background: var(--rose-light); color: var(--body); }
+  .is__head .eyebrow, .ip .eyebrow { margin-block-end: 0.75rem; }
+  .is :global(h2) { font-size: clamp(2rem, 1.7rem + 1.2vw, 3rem); }
+  :lang(ar) .is :global(h2:not([lang='en'])) { font-size: clamp(1.5rem, 1.3rem + 1vw, 2.2rem); }
+  .is__row { display: flex; align-items: flex-end; justify-content: center; gap: 22px; margin-block-start: 2rem; }
+  .is__row > span { display: block; }
+  .is__row :global(.dim) { display: block; }
+  .is__half { display: flex; align-items: center; gap: 1rem; margin-block-start: 1.875rem; padding-block-start: 1.25rem; border-block-start: 1px solid var(--rose-line); }
+  .is__a4 { position: relative; flex: none; width: 50px; height: 71px; border: 1px dashed var(--muted); }
+  .is__a4 span { position: absolute; inset: auto 0 0; height: 50%; background: var(--ink); }
+  @media (max-width: 23rem) { .is__row { gap: 14px; } .is__row :global(.fr) { --k: 1.7 !important; } }
+  @media (min-width: 64rem) {
+    .is { padding-block: 5rem; }
+    .is__in { display: grid; grid-template: 'h r' auto 'd r' 1fr / 1fr 1.15fr; gap: 0 4rem; }
+    .is__head { grid-area: h; }
+    .is__row { grid-area: r; align-self: center; gap: 3rem; margin: 0; }
+    .is__row :global(.fr) { --k: 2.6 !important; }
+    .is__half { grid-area: d; align-self: start; }
+  }
+
+  /* ---------- The photos of the real thing ---------- */
+  .shots { padding-block: 2.75rem 0; }
+  .shots .eyebrow { margin-block-end: 1rem; }
+  .shots ul { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+  .shots li { aspect-ratio: 5 / 4; overflow: hidden; background: var(--rose-wall); }
   .shots img { width: 100%; height: 100%; object-fit: cover; }
-  .shots li:nth-child(2) img { object-fit: contain; }
-  @media (max-width: 39.99rem) { .shots { margin-block-start: var(--s-5); } .shots li { aspect-ratio: 1; } }
-  .ih__cta { justify-self: start; margin-block-start: var(--s-2); }
-  .ih__trust { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); font-size: var(--fs-xs); font-weight: 700; color: var(--ink); }
-  .ih__trust li { display: flex; align-items: center; gap: var(--s-2); }
-  .ih__trust :global(.icon) { font-size: 1.15rem; color: var(--green); }
-  .lp-order__head { display: grid; gap: var(--s-2); margin-block-end: var(--s-6); }
-  .lp-order__title { font-size: var(--fs-lg); }
-  :global(body[data-landing]) { padding-block-end: 0; }
-  @media (min-width: 64rem) { .ih__inner { grid-template-columns: 1fr minmax(0, 34rem); align-items: end; gap: var(--s-8); } }
+  @media (min-width: 64rem) { .shots { padding-block-start: 4.5rem; } .shots ul { gap: 1.25rem; } }
+
+  .ip { padding-block-start: 3.25rem; }
+  @media (min-width: 64rem) { .ip { padding-block-start: 5rem; } }
 
   /* ---------- How ---------- */
-  .how__title { font-size: var(--fs-lg); margin-block-end: var(--s-6); }
-  .how__list { display: grid; gap: var(--s-6); }
-  .how__list li { display: grid; gap: var(--s-2); align-content: start; padding-block-start: var(--s-4); border-block-start: 1px solid var(--line-strong); }
-  .how__num { font-family: var(--display); font-size: 1.5rem; line-height: 1; color: var(--brass); }
-  .how__list h3 { font-size: 1.2rem; line-height: 1.15; }
-  :lang(ar) .how__list h3 { font-size: 1.05rem; line-height: 1.5; }
-  .how__list p { font-size: var(--fs-sm); color: var(--ink); max-width: 40ch; }
-  @media (min-width: 48rem) { .how__list { grid-template-columns: repeat(3, 1fr); } }
+  .how .eyebrow { margin-block-end: 1.125rem; }
+  .how__list { display: grid; gap: 1.25rem; }
+  .how__list li { display: flex; gap: 1rem; }
+  .how__num { flex: none; width: 1.25rem; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.875rem; font-weight: 500; line-height: 1; color: var(--green); }
+  .how__list h3 { font-family: var(--sans); font-size: 0.9375rem; font-weight: 700; line-height: 1.4; letter-spacing: 0; color: var(--ink); }
+  .how__list p { margin-block-start: 0.2rem; max-width: 44ch; font-size: 0.78125rem; line-height: 1.55; color: var(--body); }
+  :lang(ar) .how__list p { font-size: 0.875rem; }
+  @media (min-width: 48rem) { .how__list { grid-template-columns: repeat(3, 1fr); gap: 2.5rem; } }
+
+  .lp-order__head { display: grid; gap: var(--s-2); margin-block-end: var(--s-6); }
+  :global(body[data-landing]) { padding-block-end: 0; }
+
+  /* ---------- The phone's bar, on top of the menu ---------- */
+  .ibar {
+    position: fixed; inset-inline: 0; bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom)); z-index: 39;
+    display: flex; align-items: center; gap: 0.75rem; padding: 0.625rem var(--gutter); background: color-mix(in srgb, var(--paper) 97%, transparent); border-block-start: 1px solid var(--line-3);
+  }
+  .ibar[hidden] { display: none; }
+  .ibar p { flex: 1; min-width: 0; }
+  .ibar b { display: block; font-size: 1.125rem; line-height: 1.15; color: var(--ink); }
+  .ibar p span { font-size: 0.71875rem; line-height: 1.5; color: var(--body); }
+  .ibar .btn { flex: none; min-height: 2.875rem; padding-inline: 1.125rem; }
+  @media (min-width: 64rem) { .ibar { display: none; } }
 </style>

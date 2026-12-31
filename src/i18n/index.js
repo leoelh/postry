@@ -35,7 +35,8 @@ const EN_TITLES = [
   'how.title', 'faq.title', 'reviews.title', 'quality.title', 'home.stories.title', 'go.title',
   'packs.title', 'packs.ready', 'packs.home',
   'catalog.title', 'catalog.more.title', 'design.title', 'design.tips.title',
-  'irisPage.title', 'irisPage.how.title', 'checkout.title', 'thanks.title', 'win.wall', 'gift.title',
+  'irisPage.title', 'irisPage.how.title', 'checkout.title', 'thanks.title', 'win.wall', 'gift.title', 'gift.pageTitle', 'gift.models',
+  'irisPage.size.title', 'irisPage.pick.title', 'irisPage.pick.em',
   'catalog.titleEm', 'cart.headline', 'checkout.where', 'win.pack.title', 'win.alike',
 ];
 const at = (o, path) => path.split('.').reduce((v, k) => v?.[k], o);
