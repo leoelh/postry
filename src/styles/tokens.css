@@ -56,7 +56,7 @@
   /* Frames, one scale for the whole site: 4.4 px per cm. */
   --a4-w: 101px; --a4-h: 132px;   /* 23 x 30 cm */
   --a3-w: 132px; --a3-h: 176px;   /* 30 x 40 cm */
-  --a6-w: 46px;  --a6-h: 65px;    /* 10.5 x 14.8 cm */
+  --a5-w: 65px;  --a5-h: 92px;    /* 14.8 x 21 cm, Iris */
 
   /* Names from before the redesign, kept for the files that use them. */
   --cream: var(--paper);

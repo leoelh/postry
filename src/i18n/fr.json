@@ -23,7 +23,7 @@
     },
     "start": "Commencer",
     "new": "Nouveau",
-    "irisRow": "Votre œil en tableau · A6",
+    "irisRow": "Votre œil en tableau · A5",
     "pack": {
       "name": "Votre pack de 3",
       "tag": "Un pack de 3, au mur",
@@ -48,14 +48,14 @@
     "seeAll": "Tout voir",
     "scale": "Mêmes cadres, à la même échelle · A4 et A3 comptent ensemble",
     "iris": {
-      "note": "Format A6, la taille d'une carte postale. Une pièce unique, faite à partir de la photo de votre œil.",
+      "note": "Format A5, la moitié d'une feuille A4. Une pièce unique, faite à partir de la photo de votre œil.",
       "solo": "Solo",
       "duo": "Duo",
       "ship": "Livraison offerte · payé à la livraison"
     },
     "formats": {
       "eyebrow": "Formats & tarifs",
-      "iris": "Iris A6",
+      "iris": "Iris A5",
       "note": "Les trois formats à la même échelle · en cm",
       "tiers": [
         "1 affiche",
@@ -213,7 +213,7 @@
     "iris": {
       "tag": "Signature",
       "title": "Iris",
-      "text": "La photo de votre œil devient une œuvre unique. Seul, à deux ou en famille, dans un cadre A6.",
+      "text": "La photo de votre œil devient une œuvre unique. Seul, à deux ou en famille, dans un cadre A5.",
       "price": "Dès {price} · livraison offerte",
       "link": "Découvrir Iris",
       "photoAlt": "Cadre Iris Duo tenu à la main : deux iris côte à côte"
@@ -253,7 +253,7 @@
     "text": "Photographiez votre œil avec votre téléphone. Nous le transformons en œuvre d'art, seul ou réuni avec les yeux de votre partenaire ou de votre famille.",
     "points": [
       "Solo, duo ou famille",
-      "Cadre A6, livraison offerte",
+      "Cadre A5, livraison offerte",
       "Validée par vous sur WhatsApp avant l'impression"
     ],
     "solo": "Solo",
@@ -592,7 +592,7 @@
   "irisPage": {
     "eyebrow": "Iris · Signature Postry",
     "title": "Votre regard, en œuvre d'art",
-    "lead": "Photographiez votre œil avec votre téléphone. Nous en faisons une œuvre unique, seule ou réunie avec les yeux de ceux que vous aimez, encadrée en A6.",
+    "lead": "Photographiez votre œil avec votre téléphone. Nous en faisons une œuvre unique, seule ou réunie avec les yeux de ceux que vous aimez, encadrée en A5.",
     "start": "Créer mon Iris",
     "from": "Dès {price} · livraison offerte",
     "steps": [
@@ -730,7 +730,7 @@
         },
         {
           "t": "Vous recevez",
-          "d": "Imprimée et encadrée en A6, livrée gratuitement partout au Maroc. Paiement à la livraison."
+          "d": "Imprimée et encadrée en A5, livrée gratuitement partout au Maroc. Paiement à la livraison."
         }
       ]
     },
@@ -1043,7 +1043,7 @@
     "designAdded": "Ajoutée au panier",
     "iris": {
       "t": "Iris · le cadeau signature",
-      "d": "Une photo en gros plan de votre œil devient une œuvre unique en A6. Seul, à deux ou avec toute la famille.",
+      "d": "Une photo en gros plan de votre œil devient une œuvre unique en A5. Seul, à deux ou avec toute la famille.",
       "cta": "Créer mon Iris",
       "solo": "Solo",
       "duo": "Duo",
@@ -1120,7 +1120,7 @@
     "title": "Les couleurs de votre œil, encadrées pour toujours.",
     "solo": "Solo · 1 œil",
     "duo": "Duo · deux yeux réunis",
-    "soloAlt": "Iris Solo : un œil devenu œuvre, dans un cadre A6 noir",
+    "soloAlt": "Iris Solo : un œil devenu œuvre, dans un cadre A5 noir",
     "duoAlt": "Iris Duo : deux yeux réunis dans une seule œuvre",
     "cards": {
       "solo": "Solo",
@@ -1133,8 +1133,8 @@
       "loved": "Le plus aimé"
     },
     "cta": "Créer mon Iris",
-    "small": "A6 encadré · livraison offerte · avance de {advance}",
-    "smallNoAdv": "A6 encadré · livraison offerte"
+    "small": "A5 encadré · livraison offerte · avance de {advance}",
+    "smallNoAdv": "A5 encadré · livraison offerte"
   },
   "packs": {
     "buildOwn": "Composez votre pack de 3",

@@ -5,11 +5,11 @@
 //
 // Orientation values are 'portrait' (vertical) and 'landscape' (horizontal).
 
-// Iris: one size, A6 (the owner's redesign brief, December 2026). The words
-// "A6" are in the i18n files; the measures are only here.
-const IRIS = [10.5, 14.8];
+// Iris: one size, A5 (confirmed by the owner, December 2026). The words
+// "A5" are in the i18n files; the measures are only here.
+const IRIS = [14.8, 21];
 
-/** "10,5 × 14,8" ("10.5 × 14.8" in English); `land`: hung sideways. */
+/** "14,8 × 21" ("14.8 × 21" in English); `land`: hung sideways. */
 export function irisCm(lang, land = false) {
   const [a, b] = IRIS.map((n) => String(n).replace('.', lang === 'fr' ? ',' : '.'));
   return land ? `${b} × ${a}` : `${a} × ${b}`;

@@ -209,7 +209,7 @@ p { text-wrap: pretty; max-width: 62ch; }
 @media (max-width: 23.99rem) { .opt--size { gap: 0.5rem; padding: 0.75rem 0.625rem; } .opt__pic { width: 45px; } }
 
 /* ---------- Frames: one scale for the whole site, 4.4 px per cm ----------
-   .fr + a size: fr--a4 (default), fr--a3, fr--a6; fr--land hangs it sideways;
+   .fr + a size: fr--a4 (default), fr--a3, fr--a5 (Iris); fr--land hangs it sideways;
    fr--mat shows the white margin; --k enlarges it (1.6 on a product preview).
    Inside [data-size='a3'] every fr--auto frame grows to A3. */
 .fr {
@@ -218,7 +218,7 @@ p { text-wrap: pretty; max-width: 62ch; }
   border: calc(3px * var(--k)) solid var(--frame); background: #fff; box-shadow: var(--shadow-frame);
 }
 .fr--a3, [data-size='a3'] .fr--auto { --w: var(--a3-w); --h: var(--a3-h); }
-.fr--a6 { --w: var(--a6-w); --h: var(--a6-h); }
+.fr--a5 { --w: var(--a5-w); --h: var(--a5-h); }
 .fr--land { width: calc(var(--h) * var(--k)); height: calc(var(--w) * var(--k)); }
 .fr--mat { padding: calc(8px * var(--k)); }
 .fr--dark { background: #000; }
