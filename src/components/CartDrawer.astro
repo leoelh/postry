@@ -4,7 +4,7 @@
  * Lines, tier progress, nudge and totals are rendered in the browser from
  * localStorage with src/lib/pricing.js (the same rules Apps Script applies).
  */
-import Frame from './Frame.astro';
+import SplitText from './SplitText.astro';
 import Icon from './Icon.astro';
 import TierBar from './TierBar.astro';
 import CompleteSet from './CompleteSet.astro';
@@ -18,13 +18,12 @@ const advance = Number(S.advance_amount) || 0;
 ---
 <dialog class="drawer" data-cart aria-labelledby="cart-title">
   <div class="drawer__panel">
-    <header class="drawer__head">
-      <h2 id="cart-title" class="drawer__title">{T.cart.title}</h2>
-      <span class="drawer__count" data-cart-items></span>
-      <button class="drawer__x" type="button" data-cart-close aria-label={T.nav.close}><Icon name="close" /></button>
-    </header>
-
+    <button class="drawer__x" type="button" data-cart-close aria-label={T.nav.close}><Icon name="close" /></button>
     <div class="drawer__body">
+      <header class="drawer__head">
+        <p class="eyebrow">{T.cart.eyebrow} <span data-cart-items></span></p>
+        <SplitText as="h2" id="cart-title" text={T.cart.headline} lang={lang} onload />
+      </header>
       <p class="drawer__closed" data-store-closed hidden>{T.catalog.closed}</p>
 
       <TierBar lang={lang} />
@@ -33,48 +32,50 @@ const advance = Number(S.advance_amount) || 0;
 
       <CompleteSet lang={lang} />
 
+      <div class="drawer__sums" data-sums hidden>
+        <dl class="sum">
+          <div><dt>{T.cart.subtotal}</dt><dd class="num" data-sum="subtotal"></dd></div>
+          <div data-row="discount" hidden><dt data-discount-label></dt><dd class="num" data-sum="discount"></dd></div>
+          <div><dt>{T.cart.delivery}</dt><dd class="num" data-sum="delivery"></dd></div>
+          <div class="sum__total"><dt class="serif">{T.cart.total}</dt><dd class="num" data-sum="total"></dd></div>
+        </dl>
+        <p class="small">{T.cart.together}</p>
+      </div>
+
       <div class="drawer__empty" data-empty>
-        <span class="drawer__empty-icon" aria-hidden="true"><Icon name="frame" /></span>
-        <p class="drawer__empty-title">{T.cart.empty}</p>
-        <p>{T.cart.emptyText}</p>
-        <a class="btn btn--outline" href={href(lang, 'catalogue')}>{T.cart.browse} <Icon name="arrow" /></a>
+        <span class="wall drawer__empty-pic" aria-hidden="true"><span class="fr"></span></span>
+        <p class="serif drawer__empty-title">{T.cart.empty}</p>
+        <p class="small">{T.cart.emptyText}</p>
+        <a class="btn btn--solid" href={href(lang, 'catalogue')}>{T.cart.browse}</a>
       </div>
     </div>
 
     <footer class="drawer__foot" data-summary hidden>
-      <dl class="sum">
-        <div><dt>{T.cart.subtotal}</dt><dd class="num" data-sum="subtotal"></dd></div>
-        <div data-row="discount" hidden><dt data-discount-label></dt><dd class="num sum__off" data-sum="discount"></dd></div>
-        <div><dt>{T.cart.delivery}</dt><dd class="num" data-sum="delivery"></dd></div>
-        <div class="sum__total"><dt>{T.cart.total}</dt><dd class="num" data-sum="total"></dd></div>
-      </dl>
-      <a class="btn btn--solid btn--block" href={href(lang, 'commande')} data-checkout>{T.cart.checkout} <Icon name="arrow" /></a>
-      <p class="drawer__cod"><Icon name="cash" /> <span>{T.cart.cod}</span></p>
-      <p class="drawer__cod drawer__adv" data-advance-note hidden={advance <= 0}><Icon name="check" /> <span data-advance-text>{fill(T.cart.advance, { amount: money(advance, lang) })}</span></p>
+      <a class="btn btn--solid btn--block" href={href(lang, 'commande')} data-checkout>{T.cart.checkout}</a>
+      <p class="drawer__cod">{T.cart.cod}</p>
+      <p class="drawer__cod drawer__adv" data-advance-note hidden={advance <= 0}><span data-advance-text>{fill(T.cart.advance, { amount: money(advance, lang) })}</span></p>
     </footer>
   </div>
 
   <template id="line-tpl">
     <li class="line">
-      <div class="line__thumb"><Frame size="a4"><img data-img src="" alt="" width="300" height="424" loading="lazy" decoding="async" /></Frame></div>
+      <span class="wall line__thumb"><span class="fr" data-fr><img data-img src="" alt="" width="300" height="400" loading="lazy" decoding="async" /></span></span>
       <div class="line__info">
-        <p class="line__name" data-name></p>
+        <div class="line__top"><p class="serif line__name" data-name></p><p class="line__total num" data-total></p></div>
         <p class="line__meta" data-meta></p>
-        <p class="line__each" data-each></p>
         <a class="line__edit" data-edit href="#" hidden>{T.cart.edit}</a>
-      </div>
-      <p class="line__total num" data-total></p>
-      <div class="line__controls">
-        <div class="seg" role="group" aria-label={T.catalog.size} data-sizes>
-          <button type="button" data-size="a4" aria-pressed="false">A4</button>
-          <button type="button" data-size="a3" aria-pressed="false">A3</button>
+        <div class="line__controls">
+          <div class="stepper" data-stepper>
+            <button type="button" data-dec aria-label={T.cart.decrease}><Icon name="minus" /></button>
+            <span class="num" data-qty aria-live="polite"></span>
+            <button type="button" data-inc aria-label={T.cart.increase}><Icon name="plus" /></button>
+          </div>
+          <div class="seg" role="group" aria-label={T.catalog.size} data-sizes>
+            <button type="button" data-size="a4" aria-pressed="false">A4</button>
+            <button type="button" data-size="a3" aria-pressed="false">A3</button>
+          </div>
         </div>
-        <div class="stepper" data-stepper>
-          <button type="button" data-dec aria-label={T.cart.decrease}><Icon name="minus" /></button>
-          <span class="num" data-qty aria-live="polite"></span>
-          <button type="button" data-inc aria-label={T.cart.increase}><Icon name="plus" /></button>
-        </div>
-        <button type="button" class="line__remove" data-remove>{T.cart.remove}</button>
+        <div class="line__end"><p class="line__each" data-each></p><button type="button" class="line__remove" data-remove>{T.cart.remove}</button></div>
       </div>
     </li>
   </template>
@@ -86,7 +87,8 @@ const advance = Number(S.advance_amount) || 0;
   import { state, T, lang, links, findProduct, catLabel, storeOpen, nameIn, imgAt } from '../lib/store.js';
   import { money, amount, currency, fill, plural } from '../lib/format.js';
   import { track } from '../lib/track.js';
-  import { mountBoost } from '../scripts/tier-boost.js';
+  import { paintName } from '../lib/card.js';
+  import { mountBoost, paintDiscount } from '../scripts/tier-boost.js';
   import { cleanup, deleteFile } from '../lib/uploads.js';
   import { sizeLine } from '../lib/frames.js';
   import { withQuery } from '../lib/keep-query.js';
@@ -109,20 +111,18 @@ const advance = Number(S.advance_amount) || 0;
       line.type === 'iris' ? (N[line.format] ?? T.cart.iris)
       : line.type === 'template' ? line.name
       : nameIn(p?.name) || nameIn(line.name) || (line.type === 'design' ? T.cart.design : line.id);
-    $('[data-name]', li).textContent = name;
-    // Posters: the frame's size in cm and how it hangs ("23 × 30 cm · vertical").
+    paintName($('[data-name]', li), name);
+    // Posters: the size, the frame in cm and how it hangs ("A4 · 23 × 30 cm · vertical").
     $('[data-meta]', li).textContent =
-      line.type !== 'iris' ? sizeLine({ ...line, orient: p?.orient ?? line.orient }, state.settings, T.cart).split(' · ').slice(1).join(' · ')
+      line.type !== 'iris' ? sizeLine({ ...line, orient: p?.orient ?? line.orient }, state.settings, T.cart)
       : [plural(T.cart.eyes, line.eyes, lang), line.bg === 'white' ? N.bgWhite : N.bgBlack].filter(Boolean).join(' · ');
-    $('.frame', li).classList.toggle('frame--dark', line.type === 'iris' && line.bg !== 'white');
     const img = $('[data-img]', li);
     const src = imgAt(p?.image ?? line.image ?? '', 640);
     if (img.getAttribute('src') !== src) img.src = src;
     img.style.objectFit = line.fit === 'contain' ? 'contain' : '';
-    $('.frame', li).classList.toggle('frame--land', (p?.orient ?? line.orient) === 'landscape');
-    $('.frame', li).classList.toggle('frame--mat', Boolean(line.mat));
-
     const isIris = line.type === 'iris';
+    // The site's frame, small: A3 stays bigger than A4 (an Iris is shown larger, or it could not be seen).
+    $('[data-fr]', li).className = ['fr', `fr--${isIris ? 'a6' : line.size === 'a3' ? 'a3' : 'a4'}`, (p?.orient ?? line.orient) === 'landscape' && 'fr--land', line.mat && 'fr--mat', isIris && line.bg !== 'white' && 'fr--dark'].filter(Boolean).join(' ');
     $('[data-sizes]', li).hidden = isIris;
     li.querySelectorAll<HTMLButtonElement>('[data-size]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.size === line.size)));
     $('[data-stepper]', li).hidden = isIris;
@@ -153,7 +153,9 @@ const advance = Number(S.advance_amount) || 0;
     const items = cart.read();
     const r = priceCart(items, state.settings);
     const n = cart.count(items);
-    $('[data-cart-items]').textContent = n ? plural(T.cart.items, n, lang) : '';
+    $('[data-cart-items]').textContent = n ? `· ${plural(T.cart.items, n, lang)}` : '';
+    $('#cart-title').hidden = n === 0;
+    $('[data-sums]').hidden = n === 0;
     $('[data-empty]').hidden = n > 0;
     $('[data-summary]').hidden = n === 0;
     boost();
@@ -175,9 +177,7 @@ const advance = Number(S.advance_amount) || 0;
 
     const s = state.settings;
     $('[data-sum="subtotal"]').textContent = money(r.subtotal, lang);
-    $('[data-row="discount"]').hidden = r.discount === 0;
-    $('[data-discount-label]').textContent = fill(T.cart.discount, { pct: String(s.discount_percent) });
-    $('[data-sum="discount"]').textContent = `−${money(r.discount, lang)}`;
+    paintDiscount(dlg, r, s);
     $('[data-sum="delivery"]').textContent = r.delivery === 0 ? T.cart.free : money(r.delivery, lang);
     $('[data-sum="delivery"]').classList.toggle('is-free', r.delivery === 0);
     $('[data-sum="total"]').textContent = money(r.total, lang);
@@ -186,6 +186,7 @@ const advance = Number(S.advance_amount) || 0;
     $('[data-store-closed]').hidden = open;
     $('[data-checkout]').toggleAttribute('aria-disabled', !open);
     $('[data-checkout]').classList.toggle('is-disabled', !open);
+    $('[data-checkout]').textContent = fill(T.cart.go, { total: money(r.total, lang) });
 
     if (entering && !reduceMotion) {
       list.classList.remove('is-entering');
@@ -220,7 +221,7 @@ const advance = Number(S.advance_amount) || 0;
     const key = e.detail?.added;
     if (key && !reduceMotion) {
       list.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`)?.animate(
-        [{ backgroundColor: 'var(--cream-2)' }, { backgroundColor: 'transparent' }],
+        [{ backgroundColor: 'var(--paper-alt)' }, { backgroundColor: 'transparent' }],
         { duration: 1400, easing: 'ease-out' },
       );
     }
@@ -293,23 +294,23 @@ const advance = Number(S.advance_amount) || 0;
   }
   .drawer[open] { --d: 420ms; }
   .drawer::backdrop {
-    background: rgb(18 21 19 / 0);
+    background: rgb(20 18 16 / 0);
     transition: background-color 300ms ease, display 420ms allow-discrete, overlay 420ms allow-discrete;
   }
-  .drawer[open]::backdrop { background: rgb(18 21 19 / 0.42); }
-  @starting-style { .drawer[open]::backdrop { background: rgb(18 21 19 / 0); } }
+  .drawer[open]::backdrop { background: rgb(20 18 16 / 0.42); }
+  @starting-style { .drawer[open]::backdrop { background: rgb(20 18 16 / 0); } }
 
   .drawer__panel {
-    display: flex; flex-direction: column;
-    width: min(100%, 27rem); height: 100%;
+    position: relative; display: flex; flex-direction: column;
+    width: min(100%, 29rem); height: 100%;
     margin-inline-start: auto;
-    background: var(--cream);
-    box-shadow: -24px 0 60px -30px rgb(18 21 19 / 0.45);
+    background: var(--paper);
+    box-shadow: -24px 0 60px -30px rgb(20 15 10 / 0.45);
     transform: translateX(var(--off));
     --off: 100%;
-    transition: transform var(--d) var(--ease-out);
+    transition: transform var(--d) var(--ease);
   }
-  :global([dir='rtl']) .drawer__panel { --off: -100%; box-shadow: 24px 0 60px -30px rgb(18 21 19 / 0.45); }
+  :global([dir='rtl']) .drawer__panel { --off: -100%; box-shadow: 24px 0 60px -30px rgb(20 18 16 / 0.45); }
   .drawer[open] .drawer__panel { transform: none; transition-timing-function: var(--ease-drawer); }
   @starting-style { .drawer[open] .drawer__panel { transform: translateX(var(--off)); } }
   @media (prefers-reduced-motion: reduce) {
@@ -318,101 +319,68 @@ const advance = Number(S.advance_amount) || 0;
     @starting-style { .drawer[open] .drawer__panel { opacity: 0; transform: none; } }
   }
 
-  /* ---- Head ---- */
-  .drawer__head {
-    display: flex; align-items: baseline; gap: var(--s-3);
-    padding: var(--s-5) var(--s-5) var(--s-4);
-    border-block-end: 1px solid var(--line);
-  }
-  .drawer__title { font-size: 1.7rem; line-height: 1; color: var(--ink-deep); }
-  :lang(ar) .drawer__title { font-size: 1.35rem; line-height: 1.4; }
-  .drawer__count { font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.08em; color: var(--ink-2); }
+  .drawer [hidden] { display: none !important; }
   .drawer__x {
-    margin-inline-start: auto; align-self: center;
-    display: grid; place-items: center; width: 2.5rem; height: 2.5rem;
-    font-size: 1.35rem; color: var(--ink-deep); border-radius: var(--pill);
-    transition: background-color var(--dur-hover) ease, transform var(--dur-press) var(--ease-out);
+    position: absolute; z-index: 2; top: 0.75rem; inset-inline-end: 0.75rem;
+    display: grid; place-items: center; width: 2.75rem; height: 2.75rem; font-size: 1.35rem; color: var(--ink); background: color-mix(in srgb, var(--paper) 90%, transparent);
+    transition: background-color var(--dur-hover) ease;
   }
-  .drawer__x:active { transform: scale(0.92); }
-  @media (hover: hover) and (pointer: fine) { .drawer__x:hover { background: var(--cream-2); } }
+  @media (hover: hover) and (pointer: fine) { .drawer__x:hover { background: var(--paper-alt); } }
 
   /* ---- Body ---- */
-  .drawer__body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: var(--s-4) var(--s-5) var(--s-5); }
-  .drawer__closed {
-    margin-block-end: var(--s-4); padding: var(--s-3) var(--s-4);
-    font-size: var(--fs-sm); font-weight: 600; color: var(--cream-3); background: var(--green-2); border-radius: var(--radius);
-  }
+  .drawer__body { --cs-bleed: 1.375rem; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 1.75rem 1.375rem 1.75rem; }
+  .drawer__head { margin-block-end: 1.25rem; padding-inline-end: 2.5rem; }
+  .drawer__head .eyebrow { margin-block-end: 0.75rem; }
+  .drawer__head :global(h2) { font-size: 2.5rem; line-height: 1; }
+  :lang(ar) .drawer__head :global(h2) { font-size: 1.6rem; line-height: 1.4; }
+  :global(html[lang='ar']) .drawer__head :global(h2[lang='en']) { font-size: 2.5rem; line-height: 1; }
+  .drawer__closed { margin-block-end: 1rem; padding: 0.75rem 1rem; font-size: var(--fs-sm); font-weight: 600; color: var(--on-dark); background: var(--dark); }
 
   /* ---- Lines ---- */
-  .lines { display: grid; }
-  .line {
-    display: grid; grid-template-columns: 4.25rem 1fr auto; column-gap: var(--s-4); row-gap: var(--s-3);
-    padding: var(--s-4) var(--s-2); margin-inline: calc(-1 * var(--s-2));
-    border-block-end: 1px solid var(--line); border-radius: var(--radius);
-  }
-  .line__thumb { grid-row: span 2; align-self: start; }
-  .line__thumb :global(.frame) { box-shadow: 0 1px 2px rgb(0 0 0 / 0.15), 0 8px 16px -8px rgb(0 0 0 / 0.35); }
-  .line__info { display: grid; gap: 0.15rem; align-content: start; min-width: 0; }
-  .line__name {
-    font-family: var(--display); text-transform: var(--display-case);
-    font-size: 1.15rem; line-height: 1.15; color: var(--ink-deep);
-  }
-  :lang(ar) .line__name { font-size: 1rem; font-weight: 700; line-height: 1.5; }
-  .line__meta { font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .line__thumb :global(.frame__art) { background: #fff; }
-  .line__each { font-size: 0.6875rem; color: var(--ink-2); }
-  .line__each:empty { display: none; }
-  .line__edit { justify-self: start; padding-block: 0.35rem; font-size: var(--fs-xs); font-weight: 700; color: var(--ink-deep); text-decoration: underline; text-underline-offset: 3px; }
-  .line__edit[hidden] { display: none; }
+  .lines { display: grid; margin-block-start: 0.5rem; }
+  .line { display: flex; gap: 0.875rem; padding-block: 1rem; border-block-end: 1px solid var(--line); }
+  .line__thumb { flex: none; width: 84px; height: 104px; }
+  .line__thumb :global(.fr) { --k: 0.4356; border-width: 2px; box-shadow: 0 8px 12px -8px rgb(20 15 10 / 0.6); transition: none; }
+  .line__thumb :global(.fr--a6) { --k: 1.1; }
+  .line__info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .line__top { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; color: var(--ink); }
+  .line__name { min-width: 0; font-size: 1.1875rem; line-height: 1.15; overflow-wrap: anywhere; }
+  :lang(ar) .line__name { font-size: 1.05rem; line-height: 1.5; }
+  .line__total { flex: none; font-size: 0.84375rem; font-weight: 700; white-space: nowrap; }
+  .line__meta { margin-block-start: 0.15rem; font-size: 0.75rem; line-height: 1.55; color: var(--body); }
+  .line__edit { align-self: flex-start; padding-block: 0.4rem; font-size: 0.75rem; font-weight: 700; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+  .line__controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-block-start: 0.75rem; }
+  .line__controls .stepper { height: 2.875rem; }
+  .line__controls .stepper button { width: 2.75rem; }
+  .line__controls .stepper span { min-width: 2.125rem; }
+  .line__controls .seg { border-color: var(--line-2); }
+  .line__controls .seg button { min-width: 2.75rem; min-height: 2.75rem; padding-inline: 0.5rem; }
+  @media (max-width: 23.99rem) { .line { gap: 0.75rem; } .line__thumb { width: 74px; } }
+  .line__end { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+  .line__each { font-size: 0.71875rem; color: var(--body); }
   .line__each :global(s) { opacity: 0.75; }
-  .line__total { font-weight: 800; font-size: var(--fs-sm); color: var(--ink-deep); white-space: nowrap; }
-  .line__controls { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
-  .line__controls .stepper { height: 2.25rem; }
-  .line__controls .stepper button { width: 2.25rem; }
-  .line__controls [hidden] { display: none; }
-  .line__remove {
-    margin-inline-start: auto; padding: var(--s-2) 0;
-    font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2);
-    text-decoration: underline; text-underline-offset: 3px;
-  }
-  @media (hover: hover) and (pointer: fine) { .line__remove:hover { color: var(--ink-deep); } }
+  .line__remove { margin-inline-start: auto; min-height: 2.75rem; margin-block-end: -0.75rem; font-size: 0.75rem; font-weight: 600; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+  @media (hover: hover) and (pointer: fine) { .line__remove:hover { color: var(--ink); } }
 
   /* Lines settle in one after another when the drawer opens. */
-  .lines.is-entering .line { animation: line-in 420ms var(--ease-out) both; animation-delay: calc(120ms + var(--i, 0) * 45ms); }
+  .lines.is-entering .line { animation: line-in 420ms var(--ease) both; animation-delay: calc(120ms + var(--i, 0) * 45ms); }
   @keyframes line-in { from { opacity: 0; transform: translateY(10px); } }
 
-  /* ---- Empty ---- */
-  .drawer__empty { display: grid; justify-items: center; gap: var(--s-3); padding-block: var(--s-8); text-align: center; color: var(--ink-2); }
-  .drawer__empty[hidden] { display: none; }
-  .drawer__empty-icon {
-    display: grid; place-items: center; width: 4rem; height: 4rem; margin-block-end: var(--s-2);
-    font-size: 1.8rem; color: var(--green); border: 1px solid var(--line-strong); border-radius: 50%;
-  }
-  .drawer__empty-title { font-family: var(--display); text-transform: var(--display-case); font-size: 1.5rem; color: var(--ink-deep); }
-  :lang(ar) .drawer__empty-title { font-size: 1.2rem; font-weight: 700; }
-  .drawer__empty p:not(.drawer__empty-title) { max-width: 30ch; font-size: var(--fs-sm); margin-block-end: var(--s-3); }
+  /* ---- Sums ---- */
+  .drawer__sums { padding-block-start: 1rem; }
+  .drawer__sums .small { margin-block-start: 0.375rem; font-size: 0.75rem; }
 
-  /* ---- Summary ---- */
-  .drawer__foot {
-    display: grid; gap: var(--s-4);
-    padding: var(--s-4) var(--s-5) max(var(--s-5), env(safe-area-inset-bottom));
-    background: var(--cream-3); border-block-start: 1px solid var(--line);
-  }
-  .drawer__foot[hidden] { display: none; }
-  .sum { display: grid; gap: var(--s-2); font-size: var(--fs-sm); }
-  .sum > div { display: flex; justify-content: space-between; gap: var(--s-4); }
-  .sum > div[hidden] { display: none; }
-  .sum dt { color: var(--ink-2); }
-  .sum dd { font-weight: 700; color: var(--ink-deep); }
-  .sum dd.is-free, .sum__off { color: var(--green); }
-  .sum__total { padding-block-start: var(--s-3); margin-block-start: var(--s-1); border-block-start: 1px solid var(--line); }
-  .sum__total dt { color: var(--ink-deep); font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; font-size: var(--fs-xs); align-self: center; }
-  :lang(ar) .sum__total dt { letter-spacing: 0; font-size: var(--fs-sm); }
-  .sum__total dd { font-family: var(--display); font-weight: 400; font-size: 1.6rem; line-height: 1; color: var(--green); }
-  :lang(ar) .sum__total dd { font-family: var(--sans); font-weight: 700; font-size: 1.35rem; }
+  /* ---- Empty ---- */
+  .drawer__empty { display: grid; justify-items: center; gap: 0.75rem; text-align: center; }
+  .drawer__empty-pic { width: 100%; height: 14rem; }
+  .drawer__empty-title { margin-block-start: 0.5rem; font-size: 1.75rem; line-height: 1.15; color: var(--ink); }
+  :lang(ar) .drawer__empty-title { font-size: 1.25rem; line-height: 1.6; }
+  .drawer__empty .small { max-width: 30ch; }
+  .drawer__empty .btn { margin-block-start: 0.75rem; }
+
+  /* ---- Foot ---- */
+  .drawer__foot { display: grid; gap: 0.625rem; padding: 0.875rem 1.375rem max(1rem, env(safe-area-inset-bottom)); background: var(--paper); border-block-start: 1px solid var(--line-3); }
   .btn.is-disabled { opacity: 0.45; pointer-events: none; }
-  .drawer__cod { display: flex; gap: var(--s-2); font-size: var(--fs-xs); line-height: 1.5; color: var(--ink-2); }
-  .drawer__cod[hidden] { display: none; }
-  .drawer__adv { margin-block-start: calc(-1 * var(--s-1)); font-weight: 700; color: var(--ink); }
-  .drawer__cod :global(.icon) { flex: none; font-size: 1.1rem; color: var(--green); margin-block-start: 1px; }
+  .drawer__cod { max-width: none; font-size: 0.71875rem; line-height: 1.5; color: var(--body); }
+  .drawer__adv { font-weight: 700; color: var(--ink); }
 </style>

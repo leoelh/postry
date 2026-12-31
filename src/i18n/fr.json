@@ -25,7 +25,8 @@
     "new": "Nouveau",
     "irisRow": "Votre œil en tableau · A6",
     "pack": {
-      "name": "Votre pack de 3", "tag": "Un pack de 3, au mur",
+      "name": "Votre pack de 3",
+      "tag": "Un pack de 3, au mur",
       "line": "3 affiches A4 · {cm} cm · {price} l'affiche, {ship}.",
       "free": "livraison offerte",
       "paid": "livraison comprise",
@@ -164,13 +165,34 @@
     "text": "{n} affiches ou votre propre photo, encadrées à la main et livrées chez vous. Dès {price}.",
     "photo": "Encadrer ma photo",
     "story": {
-      "titles": ["Doux, rose, pour elle.", "Une Ferrari au mur.", "Envoyez-la. On l'encadre."],
-      "blocks": [
-        { "eyebrow": "Pour sa chambre", "text": "Toute une collection Girls : léopards, chats, citations et couleurs douces. À accrocher par trois.", "cta": "Voir la collection Girls" },
-        { "eyebrow": "Pour les fans de voitures", "text": "Affiches F1 et supercars en A4 et A3, dans le même cadre noir.", "cta": "Voir voitures & F1" },
-        { "eyebrow": "Votre propre photo", "text": "Importez une photo ou envoyez-la sur WhatsApp. On l'imprime, on l'encadre à la main et on la livre chez vous.", "cta": "Encadrer ma photo" }
+      "titles": [
+        "Doux, rose, pour elle.",
+        "Une Ferrari au mur.",
+        "Envoyez-la. On l'encadre."
       ],
-      "labels": ["Postry · encadré à la main", "{name} · A4 dès {price}", "{name} · A3 dès {price}", "Votre photo · dès {price}"]
+      "blocks": [
+        {
+          "eyebrow": "Pour sa chambre",
+          "text": "Toute une collection Girls : léopards, chats, citations et couleurs douces. À accrocher par trois.",
+          "cta": "Voir la collection Girls"
+        },
+        {
+          "eyebrow": "Pour les fans de voitures",
+          "text": "Affiches F1 et supercars en A4 et A3, dans le même cadre noir.",
+          "cta": "Voir voitures & F1"
+        },
+        {
+          "eyebrow": "Votre propre photo",
+          "text": "Importez une photo ou envoyez-la sur WhatsApp. On l'imprime, on l'encadre à la main et on la livre chez vous.",
+          "cta": "Encadrer ma photo"
+        }
+      ],
+      "labels": [
+        "Postry · encadré à la main",
+        "{name} · A4 dès {price}",
+        "{name} · A3 dès {price}",
+        "Votre photo · dès {price}"
+      ]
     }
   },
   "ways": {
@@ -262,7 +284,11 @@
     ]
   },
   "how": {
-    "short": ["Nom, téléphone, adresse.", "Par téléphone ou WhatsApp, pour confirmer.", "En espèces, au livreur."],
+    "short": [
+      "Nom, téléphone, adresse.",
+      "Par téléphone ou WhatsApp, pour confirmer.",
+      "En espèces, au livreur."
+    ],
     "eyebrow": "Commander",
     "title": "Simple, sans paiement en ligne.",
     "steps": [
@@ -337,8 +363,8 @@
   ],
   "catalog": {
     "eyebrow": "Catalogue",
-    "title": "Toutes nos affiches",
-    "lead": "Chaque affiche existe en A4 et en A3 et arrive encadrée. Le prix baisse dès la deuxième affiche : mélangez librement les formats.",
+    "title": "Toutes les affiches.",
+    "lead": "{n} designs, imprimés et encadrés à la main. A4 {a4} cm ou A3 {a3} cm.",
     "all": "Tout",
     "filter": "Filtrer par catégorie",
     "count": {
@@ -378,33 +404,38 @@
       "off": "−{pct} %"
     },
     "closed": "La boutique est fermée pour le moment. Revenez très vite.",
-    "search": "Rechercher une affiche",
+    "search": "Chercher un design, un mot, une voiture…",
     "loading": "Chargement des affiches…",
     "loadFail": "Impossible de charger les affiches pour le moment.",
-    "retry": "Réessayer"
+    "retry": "Réessayer",
+    "searchA": "Chercher une affiche",
+    "countIn": "{count} · {cat}",
+    "shown": "{n} sur {total}",
+    "moreBtn": "Afficher plus",
+    "titleEm": "les affiches."
   },
   "cart": {
     "gift": "Cadeau photo",
     "edit": "Modifier",
     "tiers": {
-        "start": "3 affiches : {each} l'unité + livraison offerte",
-        "one": "Ajoutez-en {n} → {each} l'unité + livraison offerte",
-        "oneNoFree": "Ajoutez-en {n} → {each} l'unité",
-        "two": "Ajoutez 1 affiche pour seulement {x} de plus et la livraison est offerte",
-        "twoNoFree": "Ajoutez 1 affiche pour seulement {x} de plus : {each} l'unité",
-        "best": "Meilleur prix débloqué ✓",
-        "bestNext": "Meilleur prix débloqué ✓ · encore {n} pour −{pct}% en plus",
-        "bestDiscount": "Meilleur prix débloqué ✓ + −{pct}% en plus sur vos affiches",
-        "step3": "{each} l'unité + livraison offerte",
-        "step3NoFree": "{each} l'unité",
-        "label": "Prix par affiche",
-        "setTitle": "Complétez votre série",
-        "setLead": "3 affiches : {each} l'unité + livraison offerte",
-        "setLeadNoFree": "3 affiches : {each} l'unité",
-        "setAdd": "Ajouter",
-        "setAddA": "Ajouter « {name} » ({size})",
-        "setAdded": "Ajoutée"
-      },
+      "start": "3 affiches : {each} l'unité + livraison offerte",
+      "one": "Ajoutez-en {n} → {each} l'unité + livraison offerte",
+      "oneNoFree": "Ajoutez-en {n} → {each} l'unité",
+      "two": "Ajoutez 1 affiche pour seulement {x} de plus et la livraison est offerte",
+      "twoNoFree": "Ajoutez 1 affiche pour seulement {x} de plus : {each} l'unité",
+      "best": "Meilleur prix débloqué ✓",
+      "bestNext": "Meilleur prix débloqué ✓ · encore {n} pour −{pct}% en plus",
+      "bestDiscount": "Meilleur prix débloqué ✓ + −{pct}% en plus sur vos affiches",
+      "step3": "{each} l'unité + livraison offerte",
+      "step3NoFree": "{each} l'unité",
+      "label": "Prix par affiche",
+      "setTitle": "Complétez votre série",
+      "setLead": "3 affiches : {each} l'unité + livraison offerte",
+      "setLeadNoFree": "3 affiches : {each} l'unité",
+      "setAdd": "Ajouter",
+      "setAddA": "Ajouter « {name} » ({size})",
+      "setAdded": "Ajoutée"
+    },
     "title": "Votre panier",
     "items": {
       "one": "{n} article",
@@ -463,7 +494,26 @@
     },
     "orientLabel": "Orientation",
     "mat": "marge blanche",
-    "frameOf": "Cadre {size}"
+    "frameOf": "Cadre {size}",
+    "eyebrow": "Panier",
+    "headline": "Votre mur, presque prêt.",
+    "go": "Commander · {total}",
+    "together": "A4 et A3 comptent ensemble pour le prix pack.",
+    "offFrom": "−{pct} % dès {n} affiches",
+    "bar": {
+      "n": {
+        "one": "{n} affiche",
+        "other": "{n} affiches"
+      },
+      "inCart": {
+        "one": "{n} affiche dans le panier",
+        "other": "{n} affiches dans le panier"
+      },
+      "left": "Encore {n} → livraison offerte",
+      "leftPrice": "Encore {n} → prix pack",
+      "free": "Livraison offerte ✓",
+      "best": "Prix pack ✓"
+    }
   },
   "design": {
     "eyebrow": "Votre design",
@@ -713,7 +763,7 @@
     "edit": "Modifier le panier",
     "pay": "Paiement à la livraison",
     "payText": "Vous payez en espèces au livreur. Aucun paiement en ligne.",
-    "submit": "Confirmer la commande",
+    "submit": "Confirmer",
     "sending": "Envoi de la commande…",
     "uploading": "Commande enregistrée. Envoi de vos images {n}/{total}…",
     "keepOpen": "Gardez cette page ouverte pendant l'envoi.",
@@ -728,7 +778,17 @@
     "agree": "En confirmant, vous acceptez nos {terms}.",
     "terms": "conditions de vente",
     "showSummary": "Afficher le récapitulatif",
-    "hideSummary": "Masquer le récapitulatif"
+    "hideSummary": "Masquer le récapitulatif",
+    "whereEyebrow": "Livraison",
+    "where": "Où vous livrer ?",
+    "noCard": "Pas de carte bancaire. Nous vous appelons pour confirmer, puis vous payez à la livraison.",
+    "payOn": "{total} à la livraison",
+    "namePh": "Prénom et nom",
+    "trust": [
+      "Payé à la livraison",
+      "2 à 5 jours",
+      "Appel de confirmation"
+    ]
   },
   "thanks": {
     "eyebrow": "Merci",
@@ -910,15 +970,15 @@
   },
   "win": {
     "tiers": {
-        "title": "Prix par affiche",
-        "n1": "1 affiche",
-        "n2": "2 affiches",
-        "n3": "3 affiches et +",
-        "each": "{price} l'unité",
-        "free": "livraison offerte",
-        "note": "A4 et A3 comptent ensemble.",
-        "pack3": "En faire un pack de 3"
-      },
+      "title": "Prix par affiche",
+      "n1": "1 affiche",
+      "n2": "2 affiches",
+      "n3": "3 affiches et +",
+      "each": "{price} l'unité",
+      "free": "livraison offerte",
+      "note": "A4 et A3 comptent ensemble.",
+      "pack3": "En faire un pack de 3"
+    },
     "how": "Comment la voulez-vous ?",
     "finish": "Finition",
     "fit": "Bord à bord",
@@ -978,11 +1038,58 @@
     "viewer": "Affiche en plein écran",
     "closeView": "Fermer le plein écran",
     "zoomHint": "Pincez ou touchez deux fois pour zoomer",
-    "zoomHintMouse": "Double-cliquez pour zoomer, glissez pour déplacer"
+    "zoomHintMouse": "Double-cliquez pour zoomer, glissez pour déplacer",
+    "framed": "Affiche encadrée",
+    "frameIncl": "Cadre noir compris",
+    "deal": "{price} l'affiche dès 3",
+    "dealOn": "Prix pack appliqué",
+    "line": "{n} × {size} à {price}",
+    "already": "Déjà au panier",
+    "addShort": "Ajouter",
+    "left": {
+      "one": "Encore {n} affiche pour la livraison offerte et le prix pack.",
+      "other": "Encore {n} affiches pour la livraison offerte et le prix pack."
+    },
+    "leftPrice": {
+      "one": "Encore {n} affiche pour le prix pack.",
+      "other": "Encore {n} affiches pour le prix pack."
+    },
+    "reached": "Livraison offerte et prix pack appliqués.",
+    "reachedPrice": "Prix pack appliqué.",
+    "room": "Trois affiches Postry encadrées au-dessus d'un lit",
+    "acc": {
+      "size": [
+        "Dimensions",
+        "A4 : {a4} cm. A3 : {a3} cm. Cadre noir inclus, prêt à accrocher."
+      ],
+      "print": [
+        "Impression et cadre",
+        "Impression haute définition, encadrée à l'atelier et vérifiée à la main avant l'envoi."
+      ],
+      "ship": [
+        "Livraison et paiement",
+        "Livrée en 2 à 5 jours. {fee}, offerte dès {n} affiches. Vous payez en espèces, à la livraison.",
+        "Livrée en 2 à 5 jours. Livraison : {fee}. Vous payez en espèces, à la livraison."
+      ]
+    },
+    "pack": {
+      "eyebrow": "Complétez le mur",
+      "title": "Par trois, c'est {price} l'affiche.",
+      "name": "Votre mur",
+      "free": "Livraison offerte · touchez une affiche pour la changer.",
+      "paid": "Touchez une affiche pour la changer.",
+      "add": "Ajouter les 3",
+      "swap": "Changer « {name} »"
+    },
+    "alike": "Vous aimerez aussi"
   },
   "yd": {
     "short": "Importez-la et voyez-la dans son cadre avant de commander.",
-    "mini": ["Importez", "Choisissez la taille", "Validez sur WhatsApp"],
+    "mini": [
+      "Importez",
+      "Choisissez la taille",
+      "Validez sur WhatsApp"
+    ],
     "eyebrow": "Votre design",
     "title": "Votre photo. Imprimée & encadrée.",
     "send": "Vous envoyez",
@@ -1135,7 +1242,13 @@
           "polaroid": "Polaroid",
           "torn": "Déchirée"
         },
-        "bg": "Fond", "bgPhoto": "Photo de fond", "bgAdd": "Mettre une photo en fond", "show": "Opacité", "bgHint": "Glissez l'affiche pour déplacer la photo de fond, pincez pour zoomer.", "bgRead": "Un texte se lit mal ? Touchez-le à l'étape suivante et activez « Bande derrière le texte ».", "bgSoft": "Cette photo de fond est petite : elle risque d'être floue. Baissez l'opacité ou prenez-en une plus grande.",
+        "bg": "Fond",
+        "bgPhoto": "Photo de fond",
+        "bgAdd": "Mettre une photo en fond",
+        "show": "Opacité",
+        "bgHint": "Glissez l'affiche pour déplacer la photo de fond, pincez pour zoomer.",
+        "bgRead": "Un texte se lit mal ? Touchez-le à l'étape suivante et activez « Bande derrière le texte ».",
+        "bgSoft": "Cette photo de fond est petite : elle risque d'être floue. Baissez l'opacité ou prenez-en une plus grande.",
         "items": "Vos textes",
         "itemsHint": "Touchez un texte ou une décoration sur l'affiche pour le changer, glissez pour le déplacer.",
         "addText": "Ajouter un texte",

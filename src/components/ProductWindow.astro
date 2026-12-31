@@ -3,12 +3,13 @@
  * Product window: opens over the page when a poster is clicked (home
  * favourites, catalogue), or in "My design" mode from an upload button.
  *
- *   Desktop: a large modal. Left: the poster, large (tap: full-screen view).
- *   Right: "As shown" / "My design", size + quantity, then "Complete your
- *   wall", every active poster with + A4 / + A3 quick adds. Bottom: a dark bar
- *   with the tier progress, the nudge and the live total.
- *   Phone: the same as a bottom sheet that only scrolls up and down (swipe
- *   down from the top to close), the poster full width at the top.
+ *   The poster in its frame (the site's one scale, x1.6: A3 is really bigger
+ *   than A4) and a real room; size, finish, "as shown / my design" and quantity;
+ *   what it comes to with the cart as it is; "Add to cart"; a wall of 3 in one
+ *   tap; then every active poster with + A4 / + A3 quick adds, same category first.
+ *   Desktop: a large modal, pictures left, options scrolling on the right.
+ *   Phone: a bottom sheet that only scrolls up and down (swipe down from the
+ *   top to close); the pictures and the rows of posters swipe sideways.
  *   The browser's Back button closes the full-screen view, then the sheet.
  *
  * Open it with a click on any a.product[data-product] (ProductCard), on an
@@ -16,12 +17,12 @@
  * or with document.dispatchEvent(new CustomEvent('pw:open', { detail: { id, mode } })).
  * Prices, tiers and frame sizes come from the Settings tab (src/lib/pricing.js, frames.js).
  */
-import Frame from './Frame.astro';
+import Photo from './Photo.astro';
 import Icon from './Icon.astro';
 import EmptyPhoto from './EmptyPhoto.astro';
-import { t, href, fill, enAttrs, currency } from '../i18n/index.js';
+import { t, href, enAttrs, currency } from '../i18n/index.js';
 import { SETTINGS as S } from '../lib/catalog-data.js';
-import { tierRows } from '../lib/tiers.js';
+import { unitPrice } from '../lib/pricing.js';
 import { money } from '../lib/format.js';
 import { frameCm } from '../lib/frames.js';
 
@@ -30,13 +31,12 @@ const { lang } = Astro.props;
 const T = t(lang, Astro.locals.dialect);
 const W = T.win;
 const C = T.cart;
-const TW = W.tiers;
 // Strings the script needs (this component's own; the shared bundle has cart/catalog only).
 const winT = {
   ...W,
   all: T.catalog.all, count: T.catalog.count, closed: T.catalog.closed,
   limit: T.design.limit, badFile: T.design.badFile, storage: T.design.storage,
-  irisHref: href(lang, 'iris'),
+  irisHref: href(lang, 'iris'), titleLang: lang === 'ar' ? 'en' : lang, // Arabic pages: English titles
 };
 const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
 ---
@@ -45,157 +45,179 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     <span class="pw__handle" aria-hidden="true"></span>
     <button class="pw__x" type="button" data-pw-close aria-label={T.nav.close}><Icon name="close" /></button>
 
-    <!-- ============ The poster, large: full width on phones, the left half on desktop ============ -->
+    <!-- ============ The poster in its frame, then a real room: swiped on phones, one above the other on desktop ============ -->
     <div class="pw__media is-loading" data-pw-media>
-      <div class="pw__frame" data-pw-frame data-size="a4">
-        <Frame size="a4">
-          <span class="pw__shimmer" aria-hidden="true"></span>
-          <img class="pw__img" data-pw-img alt="" width="600" height="800" decoding="async" />
-          <label class="pw__empty" data-pw-empty hidden>
-            <input class="visually-hidden" type="file" accept={accept} data-pw-file />
-            <EmptyPhoto tap={W.tapPhoto} drop={W.dropPhoto} busy={W.busy} />
-          </label>
-        </Frame>
-        <button type="button" class="pw__zoom" data-pw-zoom aria-label={W.enlarge} title={W.enlarge} hidden><Icon name="expand" /></button>
+      <div class="pw__rail" data-pw-rail>
+        <div class="pw__stage">
+          <div class="pw__frame" data-pw-frame data-size="a4">
+            <span class="fr fr--auto pw__fr" data-pw-fr>
+              <span class="pw__shimmer" aria-hidden="true"></span>
+              <img class="pw__img" data-pw-img alt="" width="600" height="800" decoding="async" />
+              <label class="pw__empty" data-pw-empty hidden>
+                <input class="visually-hidden" type="file" accept={accept} data-pw-file />
+                <EmptyPhoto tap={W.tapPhoto} drop={W.dropPhoto} busy={W.busy} />
+              </label>
+            </span>
+          </div>
+          <p class="pw__dims num" data-pw-dims></p>
+          <button type="button" class="pw__zoom" data-pw-zoom aria-label={W.enlarge} title={W.enlarge} hidden><Icon name="expand" /></button>
+        </div>
+        <div class="pw__room" data-pw-room><Photo name="/photos/pack-bedroom" widths={[640, 1080]} width={1080} height={1440} alt={W.room} sizes="(min-width: 64rem) 38rem, 100vw" /></div>
       </div>
+      <span class="pw__dots" data-pw-dots aria-hidden="true"><i class="is-on"></i><i></i></span>
     </div>
 
     <div class="pw__side" data-pw-side>
       <!-- ============ Options ============ -->
       <section class="pw__info" aria-labelledby="pw-name">
         <div class="pw__title">
-          <p class="pw__cat" data-pw-cat></p>
+          <p class="caps pw__cat" data-pw-cat></p>
           <h2 id="pw-name" class="pw__name" data-pw-name></h2>
+          <p class="pw__price"><b class="num" data-pw-unit></b> <span data-pw-deal></span></p>
         </div>
-
-        <fieldset class="pw__how" data-pw-how>
-          <legend class="pw__label">{W.how}</legend>
-          <label class="how" data-how="shown">
-            <input type="radio" name="pw-mode" value="shown" checked />
-            <span class="how__dot" aria-hidden="true"></span>
-            <span class="how__t">{W.shown}</span>
-            <span class="how__d">{W.shownD}</span>
-          </label>
-          <label class="how" data-how="mine">
-            <input type="radio" name="pw-mode" value="mine" />
-            <span class="how__dot" aria-hidden="true"></span>
-            <span class="how__t"><span class="how__long">{W.mine}</span><span class="how__short">{W.mineShort}</span></span>
-            <span class="how__d">{W.mineD}</span>
-          </label>
-        </fieldset>
 
         <div class="pw__upload" data-pw-upload-row hidden>
           <div class="pw__tools">
-            <label class="pw__tool">
+            <label class="btn btn--outline pw__tool">
               <input class="visually-hidden" type="file" accept={accept} data-pw-file />
               <Icon name="image" /> <span>{W.change}</span>
             </label>
-            <button type="button" class="pw__tool" data-pw-adjust aria-expanded="false" aria-controls="pw-fit"><Icon name="edit" /> {W.adjust}</button>
+            <button type="button" class="btn btn--outline pw__tool" data-pw-adjust aria-expanded="false" aria-controls="pw-fit"><Icon name="edit" /> {W.adjust}</button>
           </div>
-          <div class="seg pw__fit" id="pw-fit" role="group" aria-label={T.design.fit} data-pw-fit-row hidden>
+          <div class="seg seg--wide" id="pw-fit" role="group" aria-label={T.design.fit} data-pw-fit-row hidden>
             <button type="button" data-pw-fit="cover" aria-pressed="true">{T.design.fill}</button>
             <button type="button" data-pw-fit="contain" aria-pressed="false">{T.design.whole}</button>
           </div>
         </div>
+        <p class="small" data-pw-hint hidden>{W.hint}</p>
+        <p class="pw__alert" data-pw-alert role="status" hidden></p>
 
-        <div class="pw__opts">
-          <div class="pw__sizes" role="radiogroup" aria-label={W.size}>
+        <div class="pw__block">
+          <div class="pw__lrow"><p class="caps" id="pw-size">{W.size}</p><span class="small">{W.frameIncl}</span></div>
+          <div class="pw__two pw__sizes" role="radiogroup" aria-labelledby="pw-size">
             {(['a4', 'a3'] as const).map((sz, i) => (
-              <button type="button" class="szb" role="radio" data-pw-size={sz} aria-checked={i === 0 ? 'true' : 'false'}>
-                <span class="szb__n">{sz.toUpperCase()}</span>
-                <span class="szb__cm num"><span data-pw-cm={sz}>{frameCm(sz, 'portrait', S)}</span> {C.cm}</span>
+              <button type="button" class="opt opt--size" role="radio" data-pw-size={sz} aria-checked={i === 0 ? 'true' : 'false'}>
+                <span class="opt__pic" aria-hidden="true"><span class:list={['opt__fr', `opt__fr--${sz}`]}></span></span>
+                <span class="opt__w">
+                  <span class="serif opt__n" lang="en">{sz.toUpperCase()}</span>
+                  <span class="opt__cm num"><span data-pw-cm={sz}>{frameCm(sz, 'portrait', S)}</span> {C.cm}</span>
+                  <b class="opt__p num" data-pw-size-price={sz}>{money(unitPrice(sz, 1, S), lang)}</b>
+                </span>
               </button>
             ))}
           </div>
-          <div class="seg seg--icons pw__orient" role="group" aria-label={C.orientLabel} data-pw-orient-row hidden>
+        </div>
+
+        <div class="pw__lrow" data-pw-orient-row hidden>
+          <p class="caps">{C.orientLabel}</p>
+          <div class="seg seg--icons" role="group" aria-label={C.orientLabel}>
             <button type="button" data-pw-orient="portrait" aria-pressed="true" aria-label={C.orientName.portrait} title={C.orientName.portrait}><span class="oi oi--tall" aria-hidden="true"></span></button>
             <button type="button" data-pw-orient="landscape" aria-pressed="false" aria-label={C.orientName.landscape} title={C.orientName.landscape}><span class="oi oi--wide" aria-hidden="true"></span></button>
           </div>
-          <div class="stepper pw__qty" role="group" aria-label={W.qty}>
+        </div>
+
+        <div class="pw__block">
+          <p class="caps" id="pw-finish">{W.finish}</p>
+          <div class="pw__two pw__fins" role="radiogroup" aria-labelledby="pw-finish">
+            <button type="button" class="opt opt--row" role="radio" data-pw-mat="0" aria-checked="true"><span class="opt__i" aria-hidden="true"></span><span class="opt__l">{W.fit}</span></button>
+            <button type="button" class="opt opt--row" role="radio" data-pw-mat="1" aria-checked="false" tabindex="-1"><span class="opt__i opt__i--mat" aria-hidden="true"></span><span class="opt__l">{W.margin}</span></button>
+          </div>
+        </div>
+
+        <fieldset class="pw__block pw__how" data-pw-how>
+          <legend class="caps">{W.how}</legend>
+          <div class="pw__two">
+            <label class="opt opt--row" data-how="shown">
+              <input class="visually-hidden" type="radio" name="pw-mode" value="shown" checked />
+              <Icon name="frame" /><span class="opt__l">{W.shown}</span>
+            </label>
+            <label class="opt opt--row" data-how="mine">
+              <input class="visually-hidden" type="radio" name="pw-mode" value="mine" />
+              <Icon name="upload" /><span class="opt__l">{W.mineShort}</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="pw__lrow">
+          <p class="caps">{W.qty}</p>
+          <div class="stepper" role="group" aria-label={W.qty}>
             <button type="button" data-pw-dec aria-label={C.decrease}><Icon name="minus" /></button>
             <output class="num" data-pw-qty>1</output>
             <button type="button" data-pw-inc aria-label={C.increase}><Icon name="plus" /></button>
           </div>
         </div>
 
-        <div class="pw__tiers" data-pw-tiers>
-          <p class="pw__label" id="pw-tiers">{TW.title}</p>
-          <ol class="ptier" role="list" aria-labelledby="pw-tiers">
-            {tierRows('a4', S).map((r) => (
-              <li class:list={['ptier__r', { 'is-best': r.n === 3 }]} data-pw-tier={r.n}>
-                <span class="ptier__n">{TW[`n${r.n}`]}</span>
-                <span class="ptier__p num" data-pw-tier-each>{r.n === 1 ? money(r.each, lang) : fill(TW.each, { price: money(r.each, lang) })}</span>
-                <span class="ptier__free" data-pw-tier-free hidden={!r.free}>{TW.free}</span>
-              </li>
-            ))}
-          </ol>
-          <p class="ptier__note">{TW.note}</p>
-          <button type="button" class="btn btn--outline btn--block pw__pack" data-pw-pack>{TW.pack3}</button>
+        <!-- What it comes to, with what is already in the cart: the real price ladder (lib/pricing.js). -->
+        <div class="pw__sumbox">
+          <dl class="pw__sum">
+            <div data-pw-row="this"><dt data-pw-line></dt><dd class="num" data-pw-line-v></dd></div>
+            <div data-pw-row="cart" hidden><dt data-pw-count></dt><dd class="num" data-pw-cart-v></dd></div>
+            <div data-pw-row="off" hidden><dt data-pw-off></dt><dd class="num pw__free" data-pw-off-v></dd></div>
+            <div data-pw-row="ship"><dt>{C.delivery}</dt><dd class="num" data-pw-ship></dd></div>
+            <div data-pw-row="total" hidden><dt>{C.total}</dt><dd class="num" data-pw-total aria-live="polite"></dd></div>
+          </dl>
+          <span class="pbar" aria-hidden="true"><i data-pw-fill></i></span>
+          <p class="pw__nudge" data-pw-nudge aria-live="polite"></p>
         </div>
 
-        <div class="pw__finish">
-          <p class="pw__label" id="pw-finish">{W.finish}</p>
-          <div class="pw__fins" role="radiogroup" aria-labelledby="pw-finish">
-            <button type="button" class="fin" role="radio" data-pw-mat="0" aria-checked="true">
-              <span class="fin__i" aria-hidden="true"><span></span></span>{W.fit}
-            </button>
-            <button type="button" class="fin" role="radio" data-pw-mat="1" aria-checked="false" tabindex="-1">
-              <span class="fin__i fin__i--mat" aria-hidden="true"><span></span></span>{W.margin}
-            </button>
-          </div>
+        <button type="button" class="btn btn--solid btn--block" data-pw-add data-pw-add-main><span data-pw-add-label>{W.add}</span></button>
+        <ul class="trust" role="list">{T.home.trust.map((x: string) => <li>{x}</li>)}</ul>
+
+        <div class="pw__acc">
+          <details class="acc" name="pw-acc" open><summary>{W.acc.size[0]}<Icon name="plus" /></summary><p class="small" data-pw-acc="size"></p></details>
+          <details class="acc" name="pw-acc"><summary>{W.acc.print[0]}<Icon name="plus" /></summary><p class="small">{W.acc.print[1]}</p></details>
+          <details class="acc" name="pw-acc"><summary>{W.acc.ship[0]}<Icon name="plus" /></summary><p class="small" data-pw-acc="ship"></p></details>
         </div>
-        <p class="pw__hint" data-pw-hint hidden>{W.hint}</p>
-        <p class="pw__alert" data-pw-alert role="status" hidden></p>
       </section>
 
-      <!-- ============ Complete your wall ============ -->
-      <section class="pw__right" aria-labelledby="pw-wall">
+      <!-- ============ This poster and two like it: a wall of 3 in one tap ============ -->
+      <section class="pw__pack tone-alt" data-pw-set aria-labelledby="pw-pack-t">
+        <p class="eyebrow">{W.pack.eyebrow}</p>
+        <h3 id="pw-pack-t" class="pw__pt" data-pw-pack-t {...enAttrs(W.pack.title, lang)}></h3>
+        <div class="wall wall--2 pw__wall3" data-pw-wall3></div>
+        <p class="pw__pl"><span class="serif"><i>{W.pack.name}</i> · 3 × <span data-pw-pack-size>A4</span></span><b class="num" data-pw-pack-price></b></p>
+        <p class="small" data-pw-pack-note></p>
+        <button type="button" class="btn btn--outline btn--block" data-pw-pack>{W.pack.add}</button>
+      </section>
+
+      <!-- ============ You may also like: every active poster, the same category first ============ -->
+      <section class="pw__more" aria-labelledby="pw-wall">
         <div class="pw__rhead">
-          <h3 id="pw-wall" class="pw__wall" {...enAttrs(W.wall, lang)}>{W.wall}</h3>
-          <p class="pw__lead">{W.wallLead}</p>
-          <div class="pw__chips" role="group" aria-label={T.catalog.filter} data-pw-chips>
-            <button type="button" class="pchip" data-cat="" aria-pressed="true">{T.catalog.all}</button>
-            <span class="pw__cats" data-pw-cats></span>
-            <label class="pchip pchip--dash">
-              <input class="visually-hidden" type="file" accept={accept} data-pw-extra-file />
-              {W.chipDesign}
-            </label>
-            <button type="button" class="pchip pchip--dash" data-pw-iris-chip aria-expanded="false" aria-controls="pw-iris">{W.chipIris}</button>
-          </div>
+          <h3 id="pw-wall" class="pw__pt" {...enAttrs(W.alike, lang)}>{W.alike}</h3>
+          <button type="button" class="ul pw__all" data-pw-all hidden></button>
+        </div>
+        <div class="chips pw__chips" role="group" aria-label={T.catalog.filter} data-pw-chips>
+          <button type="button" class="chip" data-cat="" aria-pressed="true">{T.catalog.all}</button>
+          <span class="pw__cats" data-pw-cats></span>
+          <label class="chip chip--dash">
+            <input class="visually-hidden" type="file" accept={accept} data-pw-extra-file />
+            {W.chipDesign}
+          </label>
+          <button type="button" class="chip chip--dash" data-pw-iris-chip aria-expanded="false" aria-controls="pw-iris">{W.chipIris}</button>
         </div>
 
-        <div class="pw__scroll">
-          <div class="pw__iris" id="pw-iris" data-pw-iris hidden>
-            <img class="pw__iris-img" src="/iris/home-solo.webp" alt="" width="600" height="600" loading="lazy" decoding="async" />
-            <div class="pw__iris-body">
-              <p class="pw__iris-t">{W.iris.t}</p>
-              <p class="pw__iris-d">{W.iris.d}</p>
-              <ul class="pw__iris-fmts" role="list">
-                <li><a href={`${winT.irisHref}?f=solo#creer`}><span>{W.iris.solo}</span><b data-price="iris_price_1"><span class="num">{S.iris_price_1}</span> <span class="cur">{currency(lang)}</span></b></a></li>
-                <li><a href={`${winT.irisHref}?f=duo#creer`}><span>{W.iris.duo}</span><b data-price="iris_price_2"><span class="num">{S.iris_price_2}</span> <span class="cur">{currency(lang)}</span></b></a></li>
-                <li><a href={`${winT.irisHref}?f=family#creer`}><span>{W.iris.family}</span><b data-price="iris_price_3"><span class="num">{S.iris_price_3}</span> <span class="cur">{currency(lang)}</span></b></a></li>
-              </ul>
-              <a class="btn btn--light pw__iris-cta" href={`${winT.irisHref}#creer`}>{W.iris.cta} <Icon name="arrow" /></a>
-            </div>
+        <div class="pw__iris" id="pw-iris" data-pw-iris hidden>
+          <span class="fr fr--a6 fr--dark"><img src="/iris/home-solo.webp" alt="" width="600" height="600" loading="lazy" decoding="async" /></span>
+          <div class="pw__iris-body">
+            <p class="caps">{W.iris.t}</p>
+            <p class="small">{W.iris.d}</p>
+            <ul class="pw__iris-fmts" role="list">
+              <li><a href={`${winT.irisHref}?f=solo#creer`}><span>{W.iris.solo}</span><b data-price="iris_price_1"><span class="num">{S.iris_price_1}</span> <span class="cur">{currency(lang)}</span></b></a></li>
+              <li><a href={`${winT.irisHref}?f=duo#creer`}><span>{W.iris.duo}</span><b data-price="iris_price_2"><span class="num">{S.iris_price_2}</span> <span class="cur">{currency(lang)}</span></b></a></li>
+              <li><a href={`${winT.irisHref}?f=family#creer`}><span>{W.iris.family}</span><b data-price="iris_price_3"><span class="num">{S.iris_price_3}</span> <span class="cur">{currency(lang)}</span></b></a></li>
+            </ul>
+            <a class="ul" href={`${winT.irisHref}#creer`}>{W.iris.cta} <Icon name="arrow" class="arrow" /></a>
           </div>
-          <ul class="pw__extras" role="list" data-pw-extras></ul>
-          <ul class="pw__grid" role="list" data-pw-grid></ul>
-          <button type="button" class="pw__all" data-pw-all hidden></button>
         </div>
+        <ul class="pw__extras" role="list" data-pw-extras></ul>
+        <ul class="pw__grid" role="list" data-pw-grid></ul>
       </section>
     </div>
 
-    <!-- ============ BOTTOM BAR ============ -->
-    <div class="pw__bar">
-      <div class="pw__sum">
-        <p class="pw__count"><b class="num" data-pw-count></b><span class="pw__names" data-pw-names></span></p>
-        <span class="pw__track" aria-hidden="true"><span class="pw__fill" data-pw-fill></span></span>
-        <p class="pw__nudge" data-pw-nudge aria-live="polite"></p>
-      </div>
-      <div class="pw__buy">
-        <p class="pw__total num" data-pw-total aria-live="polite"></p>
-        <button type="button" class="pw__add" data-pw-add><span data-pw-add-label>{W.add}</span> <Icon name="arrow" /></button>
-      </div>
+    <!-- ============ Buy bar: there until the button above is on screen ============ -->
+    <div class="pw__bar" data-pw-bar>
+      <div class="pw__bt"><p class="serif pw__bn" data-pw-bname></p><p class="pw__bd" data-pw-bline></p></div>
+      <button type="button" class="btn btn--solid" data-pw-add><span data-pw-add-short>{W.addShort}</span></button>
     </div>
   </div>
 </dialog>
@@ -210,11 +232,9 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
 </dialog>
 
 <template id="pw-tile-tpl">
-  <li class="tile">
-    <button type="button" class="tile__view" data-view>
-      <span class="tile__frame"><img alt="" width="150" height="200" loading="lazy" decoding="async" /></span>
-    </button>
-    <p class="tile__name" data-name></p>
+  <li class="tile lift-host">
+    <button type="button" class="wall tile__view" data-view><span class="fr"><img alt="" width="150" height="200" loading="lazy" decoding="async" /></span></button>
+    <p class="serif tile__name" data-name></p>
     <p class="tile__in" data-in></p>
     <div class="tile__adds">
       <button type="button" class="tile__add" data-add="a4">+ A4</button>
@@ -224,10 +244,10 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
 </template>
 <template id="pw-extra-tpl">
   <li class="tile tile--design">
-    <span class="tile__frame"><img alt="" width="150" height="200" decoding="async" /></span>
+    <span class="wall tile__view"><span class="fr"><img alt="" width="150" height="200" decoding="async" /></span></span>
     <div class="tile__dbody">
-      <p class="tile__name">{W.designTile}</p>
-      <p class="tile__cm num" data-cm></p>
+      <p class="serif tile__name">{W.designTile}</p>
+      <p class="small num" data-cm></p>
       <p class="tile__in" data-in></p>
       <div class="seg seg--icons" role="group" aria-label={C.orientLabel}>
         <button type="button" data-orient="portrait" aria-pressed="true" aria-label={C.orientName.portrait} title={C.orientName.portrait}><span class="oi oi--tall" aria-hidden="true"></span></button>
@@ -245,12 +265,13 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
 <script>
   import * as cart from '../lib/cart.js';
   import { priceCart, unitPrice } from '../lib/pricing.js';
-  import { state, T, lang, catLabel, findProduct, storeOpen, nameIn, productName, imgAt } from '../lib/store.js';
+  import { state, T, lang, catLabel, findProduct, storeOpen, productName, imgAt } from '../lib/store.js';
   import { money, fill, plural } from '../lib/format.js';
   import { frameCm } from '../lib/frames.js';
+  import { paintName } from '../lib/card.js';
   import { putFile, getFile, deleteFile, newId } from '../lib/uploads.js';
   import { track, trackCustom } from '../lib/track.js';
-  import { tierRows, PACK_N } from '../lib/tiers.js';
+  import { packOffer, PACK_N } from '../lib/tiers.js';
 
   const W = JSON.parse(document.getElementById('pw-t')!.textContent!);
   const C = T.cart;
@@ -259,7 +280,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
   const $$ = (sel: string, root: ParentNode = dlg): any[] => [...root.querySelectorAll(sel)];
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const phone = matchMedia('(max-width: 63.99rem)');
-  const PHONE_TILES = 3;
+  const tilesShown = () => (phone.matches ? 10 : 6); // before "See all"
 
   type Size = 'a4' | 'a3';
   type Orient = 'portrait' | 'landscape';
@@ -276,7 +297,8 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     fit: 'cover' as 'cover' | 'contain', // an upload fills the frame, or shows whole (white around it)
     busy: false,
     cat: '',
-    expanded: false,                // phone: the full grid instead of 3 tiles
+    expanded: false,                // every poster of the category instead of the first few
+    mates: [] as any[],             // the two posters next to this one in "Complete the wall"
   };
   // Images added from the "+ Your design" chip, shown as tiles above the grid.
   const extras: (Upload & { orient: Orient; el: HTMLElement })[] = [];
@@ -318,7 +340,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     const orient = mainOrient();
     // Without a poster ("Upload my design"), only the design choice makes sense.
     $('[data-pw-how]').hidden = !p;
-    $('[data-pw-cat]').textContent = mine || !p ? W.designCat : catLabel(p.category);
+    $('[data-pw-cat]').textContent = mine || !p ? W.designCat : [W.framed, catLabel(p.category)].filter(Boolean).join(' · ');
     const nameEl = $('[data-pw-name]');
     nameEl.textContent = mine || !p ? W.designName : productName(p);
     // Arabic pages show poster names in English: English look, left-to-right.
@@ -339,6 +361,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
       b.setAttribute('aria-checked', String(sz === st.size));
       b.tabIndex = sz === st.size ? 0 : -1;
       $(`[data-pw-cm="${sz}"]`, b).textContent = frameCm(sz, orient, settings());
+      $('.opt__fr', b).classList.toggle('is-land', orient === 'landscape');
     });
     $$('[data-pw-mat]').forEach((b: HTMLElement) => {
       const on = (b.dataset.pwMat === '1') === st.mat;
@@ -351,14 +374,21 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
   }
 
   // ---------- The picture ----------
-  // A catalogue poster keeps its own proportions (never cropped); an upload
-  // shows the shape it will be printed in (3:4 or 4:3). The card-size picture
+  // The frame is drawn at the site's scale, x1.6: the picture fills it, as it
+  // will be printed (tap: the whole picture, full screen). The card-size file
   // (already in the browser cache) shows first, then the sharp one replaces it.
   const media = $('[data-pw-media]');
+  const rail = $('[data-pw-rail]') as HTMLElement;
   const frameEl = $('[data-pw-frame]');
+  const frEl = $('[data-pw-fr]') as HTMLElement;
   const mainImg = $('[data-pw-img]') as HTMLImageElement;
   let loadToken = 0;
-  const setRatio = (r: number) => frameEl.style.setProperty('--ar', String(Math.min(3, Math.max(0.33, r))));
+  // Phone: which of the two pictures is on screen (the two small lines under them).
+  const dots = [...$('[data-pw-dots]').children] as HTMLElement[];
+  rail.addEventListener('scroll', () => {
+    const second = Math.abs(rail.scrollLeft) > rail.clientWidth / 2;
+    dots.forEach((d, i) => d.classList.toggle('is-on', second === (i === 1)));
+  }, { passive: true });
 
   function paintMedia() {
     const p = st.product;
@@ -366,19 +396,17 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     media.classList.toggle('is-mine', mine);
     frameEl.dataset.size = st.size;
     // Fit the frame (edge to edge) or a white margin: the preview shows the choice.
-    frameEl.classList.toggle('is-mat', st.mat);
-    $('.frame', frameEl).classList.toggle('frame--mat', st.mat);
+    frEl.classList.toggle('fr--mat', st.mat);
+    frEl.classList.toggle('fr--land', mainOrient() === 'landscape');
+    $('[data-pw-dims]').textContent = `${st.size.toUpperCase()} · \u2066${frameCm(st.size, mainOrient(), settings())}\u2069 ${C.cm}`;
     const small = mine ? st.upload?.thumb ?? '' : imgAt(p?.image ?? '', 640);
-    if (mine) setRatio(st.orient === 'landscape' ? 4 / 3 : 3 / 4);
     if (small && mainImg.dataset.base !== small) {
       const token = ++loadToken;
       mainImg.dataset.base = small;
       mainImg.classList.remove('is-loaded');
       media.classList.toggle('is-loading', !mine);
-      if (!mine) setRatio(productOrient(p) === 'landscape' ? 4 / 3 : 3 / 4); // until the picture says its shape
       mainImg.onload = () => {
         if (token !== loadToken) return;
-        if (!mine && mainImg.naturalWidth) setRatio(mainImg.naturalWidth / mainImg.naturalHeight);
         mainImg.classList.add('is-loaded');
         media.classList.remove('is-loading');
         // Their photo fades in over the placeholder, inside the same frame.
@@ -396,7 +424,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     }
     mainImg.hidden = !small;
     mainImg.alt = mine ? '' : productName(p);
-    mainImg.style.objectFit = mine ? st.fit : 'contain';
+    mainImg.style.objectFit = mine ? st.fit : 'cover';
     const empty = $('[data-pw-empty]');
     empty.hidden = !mine;
     empty.classList.toggle('has-photo', Boolean(st.upload));
@@ -421,17 +449,17 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
       const name = productName(p);
       li.dataset.id = p.id;
       li.dataset.cat = p.category;
-      li.classList.toggle('is-land', productOrient(p) === 'landscape');
+      $('.fr', li).classList.toggle('fr--land', productOrient(p) === 'landscape');
       const img = $('img', li);
       img.src = imgAt(p.image, 320);
       $('[data-view]', li).setAttribute('aria-label', fill(W.view, { name }));
-      $('[data-name]', li).textContent = name;
+      paintName($('[data-name]', li), name);
       $$('[data-add]', li).forEach((b: HTMLElement) => b.setAttribute('aria-label', fill(W.addAria, { name, size: b.dataset.add!.toUpperCase() })));
       return li;
     }));
     // Category chips: the active posters' categories, in order of first appearance.
     const cats = [...new Set(state.products.map((p: any) => p.category))].filter(Boolean) as string[];
-    const proto = $('[data-pw-chips] .pchip');
+    const proto = $('[data-pw-chips] .chip');
     $('[data-pw-cats]').replaceChildren(...cats.map((c) => {
       const b = proto.cloneNode(false) as HTMLElement;
       b.dataset.cat = c;
@@ -453,85 +481,150 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     $$('[data-pw-chips] [data-cat]').forEach((b: HTMLElement) => b.setAttribute('aria-pressed', String((b.dataset.cat ?? '') === st.cat)));
     const tiles = $$('.tile', grid) as HTMLElement[];
     let shown = 0;
-    const limit = phone.matches && !st.expanded ? PHONE_TILES : Infinity;
-    const matching = tiles.filter((li) => !st.cat || li.dataset.cat === st.cat);
+    const limit = st.expanded ? Infinity : tilesShown();
+    const here = st.mode === 'shown' ? st.product?.id : ''; // the poster on the left is not in its own list
+    const matching = tiles.filter((li) => (!st.cat || li.dataset.cat === st.cat) && li.dataset.id !== here);
+    const wanted = new Set(matching);
     tiles.forEach((li) => {
-      const on = matching.includes(li) && shown < limit;
+      const on = wanted.has(li) && shown < limit;
       if (on) shown++;
-      li.hidden = !on;
+      if (li.hidden === on) li.hidden = !on;
       const sizes = inCartSizes(li.dataset.id!);
       li.classList.toggle('is-in', Boolean(sizes));
       $('[data-in]', li).textContent = sizes ? fill(W.inCart, { sizes }) : '';
-      li.classList.toggle('is-current', st.mode === 'shown' && st.product?.id === li.dataset.id);
     });
+    grid.classList.toggle('is-open', st.expanded);
     const all = $('[data-pw-all]');
-    all.hidden = !phone.matches || matching.length <= PHONE_TILES;
+    all.hidden = matching.length <= tilesShown();
     all.textContent = st.expanded ? W.seeLess : fill(W.seeAll, { n: matching.length });
     const open = storeOpen();
     $$('.tile__add').forEach((b: HTMLButtonElement) => (b.disabled = !open));
     extras.forEach(paintExtra);
   }
 
-  // ---------- Price per poster (1 · 2 · 3+) and "Make it a 3-pack" ----------
-  function paintTiers(p: any) {
-    const s = settings();
-    const TW = W.tiers;
-    const rows = tierRows(st.size, s);
-    rows.forEach((r) => {
-      const li = $(`[data-pw-tier="${r.n}"]`);
-      if (!li) return;
-      $('[data-pw-tier-each]', li).textContent = r.n === 1 ? money(r.each, lang) : fill(TW.each, { price: money(r.each, lang) });
-      $('[data-pw-tier-free]', li).hidden = !r.free;
-    });
-    const inCart = priceCart(cart.read(), s).posterCount;
-    const pack = $('[data-pw-pack]');
-    // With 2 in the cart already, "Add to cart" makes the third: no pack to start.
-    pack.hidden = inCart >= PACK_N - 1;
-    pack.disabled = !storeOpen() || !p || st.busy;
+  // ---------- "Complete the wall": this poster and two like it, in one tap ----------
+  const wall3 = $('[data-pw-wall3]') as HTMLElement;
+  /** Posters that can hang next to this one: its category first, else the shop's favourites. */
+  function matesFor(p: any) {
+    const others = (state.products as any[]).filter((x) => x.image && x.id !== p?.id);
+    const same = p ? others.filter((x) => x.category === p.category) : [];
+    return same.length >= 2 ? same : others.filter((x) => x.featured).concat(others.filter((x) => !x.featured));
   }
+  const pickMates = () => { st.mates = matesFor(st.mode === 'shown' ? st.product : null).slice(0, PACK_N - 1); };
+  /** Another poster in place `i`: the next one of the list that is not on the wall. */
+  function swapMate(i: number) {
+    const list = matesFor(st.mode === 'shown' ? st.product : null);
+    const at = list.findIndex((x) => x.id === st.mates[i]?.id);
+    for (let k = 1; k <= list.length; k++) {
+      const x = list[(at + k) % list.length];
+      if (!st.mates.some((m) => m.id === x.id)) { st.mates[i] = x; return; }
+    }
+  }
+  function paintPack(p: any) {
+    const box = $('[data-pw-set]');
+    const live = new Set((state.products as any[]).map((x) => x.id));
+    if (st.mates.length < PACK_N - 1 || st.mates.some((m) => !live.has(m.id) || m.id === st.product?.id)) pickMates();
+    box.hidden = !p || st.mates.length < PACK_N - 1;
+    if (box.hidden) return;
+    const s = settings();
+    const o = packOffer(st.size, s);
+    // "By three, / it's 99 DH each.": the second part in italic, on its own line.
+    const title = fill(W.pack.title, { price: money(unitPrice(st.size, PACK_N, s), W.titleLang) });
+    const cutAt = title.search(/[,،]/) + 1;
+    const em = document.createElement('em');
+    em.textContent = title.slice(cutAt).trim();
+    $('[data-pw-pack-t]').replaceChildren(title.slice(0, cutAt) + ' ', em);
+    $('[data-pw-pack-size]').textContent = st.size.toUpperCase();
+    $('[data-pw-pack-price]').textContent = money(o.goods, lang);
+    $('[data-pw-pack-note]').textContent = o.free ? W.pack.free : W.pack.paid;
+    const all = [{ img: mainImg.dataset.base || p.image, land: mainOrient() === 'landscape', fit: st.mode === 'mine' ? st.fit : 'cover' },
+      ...st.mates.map((m) => ({ img: imgAt(m.image, 320), land: productOrient(m) === 'landscape', fit: 'cover', name: productName(m) }))] as any[];
+    const fr = (x: any) => `<span class="fr fr--${st.size}${x.land ? ' fr--land' : ''}${st.mat ? ' fr--mat' : ''}"><img alt="" decoding="async" style="object-fit:${x.fit}" /></span>`;
+    wall3.innerHTML = all.map((x, i) => (i ? `<button type="button" class="pw__mate lift-host" data-pw-mate="${i - 1}">${fr(x)}</button>` : fr(x))).join('');
+    all.forEach((x, i) => {
+      const el = wall3.children[i] as HTMLElement;
+      el.querySelector('img')!.src = x.img;
+      if (i) el.setAttribute('aria-label', fill(W.pack.swap, { name: x.name }));
+    });
+    // Three A3 side by side are wider than a phone: the three shrink together.
+    const css = getComputedStyle(document.documentElement);
+    const px = (v: string) => parseFloat(css.getPropertyValue(v));
+    const w = all.reduce((n, x) => n + (x.land ? px(`--${st.size}-h`) : px(`--${st.size}-w`)), 0);
+    const k = Math.min(1, (wall3.clientWidth - 24 - 2 * 12) / w);
+    wall3.querySelectorAll<HTMLElement>('.fr').forEach((el) => el.style.setProperty('--k', k.toFixed(3)));
+    $('[data-pw-pack]').disabled = !storeOpen() || st.busy;
+  }
+  wall3.addEventListener('click', (e: Event) => {
+    const b = (e.target as Element).closest<HTMLElement>('[data-pw-mate]');
+    if (!b) return;
+    swapMate(Number(b.dataset.pwMate));
+    paintPack(pending());
+    $(`[data-pw-mate="${b.dataset.pwMate}"]`)?.focus({ preventScroll: true });
+  });
 
-  // ---------- Bottom bar ----------
+  // ---------- What it comes to: this poster, what the cart has already, delivery ----------
   function paintBar() {
     const s = settings();
     const p = pending();
-    const items = [...cart.read(), ...(p ? [p] : [])];
+    const cartItems = cart.read();
+    const items = [...cartItems, ...(p ? [p] : [])];
     const r = priceCart(items, s);
     const n = r.posterCount;
-    $('[data-pw-count]').textContent = n ? plural(W.count, n, lang) : '';
-    // Names of the posters in the cart plus the one on the left.
-    const names = [...new Set(items.filter((i: any) => i.type !== 'iris').map((i: any) =>
-      i.type === 'design' ? C.design : productName(findProduct(String(i.id))) || nameIn(i.name) || i.id))];
-    $('[data-pw-names]').textContent = names.join(lang === 'ar' ? '، ' : ', ');
+    const mineLine = p ? r.lines[r.lines.length - 1] : null;
+    const count = p ? n : n + st.qty; // before an image is chosen, the prices are those of the next poster
 
-    // Progress towards the next milestone (2, 3, free delivery, discount), all from Settings.
-    const marks = [...new Set([2, 3, Number(s.free_delivery_from) || 0, Number(s.discount_from) || 0])].filter((m) => m > 0).sort((a, b) => a - b);
-    const next = marks.find((m) => m > n);
-    $('[data-pw-fill]').style.transform = `scaleX(${next ? n / next : 1})`;
+    $('[data-pw-unit]').textContent = money(unitPrice(st.size, count, s), lang);
+    $('[data-pw-deal]').textContent = count >= PACK_N ? W.dealOn : fill(W.deal, { price: money(unitPrice(st.size, PACK_N, s), lang) });
+    $$('[data-pw-size-price]').forEach((b: HTMLElement) => (b.textContent = money(unitPrice(b.dataset.pwSizePrice, count, s), lang)));
 
+    const row = (k: string, on: boolean) => ($(`[data-pw-row="${k}"]`).hidden = !on);
+    row('this', Boolean(p));
+    row('ship', items.length > 0);
+    row('cart', cartItems.length > 0);
+    row('off', r.discount > 0);
+    row('total', cartItems.length > 0 || r.discount > 0);
+    if (mineLine) {
+      $('[data-pw-line]').textContent = fill(W.line, { n: mineLine.qty, size: st.size.toUpperCase(), price: money(mineLine.unit, lang) });
+      $('[data-pw-line-v]').textContent = money(mineLine.total, lang);
+    }
+    $('[data-pw-count]').textContent = `${W.already} · ${plural(C.items, cart.count(cartItems), lang)}`;
+    $('[data-pw-cart-v]').textContent = money(r.subtotal - (mineLine?.total ?? 0), lang);
+    $('[data-pw-off]').textContent = fill(C.discount, { pct: String(s.discount_percent) });
+    $('[data-pw-off-v]').textContent = `−${money(r.discount, lang)}`;
+    $('[data-pw-ship]').textContent = r.delivery ? money(r.delivery, lang) : C.free;
+    $('[data-pw-ship]').classList.toggle('pw__free', !r.delivery);
+    $('[data-pw-total]').textContent = money(r.total, lang);
+
+    // Progress towards 3 posters: the pack price, and free delivery when the Settings say so.
+    const need = Math.max(0, PACK_N - n);
+    const with3 = priceCart([...items, ...Array.from({ length: need }, () => ({ type: 'catalog', size: st.size, qty: 1 }))], s);
+    const wins = with3.freeDelivery && !r.freeDelivery; // the missing posters also bring free delivery
+    $('[data-pw-fill]').style.width = `${Math.min(100, Math.round((n / PACK_N) * 100))}%`;
     const N = W.nudge;
-    const strong = (x: string) => `<strong>${x}</strong>`;
     const nu = r.nudge;
-    let html = '';
-    if (!n) html = r.irisCount ? N.iris : N.start;
-    else if (nu?.kind === 'tier') html = fill(nu.unlocksFree ? N.tierFree : N.tier, { a4: strong(money(nu.a4, lang)), a3: strong(money(nu.a3, lang)) });
-    else if (nu?.kind === 'discount') html = plural(N.discount, nu.add, lang, { pct: String(nu.pct) });
-    else if (nu) html = nu.pct ? fill(N.best, { pct: String(nu.pct) }) : N.bestNoPct;
-    $('[data-pw-nudge]').innerHTML = html;
+    $('[data-pw-nudge]').textContent = !n ? (r.irisCount ? N.iris : N.start)
+      : need ? plural(wins ? W.left : W.leftPrice, need, lang)
+      : [r.freeDelivery ? W.reached : W.reachedPrice, nu?.kind === 'discount' ? plural(N.discount, nu.add, lang, { pct: String(nu.pct) }) + '.' : nu?.pct ? `−${nu.pct} %` : ''].filter(Boolean).join(' ');
 
-    // "268 MAD + 35 delivery = 303 MAD" or "303 MAD · free delivery".
-    const sub = r.subtotal - r.discount;
-    $('[data-pw-total]').textContent = !items.length ? ''
-      : r.delivery ? fill(W.total, { sub: money(sub, lang), fee: money(r.delivery, lang), total: money(r.total, lang) })
-      : fill(W.totalFree, { total: money(r.total, lang) });
-
-    paintTiers(p);
+    paintPack(p);
 
     const open = storeOpen();
-    const add = $('[data-pw-add]');
-    add.disabled = !open || !p || st.busy;
-    // "Add to cart · 139 MAD": what this one costs with the cart as it is.
-    $('[data-pw-add-label]').textContent = !open ? W.closed : !p ? W.needImage : `${W.add} · ${money(unitPrice(p.size, n, s) * p.qty, lang)}`;
+    $$('[data-pw-add]').forEach((b: HTMLButtonElement) => (b.disabled = !open || !p || st.busy));
+    // "Add to cart · 184 DH": what is paid on delivery with the cart as it is, delivery included.
+    $('[data-pw-add-label]').textContent = !open ? W.closed : !p ? W.needImage : `${W.add} · ${money(r.total, lang)}`;
+    $('[data-pw-add-short]').textContent = !open || !p ? W.addShort : `${W.addShort} · ${money(r.total, lang)}`;
+    paintName($('[data-pw-bname]'), $('[data-pw-name]').textContent);
+    $('[data-pw-bline]').textContent = `${st.size.toUpperCase()} · ${st.mat ? W.margin : W.fit} · ${st.qty}×`;
+
+    // The questions people ask, with the shop's own numbers.
+    $('[data-pw-acc="size"]').textContent = fill(W.acc.size[1], { a4: `\u2066${frameCm('a4', 'portrait', s)}\u2069`, a3: `\u2066${frameCm('a3', 'portrait', s)}\u2069` });
+    const from = Number(s.free_delivery_from) || 0;
+    $('[data-pw-acc="ship"]').textContent = fill(W.acc.ship[from > 0 ? 1 : 2], { fee: money(Number(s.delivery_fee) || 0, lang), n: from });
   }
+
+  // The buy bar leaves when the button above it is on screen.
+  const bar = $('[data-pw-bar]') as HTMLElement;
+  new IntersectionObserver(([e]) => { bar.classList.toggle('is-off', e.isIntersecting); bar.inert = e.isIntersecting; }, { threshold: 0.6 }).observe($('[data-pw-add-main]'));
 
   function paint() {
     if (!dlg.open) return;
@@ -578,6 +671,9 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     st.size = 'a4';
     st.qty = 1;
     st.expanded = false;
+    // Opens on posters like this one, and on two of them for its wall.
+    st.cat = p && (state.products as any[]).filter((x) => x.category === p.category).length > PACK_N ? p.category : '';
+    pickMates();
     if (!st.upload) { st.orient = 'portrait'; st.fit = 'cover'; $('[data-pw-adjust]').setAttribute('aria-expanded', 'false'); }
     $('[data-pw-alert]').hidden = true;
     if (!dlg.open) {
@@ -592,6 +688,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
       lockPage();
       dlg.showModal();
       panel.scrollTop = 0;
+      rail.scrollLeft = 0;
       $('[data-pw-side]').scrollTop = 0;
     }
     paint();
@@ -735,7 +832,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
   }
 
   // ---------- Add to cart (the poster on the left) ----------
-  $('[data-pw-add]').addEventListener('click', async () => {
+  $$('[data-pw-add]').forEach((b: HTMLElement) => b.addEventListener('click', async () => {
     const p = pending();
     if (!p || !storeOpen()) return;
     const before = priceCart(cart.read(), settings()).posterCount;
@@ -747,20 +844,22 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     close();
     // Show the cart, with its tier progress, right after adding.
     document.dispatchEvent(new CustomEvent('cart:open'));
-  });
+  }));
 
-  // "Make it a 3-pack": this poster goes in the cart, then the cart opens on
-  // "Complete your set" (posters of the same category, one tap each) for 2 more.
+  // "Add all 3": this poster (one copy) and the two next to it, in this size and finish.
   $('[data-pw-pack]').addEventListener('click', async () => {
     const p = pending();
     if (!p || !storeOpen()) return;
     const before = priceCart(cart.read(), settings()).posterCount;
+    const mates = st.mates.slice(0, PACK_N - 1);
     if (p.type === 'design') {
       const fileId = await fileFor(st.upload!);
-      cart.add({ ...p, key: `d:${fileId}`, fileId });
-    } else cart.add(p);
-    track('AddToCart', { content_ids: p.id ? [p.id] : [], content_type: p.type === 'design' ? 'design' : 'product', value: unitPrice(p.size, before + p.qty, settings()) * p.qty });
-    trackCustom('PackStart', { from: 'product', posters: before + p.qty });
+      cart.add({ ...p, qty: 1, key: `d:${fileId}`, fileId });
+    } else cart.add({ ...p, qty: 1 });
+    mates.forEach((m) => cart.add({ type: 'catalog', id: m.id, size: st.size, qty: 1, name: m.name, image: m.image, category: m.category, orient: productOrient(m), ...(st.mat ? { mat: true } : {}) }));
+    const posters = before + 1 + mates.length;
+    track('AddToCart', { content_ids: [...(p.id ? [p.id] : []), ...mates.map((m) => m.id)], content_type: p.type === 'design' ? 'design' : 'product', num_items: 1 + mates.length, value: unitPrice(st.size, posters, settings()) * (1 + mates.length) });
+    trackCustom('PackStart', { from: 'product', posters });
     close();
     document.dispatchEvent(new CustomEvent('cart:open'));
   });
@@ -814,7 +913,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
   const extraInput = $('[data-pw-extra-file]') as HTMLInputElement;
   function paintExtra(x: (typeof extras)[number]) {
     const li = x.el;
-    li.classList.toggle('is-land', x.orient === 'landscape');
+    $('.fr', li).classList.toggle('fr--land', x.orient === 'landscape');
     $$('[data-orient]', li).forEach((b: HTMLElement) => b.setAttribute('aria-pressed', String(b.dataset.orient === x.orient)));
     $('[data-cm]', li).textContent = `A4 ${frameCm('a4', x.orient, settings())} · A3 ${frameCm('a3', x.orient, settings())} ${C.cm}`;
     const sizes = [...new Set(cart.read().filter((i: any) => i.type === 'design' && i.src === x.id).map((i: any) => i.size.toUpperCase()))].sort().reverse().join('/');
@@ -863,11 +962,13 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
   panel.addEventListener('scroll', () => { if (panel.scrollLeft) panel.scrollLeft = 0; }, { passive: true });
 
   let swipe: { x: number; y: number; t: number; dy: number; atTop: boolean; mode: '' | 'drag' | 'side' | 'scroll' } | null = null;
+  let sideways = false;
   panel.addEventListener('touchstart', (e: TouchEvent) => {
     swipe = null;
     if (!phone.matches || e.touches.length !== 1) return;
     // The category chips scroll sideways inside their own row.
     if ((e.target as Element).closest('.pw__chips, input, textarea, select')) return;
+    sideways = Boolean((e.target as Element).closest('.pw__rail, .pw__grid:not(.is-open)')); // the pictures and the row of posters swipe too
     const t = e.touches[0];
     swipe = { x: t.clientX, y: t.clientY, t: performance.now(), dy: 0, atTop: panel.scrollTop <= 0, mode: '' };
   }, { passive: true });
@@ -881,7 +982,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
       swipe.mode = Math.abs(dx) > Math.abs(dy) ? 'side' : dy > 0 && swipe.atTop && panel.scrollTop <= 0 ? 'drag' : 'scroll';
       if (swipe.mode === 'drag') panel.classList.add('is-dragging');
     }
-    if (swipe.mode === 'side') { e.preventDefault(); return; } // a sideways swipe does nothing
+    if (swipe.mode === 'side') { if (!sideways) e.preventDefault(); return; } // elsewhere a sideways swipe does nothing
     if (swipe.mode !== 'drag') return; // normal scrolling
     e.preventDefault();
     swipe.dy = Math.max(0, dy);
@@ -984,6 +1085,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     $('[data-pw-zoom]').focus({ preventScroll: true });
   });
   pv.querySelector('[data-pv-close]')!.addEventListener('click', closeViewer);
+  $('[data-pw-zoom]').addEventListener('click', openViewer);
   frameEl.addEventListener('click', (e: Event) => {
     if (!frameEl.classList.contains('can-zoom')) return;
     if ((e.target as Element).closest('label, input')) return; // the upload area
@@ -1120,67 +1222,56 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
   /* ================= Window shell ================= */
   .pw {
     --d: 200ms;
-    --pw-ink: #16140f;
-    --pw-gold: #e2c68c;
-    --pw-bronze: #7a5c27;
-    width: min(100% - 2rem, 77.5rem); max-width: none; height: min(100dvh - 2rem, 54rem); max-height: none;
-    margin: auto; padding: 0; border: 0; border-radius: 10px; overflow: hidden;
-    background: var(--cream); color: var(--ink);
-    box-shadow: 0 40px 100px -30px rgb(18 16 12 / 0.55);
-    opacity: 0; transform: scale(0.96);
+    width: min(100% - 2rem, 75rem); max-width: none; height: min(100dvh - 2rem, 54rem); max-height: none;
+    margin: auto; padding: 0; border: 0; overflow: hidden;
+    background: var(--paper); color: var(--body);
+    box-shadow: 0 40px 100px -30px rgb(20 15 10 / 0.55);
+    opacity: 0; transform: scale(0.98);
     transition:
-      opacity var(--d) var(--ease-out), transform var(--d) var(--ease-out),
+      opacity var(--d) var(--ease), transform var(--d) var(--ease),
       display var(--d) allow-discrete, overlay var(--d) allow-discrete;
   }
   .pw[open] { --d: 260ms; opacity: 1; transform: none; }
-  @starting-style { .pw[open] { opacity: 0; transform: scale(0.96); } }
-  .pw::backdrop { background: rgb(18 16 12 / 0); transition: background-color 260ms ease, display 260ms allow-discrete, overlay 260ms allow-discrete; }
-  .pw[open]::backdrop { background: rgb(18 16 12 / 0.5); }
-  @starting-style { .pw[open]::backdrop { background: rgb(18 16 12 / 0); } }
+  @starting-style { .pw[open] { opacity: 0; transform: scale(0.98); } }
+  .pw::backdrop { background: rgb(20 18 16 / 0); transition: background-color 260ms ease, display 260ms allow-discrete, overlay 260ms allow-discrete; }
+  .pw[open]::backdrop { background: rgb(20 18 16 / 0.5); }
+  @starting-style { .pw[open]::backdrop { background: rgb(20 18 16 / 0); } }
 
-  /* Desktop: the poster on the left, options and "Complete your wall" on the right. */
+  /* Desktop: the pictures on the left, the options scroll on the right. */
   .pw__panel {
     position: relative; height: 100%; overflow: hidden;
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); grid-template-rows: minmax(0, 1fr) auto;
-    grid-template-areas: 'media side' 'bar bar';
+    grid-template-areas: 'media side' 'media bar';
   }
   .pw__handle { display: none; }
   .pw__x {
-    position: absolute; top: var(--s-3); inset-inline-end: var(--s-3); z-index: 3;
+    position: absolute; top: 0.75rem; inset-inline-end: 0.75rem; z-index: 5;
     display: grid; place-items: center; width: 2.75rem; height: 2.75rem;
-    font-size: 1.3rem; color: var(--ink-deep); background: color-mix(in srgb, var(--cream-3) 88%, transparent); border-radius: var(--pill);
-    transition: background-color var(--dur-hover) ease, transform var(--dur-press) var(--ease-out);
+    font-size: 1.3rem; color: var(--ink); background: color-mix(in srgb, var(--paper) 90%, transparent);
+    transition: background-color var(--dur-hover) ease;
   }
-  .pw__x:active { transform: scale(0.92); }
-  @media (hover: hover) and (pointer: fine) { .pw__x:hover { background: var(--cream-2); } }
+  @media (hover: hover) and (pointer: fine) { .pw__x:hover { background: var(--paper-alt); } }
+  .pw [hidden] { display: none !important; }
 
-  /* ================= The poster, large ================= */
-  .pw__media {
-    grid-area: media; position: relative; min-width: 0; min-height: 0;
-    display: grid; place-items: center;
-    container-type: size; /* the frame sizes itself from this box */
-    background: radial-gradient(80% 65% at 50% 34%, var(--cream-3), transparent), var(--cream-2); /* a lit wall */
-  }
-  .pw__media.is-over { outline: 2px dashed var(--line-strong); outline-offset: -10px; }
-  /* As large as the box allows, in the poster's own proportions (--ar = width / height).
-     --k: the picture's share of the frame's width (frame only 0.924; frame + white margin 0.795). */
-  .pw__frame {
-    --ar: 0.75;
-    --k: 0.924;
-    position: relative;
-    width: min(100cqw - 3rem, (100cqh - 3rem) / (var(--k) / var(--ar) + 1 - var(--k)));
-    transition: transform 240ms var(--ease-out);
-  }
-  .pw__frame.is-mat { --k: 0.795; }
-  .pw__frame[data-size='a4'] { transform: scale(0.94); }
-  .pw__frame :global(.frame) { width: 100%; }
-  .pw__frame :global(.frame__art) { position: relative; aspect-ratio: var(--ar); background: #fff; }
+  /* ================= The pictures ================= */
+  .pw__media { grid-area: media; position: relative; min-width: 0; min-height: 0; background: var(--wall-2); }
+  .pw__media.is-over { outline: 2px dashed var(--ink); outline-offset: -10px; }
+  .pw__rail { display: grid; grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr); height: 100%; }
+  .pw__media.is-mine .pw__rail { grid-template-rows: minmax(0, 1fr); }
+  .pw__media.is-mine .pw__room { display: none; }
+  .pw__stage { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; background: var(--wall-2); }
+  .pw__fr { --k: 1.6; position: relative; box-shadow: 0 30px 40px -24px rgb(20 15 10 / 0.6); }
+  :root[data-theme='dark'] .pw__fr { box-shadow: var(--shadow-frame); }
   .pw__frame.can-zoom { cursor: zoom-in; }
+  .pw__dims { position: absolute; inset-inline-start: var(--gutter); bottom: 1rem; font-size: 0.65625rem; font-weight: 600; letter-spacing: 0.08em; color: var(--body); }
+  :lang(ar) .pw__dims { letter-spacing: 0; font-size: 0.75rem; }
   .pw__img { position: relative; z-index: 1; opacity: 0; transition: opacity 260ms ease; }
   .pw__img.is-loaded { opacity: 1; }
-  .pw__img[hidden] { display: none; }
+  .pw__room { min-width: 0; min-height: 0; background: var(--dark); }
+  .pw__room :global(img) { width: 100%; height: 100%; object-fit: cover; object-position: 60% 34%; }
+  .pw__dots { display: none; }
   /* Soft loading state while the picture arrives. */
-  .pw__shimmer { position: absolute; inset: 0; overflow: hidden; background: var(--cream-2); opacity: 0; transition: opacity 200ms ease; }
+  .pw__shimmer { position: absolute; inset: 0; overflow: hidden; background: var(--paper-alt); opacity: 0; transition: opacity 200ms ease; }
   .pw__media.is-loading .pw__shimmer { opacity: 1; }
   .pw__shimmer::after {
     content: ''; position: absolute; inset: 0;
@@ -1189,7 +1280,6 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
   }
   @keyframes pw-shimmer { to { transform: translateX(100%); } }
   .pw__empty { position: absolute; inset: 0; }
-  .pw__empty[hidden] { display: none; }
   .pw__empty:has(input:focus-visible) { z-index: 3; outline: 3px solid var(--focus); outline-offset: 3px; }
   /* With a photo: nothing left to tap here ("Change photo" is below), and the picture can be enlarged. */
   .pw__empty.has-photo { pointer-events: none; }
@@ -1199,263 +1289,150 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
   .pw__empty.is-busy { z-index: 2; pointer-events: none; }
   /* "Tap to enlarge" */
   .pw__zoom {
-    position: absolute; z-index: 2; inset-block-end: calc(3.8% + 0.6rem); inset-inline-end: calc(3.8% + 0.6rem);
-    display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%;
-    font-size: 1.15rem; color: #fbf8f3; background: rgb(22 20 15 / 0.62);
-    box-shadow: 0 6px 16px -6px rgb(0 0 0 / 0.5);
-    transition: background-color var(--dur-hover) ease, transform var(--dur-press) var(--ease-out);
+    position: absolute; z-index: 2; bottom: 0.4rem; inset-inline-end: calc(var(--gutter) - 0.75rem);
+    display: grid; place-items: center; width: 2.75rem; height: 2.75rem; font-size: 1.15rem; color: var(--ink);
   }
-  .pw__zoom[hidden] { display: none; }
-  .pw__zoom:active { transform: scale(0.92); }
-  .pw__zoom:focus-visible { outline: 2px solid var(--pw-gold); outline-offset: 2px; }
-  @media (hover: hover) and (pointer: fine) { .pw__frame.can-zoom:hover .pw__zoom { background: rgb(22 20 15 / 0.85); } }
 
-  /* ================= Options + wall (desktop: one scrolling column) ================= */
+  /* ================= Options ================= */
   .pw__side { grid-area: side; min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
-  .pw__info { display: grid; align-content: start; gap: var(--s-5); padding: var(--s-6) var(--s-6) var(--s-5); padding-inline-end: calc(var(--s-6) + 2.5rem); }
+  .pw__info { display: grid; align-content: start; gap: 1.5rem; padding: 2.25rem 2rem 2.5rem; }
+  .pw__title { min-width: 0; padding-inline-end: 2.5rem; }
+  .pw__cat { margin-block-end: 0.5rem; color: var(--muted); }
+  .pw__name { font-size: 2.5rem; line-height: 1; overflow-wrap: anywhere; }
+  :lang(ar) .pw__name { font-size: 1.7rem; line-height: 1.4; }
+  :global(html[lang='ar']) .pw__name[lang='en'] { font-size: 2.5rem; line-height: 1; }
+  .pw__price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.75rem; margin-block-start: 0.75rem; font-size: 0.78125rem; font-weight: 600; color: var(--green); }
+  .pw__price b { font-size: 1.375rem; font-weight: 700; line-height: 1.3; color: var(--ink); }
 
-  .pw__title { display: grid; gap: var(--s-1); min-width: 0; }
-  .pw__cat { font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase; color: var(--pw-bronze); }
-  :lang(ar) .pw__cat { letter-spacing: 0; font-size: var(--fs-xs); }
-  .pw__name {
-    font-family: var(--display); text-transform: var(--display-case); font-size: clamp(1.7rem, 1.3rem + 1.2vw, 2.4rem);
-    line-height: 1.02; color: var(--ink-deep); overflow-wrap: anywhere;
-  }
-  :lang(ar) .pw__name { font-size: 1.5rem; font-weight: 700; line-height: 1.4; }
-  .pw__label {
-    margin-block-end: var(--s-3); padding: 0;
-    font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-2);
-  }
-  :lang(ar) .pw__label { letter-spacing: 0; font-size: var(--fs-xs); }
+  .pw__block { display: grid; gap: 0.625rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+  .pw__block > legend { float: left; width: 100%; padding: 0; margin-block-end: 0.625rem; }
+  .pw__block > legend + * { clear: both; }
+  .pw__how { display: block; }
+  .pw__lrow { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+  .pw__two { display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem; }
 
-  /* "How do you want it?" radio cards */
-  .pw__how { display: grid; gap: var(--s-2); border: 0; padding: 0; margin: 0; min-width: 0; }
-  .pw__how[hidden] { display: none; }
-  .how {
-    position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--s-3); row-gap: 0.15rem;
-    padding: var(--s-3) var(--s-4); cursor: pointer; min-width: 0;
-    background: var(--cream-3); border: 1px solid var(--line-strong); border-radius: 8px;
-    transition: border-color var(--dur-hover) ease, background-color var(--dur-hover) ease;
+  /* Option cards: the size drawn to scale, the finish, the picture. */
+  .opt {
+    display: flex; align-items: center; gap: 0.625rem; min-width: 0; min-height: 3.25rem; padding: 0.75rem 0.875rem; cursor: pointer; text-align: start;
+    border: 1px solid var(--line-2); color: var(--ink);
+    transition: border-color 400ms ease, background-color 400ms ease, box-shadow 400ms ease;
   }
-  .how input { position: absolute; opacity: 0; pointer-events: none; }
-  .how__dot {
-    grid-row: span 2; align-self: start; margin-block-start: 0.2rem;
-    width: 1.05rem; height: 1.05rem; border-radius: 50%; border: 1.5px solid var(--line-strong);
-    transition: border-color var(--dur-hover) ease, border-width var(--dur-hover) ease;
-  }
-  .how__t { font-size: var(--fs-sm); font-weight: 800; color: var(--ink-deep); }
-  .how__d { font-size: var(--fs-xs); color: var(--ink-2); }
-  .how__short { display: none; }
-  .how:has(input:checked) { border-color: var(--ink-deep); box-shadow: inset 0 0 0 1px var(--ink-deep); }
-  .how:has(input:checked) .how__dot { border: 5px solid var(--ink-deep); }
-  .how:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
-  @media (hover: hover) and (pointer: fine) { .how:hover { border-color: var(--ink-deep); } }
+  .opt:is([aria-checked='true'], :has(input:checked)) { border-color: var(--ink); background: var(--field); box-shadow: 0 10px 20px -14px rgb(20 15 10 / 0.45); }
+  .opt:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+  @media (hover: hover) and (pointer: fine) { .opt:hover { border-color: var(--ink); } }
+  .opt--size { align-items: flex-end; gap: 0.75rem; padding: 0.875rem; }
+  .opt__pic { flex: none; display: flex; align-items: flex-end; justify-content: center; width: 57px; height: 58px; }
+  .opt__fr { display: block; width: 33px; height: 43px; border: 2px solid var(--frame); background: var(--wall-2); }
+  .opt__fr--a3 { width: 43px; height: 57px; }
+  .opt__fr.is-land { width: 43px; height: 33px; }
+  .opt__fr--a3.is-land { width: 57px; height: 43px; }
+  .opt__w { display: grid; gap: 3px; min-width: 0; }
+  .opt__n { font-size: 1.5rem; line-height: 1; }
+  .opt__cm { font-size: 0.71875rem; line-height: 1.4; white-space: nowrap; color: var(--body); }
+  .opt__p { font-size: 0.78125rem; line-height: 1.4; white-space: nowrap; }
+  .opt__i { flex: none; width: 22px; height: 28px; border: 2px solid var(--frame); background: var(--muted); }
+  .opt__i--mat { background: linear-gradient(var(--muted), var(--muted)) center / calc(100% - 6px) calc(100% - 6px) no-repeat #fff; }
+  .opt__l { font-size: 0.8125rem; font-weight: 600; line-height: 1.3; }
+  .opt :global(.icon) { flex: none; font-size: 1.35rem; }
+  :root[data-theme='dark'] :is(.opt__fr, .opt__i) { outline: 1px solid rgb(255 255 255 / 0.25); }
 
-  .pw__upload { display: grid; gap: var(--s-2); justify-items: start; }
-  .pw__upload[hidden] { display: none; }
-  .pw__tools { display: flex; flex-wrap: wrap; gap: var(--s-2); }
-  .pw__fit[hidden], .pw__hint[hidden] { display: none; }
-  .pw__tool {
-    position: relative; /* keeps its hidden file input inside the screen */
-    display: inline-flex; align-items: center; gap: var(--s-2); min-height: 2.75rem; padding-inline: var(--s-4); cursor: pointer;
-    font-size: var(--fs-sm); font-weight: 700; color: var(--ink-deep); background: var(--cream-3); border: 1px solid var(--line-strong); border-radius: var(--pill);
-    transition: transform var(--dur-press) var(--ease-out), border-color var(--dur-hover) ease;
-  }
-  .pw__tool :global(.icon) { font-size: 1.1rem; }
-  .pw__tool:active { transform: scale(0.97); }
-  .pw__tool[aria-expanded='true'] { border-color: var(--ink-deep); box-shadow: inset 0 0 0 1px var(--ink-deep); }
+  .pw__upload { display: grid; gap: 0.625rem; }
+  .pw__tools { display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem; }
+  .pw__tool { position: relative; min-height: 2.875rem; padding-inline: 0.5rem; cursor: pointer; letter-spacing: 0.08em; } /* keeps its hidden file input inside the screen */
+  :lang(ar) .pw__tool { letter-spacing: 0; }
+  .pw__tool[aria-expanded='true'] { background: var(--ink); color: var(--paper); }
   .pw__tool:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 3px; }
-  @media (hover: hover) and (pointer: fine) { .pw__tool:hover { border-color: var(--ink-deep); } }
-  .pw__hint { font-size: var(--fs-xs); color: var(--ink-2); }
+  .pw__alert { padding: 0.75rem 1rem; font-size: var(--fs-sm); color: var(--ink); background: var(--field); border: 1px solid var(--ink); }
 
-  /* Size + orientation + quantity: one row when it fits, wrapping otherwise. */
-  .pw__opts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); min-width: 0; }
-  .pw__sizes { display: flex; gap: var(--s-2); flex: 1 1 13rem; min-width: 0; }
-  .szb {
-    flex: 1 1 0; min-width: 0; display: grid; justify-items: center; gap: 0.1rem; padding: var(--s-2) var(--s-2);
-    border: 1px solid var(--line-strong); border-radius: 8px; background: var(--cream-3);
-    transition: border-color var(--dur-hover) ease, background-color var(--dur-hover) ease, color var(--dur-hover) ease, transform var(--dur-press) var(--ease-out);
-  }
-  .szb:active { transform: scale(0.97); }
-  .szb__n { font-family: 'Anton', Impact, sans-serif; font-size: 1.35rem; line-height: 1; color: var(--ink-deep); }
-  .szb__cm { font-size: 0.6875rem; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
-  .szb[aria-checked='true'] { background: var(--pw-ink); border-color: var(--pw-ink); }
-  .szb[aria-checked='true'] .szb__n { color: #fbf8f3; }
-  .szb[aria-checked='true'] .szb__cm { color: var(--pw-gold); }
-  :root[data-theme='dark'] .szb[aria-checked='true'] { background: var(--ink-deep); border-color: var(--ink-deep); }
-  :root[data-theme='dark'] .szb[aria-checked='true'] .szb__n { color: var(--cream); }
-  :root[data-theme='dark'] .szb[aria-checked='true'] .szb__cm { color: var(--pw-bronze); }
-  @media (hover: hover) and (pointer: fine) { .szb[aria-checked='false']:hover { border-color: var(--ink-deep); } }
-  .pw__orient { flex: none; }
-  .pw__orient[hidden] { display: none; }
-  .pw__orient button[aria-pressed='true'], .tile .seg button[aria-pressed='true'] { background: var(--pw-ink); color: #fbf8f3; }
-  /* Dark theme: the chosen one is light (black on black would not show), gold for the small labels. */
-  :root[data-theme='dark'] :is(.pw__orient, .tile .seg) button[aria-pressed='true'] { background: var(--ink-deep); color: var(--cream); }
-  :root[data-theme='dark'] :is(.pw__cat, .pchip--dash, .tile__in) { color: var(--pw-gold); }
-  .pw__qty { flex: none; height: 3.1rem; margin-inline-start: auto; }
-  /* Price per poster: 1 · 2 · 3+, the 3+ row picked out (it is the best price). */
-  .pw__tiers { display: grid; min-width: 0; }
-  .pw__tiers .pw__label { margin-block-end: var(--s-2); }
-  .ptier { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
-  .ptier__r {
-    display: grid; align-content: start; gap: 0.15rem; min-width: 0; padding: var(--s-2) var(--s-3);
-    border: 1px solid var(--line); border-radius: 8px; background: var(--cream-3);
-    transition: border-color var(--dur-hover) ease;
-  }
-  .ptier__n { font-size: var(--fs-xs); font-weight: 700; color: var(--ink-2); }
-  .ptier__p { font-size: var(--fs-sm); font-weight: 800; color: var(--ink-deep); overflow-wrap: anywhere; }
-  .ptier__free { font-size: 0.6875rem; font-weight: 800; color: var(--green); }
-  .ptier__free[hidden] { display: none; }
-  .ptier__r.is-best { border-color: var(--green); box-shadow: inset 0 0 0 1px var(--green); background: color-mix(in srgb, var(--green) 7%, var(--cream-3)); }
-  .ptier__r.is-best .ptier__p { color: var(--green); }
-  .ptier__note { margin-block-start: var(--s-2); font-size: var(--fs-xs); color: var(--ink-2); }
-  .pw__pack { margin-block-start: var(--s-3); }
-  .pw__pack[hidden] { display: none; }
-  /* Finish: fit the frame / white margin */
-  .pw__finish .pw__label { margin-block-end: var(--s-2); }
-  .pw__fins { display: flex; gap: var(--s-2); min-width: 0; }
-  .fin {
-    flex: 1 1 0; min-width: 0; min-height: 2.9rem; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
-    padding: var(--s-2) var(--s-3); font-size: var(--fs-sm); font-weight: 800; color: var(--ink-deep); text-align: start;
-    border: 1px solid var(--line-strong); border-radius: 8px; background: var(--cream-3);
-    transition: border-color var(--dur-hover) ease, background-color var(--dur-hover) ease, color var(--dur-hover) ease, transform var(--dur-press) var(--ease-out);
-  }
-  .fin:active { transform: scale(0.97); }
-  .fin:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-  /* A tiny frame: the picture fills it, or sits inside a white margin. */
-  .fin__i { flex: none; display: grid; width: 1.05rem; height: 1.35rem; padding: 2px; background: currentColor; border-radius: 1px; }
-  .fin__i span { background: var(--pw-bronze, #b08d57); }
-  .fin__i--mat span { border: 3px solid #fbfaf7; }
-  .fin[aria-checked='true'] { background: var(--pw-ink); border-color: var(--pw-ink); color: #fbf8f3; }
-  :root[data-theme='dark'] .fin[aria-checked='true'] { background: var(--ink-deep); border-color: var(--ink-deep); color: var(--cream); }
-  @media (hover: hover) and (pointer: fine) { .fin[aria-checked='false']:hover { border-color: var(--ink-deep); } }
-  .pw__alert { padding: var(--s-3) var(--s-4); font-size: var(--fs-sm); color: var(--ink-deep); background: var(--cream-3); border: 1px solid var(--pw-bronze); border-radius: var(--radius); }
-  .pw__alert[hidden] { display: none; }
+  /* What it comes to. */
+  .pw__sumbox { padding: 1rem; background: var(--paper-alt); }
+  .pw__sum { display: grid; gap: 0.375rem; font-size: 0.84375rem; line-height: 1.5; color: var(--ink); }
+  .pw__sum > div { display: flex; justify-content: space-between; gap: 1rem; }
+  .pw__sum dd { flex: none; font-weight: 700; }
+  .pw__sum .pw__free { color: var(--green); }
+  .pw__sumbox .pbar { display: block; margin-block-start: 0.875rem; }
+  .pw__nudge { margin-block-start: 0.5rem; font-size: 0.75rem; line-height: 1.55; }
+  .pw__info > .btn { margin-block-end: -0.375rem; }
+  .pw__acc { margin-block-start: 0.25rem; }
+  .pw__acc .small { padding-block-end: 1rem; font-size: 0.84375rem; line-height: 1.6; }
 
-  /* ================= Complete your wall ================= */
-  .pw__right { min-width: 0; border-block-start: 1px solid var(--line); }
-  .pw__rhead { display: grid; gap: var(--s-2); min-width: 0; padding: var(--s-5) var(--s-6) var(--s-4); }
-  .pw__wall { font-family: var(--display); text-transform: var(--display-case); font-size: clamp(1.5rem, 1.2rem + 0.9vw, 2rem); line-height: 1; color: var(--ink-deep); }
-  :lang(ar) .pw__wall { font-size: 1.35rem; font-weight: 700; line-height: 1.4; }
-  .pw__lead { font-size: var(--fs-sm); color: var(--ink-2); max-width: 46ch; }
-  .pw__chips { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-block-start: var(--s-2); min-width: 0; }
+  /* ================= Complete the wall ================= */
+  .pw__pack { padding: 3rem 2rem; }
+  .pw__pt { font-size: 2rem; line-height: 1.03; }
+  :lang(ar) .pw__pt { font-size: 1.35rem; line-height: 1.5; }
+  :global(html[lang='ar']) .pw__pt[lang='en'] { font-size: 2rem; line-height: 1.03; }
+  .pw__pt :global(em) { display: block; }
+  .pw__pack .eyebrow { margin-block-end: 0.75rem; }
+  .pw__wall3 { gap: 12px; height: 230px; margin-block-start: 1.625rem; margin-inline: -2rem; }
+  .pw__wall3 :global(.pw__mate) { flex: none; display: block; }
+  .pw__pl { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; max-width: none; margin-block-start: 1rem; color: var(--ink); }
+  .pw__pl .serif { font-size: 1.3125rem; line-height: 1.3; }
+  :lang(ar) .pw__pl .serif { font-size: 1.05rem; }
+  .pw__pl i { font-weight: 400; }
+  .pw__pl b { flex: none; font-size: 0.875rem; }
+  .pw__pack .small { margin-block: 0.25rem 1.25rem; }
+
+  /* ================= You may also like ================= */
+  .pw__more { min-width: 0; padding: 3.25rem 2rem 2.5rem; }
+  .pw__rhead { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; }
+  .pw__all { position: relative; flex: none; }
+  .pw__all::before { content: ''; position: absolute; inset: -0.85rem -0.5rem; }
+  .pw__chips { margin-block-start: 1.25rem; }
   .pw__cats { display: contents; }
-  .pchip {
-    position: relative; /* the "+ Your design" chip keeps its hidden file input inside itself */
-    flex: none; display: inline-flex; align-items: center; min-height: 2.25rem; padding-inline: var(--s-4); cursor: pointer;
-    font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; white-space: nowrap;
-    color: var(--ink-deep); border: 1px solid var(--line-strong); border-radius: var(--pill);
-    transition: background-color var(--dur-hover) ease, color var(--dur-hover) ease, border-color var(--dur-hover) ease, transform var(--dur-press) var(--ease-out);
-  }
-  :lang(ar) .pchip { letter-spacing: 0; font-size: var(--fs-xs); }
-  .pchip:active { transform: scale(0.96); }
-  .pchip[aria-pressed='true'], .pchip[aria-expanded='true'] { background: var(--pw-ink); border-color: var(--pw-ink); color: #fbf8f3; }
-  :root[data-theme='dark'] .pchip[aria-pressed='true'], :root[data-theme='dark'] .pchip[aria-expanded='true'] { background: var(--ink-deep); color: var(--cream); }
-  .pchip--dash { border-style: dashed; border-color: var(--pw-bronze); color: var(--pw-bronze); }
-  .pchip--dash:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
-  @media (hover: hover) and (pointer: fine) { .pchip[aria-pressed='false']:hover, .pchip--dash:hover { border-color: var(--ink-deep); color: var(--ink-deep); } }
+  .chip--dash { position: relative; border-style: dashed; cursor: pointer; } /* keeps its hidden file input inside itself */
+  .chip--dash[aria-expanded='true'] { background: var(--ink); color: var(--paper); }
+  .chip--dash:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-  .pw__scroll { padding: var(--s-2) var(--s-6) var(--s-6); min-width: 0; }
-  .pw__grid, .pw__extras { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: var(--s-5) var(--s-4); }
+  .pw__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 1.5rem 0.875rem; margin-block-start: 1.75rem; }
+  .pw__extras { display: grid; gap: 0.875rem; margin-block-start: 1.75rem; }
   .pw__extras:empty { display: none; }
-  .pw__extras { margin-block-end: var(--s-5); grid-template-columns: minmax(0, 1fr); }
 
-  /* Iris panel ("+ Iris") */
-  .pw__iris {
-    display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: var(--s-4); align-items: center;
-    margin-block-end: var(--s-5); padding: var(--s-4); border-radius: 10px;
-    background: #0f0e0c; color: #ece5d8;
-  }
-  .pw__iris[hidden] { display: none; }
-  .pw__iris-img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 50%; box-shadow: 0 0 40px rgb(226 198 140 / 0.25); }
-  .pw__iris-body { display: grid; gap: var(--s-2); justify-items: start; min-width: 0; }
-  .pw__iris-t { font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: var(--pw-gold); }
-  :lang(ar) .pw__iris-t { letter-spacing: 0; font-size: var(--fs-xs); }
-  .pw__iris-d { font-size: var(--fs-sm); color: #cfc7b8; }
-  .pw__iris-fmts { display: flex; flex-wrap: wrap; gap: var(--s-2); }
-  .pw__iris-fmts a {
-    display: grid; padding: var(--s-2) var(--s-3); border: 1px solid rgb(226 198 140 / 0.35); border-radius: 6px;
-    font-size: var(--fs-xs); color: #ece5d8; transition: border-color var(--dur-hover) ease;
-  }
-  .pw__iris-fmts b { color: var(--pw-gold); font-weight: 800; }
-  @media (hover: hover) and (pointer: fine) { .pw__iris-fmts a:hover { border-color: var(--pw-gold); } }
-  .pw__iris-cta { min-height: 2.6rem; background: var(--pw-gold); color: #16140f; }
-
-  /* Poster tiles */
-  .tile { display: grid; gap: var(--s-2); align-content: start; min-width: 0; }
-  .tile[hidden] { display: none; }
-  .tile__view { display: grid; place-items: center; aspect-ratio: 4 / 5; padding: 10% 16%; background: var(--cream-2); border-radius: 6px; transition: background-color var(--dur-hover) ease; }
-  .tile__view:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-  .tile__frame {
-    display: block; width: 100%; aspect-ratio: 3 / 4; padding: 0; /* fits the frame, like the posters they add */
-    background: #fbfaf7; border: 4px solid #16140f; box-shadow: 0 10px 18px -10px rgb(22 20 15 / 0.55);
-    transition: transform var(--dur-hover) var(--ease-out);
-  }
-  .tile.is-land .tile__frame { aspect-ratio: 4 / 3; }
-  .tile__frame img { width: 100%; height: 100%; object-fit: cover; background: var(--cream-2); }
-  @media (hover: hover) and (pointer: fine) { .tile__view:hover .tile__frame { transform: translateY(-3px); } .tile__view:hover { background: var(--cream-3); } }
-  .tile.is-current .tile__view { box-shadow: inset 0 0 0 1.5px var(--ink-deep); }
-  .tile__name { font-size: var(--fs-sm); font-weight: 700; line-height: 1.25; color: var(--ink-deep); overflow-wrap: anywhere; }
-  .tile__in { min-height: 1rem; font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.06em; color: var(--pw-bronze); opacity: 0; transform: translateY(2px); transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out); }
-  :lang(ar) .tile__in { letter-spacing: 0; }
-  .tile.is-in .tile__in { opacity: 1; transform: none; }
-  .tile__adds { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
+  .tile { display: grid; align-content: start; min-width: 0; }
+  .tile__view { width: 100%; height: 176px; }
+  .tile__view:focus-visible { outline-offset: 2px; }
+  .tile__name { margin-block-start: 0.625rem; font-size: 1.125rem; line-height: 1.15; color: var(--ink); overflow-wrap: anywhere; }
+  .tile__in { min-height: 1.1rem; font-size: 0.6875rem; font-weight: 700; line-height: 1.6; color: var(--green); opacity: 0; transition: opacity 300ms ease; }
+  .tile.is-in .tile__in { opacity: 1; }
+  .tile__adds { display: grid; grid-template-columns: 1fr 1fr; gap: 0.375rem; margin-block-start: auto; }
   .tile__add {
-    min-height: 2.4rem; font-size: var(--fs-xs); font-weight: 800; letter-spacing: 0.04em;
-    color: var(--ink-deep); border: 1px solid var(--line-strong); border-radius: var(--pill);
+    min-height: 2.75rem; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; color: var(--ink); border: 1px solid var(--line-2);
     transition: background-color var(--dur-hover) ease, color var(--dur-hover) ease, border-color var(--dur-hover) ease;
   }
   .tile__add:disabled { opacity: 0.4; }
-  @media (hover: hover) and (pointer: fine) { .tile__add:not(:disabled):hover { background: var(--pw-ink); border-color: var(--pw-ink); color: #fbf8f3; } }
+  @media (hover: hover) and (pointer: fine) { .tile__add:not(:disabled):hover { background: var(--ink); border-color: var(--ink); color: var(--paper); } }
 
   /* Your own image, added from "+ Your design" */
-  .tile--design { grid-template-columns: 7rem minmax(0, 1fr); gap: var(--s-4); padding: var(--s-3); background: var(--cream-3); border: 1px dashed var(--pw-bronze); border-radius: 8px; }
-  .tile--design .tile__frame { align-self: center; }
-  .tile__dbody { display: grid; gap: var(--s-2); align-content: start; justify-items: start; min-width: 0; }
+  .tile--design { grid-template-columns: 9.375rem minmax(0, 1fr); gap: 1rem; padding: 0.75rem; border: 1px dashed var(--line-2); background: var(--field); }
+  .tile__dbody { display: grid; gap: 0.375rem; align-content: start; justify-items: start; min-width: 0; }
+  .tile__dbody .tile__name { margin: 0; }
   .tile__dbody .tile__adds { width: 100%; max-width: 14rem; }
-  .tile__cm { font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); }
 
-  .pw__all {
-    width: 100%; min-height: 2.75rem; margin-block-start: var(--s-4);
-    font-size: var(--fs-xs); font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase;
-    color: var(--ink-deep); border: 1px solid var(--ink-deep); border-radius: var(--pill);
-  }
-  :lang(ar) .pw__all { letter-spacing: 0; font-size: var(--fs-sm); }
-  .pw__all[hidden] { display: none; }
+  /* Iris panel ("+ Iris"): light rose */
+  .pw__iris { display: flex; gap: 1.25rem; align-items: center; margin-block-start: 1.75rem; padding: 1.25rem; background: var(--rose); color: var(--body); }
+  .pw__iris .fr { --k: 1.6; }
+  .pw__iris-body { display: grid; gap: 0.625rem; justify-items: start; min-width: 0; }
+  .pw__iris-body .caps { color: var(--ink); }
+  .pw__iris-fmts { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+  .pw__iris-fmts a { display: grid; min-height: 2.75rem; padding: 0.4rem 0.75rem; background: var(--field); border: 1px solid var(--rose-line); font-size: 0.75rem; line-height: 1.4; color: var(--ink); }
+  .pw__iris-fmts b { font-weight: 700; white-space: nowrap; }
+  @media (hover: hover) and (pointer: fine) { .pw__iris-fmts a:hover { border-color: var(--ink); } }
 
-  /* ================= Bottom bar ================= */
+  /* ================= Buy bar ================= */
   .pw__bar {
-    grid-area: bar; display: flex; align-items: center; gap: var(--s-5); min-width: 0;
-    padding: var(--s-4) var(--s-6); background: #16140f; color: #ece5d8;
+    grid-area: bar; display: flex; align-items: center; gap: 0.75rem; min-width: 0;
+    padding: 0.625rem 2rem; background: var(--paper); border-block-start: 1px solid var(--line-3);
+    transition: transform 300ms var(--ease), opacity 300ms ease, visibility 300ms;
   }
-  .pw__sum { flex: 1; min-width: 0; display: grid; gap: var(--s-2); }
-  .pw__count { display: flex; gap: var(--s-2); align-items: baseline; min-width: 0; font-size: var(--fs-sm); }
-  .pw__count b { flex: none; color: #fbf8f3; font-weight: 800; }
-  .pw__names { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #a69d8f; }
-  .pw__track { display: block; height: 4px; border-radius: 4px; background: rgb(255 255 255 / 0.12); overflow: hidden; max-width: 30rem; }
-  .pw__fill { display: block; height: 100%; background: var(--pw-gold); transform-origin: left; transform: scaleX(0); transition: transform 300ms var(--ease-out); }
-  :global([dir='rtl']) .pw__fill { transform-origin: right; }
-  .pw__nudge { font-size: var(--fs-sm); color: #cfc7b8; }
-  .pw__nudge :global(strong) { color: var(--pw-gold); font-weight: 800; }
-  .pw__buy { display: flex; align-items: center; gap: var(--s-5); min-width: 0; }
-  .pw__total { font-size: var(--fs-sm); font-weight: 700; color: #fbf8f3; text-align: end; }
-  .pw__add {
-    flex: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 3.25rem; padding-inline: var(--s-6);
-    font-size: var(--fs-xs); font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; white-space: nowrap;
-    color: #16140f; background: var(--pw-gold); border-radius: var(--pill);
-    transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-hover) ease;
-  }
-  :lang(ar) .pw__add { letter-spacing: 0; font-size: var(--fs-sm); }
-  .pw__add :global(.icon) { font-size: 1.1rem; }
-  :global([dir='rtl']) .pw__add :global(.icon) { transform: scaleX(-1); }
-  .pw__add:active { transform: scale(0.97); }
-  .pw__add:disabled { opacity: 0.55; pointer-events: none; }
-  @media (hover: hover) and (pointer: fine) { .pw__add:hover { background: #ecd7a8; } }
+  .pw__bt { flex: 1; min-width: 0; }
+  .pw__bn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.0625rem; line-height: 1.2; color: var(--ink); }
+  .pw__bd { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.71875rem; line-height: 1.5; color: var(--body); }
+  .pw__bar .btn { flex: none; min-height: 2.875rem; padding-inline: 1.125rem; white-space: nowrap; }
+  @media (min-width: 64rem) { .pw__bar.is-off { display: none; } }
 
   /* ================= Phone: bottom sheet, up-and-down only ================= */
   @media (max-width: 63.99rem) {
     .pw {
-      width: 100%; max-width: 100vw; height: auto; max-height: 94dvh; margin: auto 0 0; border-radius: 16px 16px 0 0;
+      width: 100%; max-width: 100vw; height: auto; max-height: 94dvh; margin: auto 0 0;
       opacity: 1; transform: translateY(100%);
       transition: transform var(--d) var(--ease-drawer), display var(--d) allow-discrete, overlay var(--d) allow-discrete;
     }
@@ -1468,67 +1445,48 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
       transition: transform 300ms var(--ease-drawer);
     }
     .pw__panel.is-dragging { transition: none; }
-    .pw__handle { display: block; position: sticky; top: 0; z-index: 4; height: 1.4rem; margin-block-end: -1.4rem; }
-    .pw__handle::before { content: ''; position: absolute; top: 0.5rem; left: 50%; width: 2.5rem; height: 4px; margin-left: -1.25rem; border-radius: 4px; background: var(--line-strong); }
-    .pw__x { top: var(--s-4); inset-inline-end: var(--s-4); }
+    .pw__handle { display: block; position: sticky; top: 0; z-index: 4; height: 1.4rem; margin-block-end: -1.4rem; pointer-events: none; }
+    .pw__handle::before { content: ''; position: absolute; top: 0.5rem; left: 50%; width: 2.25rem; height: 2px; margin-left: -1.125rem; background: var(--ink); opacity: 0.35; }
 
-    /* The poster: full sheet width, about 60% of the screen height. */
-    .pw__media { height: 60vh; height: 60svh; border-radius: 16px 16px 0 0; }
-    /* "My design": smaller, so the choices under it are on the same screen. */
-    .pw__media.is-mine { height: 45vh; height: 45svh; }
-    .pw__frame { width: min(100cqw - 2rem, (100cqh - 2.5rem) / (0.795 / var(--ar) + 0.205)); }
+    .pw__media { background: none; }
+    .pw__rail {
+      display: flex; height: min(400px, 56vh); height: min(400px, 56svh); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x pan-y;
+    }
+    .pw__rail::-webkit-scrollbar { display: none; }
+    .pw__rail > * { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; }
+    .pw__media.is-mine .pw__rail { height: min(340px, 48vh); height: min(340px, 48svh); }
+    .pw__dots { display: flex; justify-content: center; gap: 8px; padding-block-start: 0.875rem; }
+    .pw__dots i { width: 18px; height: 2px; background: var(--line-2); transition: background-color 300ms ease; }
+    .pw__dots i.is-on { background: var(--ink); }
+    .pw__media.is-mine .pw__dots { display: none; }
 
     .pw__side { overflow: visible; }
-    .pw__info { gap: var(--s-4); padding: var(--s-5) var(--gutter) var(--s-4); }
-    .pw__name { font-size: 1.6rem; }
-    :lang(ar) .pw__name { font-size: 1.25rem; }
+    .pw__info { padding: 1.375rem var(--gutter) 2.5rem; }
+    .pw__title { padding-inline-end: 0; }
+    .pw__pack { padding: 3.25rem var(--gutter); }
+    .pw__wall3 { margin-inline: calc(-1 * var(--gutter)); }
+    .pw__more { padding: 3.25rem var(--gutter) 2.5rem; }
 
-    .pw__how { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-    .pw__how .pw__label { grid-column: 1 / -1; margin-block-end: var(--s-1); }
-    .how { padding: var(--s-3); align-items: center; }
-    .how__d { display: none; }
-    .how__dot { grid-row: auto; margin: 0; }
-    .how__long { display: none; }
-    .how__short { display: inline; }
-
-    .pw__opts { gap: var(--s-2); }
-    /* Sizes on one line; orientation and quantity share the next, edge to edge. */
-    .pw__sizes { flex-basis: 100%; }
-    .pw__qty { height: 2.9rem; }
-    .pw__qty button { width: 2.25rem; }
-
-    .pw__rhead { padding: var(--s-5) var(--gutter) var(--s-3); }
-    /* The category chips scroll sideways inside their own row. */
-    .pw__chips {
-      flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
-      margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); max-width: 100vw;
+    /* The first posters in a row to swipe; "See all" opens the whole grid. */
+    .pw__grid:not(.is-open) {
+      display: flex; gap: 14px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x pan-y;
+      margin-inline: calc(-1 * var(--gutter)); padding: 0 var(--gutter) 0.4rem; scroll-padding-inline: var(--gutter);
     }
-    .pw__chips::-webkit-scrollbar { display: none; }
-    .pw__scroll { padding: var(--s-2) var(--gutter) var(--s-5); }
-    .pw__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4) var(--s-3); }
-    .tile__view { padding: 9% 12%; }
-    .tile__name { font-size: var(--fs-xs); }
-    .tile__adds { grid-template-columns: minmax(0, 1fr); gap: var(--s-1); }
-    .tile__add { min-height: 2.1rem; }
-    .tile--design { grid-template-columns: 5.5rem minmax(0, 1fr); }
-    .tile--design .tile__adds { grid-template-columns: 1fr 1fr; }
-    .pw__iris { grid-template-columns: 5rem minmax(0, 1fr); }
+    .pw__grid:not(.is-open)::-webkit-scrollbar { display: none; }
+    .pw__grid:not(.is-open) :global(.tile) { flex: none; width: 150px; scroll-snap-align: start; }
+    .pw__grid.is-open { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pw__iris { align-items: flex-start; }
 
     .pw__bar {
-      position: sticky; bottom: 0; z-index: 2; flex-wrap: wrap; gap: var(--s-2) var(--s-3);
-      padding: var(--s-3) var(--gutter) max(var(--s-3), env(safe-area-inset-bottom));
+      position: sticky; bottom: 0; z-index: 3; background: color-mix(in srgb, var(--paper) 97%, transparent);
+      padding: 0.625rem var(--gutter) max(0.625rem, env(safe-area-inset-bottom));
     }
-    /* What scrolls under the bar fades out first, instead of being cut through. */
-    .pw__bar::before { content: ''; position: absolute; inset: auto 0 100%; height: 1.1rem; background: linear-gradient(to top, var(--cream), transparent); pointer-events: none; }
-    .pw__sum { flex-basis: 100%; gap: var(--s-1); }
-    .pw__count { display: none; }
-    .pw__track { max-width: none; }
-    .pw__nudge { font-size: var(--fs-xs); }
-    /* A long total ("139 + 35 delivery = 174") takes its own line above the button. */
-    .pw__buy { flex: 1; flex-wrap: wrap; justify-content: space-between; gap: var(--s-2) var(--s-3); }
-    .pw__total { min-width: 0; text-align: start; font-size: var(--fs-xs); }
-    .pw__total:empty { display: none; }
-    .pw__add { flex-grow: 1; justify-content: center; min-height: 3rem; padding-inline: var(--s-5); letter-spacing: 0.12em; }
+    .pw__bar.is-off { transform: translateY(100%); opacity: 0; visibility: hidden; }
+  }
+  @media (max-width: 23.99rem) {
+    .opt--size { gap: 0.5rem; padding: 0.75rem 0.625rem; }
+    .opt__pic { width: 45px; }
+    .pw__bar .btn { padding-inline: 0.875rem; letter-spacing: 0.08em; }
   }
 
   /* ================= Full-screen view ================= */
@@ -1564,7 +1522,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     transition: background-color var(--dur-hover) ease, transform var(--dur-press) var(--ease-out);
   }
   .pv__x:active { transform: scale(0.92); }
-  .pv__x:focus-visible { outline: 2px solid #e2c68c; outline-offset: 3px; }
+  .pv__x:focus-visible { outline: 2px solid #f7f4ef; outline-offset: 3px; }
   @media (hover: hover) and (pointer: fine) { .pv__x:hover { background: rgb(255 255 255 / 0.24); } }
   .pv__hint {
     position: absolute; z-index: 2; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 1rem); transform: translateX(-50%);
@@ -1579,8 +1537,7 @@ const accept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/*';
     .pw { opacity: 0; transition: opacity 200ms ease, display 200ms allow-discrete, overlay 200ms allow-discrete; }
     .pw[open] { opacity: 1; }
     @starting-style { .pw[open] { opacity: 0; } }
-    .pw__frame, .pw__panel, .tile__frame, .tile__in { transition: none; }
-    .tile__in { transform: none; }
+    .pw__panel { transition: none; }
     .pw__shimmer::after { animation: none; }
     @starting-style { .pv[open] .pv__img { transform: none; } }
   }

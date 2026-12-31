@@ -12,8 +12,8 @@ const K = T.thanks;
 <Base lang={lang} slug="commande/merci" title={K.title} noindex>
   <section class="ty tone-plum">
     <div class="container ty__inner">
-      <span class="ty__mark" aria-hidden="true">
-        <svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24" /><path d="M15 27l7.5 7.5L38 19" /></svg>
+      <span class="wall ty__mark" aria-hidden="true">
+        <span class="fr"><svg viewBox="0 0 52 52"><path d="M13 27l9 9L40 17" /></svg></span>
       </span>
       <p class="eyebrow">{K.eyebrow}</p>
       <h1 class="ty__title" data-hi {...enAttrs(K.title, lang)}>{K.title}</h1>
@@ -23,10 +23,10 @@ const K = T.thanks;
         <div><dt>{K.number}</dt><dd class="num" dir="ltr" data-id></dd></div>
         <div><dt>{K.orderTotal}</dt><dd class="num" data-order-total></dd></div>
         <div data-adv-cell><dt>{K.advance}</dt><dd class="num" data-advance></dd></div>
-        <div><dt>{K.total}</dt><dd class="num" data-total></dd></div>
+        <div class="ty__due"><dt class="serif">{K.total}</dt><dd class="num" data-total></dd></div>
       </dl>
       <div class="ty__items" data-items hidden>
-        <p class="ty__items-t">{K.items}</p>
+        <p class="caps ty__items-t">{K.items}</p>
         <ul role="list" data-item-list></ul>
       </div>
       <p class="ty__note" data-advance-note hidden><Icon name="cash" /> <span data-advance-text></span></p>
@@ -45,6 +45,7 @@ const K = T.thanks;
 </Base>
 
 <script>
+  import { paintName } from '../lib/card.js';
   import { state, lang, hydrate, T } from '../lib/store.js';
   import { money, fill, plural } from '../lib/format.js';
   import { sizeLine } from '../lib/frames.js';
@@ -81,9 +82,10 @@ const K = T.thanks;
       $('[data-item-list]').replaceChildren(...o.lines.map((l: any) => {
         const li = document.createElement('li');
         const name = l.type === 'iris' ? C.irisNames?.[l.format] ?? C.iris : l.type === 'design' ? C.design : l.name; // a photo gift: its template's name
-        const what = l.type === 'iris' ? `A5 · ${plural(C.eyes, l.eyes, lang)}` : sizeLine(l, state.settings, C);
+        const what = l.type === 'iris' ? `A6 · ${plural(C.eyes, l.eyes, lang)}` : sizeLine(l, state.settings, C);
         const b = document.createElement('b');
-        b.textContent = `${l.qty} × ${name}`;
+        b.className = 'serif';
+        paintName(b, `${l.qty} × ${name}`);
         const s = document.createElement('span');
         s.textContent = what;
         li.append(b, s);
@@ -116,44 +118,37 @@ const K = T.thanks;
 </script>
 
 <style>
-  .ty { padding-block: var(--s-8) var(--s-9); min-height: 70svh; }
-  .ty__inner { display: grid; justify-items: center; text-align: center; gap: var(--s-4); max-width: 40rem; }
-  .ty__title { font-size: var(--fs-xl); line-height: 1.05; }
-  :global(html[lang='ar']) .ty__title[lang='en'] { text-align: center; }
-  .ty__lead { max-width: 46ch; color: var(--ink); }
-  .ty__lead[hidden], .ty__facts[hidden], .ty__note[hidden] { display: none; }
-
-  .ty__mark { width: 4.5rem; height: 4.5rem; margin-block-end: var(--s-2); color: var(--green); }
-  .ty__mark svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .ty__mark circle { stroke-dasharray: 151; stroke-dashoffset: 151; animation: ty-draw 700ms var(--ease-out) 150ms forwards; }
-  .ty__mark path { stroke-width: 2.5; stroke-dasharray: 36; stroke-dashoffset: 36; animation: ty-draw 400ms var(--ease-out) 650ms forwards; }
+  .ty { padding-block: 2.5rem 4.5rem; min-height: 70svh; }
+  .ty__inner { display: grid; gap: 1rem; max-width: 34rem; }
+  .ty [hidden] { display: none !important; }
+  /* Their order, in the shop's frame: the tick draws itself. */
+  .ty__mark { height: 230px; margin-block-end: 0.75rem; }
+  .ty__mark .fr { display: grid; place-items: center; }
+  .ty__mark svg { width: 3.25rem; height: 3.25rem; fill: none; stroke: #3f6153; stroke-width: 1.6; stroke-linecap: square; }
+  .ty__mark path { stroke-dasharray: 40; stroke-dashoffset: 40; animation: ty-draw 700ms var(--ease) 300ms forwards; }
   @keyframes ty-draw { to { stroke-dashoffset: 0; } }
-  @media (prefers-reduced-motion: reduce) {
-    .ty__mark circle, .ty__mark path { animation: none; stroke-dashoffset: 0; }
-  }
+  @media (prefers-reduced-motion: reduce) { .ty__mark path { animation: none; stroke-dashoffset: 0; } }
+  .ty__title { font-size: 2.5rem; line-height: 1; }
+  :lang(ar) .ty__title { font-size: 1.8rem; line-height: 1.4; }
+  :global(html[lang='ar']) .ty__title[lang='en'] { font-size: 2.5rem; line-height: 1; }
+  .ty__lead { font-size: 0.9375rem; line-height: 1.65; }
 
-  .ty__facts { display: grid; grid-template-columns: 1fr 1fr; width: 100%; margin-block: var(--s-3); background: var(--cream-3); border: 1px solid var(--line); border-radius: 6px; }
-  .ty__facts > div { display: grid; gap: var(--s-1); padding: var(--s-4) var(--s-3); }
-  .ty__facts > div + div { border-inline-start: 1px solid var(--line); }
-  .ty__facts > div:nth-child(odd) { border-inline-start: 0; }
-  .ty__facts > div:nth-child(n + 3) { border-block-start: 1px solid var(--line); }
-  .ty__facts > div[hidden] { display: none; }
-  .ty__facts dt { font-size: var(--fs-xs); font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-2); }
-  :lang(ar) .ty__facts dt { letter-spacing: 0; font-size: var(--fs-sm); }
-  .ty__facts dd { font-family: var(--display); font-size: 1.5rem; line-height: 1.1; color: var(--green); overflow-wrap: anywhere; }
-  :lang(ar) .ty__facts dd { font-family: var(--sans); font-weight: 700; font-size: 1.25rem; }
+  .ty__facts { margin-block-start: 0.5rem; padding: 1rem; background: var(--paper-alt); color: var(--ink); font-size: 0.84375rem; }
+  .ty__facts > div { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding-block: 0.25rem; }
+  .ty__facts dd { font-weight: 700; overflow-wrap: anywhere; }
+  .ty__facts .ty__due { margin-block-start: 0.5rem; padding-block: 0.75rem 0; border-block-start: 1px solid var(--ink); }
+  .ty__due dt { font-size: 1.375rem; line-height: 1.2; }
+  :lang(ar) .ty__due dt { font-size: 1.1rem; line-height: 1.6; }
+  .ty__due dd { flex: none; font-size: 1.375rem; }
 
-  .ty__items { width: 100%; text-align: start; padding: var(--s-4) var(--s-5); background: var(--cream-3); border: 1px solid var(--line); border-radius: 6px; }
-  .ty__items[hidden] { display: none; }
-  .ty__items-t { margin-block-end: var(--s-2); font-size: var(--fs-xs); font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-2); }
-  :lang(ar) .ty__items-t { letter-spacing: 0; font-size: var(--fs-sm); }
-  .ty__items ul { display: grid; gap: var(--s-2); }
-  .ty__items :global(li) { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--s-3); font-size: var(--fs-sm); }
-  .ty__items :global(li b) { color: var(--ink-deep); }
-  .ty__items :global(li span) { color: var(--ink-2); }
-  .ty__note { display: flex; gap: var(--s-3); align-items: flex-start; text-align: start; max-width: 46ch; padding: var(--s-4); font-size: var(--fs-sm); color: var(--ink); background: var(--cream-3); border: 1px solid var(--line); border-radius: 6px; }
-  .ty__note :global(.icon) { flex: none; margin-block-start: 0.15em; color: var(--green); }
-  .ty__note--warn { border-color: var(--brass); }
-  .ty__note--warn :global(.icon) { color: var(--brass); }
-  .ty__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-3); margin-block-start: var(--s-4); }
+  .ty__items { border-block-start: 1px solid var(--line); padding-block-start: 1rem; }
+  .ty__items-t { margin-block-end: 0.25rem; }
+  .ty__items :global(li) { display: grid; padding-block: 0.75rem; border-block-end: 1px solid var(--line); font-size: 0.78125rem; line-height: 1.5; }
+  .ty__items :global(li b) { font-size: 1.1875rem; line-height: 1.25; color: var(--ink); }
+  .ty__note { display: flex; gap: 0.75rem; align-items: flex-start; padding: 1rem; font-size: 0.84375rem; line-height: 1.6; background: var(--paper-alt); }
+  .ty__note :global(.icon) { flex: none; margin-block-start: 0.15em; font-size: 1.15rem; color: var(--green); }
+  .ty__note--warn { background: none; border: 1px solid var(--ink); color: var(--ink); }
+  .ty__note--warn :global(.icon) { color: var(--ink); }
+  .ty__actions { display: grid; gap: 0.75rem; margin-block-start: 0.75rem; }
+  @media (min-width: 64rem) { .ty { padding-block: 4rem 6rem; } .ty__actions { grid-template-columns: 1fr 1fr; } }
 </style>

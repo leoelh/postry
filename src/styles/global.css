@@ -58,6 +58,7 @@ h3 { font-size: var(--fs-lg); line-height: 1.12; }
 :lang(ar) :is(h1, h2, h3, .display, .serif) :is(em, i) { font-style: normal; }
 html[lang='ar'] :is(h1, h2, h3, .display, .serif)[lang='en'] { line-height: 1.03; letter-spacing: -0.005em; }
 html[lang='ar'] [lang='en'] :is(em, i) { font-style: italic; }
+[dir='rtl'] .serif[dir='ltr'] { text-align: right; } /* English poster names on the Arabic pages */
 .serif { font-family: var(--serif); font-weight: 500; font-variant-numeric: lining-nums; }
 .lead, p { color: inherit; }
 p { text-wrap: pretty; max-width: 62ch; }
@@ -210,6 +211,18 @@ p { text-wrap: pretty; max-width: 62ch; }
 /* Progress towards free delivery. */
 .pbar { height: 3px; overflow: hidden; background: var(--line); }
 .pbar > i { display: block; height: 100%; background: var(--green); transition: width 700ms var(--ease); }
+
+/* Subtotal, the extra %, delivery, total: the cart and the order form. */
+.sum { font-size: 0.84375rem; color: var(--ink); }
+.sum > div { display: flex; justify-content: space-between; gap: 1rem; padding-block: 0.25rem; }
+.sum > div[hidden] { display: none; }
+.sum [data-sum='delivery'] { font-weight: 700; }
+.sum :is(.is-free, .is-off) { color: var(--green); font-weight: 700; }
+.sum .is-later { color: var(--muted); } /* the extra % not reached yet */
+.sum > .sum__total { align-items: baseline; margin-block-start: 0.5rem; padding-block: 0.875rem 0; border-block-start: 1px solid var(--ink); }
+.sum__total dt { font-size: 1.5rem; line-height: 1.2; }
+:lang(ar) .sum__total dt { font-size: 1.15rem; }
+.sum__total dd { font-size: 1.375rem; font-weight: 700; line-height: 1.2; }
 
 /* Accordion (<details class="acc">): a plus that turns into a cross. */
 .acc { border-block-end: 1px solid var(--line); }

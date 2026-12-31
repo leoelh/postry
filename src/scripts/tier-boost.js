@@ -4,14 +4,13 @@
 // number comes from src/lib/tiers.js, that is priceCart and the Settings.
 import * as cart from '../lib/cart.js';
 import { state, T, lang, imgAt, storeOpen, nudgeClosed } from '../lib/store.js';
-import { money, fill } from '../lib/format.js';
-import { cartTier, tierMessage } from '../lib/tiers.js';
+import { money, fill, plural } from '../lib/format.js';
+import { cartTier, tierMessage, PACK_N } from '../lib/tiers.js';
 import { unitPrice } from '../lib/pricing.js';
 import { track, trackCustom } from '../lib/track.js';
 
 const SET_MAX = 6;
 const STEPS_KEY = 'postry-tier-steps';
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const strong = (s) => `<strong>${s}</strong>`;
 
@@ -26,6 +25,34 @@ export function tierText(t) {
     each: vars.each !== undefined ? strong(money(vars.each, lang)) : '',
     x: vars.x !== undefined ? strong(money(vars.x, lang)) : '',
   });
+}
+
+/**
+ * The green bar: how many posters, what is missing, how far (in %).
+ * "2 affiches · Encore 1 → livraison offerte". Free delivery and the pack price
+ * both come with the third poster; where the Settings differ, the words follow.
+ */
+export function shipBar(items, settings) {
+  const t = cartTier(items, settings);
+  const W = T.cart.bar;
+  const done = t.need === 0 || t.kind === 'gift' || t.kind === 'iris';
+  return {
+    ...t,
+    msg: done ? (t.freeNow ? W.free : W.best) : fill(t.free3 ? W.left : W.leftPrice, { n: String(t.need) }),
+    pct: done ? 100 : Math.round((t.posters / PACK_N) * 100),
+  };
+}
+
+/** The "-10 % from 5 posters" line of the sums: what it takes off, or a quiet dash until it is reached. */
+export function paintDiscount(root, r, settings) {
+  const row = root.querySelector('[data-row="discount"]');
+  const from = Number(settings.discount_from) || 0;
+  const pct = Number(settings.discount_percent) || 0;
+  row.hidden = !(from > 0 && pct > 0 && r.posterCount > 0);
+  const on = r.discount > 0;
+  row.className = on ? 'is-off' : 'is-later';
+  row.querySelector('[data-discount-label]').textContent = fill(T.cart.offFrom, { pct: String(pct), n: String(from) });
+  row.querySelector('[data-sum="discount"]').textContent = on ? `−${money(r.discount, lang)}` : '—';
 }
 
 /** Steps reached in this visit: each one is reported once (Pixel event TierStep). */
@@ -57,30 +84,19 @@ export function mountBoost(root) {
   const bar = root.querySelector('[data-tb]');
   const set = root.querySelector('[data-cs]');
   const W = T.cart.tiers;
-  let last = null; // step shown last time: a higher one plays the unlock
 
-  function paintBar(t) {
+  function paintBar(items, t) {
     bar.hidden = (t.posters === 0 && t.iris === 0) || (t.kind === 'gift' && !t.freeNow);
     if (bar.hidden) return;
+    const b = shipBar(items, state.settings);
+    bar.querySelector('[data-tb-n]').textContent = t.posters ? plural(T.cart.bar.n, t.posters, lang) : '';
+    bar.querySelector('[data-tb-state]').textContent = b.msg;
+    bar.querySelector('[data-tb-fill]').style.width = `${b.pct}%`;
+    // What the next poster brings, in dirhams ("Add 1 poster for only 80 DH more...").
     const msg = bar.querySelector('[data-tb-msg]');
     msg.innerHTML = tierText(t);
+    msg.hidden = t.kind === 'iris' || t.kind === 'gift' || (t.kind === 'best' && !t.discount);
     bar.dataset.kind = t.kind;
-    bar.querySelector('[data-tb-track]').hidden = t.posters === 0 || t.kind === 'gift';
-    bar.querySelector('[data-tb-sub3]').innerHTML = fill(esc(t.free3 || t.freeNow ? W.step3 : W.step3NoFree), { each: money(t.each3, lang) });
-    const lis = [...bar.querySelectorAll('[data-tb-step]')];
-    lis.forEach((li) => li.classList.toggle('is-on', t.step >= Number(li.dataset.tbStep)));
-    bar.querySelector('[data-tb-fill]').style.transform = `scaleX(${Math.max(0, t.step - 1) / 2})`;
-    if (last !== null && t.step > last && !calm()) {
-      lis.filter((li) => Number(li.dataset.tbStep) > last && Number(li.dataset.tbStep) <= t.step).forEach((li) => {
-        li.classList.remove('is-up');
-        void li.offsetWidth;
-        li.classList.add('is-up');
-      });
-      msg.classList.remove('is-up');
-      void msg.offsetWidth;
-      msg.classList.add('is-up');
-    }
-    last = t.step;
   }
 
   function paintSet(items, t) {
@@ -98,9 +114,10 @@ export function mountBoost(root) {
       row.dataset.size = size;
       row.innerHTML = picks.map((p) => {
         const name = p.name?.en || p.name?.fr || p.id;
+        const land = p.orient === 'landscape' ? ' fr--land' : '';
         return `<li class="cs__it">
-          <span class="cs__img"><img src="${esc(imgAt(p.image, 320))}" alt="" width="120" height="160" loading="lazy" decoding="async" /></span>
-          <span class="cs__name" dir="auto">${esc(name)}</span>
+          <span class="cs__img wall"><span class="fr fr--${size}${land}"><img src="${esc(imgAt(p.image, 320))}" alt="" width="120" height="160" loading="lazy" decoding="async" /></span></span>
+          <span class="cs__name serif"${lang === 'ar' && !/[\u0600-\u06ff]/.test(name) ? ' lang="en" dir="ltr"' : ''}>${esc(name)}</span>
           <button type="button" class="cs__add" data-cs-add="${esc(p.id)}" aria-label="${esc(fill(W.setAddA, { name, size: size.toUpperCase() }))}">+ ${esc(W.setAdd)} <span class="cs__sz">${size.toUpperCase()}</span></button>
         </li>`;
       }).join('');
@@ -111,7 +128,7 @@ export function mountBoost(root) {
   function render() {
     const items = cart.read();
     const t = cartTier(items, state.settings);
-    paintBar(t);
+    paintBar(items, t);
     paintSet(items, t);
     if (t.step) reportSteps(t.step);
   }

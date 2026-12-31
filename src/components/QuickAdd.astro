@@ -1,0 +1,13 @@
+---
+/**
+ * "+ Add" on a poster card's price line: the poster goes in the cart in the
+ * size the list shows (its A4 / A3 switch). Behaviour: src/scripts/quick-add.js.
+ * Without `product`: the blank that the pages clone in the browser.
+ */
+import { t, fill } from '../i18n/index.js';
+interface Props { lang: string; product?: { id: string; name: Record<string, string> } }
+const { lang, product } = Astro.props;
+const F = t(lang, Astro.locals.dialect).featured;
+const name = product?.name.en || product?.name.fr || '';
+---
+<button type="button" class="quick" data-quick-add={product?.id ?? ''} data-added={F.added} data-aria={F.addAria} aria-label={product && fill(F.addAria, { name, size: 'A4' })}><span aria-hidden="true">+</span> <span data-quick-label>{F.add}</span></button>

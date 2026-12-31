@@ -3,6 +3,7 @@ import Base from '../layouts/Base.astro';
 import PosterFrame from '../components/PosterFrame.astro';
 import ProductCard from '../components/ProductCard.astro';
 import SizeSwitch from '../components/SizeSwitch.astro';
+import QuickAdd from '../components/QuickAdd.astro';
 import Icon from '../components/Icon.astro';
 import Photo from '../components/Photo.astro';
 import SplitText from '../components/SplitText.astro';
@@ -197,9 +198,7 @@ const N = { stories: next(), start: next(), packs: next(), reviews: next(), desi
         {favs.map((x) => (
           <li>
             <ProductCard lang={lang} product={x} link={`${href(lang, 'catalogue')}?p=${encodeURIComponent(x.id)}`} deep />
-            <button type="button" class="quick" data-quick-add={x.id} data-added={T.featured.added} data-aria={T.featured.addAria} aria-label={fill(T.featured.addAria, { name: x.name.en || x.name.fr, size: 'A4' })}>
-              <span aria-hidden="true">+</span> <span data-quick-label>{T.featured.add}</span>
-            </button>
+            <QuickAdd lang={lang} product={x} />
           </li>
         ))}
       </ul>
@@ -208,9 +207,7 @@ const N = { stories: next(), start: next(), packs: next(), reviews: next(), desi
       <template id="fav-tpl">
         <li>
           <ProductCard lang={lang} deep />
-          <button type="button" class="quick" data-quick-add="" data-added={T.featured.added} data-aria={T.featured.addAria}>
-            <span aria-hidden="true">+</span> <span data-quick-label>{T.featured.add}</span>
-          </button>
+          <QuickAdd lang={lang} />
         </li>
       </template>
     </div>
@@ -328,18 +325,16 @@ const N = { stories: next(), start: next(), packs: next(), reviews: next(), desi
 
 <script>
   // ---------- Favourites, from the Products sheet ----------
-  import * as cart from '../lib/cart.js';
-  import { state, findProduct, retryLive, productName, builtIn } from '../lib/store.js';
+  import { state, retryLive, productName, builtIn } from '../lib/store.js';
   import { favourites } from '../lib/catalog-data.js';
   import { fillCard } from '../lib/card.js';
-  import { fill } from '../lib/format.js';
+  import { quickAdds } from '../scripts/quick-add.js';
 
   const favs = document.querySelector<HTMLElement>('[data-favs]')!;
   const favTpl = document.querySelector<HTMLTemplateElement>('#fav-tpl')!;
   const failEl = document.querySelector<HTMLElement>('[data-load-fail]')!;
   const nameOf = (p: any) => productName(p);
-  const box = favs.closest<HTMLElement>('[data-size]')!;
-  const size = () => (box.dataset.size === 'a3' ? 'a3' : 'a4'); // the switch above the grid
+  const quick = quickAdds(favs);
   const sigOf = (list: any[]) => list.map((p) => `${p.id}|${p.image}|${p.category}|${nameOf(p)}|${p.featured}`).join(',');
   let shownSig = sigOf(builtIn); // what the HTML shows
 
@@ -347,9 +342,7 @@ const N = { stories: next(), start: next(), packs: next(), reviews: next(), desi
     favs.replaceChildren(...favourites(state.products, Number(favs.dataset.count) || 8).map((p: any) => {
       const li = favTpl.content.firstElementChild!.cloneNode(true) as HTMLElement;
       fillCard(li, p);
-      const b = li.querySelector<HTMLButtonElement>('[data-quick-add]')!;
-      b.dataset.quickAdd = p.id;
-      b.setAttribute('aria-label', fill(b.dataset.aria!, { name: nameOf(p), size: size().toUpperCase() }));
+      quick.wire(li, p); // "+ Add", in the size shown
       return li;
     }));
   }
@@ -371,24 +364,6 @@ const N = { stories: next(), start: next(), packs: next(), reviews: next(), desi
   document.addEventListener('store:update', paintProducts);
   paintProducts();
   document.querySelector('[data-retry]')!.addEventListener('click', () => retryLive());
-
-  // "+ Add" puts the poster in the cart in the size shown.
-  box.addEventListener('size', () => favs.querySelectorAll<HTMLElement>('[data-quick-add]').forEach((b) => {
-    const p = findProduct(b.dataset.quickAdd!);
-    if (p) b.setAttribute('aria-label', fill(b.dataset.aria!, { name: nameOf(p), size: size().toUpperCase() }));
-  }));
-  favs.addEventListener('click', (e) => {
-    const b = (e.target as Element).closest<HTMLButtonElement>('[data-quick-add]');
-    if (!b) return;
-    const p = findProduct(b.dataset.quickAdd!);
-    if (!p) return;
-    cart.add({ type: 'catalog', id: p.id, size: size(), qty: 1, name: p.name, image: p.image, category: p.category, orient: p.orient });
-    const label = b.querySelector('[data-quick-label]')!;
-    const base = b.dataset.base ?? (b.dataset.base = label.textContent!);
-    b.classList.add('is-done'); label.textContent = b.dataset.added!;
-    setTimeout(() => { b.classList.remove('is-done'); label.textContent = base; }, 1600);
-  });
-
 </script>
 
 <style>
