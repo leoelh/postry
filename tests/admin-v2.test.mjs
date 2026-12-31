@@ -208,6 +208,16 @@ test('print zips: only Confirmed orders with the advance paid, copies per quanti
   assert.ok(env.triggers.some((t) => t.fn === 'cleanupZips'), 'daily clean-up trigger');
 });
 
+test('print zips: photos of the same size in one order all get their own name', () => {
+  const { env, admin } = withFiles();
+  const res = env.post({ action: 'order', token: 'same', lang: 'fr', customer, items: [1, 2, 3].map((k) => ({ type: 'design', size: 'a4', qty: k === 3 ? 2 : 1, fileName: `IMG_${k}.jpg` })) });
+  [1, 2, 3].forEach((k) => env.post({ action: 'upload', id: res.id, key: res.uploadKey, name: `0${k}-design-A4-IMG_${k}.jpg`, data: Buffer.from(`P${k}`).toString('base64'), mime: 'image/jpeg' }));
+  admin('staff', 'advanceReceived', { id: res.id });
+  const z = admin('staff', 'buildZip', { ids: [res.id], size: 'A4' });
+  const base = `${res.id}_A4_Custom-design`;
+  assert.deepEqual([...env.files.get(z.parts[0].zipId).entries], [`${base}.jpg`, `${base}_2.jpg`, `${base}_1of2.jpg`, `${base}_2of2.jpg`]);
+});
+
 test('advance received: ticked with amount and date, order moves to Confirmed (never backwards)', () => {
   const { admin, order, col, row } = shop({ advance_amount: 80 });
   const a = order().id;

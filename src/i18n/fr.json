@@ -494,6 +494,7 @@
     },
     "orientLabel": "Orientation",
     "mat": "marge blanche",
+    "edge": "bord à bord",
     "frameOf": "Cadre {size}",
     "eyebrow": "Panier",
     "headline": "Votre mur, presque prêt.",
@@ -517,61 +518,76 @@
   },
   "design": {
     "eyebrow": "Votre design",
-    "title": "Votre image, encadrée",
-    "lead": "Une photo de famille, un voyage, une illustration : envoyez-la, nous l'imprimons et l'encadrons en A4 ou en A3. Même prix que le catalogue.",
-    "chooseMore": "Ajouter une image",
-    "hint": "JPEG, PNG ou WebP · {max} images maximum par commande",
-    "left": {
-      "zero": "Vous avez atteint {max} images pour cette commande.",
-      "one": "Encore 1 image possible",
-      "other": "Encore {n} images possibles"
-    },
-    "limit": "Vous pouvez envoyer {max} images par commande. Les images en trop n'ont pas été ajoutées.",
+    "title": "Votre photo, encadrée.",
+    "lead": "Une photo, un dessin, un souvenir. On l'imprime en A4 ou A3, on l'encadre et on vous la livre. Même prix que le catalogue.",
+    "limit": "Vous pouvez envoyer {max} photos par commande. Les photos en trop n'ont pas été ajoutées.",
     "badFile": "« {name} » n'a pas pu être ouverte. Essayez en JPEG ou PNG.",
     "storage": "Votre navigateur n'a pas pu garder l'image. Réessayez, ou écrivez-nous sur WhatsApp.",
-    "busy": "Préparation de l'image…",
+    "busy": "Préparation…",
     "q": {
       "good": "Bonne résolution",
-      "low": "Résolution faible : le tirage peut manquer de netteté",
-      "lowA3": "Pour l'A3, une image plus grande donne un meilleur rendu",
+      "low": "Photo un peu petite pour ce format : le tirage peut manquer de netteté.",
+      "lowA3": "Photo un peu petite pour l'A3 : elle sera plus nette en A4.",
       "blurry": "L'image semble floue",
-      "tiny": "Image très petite : le tirage sera flou"
+      "tiny": "Photo très petite : le tirage sera flou. Avez-vous l'original ?"
     },
-    "px": "{w} × {h} px",
-    "size": "Format",
     "fit": "Cadrage",
     "fill": "Remplir",
     "whole": "Image entière",
     "remove": "Retirer",
-    "summary": "Votre sélection",
-    "add": {
-      "one": "Ajouter 1 affiche au panier",
-      "other": "Ajouter {n} affiches au panier"
-    },
-    "unit": "Prix à l'unité avec votre panier",
-    "check": "Nous vérifions chaque image avant l'impression et vous contactons en cas de souci.",
-    "privacy": "Vos images servent uniquement à imprimer votre commande.",
+    "check": "Nous vérifions chaque photo avant l'impression et vous contactons en cas de souci.",
+    "privacy": "Vos photos servent uniquement à imprimer votre commande.",
     "tips": {
-      "title": "Pour un beau résultat",
+      "title": "Pour un beau tirage",
       "items": [
         {
-          "t": "Envoyez l'original",
-          "d": "Les photos reçues par WhatsApp ou Messenger sont compressées. Choisissez le fichier d'origine dans votre galerie."
+          "t": "Envoyez la photo d'origine.",
+          "d": "Pas une capture d'écran : elle perd en netteté."
         },
         {
-          "t": "Visez la netteté",
-          "d": "Au moins 1500 pixels sur le petit côté pour l'A4, 2100 pour l'A3."
+          "t": "Une bonne lumière.",
+          "d": "Une photo prise de jour garde mieux ses couleurs."
         },
         {
-          "t": "Choisissez le cadrage",
-          "d": "« Remplir » couvre tout le cadre, quitte à rogner les bords. « Image entière » garde tout, avec une marge blanche."
-        },
-        {
-          "t": "Nous vérifions tout",
-          "d": "Chaque image est contrôlée avant l'impression. En cas de doute, nous vous appelons."
+          "t": "Un doute ?",
+          "d": "Nous vous appelons pour confirmer votre commande."
         }
       ]
-    }
+    },
+    "pick": "Choisir mes photos",
+    "pickSub": "Depuis votre galerie, plusieurs à la fois · JPG, PNG, WebP, HEIC · {max} au maximum",
+    "more": "Ajouter d'autres photos",
+    "moreSub": {
+      "one": "{n} photo sur {max}",
+      "other": "{n} photos sur {max}"
+    },
+    "full": "Vous avez vos {max} photos : c'est le maximum par commande.",
+    "busyN": "Préparation des photos… {n}/{total}",
+    "same": {
+      "title": "Même format pour toutes les photos",
+      "lead": "Touchez un choix : il s'applique à toutes vos photos.",
+      "mixed": "Vos photos ont des formats différents. Touchez un choix pour les mettre toutes pareil."
+    },
+    "photo": "Photo {n}",
+    "removeA": "Retirer la photo {n}",
+    "lessA": "Un tirage de moins",
+    "moreA": "Un tirage de plus",
+    "cut": "Le cadre coupe un bord de la photo.",
+    "showAll": "Montrer la photo entière",
+    "fillIt": "Remplir le cadre",
+    "bar": {
+      "left": {
+        "one": "Encore {n} affiche → livraison offerte",
+        "other": "Encore {n} affiches → livraison offerte"
+      },
+      "leftPrice": {
+        "one": "Encore {n} affiche → prix pack",
+        "other": "Encore {n} affiches → prix pack"
+      }
+    },
+    "wa": "Envoyer sur WhatsApp",
+    "waText": "Bonjour Postry, je voudrais faire encadrer mes photos.",
+    "waList": "Bonjour Postry, je voudrais faire encadrer mes photos : {list}. Je vous les envoie ici."
   },
   "irisPage": {
     "eyebrow": "Iris · Signature Postry",

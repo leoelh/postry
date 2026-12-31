@@ -47,6 +47,7 @@ function fakeSheet(rows, name = '') {
         getValue: () => cell(a, c),
         setValues: (vals) => { vals.forEach((row, i) => row.forEach((v, j) => put(a + i, c + j, v))); return range; },
         setValue: (v) => { put(a, c, v); return range; },
+        setRichTextValue: (v) => { put(a, c, v.text); sheet.links = v.links; return range; },
         setNumberFormat: (f) => { formats[`${a},${c}`] = f; return range; },
         setDataValidation: (v) => { validations[`${a},${c}`] = v; return range; },
         setWrap: () => range,
@@ -98,6 +99,7 @@ export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
       getUrl: () => `https://drive.google.com/file/d/${id}/view?usp=drivesdk`,
       getSize: () => bytesOf(f.data).length,
       getBlob: () => makeBlob(f.data, f.mime, f.name),
+      getThumbnail: () => makeBlob('thumb of ' + f.name, 'image/png', 'thumb.png'),
       getDateCreated: () => f.created,
       setTrashed: (v) => { f.trashed = v; },
       isTrashed: () => f.trashed,
@@ -135,6 +137,11 @@ export function makeEnv(settings = DEFAULT_SETTINGS, opts = {}) {
   const ctx = {
     console: { log: (...a) => logs.push(a.join(' ')), warn: (...a) => logs.push(a.join(' ')), error: (...a) => logs.push(a.join(' ')) },
     SpreadsheetApp: {
+      newRichTextValue: () => {
+        const v = { text: '', links: [] };
+        const b = { setText: (t) => { v.text = t; return b; }, setLinkUrl: (from, to, url) => { v.links.push({ at: v.text.slice(from, to), url }); return b; }, build: () => v };
+        return b;
+      },
       getActive: () => ({
         getSheetByName: (n) => sheets[n] || null,
         insertSheet: (n) => (sheets[n] = fakeSheet([], n)),

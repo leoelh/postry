@@ -1,12 +1,20 @@
 ---
 /**
- * "Your design" uploader: drop or pick images, choose size and fit, add them
- * to the cart. Used by the Votre design page and the posters landing page.
+ * "Your photo, framed": pick one or many photos, give each one its size,
+ * finish, way to hang and quantity, then add them all to the cart. Used by the
+ * Votre design page and the posters landing page.
+ *   No photo: an empty frame on the wall and the format to start with.
+ *   One photo: large on the wall, the format cards under it.
+ *   Two or more: a card per photo, and "same format for all photos" above.
+ * Photos are resized here, kept in the browser (lib/uploads.js) and sent to the
+ * order's private folder once it is placed (OrderForm).
  */
-import Frame from './Frame.astro';
 import Icon from './Icon.astro';
 import EmptyPhoto from './EmptyPhoto.astro';
-import { t, fill, enAttrs } from '../i18n/index.js';
+import PriceStrip from './PriceStrip.astro';
+import { t, fill } from '../i18n/index.js';
+import { money } from '../lib/format.js';
+import { unitPrice } from '../lib/pricing.js';
 import { SETTINGS as S } from '../lib/catalog-data.js';
 import { frameCm } from '../lib/frames.js';
 
@@ -14,93 +22,131 @@ interface Props { lang: string }
 const { lang } = Astro.props;
 const T = t(lang, Astro.locals.dialect);
 const D = T.design;
-// Strings the script needs (the short add label is for the phone bar).
-const pageT = { ...D, addShort: T.catalog.add, cm: T.cart.cm, orient: T.cart.orient };
+const W = T.win;
 const C = T.cart;
+// The words the script needs (a page may speak another dialect than the shared bundle).
+const { eyebrow, title, lead, tips, ...words } = D;
+const pageT = { ...words, line: W.line, already: W.already, addTo: W.add, addShort: W.addShort, fitName: W.fit, matName: W.margin, cm: C.cm, items: C.items, n: C.bar.n, free: C.bar.free, best: C.bar.best, freeWord: C.free, discount: C.discount };
+const max = String(S.max_uploads);
+const sizes = ['a4', 'a3'] as const;
 ---
-<div class="up" data-up>
-  <div class="up__main">
-    <!-- Drop zone: the whole box is a label for the hidden file input. -->
-    <label class="drop" data-drop>
-      <input class="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/*" multiple data-input />
-      <!-- Empty: the product itself, waiting for a photo. -->
-      <span class="drop__frame"><Frame size="a4" ratio="34"><EmptyPhoto tap={T.win.tapPhoto} drop={T.win.dropPhoto} /></Frame></span>
-      <!-- With photos: a slim "add another" row. -->
-      <span class="drop__icon" aria-hidden="true"><Icon name="upload" /></span>
-      <span class="btn btn--solid drop__btn">{D.chooseMore}</span>
-      <span class="drop__hint" data-hint>{fill(D.hint, { max: String(S.max_uploads) })}</span>
-      <span class="drop__left" data-left></span>
+<div class="up" data-up data-n="0" data-size="a4">
+  <div class="up__main" data-main>
+    <label class="up__drop" data-drop>
+      <input class="visually-hidden" id="up-input" type="file" accept="image/jpeg,image/png,image/webp" multiple data-input />
+      <span class="up__i" aria-hidden="true"><Icon name="upload" /></span>
+      <span class="up__dt"><b data-drop-t>{D.pick}</b><span data-drop-d>{fill(D.pickSub, { max })}</span></span>
+    </label>
+    <p class="up__alert" data-alert role="status" hidden><Icon name="alert" /><span data-alert-text></span></p>
+
+    <label class="up__empty wall wall--2" for="up-input" data-empty>
+      <span class="fr up__fr" data-empty-fr><span class="up__in"><EmptyPhoto tap={W.tapPhoto} drop={W.dropPhoto} /></span></span>
     </label>
 
-    <p class="alert" data-alert role="status" hidden><Icon name="alert" /><span data-alert-text></span></p>
+    <!-- The format cards: of the only photo, or of all of them at once. -->
+    <section class="up__all" data-all aria-labelledby="up-same">
+      <header class="up__same" data-same hidden>
+        <h2 class="up__h" id="up-same">{D.same.title}</h2>
+        <p class="small" data-same-d>{D.same.lead}</p>
+      </header>
+      <div class="up__opts">
+        <div>
+          <p class="caps up__k" id="up-size">{W.size}</p>
+          <div class="up__two" role="group" aria-labelledby="up-size">
+            {sizes.map((z) => (
+              <button type="button" class="opt opt--size" data-all-size={z} aria-pressed={z === 'a4' ? 'true' : 'false'}>
+                <span class="opt__pic" aria-hidden="true"><span class:list={['opt__fr', `opt__fr--${z}`]}></span></span>
+                <span class="opt__w">
+                  <span class="opt__n serif">{z.toUpperCase()}</span>
+                  <span class="opt__cm num"><bdi dir="ltr" data-frame-cm={z}>{frameCm(z, 'portrait', S)}</bdi> {C.cm}</span>
+                  <b class="opt__p num" data-all-price={z}>{money(unitPrice(z, 1, S), lang)}</b>
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <p class="caps up__k" id="up-fin">{W.finish}</p>
+          <div class="up__two" role="group" aria-labelledby="up-fin">
+            <button type="button" class="opt opt--row" data-all-mat="0" aria-pressed="true"><span class="opt__i" aria-hidden="true"></span><span class="opt__l">{W.fit}</span></button>
+            <button type="button" class="opt opt--row" data-all-mat="1" aria-pressed="false"><span class="opt__i opt__i--mat" aria-hidden="true"></span><span class="opt__l">{W.margin}</span></button>
+          </div>
+        </div>
+      </div>
+      <div class="up__prices"><PriceStrip lang={lang} /></div>
+    </section>
 
-    <ul class="cards" role="list" data-cards></ul>
+    <ul class="up__list" role="list" data-cards></ul>
+  </div>
 
-    <ul class="notes" role="list">
+  <aside class="up__aside" data-sel hidden>
+    <div class="up__ship"><p><span data-ship-n></span><b data-ship-msg></b></p><span class="pbar"><i data-ship-fill></i></span></div>
+    <dl class="sum up__sum">
+      <div class="up__lines" data-lines></div>
+      <div data-row="cart"><dt data-cart-k></dt><dd class="num" data-cart-v></dd></div>
+      <div data-row="off" class="is-off"><dt data-off-k></dt><dd class="num" data-off-v></dd></div>
+      <div><dt>{C.delivery}</dt><dd class="num" data-sum="delivery" data-ship-v></dd></div>
+      <div class="sum__total"><dt class="serif">{C.total}</dt><dd class="num" data-total></dd></div>
+    </dl>
+    <button type="button" class="btn btn--solid btn--block" data-add><span data-add-label></span></button>
+    <a class="btn btn--outline btn--block" href={`https://wa.me/${S.whatsapp}?text=${encodeURIComponent(D.waText)}`} target="_blank" rel="noopener" data-wa-link data-wa-text={D.waText} data-wa><Icon name="whatsapp" /> {D.wa}</a>
+    <ul class="up__notes" role="list">
       <li><Icon name="check" /><span>{D.check}</span></li>
       <li><Icon name="check" /><span>{D.privacy}</span></li>
     </ul>
-  </div>
-
-  <aside class="up__aside" data-aside>
-    <!-- Before any upload: how it goes. -->
-    <div class="aside__empty" data-aside-empty>
-      <p class="aside__title" {...enAttrs(T.yd.title, lang)}>{T.yd.title}</p>
-      <ol class="aside__steps" role="list">
-        {T.yd.mini.map((s: string, i: number) => <li><span aria-hidden="true"><Icon name={(['upload', 'frame', 'whatsapp'] as const)[i]} /></span>{s}</li>)}
-      </ol>
-    </div>
-    <!-- After: the selection summary (a bottom bar on phones). -->
-    <div class="sel" data-sel hidden>
-      <p class="sel__title">{D.summary} <span class="sel__count" data-sel-count></span></p>
-      <dl class="sel__units">
-        <dt>{D.unit}</dt>
-        <dd><span>A4</span> <strong class="num" data-unit="a4"></strong></dd>
-        <dd><span>A3</span> <strong class="num" data-unit="a3"></strong></dd>
-      </dl>
-      <p class="sel__total num" data-sel-total></p>
-      <button type="button" class="btn btn--solid btn--block" data-add><span class="add__long" data-add-label></span><span class="add__short">{T.catalog.add}</span> <Icon name="arrow" /></button>
-    </div>
   </aside>
+
+  <!-- Phones: the total and the button stay at hand while the sums are off screen. -->
+  <div class="up__bar" data-bar hidden>
+    <p class="up__bmsg"><span data-ship-n></span><b data-ship-msg></b></p>
+    <span class="pbar"><i data-ship-fill></i></span>
+    <div class="up__brow"><b class="num" data-total></b><button type="button" class="btn btn--solid" data-add><span data-bar-label>{W.add}</span></button></div>
+  </div>
 </div>
 
-<template id="dcard-tpl">
-  <li class="dcard is-busy" data-fit="cover">
-    <div class="dcard__visual">
-      <div class="dcard__frame" data-size="a4">
-        <Frame size="a4" ratio="34"><img data-img alt="" width="300" height="400" decoding="async" /></Frame>
-      </div>
-      <span class="dcard__busy">{D.busy}</span>
+<template id="ph-tpl">
+  <li class="ph is-busy">
+    <div class="ph__wall wall wall--2">
+      <span class="ph__n num" data-num></span>
+      <span class="fr" data-fr><img data-img alt="" decoding="async" /></span>
+      <span class="ph__dim dim"><bdi data-dim></bdi></span>
+      <span class="ph__busy">{D.busy}</span>
+      <button type="button" class="ph__x" data-remove><Icon name="close" /></button>
     </div>
-    <div class="dcard__body">
-      <p class="dcard__name" data-name></p>
-      <p class="dcard__px num" data-px></p>
-      <div class="dcard__row">
-        <span class="dcard__label">{D.size}</span>
-        <div class="seg" role="group" aria-label={D.size}>
-          <button type="button" data-size="a4" aria-pressed="true">A4</button>
-          <button type="button" data-size="a3" aria-pressed="false">A3</button>
+    <div class="ph__body">
+      <p class="ph__top"><bdi class="ph__name" data-name></bdi><b class="num" data-price></b></p>
+      <p class="ph__warn" data-warn role="status" hidden><Icon name="alert" /><span data-warn-t></span></p>
+      <div class="ph__row ph__fmt">
+        <span class="ph__k">{W.size}</span>
+        <div class="seg" role="group" aria-label={W.size}>
+          {sizes.map((z) => <button type="button" data-size={z} aria-pressed="false">{z.toUpperCase()}</button>)}
         </div>
       </div>
-      <div class="dcard__row">
-        <span class="dcard__label">{C.orientLabel}</span>
+      <div class="ph__row ph__fmt">
+        <span class="ph__k">{W.finish}</span>
+        <div class="seg ph__fin" role="group" aria-label={W.finish}>
+          <button type="button" data-mat="0" aria-pressed="true">{W.fit}</button>
+          <button type="button" data-mat="1" aria-pressed="false">{W.margin}</button>
+        </div>
+      </div>
+      <div class="ph__row">
+        <span class="ph__k">{C.orientLabel}</span>
         <div class="seg seg--icons" role="group" aria-label={C.orientLabel}>
           <button type="button" data-orient="portrait" aria-pressed="true" aria-label={C.orientName.portrait} title={C.orientName.portrait}><span class="oi oi--tall" aria-hidden="true"></span></button>
           <button type="button" data-orient="landscape" aria-pressed="false" aria-label={C.orientName.landscape} title={C.orientName.landscape}><span class="oi oi--wide" aria-hidden="true"></span></button>
         </div>
       </div>
-      <p class="dcard__cm num" data-cm></p>
-      <div class="dcard__row">
-        <span class="dcard__label">{D.fit}</span>
-        <div class="seg" role="group" aria-label={D.fit}>
-          <button type="button" data-fit="cover" aria-pressed="true">{D.fill}</button>
-          <button type="button" data-fit="contain" aria-pressed="false">{D.whole}</button>
+      <div class="ph__row">
+        <span class="ph__k">{W.qty}</span>
+        <div class="stepper" role="group" aria-label={W.qty}>
+          <button type="button" data-less aria-label={D.lessA}><Icon name="minus" /></button>
+          <output data-qty>1</output>
+          <button type="button" data-more aria-label={D.moreA}><Icon name="plus" /></button>
         </div>
       </div>
-      <div class="dcard__foot">
-        <p class="dcard__price num" data-price-line></p>
-        <label class="dcard__link"><input class="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/*" data-change />{T.win.change}</label>
-        <button type="button" class="dcard__link" data-remove>{D.remove}</button>
+      <div class="ph__foot">
+        <label class="ph__link"><input class="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" data-change /><span class="ul">{W.change}</span></label>
+        <button type="button" class="ph__link" data-fit hidden><span class="ul" data-fit-t></span></button>
       </div>
     </div>
   </li>
@@ -109,125 +155,227 @@ const C = T.cart;
 
 <script>
   import * as cart from '../lib/cart.js';
-  import { isPoster, unitPrice } from '../lib/pricing.js';
-  import { state, lang, storeOpen } from '../lib/store.js';
-  import { money, amount, fill, plural } from '../lib/format.js';
+  import { priceCart, unitPrice } from '../lib/pricing.js';
+  import { state, lang, storeOpen, nudgeClosed } from '../lib/store.js';
+  import { money, fill, plural } from '../lib/format.js';
   import { putFile, deleteFile, cleanup, newId } from '../lib/uploads.js';
-  import { track } from '../lib/track.js';
+  import { track, trackCustom } from '../lib/track.js';
   import { frameCm } from '../lib/frames.js';
+  import { shipBar } from '../scripts/tier-boost.js';
+  import { acceptFor, isHeic, printQuality, cropped } from '../lib/photo-files.js';
 
-  // This page's strings come from the page itself (not the shared cart bundle).
+  // This page's words come from the page itself (not the shared bundle).
   const D = JSON.parse(document.getElementById('design-t')!.textContent!);
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const $ = (sel: string, root: ParentNode = document): any => root.querySelector(sel);
+  const root: any = document.querySelector('[data-up]');
+  const $ = (sel: string, from: ParentNode = root): any => from.querySelector(sel);
+  const $$ = (sel: string, from: ParentNode = root): any[] => [...from.querySelectorAll(sel)];
   const drop = $('[data-drop]');
   const input = $('[data-input]');
   const list = $('[data-cards]');
-  const tpl = $('#dcard-tpl') as HTMLTemplateElement;
+  const all = $('[data-all]');
+  const aside = $('[data-sel]');
+  const bar = $('[data-bar]');
+  const tpl = document.getElementById('ph-tpl') as HTMLTemplateElement;
+  const CUT = 0.1; // the frame takes more than a tenth of the photo away: say so
 
-  type Staged = {
-    id: string; name: string; size: 'a4' | 'a3'; fit: 'cover' | 'contain'; orient: 'portrait' | 'landscape';
-    ready: boolean; width?: number; height?: number; sharpness?: number; thumb?: string; el: HTMLElement;
+  type Size = 'a4' | 'a3';
+  type Photo = {
+    id: string; name: string; size: Size; mat: boolean; fit: 'cover' | 'contain'; orient: 'portrait' | 'landscape'; qty: number;
+    ready: boolean; width: number; height: number; thumb: string; mime: string; el: HTMLElement;
   };
-  let staged: Staged[] = [];
+  let photos: Photo[] = [];
+  // The format the next photos start with: the last one chosen for all of them.
+  const base: { size: Size; mat: boolean } = { size: 'a4', mat: false };
 
-  const maxUploads = () => Number(state.settings.max_uploads) || 6;
-  const designLinesInCart = () => cart.read().filter((i: any) => i.type === 'design').length;
-  const postersInCart = () =>
-    cart.read().filter((i: any) => isPoster(i)).reduce((n: number, i: any) => n + (i.qty || 1), 0);
-  const slotsLeft = () => Math.max(0, maxUploads() - designLinesInCart() - staged.length);
+  const accept = acceptFor(navigator.userAgent, navigator.maxTouchPoints);
+  input.accept = accept;
+  $('[data-change]', tpl.content).accept = accept;
+
+  const maxPhotos = () => Number(state.settings.max_uploads) || 20;
+  const inCart = () => cart.read().filter((i: any) => i.type === 'design').length;
+  const slotsLeft = () => Math.max(0, maxPhotos() - inCart() - photos.length);
 
   let alertTimer = 0;
   function say(msg: string) {
     $('[data-alert-text]').textContent = msg;
     $('[data-alert]').hidden = false;
     clearTimeout(alertTimer);
-    alertTimer = window.setTimeout(() => ($('[data-alert]').hidden = true), 9000);
+    // It stays at least 9 seconds, and until the photos being prepared are done.
+    const hide = () => (photos.some((p) => !p.ready) ? (alertTimer = window.setTimeout(hide, 4000)) : ($('[data-alert]').hidden = true));
+    alertTimer = window.setTimeout(hide, 9000);
   }
 
+  /** The cart line of a photo. */
+  const lineOf = (p: Photo) => ({
+    key: `d:${p.id}`, type: 'design', fileId: p.id, size: p.size, qty: p.qty, fit: p.fit, orient: p.orient, ...(p.mat ? { mat: true } : {}),
+    image: p.thumb, fileName: p.name, width: p.width, height: p.height, ...(p.mime ? { mime: p.mime } : {}),
+  });
+
   // ---------- Painting ----------
-  function paintCard(s: Staged) {
-    const el = s.el;
-    el.classList.toggle('is-busy', !s.ready);
-    el.dataset.fit = s.fit;
-    $('[data-name]', el).textContent = s.name;
-    el.querySelectorAll('[data-size]').forEach((b: any) => b.setAttribute('aria-pressed', String(b.dataset.size === s.size)));
-    el.querySelectorAll('button[data-fit]').forEach((b: any) => b.setAttribute('aria-pressed', String(b.dataset.fit === s.fit)));
-    el.querySelectorAll('button[data-orient]').forEach((b: any) => b.setAttribute('aria-pressed', String(b.dataset.orient === s.orient)));
-    $('.dcard__frame', el).dataset.size = s.size;
-    // "A4 frame · 30 × 23 cm": the size you get, the way it hangs.
-    $('[data-cm]', el).textContent = `${s.size.toUpperCase()} · ${frameCm(s.size, s.orient, state.settings)} ${D.cm}`;
-    if (!s.ready) return;
-    const land = s.orient === 'landscape';
-    $('.frame', el).classList.toggle('frame--land', land);
-    el.classList.toggle('is-land', land);
+  const press = (els: any[], on: (b: any) => boolean) => els.forEach((b) => b.setAttribute('aria-pressed', String(on(b))));
+  const text = (el: any, s: string) => { if (el.textContent !== s) el.textContent = s; };
+
+  function paintCard(p: Photo, i: number, line: any) {
+    const el = p.el;
+    const land = p.orient === 'landscape';
+    el.classList.toggle('is-busy', !p.ready);
+    text($('[data-num]', el), String(i + 1));
+    text($('[data-name]', el), p.name);
+    $('[data-remove]', el).setAttribute('aria-label', fill(D.removeA, { n: i + 1 }));
+    press($$('[data-size]', el), (b) => b.dataset.size === p.size);
+    press($$('[data-mat]', el), (b) => (b.dataset.mat === '1') === p.mat);
+    press($$('[data-orient]', el), (b) => b.dataset.orient === p.orient);
+    text($('[data-qty]', el), String(p.qty));
+    $('[data-less]', el).disabled = p.qty <= 1;
+    $('[data-more]', el).disabled = p.qty >= cart.MAX_QTY;
+    text($('[data-price]', el), money(line.unit * p.qty, lang));
+    text($('[data-dim]', el), `${p.size.toUpperCase()} · \u2066${frameCm(p.size, p.orient, state.settings)}\u2069 ${D.cm}`);
+    $('[data-fr]', el).className = `fr fr--${p.size}${land ? ' fr--land' : ''}${p.mat ? ' fr--mat' : ''}`;
     const img = $('[data-img]', el);
-    if (img.getAttribute('src') !== s.thumb) {
-      img.src = s.thumb;
-      if (!reduceMotion) img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: 'ease' });
+    img.alt = fill(D.photo, { n: i + 1 });
+    img.style.objectFit = p.fit;
+    if (p.ready && img.getAttribute('src') !== p.thumb) {
+      img.src = p.thumb;
+      if (!reduceMotion) img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease' });
     }
-    $('[data-px]', el).textContent = fill(D.px, { w: s.width, h: s.height });
+    // A soft word when the file is too small for the size; nothing is blocked.
+    const q = p.ready ? printQuality(p) : 'ok';
+    const better = q === 'low' && p.size === 'a3' && printQuality({ ...p, size: 'a4' }) === 'ok';
+    $('[data-warn]', el).hidden = q === 'ok';
+    text($('[data-warn-t]', el), q === 'ok' ? '' : better ? D.q.lowA3 : D.q[q]);
+    // Whole photo or filled frame: offered when the frame cuts a good part of it.
+    const fit = $('[data-fit]', el);
+    fit.hidden = !p.ready || cropped(p) < CUT;
+    fit.title = p.fit === 'cover' ? D.cut : '';
+    text($('[data-fit-t]', el), p.fit === 'cover' ? D.showAll : D.fillIt);
   }
 
   function paint() {
-    const count = postersInCart() + staged.length;
-    const sets = state.settings;
-    let total = 0;
-    for (const s of staged) {
-      const unit = unitPrice(s.size, count, sets);
-      const base = unitPrice(s.size, 1, sets);
-      total += unit;
-      $('[data-price-line]', s.el).innerHTML =
-        unit < base ? `<s>${amount(base, lang)}</s> ${money(unit, lang)}` : money(unit, lang);
-      paintCard(s);
-    }
-    const n = staged.length;
-    $('[data-aside-empty]').hidden = n > 0;
-    $('[data-sel]').hidden = n === 0;
-    document.documentElement.classList.toggle('has-selection', n > 0);
-    $('[data-sel-count]').textContent = n ? `· ${n}` : '';
-    $('[data-unit="a4"]').textContent = money(unitPrice('a4', Math.max(1, count), sets), lang);
-    $('[data-unit="a3"]').textContent = money(unitPrice('a3', Math.max(1, count), sets), lang);
-    $('[data-sel-total]').textContent = money(total, lang);
-    $('[data-add-label]').textContent = plural(D.add, n, lang);
-    const busy = staged.some((s) => !s.ready);
-    $('[data-add]').disabled = n === 0 || busy || !storeOpen();
+    const s = state.settings;
+    const n = photos.length;
+    const cartItems = cart.read();
+    const lines = photos.map(lineOf);
+    const r = priceCart([...cartItems, ...lines], s);
+    const mine = r.lines.slice(cartItems.length);
+    photos.forEach((p, i) => paintCard(p, i, mine[i]));
 
+    root.dataset.n = n > 1 ? 'many' : String(n);
+    $('[data-empty]').hidden = n > 0;
+    $('[data-same]').hidden = n < 2;
+
+    // The format cards show what all the photos share, or nothing when they differ.
+    const one = (get: (p: Photo) => any, none: any) => (!n ? none : photos.every((p) => get(p) === get(photos[0])) ? get(photos[0]) : null);
+    const size = one((p) => p.size, base.size);
+    const mat = one((p) => p.mat, base.mat);
+    if (size) base.size = size;
+    if (mat !== null) base.mat = mat;
+    root.dataset.size = base.size; // the price strip follows it
+    press($$('[data-all-size]'), (b) => b.dataset.allSize === size);
+    press($$('[data-all-mat]'), (b) => mat !== null && (b.dataset.allMat === '1') === mat);
+    text($('[data-same-d]'), size && mat !== null ? D.same.lead : D.same.mixed);
+    const count = Math.max(1, r.posterCount + (n ? 0 : 1));
+    $$('[data-all-price]').forEach((b) => text(b, money(unitPrice(b.dataset.allPrice, count, s), lang)));
+    const eFr = $('[data-empty-fr]');
+    eFr.className = `fr up__fr fr--${base.size}${base.mat ? ' fr--mat' : ''}`;
+
+    // The upload box
+    const max = maxPhotos();
     const left = slotsLeft();
-    $('[data-left]').textContent = plural(D.left, left, lang, { max: maxUploads() });
+    const busy = photos.filter((p) => !p.ready).length;
+    text($('[data-drop-t]'), busy ? fill(D.busyN, { n: n - busy + 1, total: n }) : !n && left ? D.pick : left ? D.more : plural(D.moreSub, max, lang, { max }));
+    text($('[data-drop-d]'), left === 0 ? fill(D.full, { max }) : n || inCart() ? plural(D.moreSub, max - left, lang, { max }) : fill(D.pickSub, { max }));
     drop.classList.toggle('is-full', left === 0);
     input.disabled = left === 0;
-    drop.classList.toggle('is-compact', n > 0);
-    $('[data-hint]').textContent = fill(D.hint, { max: maxUploads() });
+
+    // The sums, with what is already in the cart
+    aside.hidden = !n;
+    document.documentElement.classList.toggle('has-selection', n > 0);
+    if (!n) { bar.hidden = true; return; }
+    const groups = new Map<string, any>();
+    mine.forEach((l: any) => {
+      const g = groups.get(l.size) ?? { n: 0, unit: l.unit, total: 0 };
+      g.n += l.qty; g.total += l.unit * l.qty;
+      groups.set(l.size, g);
+    });
+    const html = [...groups].sort().reverse().map(([z, g]) => `<div><dt>${fill(D.line, { n: g.n, size: z.toUpperCase(), price: money(g.unit, lang) })}</dt><dd class="num">${money(g.total, lang)}</dd></div>`).join('');
+    if ($('[data-lines]').innerHTML !== html) $('[data-lines]').innerHTML = html;
+    const own = mine.reduce((v: number, l: any) => v + l.unit * l.qty, 0);
+    $('[data-row="cart"]').hidden = !cartItems.length;
+    text($('[data-cart-k]'), `${D.already} · ${plural(D.items, cart.count(cartItems), lang)}`);
+    text($('[data-cart-v]'), money(r.subtotal - own, lang));
+    $('[data-row="off"]').hidden = !r.discount;
+    text($('[data-off-k]'), fill(D.discount, { pct: String(s.discount_percent) }));
+    text($('[data-off-v]'), `−${money(r.discount, lang)}`);
+    text($('[data-ship-v]'), r.delivery ? money(r.delivery, lang) : D.freeWord);
+    $('[data-ship-v]').classList.toggle('is-free', !r.delivery);
+    $$('[data-total]').forEach((b) => text(b, money(r.total, lang)));
+
+    const ship = shipBar([...cartItems, ...lines], s);
+    const msg = ship.pct === 100 ? (ship.freeNow ? D.free : D.best) : plural(ship.free3 ? D.bar.left : D.bar.leftPrice, ship.need, lang);
+    $$('[data-ship-n]').forEach((b) => text(b, plural(D.n, ship.posters, lang)));
+    $$('[data-ship-msg]').forEach((b) => text(b, msg));
+    $$('[data-ship-fill]').forEach((b) => (b.style.width = `${ship.pct}%`));
+
+    const open = storeOpen();
+    $$('[data-add]').forEach((b) => (b.disabled = busy > 0));
+    text($('[data-add-label]'), busy ? fill(D.busyN, { n: n - busy + 1, total: n }) : `${D.addTo} · ${money(r.total, lang)}`);
+    text($('[data-bar-label]'), busy ? D.busy : D.addTo);
+    aside.classList.toggle('is-closed', !open);
+
+    // WhatsApp: the message already says how many, which size and which finish.
+    const kinds = new Map<string, number>();
+    photos.forEach((p) => { const k = `${p.size.toUpperCase()} (${(p.mat ? D.matName : D.fitName).toLowerCase()})`; kinds.set(k, (kinds.get(k) ?? 0) + p.qty); });
+    const wa = $('[data-wa]');
+    wa.dataset.waText = fill(D.waList, { list: [...kinds].map(([k, q]) => `${q} × ${k}`).join(', ') });
+    wa.href = `https://wa.me/${s.whatsapp}?text=${encodeURIComponent(wa.dataset.waText)}`;
+    showBar();
   }
 
-  // ---------- Adding files ----------
-  async function addFiles(files: FileList | File[]) {
-    const images = [...files];
-    if (!images.length) return;
+  // The phone's bar gives way to the real sums when they are on screen.
+  let sumsSeen = false;
+  const showBar = () => (bar.hidden = !photos.length || sumsSeen);
+  new IntersectionObserver(([e]) => { sumsSeen = e.isIntersecting; showBar(); }, { rootMargin: '0px 0px -120px 0px' }).observe(aside);
+
+  // ---------- Adding photos ----------
+  let queue: Promise<unknown> = Promise.resolve(); // one at a time: twenty big photos at once would be too much for a phone
+
+  function addFiles(files: FileList | File[]) {
+    const picked = [...files];
+    if (!picked.length) return;
     const room = slotsLeft();
-    if (images.length > room) say(fill(D.limit, { max: maxUploads() }));
-    for (const file of images.slice(0, room)) {
+    if (picked.length > room) say(fill(D.limit, { max: maxPhotos() }));
+    const taken = picked.slice(0, room);
+    if (!taken.length) return;
+    const fresh = taken.map((file) => {
       const el = tpl.content.firstElementChild!.cloneNode(true) as HTMLElement;
-      const s: Staged = { id: newId(), name: file.name || 'image', size: 'a4', fit: 'cover', orient: 'portrait', ready: false, el };
-      el.dataset.id = s.id;
-      el.style.setProperty('--i', String(staged.length));
-      staged.push(s);
+      const p: Photo = { id: newId(), name: file.name || 'photo', size: base.size, mat: base.mat, fit: 'cover', orient: 'portrait', qty: 1, ready: false, width: 0, height: 0, thumb: '', mime: '', el };
+      el.dataset.id = p.id;
+      photos.push(p);
       list.append(el);
-      paint();
-      if (!(await prepare(s, file))) removeStaged(s.id, false);
+      return { p, file };
+    });
+    paint();
+    let ok = 0;
+    for (const { p, file } of fresh) {
+      queue = queue.then(async () => {
+        if (!photos.includes(p)) return; // removed while it waited
+        if (await prepare(p, file)) ok++;
+        else removePhoto(p.id, false);
+      });
     }
+    queue = queue.then(() => { if (ok) trackCustom('PhotoUpload', { content_type: 'design', num_items: ok }); });
   }
 
-  /** Reads, resizes and keeps the picture of one card. False (with a message) if it cannot be used. */
-  async function prepare(s: Staged, file: File) {
+  /** Reads, resizes and keeps one photo. False (with a message) when it can't be used. */
+  async function prepare(p: Photo, file: File) {
     try {
-      const { prepareImage } = await import('../lib/images.js'); // only when someone uploads
-      const out = await prepareImage(file, { max: 3500, quality: 0.9 });
-      await putFile(s.id, out.blob).catch(() => { throw new Error('storage'); });
-      // Wider than tall: starts horizontal (the customer can turn it).
-      Object.assign(s, { ready: true, name: file.name || 'image', width: out.width, height: out.height, sharpness: out.sharpness, thumb: out.thumb, orient: out.width > out.height ? 'landscape' : 'portrait' });
-      // An image that can't make a good A3 starts at A4; big ones too (customer chooses).
+      const { preparePhoto } = await import('../lib/images.js'); // only when someone uploads
+      const out: any = await preparePhoto(file, { max: 3500, quality: 0.88 });
+      await putFile(p.id, out.blob).catch(() => { throw new Error('storage'); });
+      if (!photos.includes(p)) { deleteFile(p.id); return true; }
+      // Wider than tall: it starts horizontal (the customer can turn it).
+      Object.assign(p, { ready: true, name: file.name || 'photo', width: out.width, height: out.height, thumb: out.thumb, mime: out.mime ?? '', fit: 'cover', orient: out.width > out.height ? 'landscape' : 'portrait' });
       paint();
       return true;
     } catch (err: any) {
@@ -236,84 +384,97 @@ const C = T.cart;
     }
   }
 
-  // "Change photo": another picture in the same frame; the size and fit stay. If it cannot be read, the first one stays.
+  // "Change photo": another picture in the same frame. If it can't be read, the first one stays.
   list.addEventListener('change', async (e: Event) => {
     const inp = e.target as HTMLInputElement;
     const file = inp.files?.[0];
-    const s = staged.find((x) => x.id === (inp.closest('.dcard') as HTMLElement | null)?.dataset.id);
-    if (!file || !s) return;
-    inp.value = '';
-    s.ready = false;
+    const p = photos.find((x) => x.id === (inp.closest('.ph') as HTMLElement | null)?.dataset.id);
+    if (!file || !p) return;
+    p.ready = false;
     paint();
-    if (!(await prepare(s, file))) { s.ready = true; paint(); }
+    queue = queue.then(async () => { if (!(await prepare(p, file))) { p.ready = true; paint(); } });
+    inp.value = '';
   });
 
-  function removeStaged(id: string, animate = true) {
-    const s = staged.find((x) => x.id === id);
-    if (!s) return;
-    staged = staged.filter((x) => x !== s);
+  function removePhoto(id: string, animate = true) {
+    const p = photos.find((x) => x.id === id);
+    if (!p) return;
+    photos = photos.filter((x) => x !== p);
     deleteFile(id);
-    const done = () => { s.el.remove(); paint(); };
+    const done = () => { p.el.remove(); paint(); };
     if (!animate || reduceMotion) return done();
-    s.el.style.pointerEvents = 'none';
-    s.el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.97)' }], {
-      duration: 180, easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'forwards',
-    }).finished.then(done, done);
+    p.el.style.pointerEvents = 'none';
+    p.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: 'ease', fill: 'forwards' }).finished.then(done, done);
   }
 
   input.addEventListener('change', () => { addFiles(input.files); input.value = ''; });
 
-  // Drag and drop (desktop). The counter avoids flicker over child elements.
+  // Drag and drop (computers). The counter avoids flicker over child elements.
   let depth = 0;
-  drop.addEventListener('dragenter', (e: DragEvent) => { e.preventDefault(); depth++; drop.classList.add('is-over'); });
-  drop.addEventListener('dragover', (e: DragEvent) => e.preventDefault());
-  drop.addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; drop.classList.remove('is-over'); } });
-  drop.addEventListener('drop', (e: DragEvent) => {
-    e.preventDefault();
-    depth = 0;
-    drop.classList.remove('is-over');
-    if (input.disabled) return say(fill(D.limit, { max: maxUploads() }));
-    addFiles([...(e.dataTransfer?.files ?? [])].filter((f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name)));
+  const zones = [drop, $('[data-empty]')];
+  zones.forEach((z) => {
+    z.addEventListener('dragenter', (e: DragEvent) => { e.preventDefault(); depth++; drop.classList.add('is-over'); });
+    z.addEventListener('dragover', (e: DragEvent) => e.preventDefault());
+    z.addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; drop.classList.remove('is-over'); } });
+    z.addEventListener('drop', (e: DragEvent) => {
+      e.preventDefault();
+      depth = 0;
+      drop.classList.remove('is-over');
+      if (input.disabled) return say(fill(D.limit, { max: maxPhotos() }));
+      addFiles([...(e.dataTransfer?.files ?? [])].filter((f) => f.type.startsWith('image/') || isHeic(f)));
+    });
   });
   // A file dropped beside the box should not open in the tab and lose the page.
   addEventListener('dragover', (e) => e.preventDefault());
   addEventListener('drop', (e) => e.preventDefault());
 
+  // ---------- Choices ----------
+  all.addEventListener('click', (e: Event) => {
+    const b = (e.target as Element).closest('button') as HTMLButtonElement | null;
+    if (!b) return;
+    if (b.dataset.allSize) base.size = b.dataset.allSize as Size;
+    else if (b.dataset.allMat) base.mat = b.dataset.allMat === '1';
+    else return;
+    photos.forEach((p) => { if (b.dataset.allSize) p.size = base.size; else p.mat = base.mat; });
+    paint();
+  });
+
   list.addEventListener('click', (e: Event) => {
     const b = (e.target as Element).closest('button') as HTMLButtonElement | null;
-    const el = b?.closest('.dcard') as HTMLElement | null;
-    if (!b || !el) return;
-    const s = staged.find((x) => x.id === el.dataset.id);
-    if (!s) return;
-    if (b.dataset.size) s.size = b.dataset.size as 'a4' | 'a3';
-    else if (b.dataset.fit) s.fit = b.dataset.fit as 'cover' | 'contain';
-    else if (b.dataset.orient) s.orient = b.dataset.orient as 'portrait' | 'landscape';
+    const el = b?.closest('.ph') as HTMLElement | null;
+    const p = photos.find((x) => x.id === el?.dataset.id);
+    if (!b || !el || !p) return;
+    if (b.dataset.size) p.size = b.dataset.size as Size;
+    else if (b.dataset.mat) p.mat = b.dataset.mat === '1';
+    else if (b.dataset.orient) p.orient = b.dataset.orient as Photo['orient'];
+    else if (b.hasAttribute('data-fit')) p.fit = p.fit === 'cover' ? 'contain' : 'cover';
+    else if (b.hasAttribute('data-less')) p.qty = Math.max(1, p.qty - 1);
+    else if (b.hasAttribute('data-more')) p.qty = Math.min(cart.MAX_QTY, p.qty + 1);
     else if (b.hasAttribute('data-remove')) {
       const next = (el.nextElementSibling ?? el.previousElementSibling) as HTMLElement | null;
-      removeStaged(s.id);
-      (next?.querySelector('[data-remove]') as HTMLElement | null ?? input).focus();
+      removePhoto(p.id);
+      (next?.querySelector('[data-remove]') as HTMLElement | null ?? input).focus({ preventScroll: true });
       return;
     }
     paint();
   });
 
   // ---------- To the cart ----------
-  $('[data-add]').addEventListener('click', () => {
-    const ready = staged.filter((s) => s.ready);
-    if (!ready.length || !storeOpen()) return;
-    let value = 0;
-    const count = postersInCart() + ready.length;
-    for (const s of ready) {
-      value += unitPrice(s.size, count, state.settings);
-      cart.add({
-        key: `d:${s.id}`, type: 'design', fileId: s.id, size: s.size, qty: 1, fit: s.fit,
-        orient: s.orient,
-        image: s.thumb, fileName: s.name, width: s.width, height: s.height,
-      });
-      s.el.remove();
+  root.addEventListener('click', (e: Event) => {
+    if (!(e.target as Element).closest('[data-add]')) return;
+    if (!photos.length || photos.some((p) => !p.ready)) return;
+    if (!storeOpen()) { nudgeClosed(); return; }
+    const lines = photos.map(lineOf);
+    const priced = priceCart([...cart.read(), ...lines], state.settings).lines.slice(-lines.length);
+    if (!cart.addAll(lines)) { // the browser had no room: nothing is lost, the photos stay here
+      lines.forEach((l) => cart.remove(l.key));
+      say(D.storage);
+      $('[data-alert]').scrollIntoView({ block: 'center' });
+      return;
     }
-    staged = staged.filter((s) => !s.ready);
-    track('AddToCart', { content_type: 'design', num_items: ready.length, value });
+    photos.forEach((p) => p.el.remove());
+    photos = [];
+    track('AddToCart', { content_type: 'design', num_items: lines.reduce((n, l) => n + l.qty, 0), photos: lines.length, value: priced.reduce((v: number, l: any) => v + l.unit * l.qty, 0) });
     paint();
     document.dispatchEvent(new CustomEvent('cart:open'));
   });
@@ -327,170 +488,120 @@ const C = T.cart;
 </script>
 
 <style>
+  .up { display: grid; gap: 1.5rem; align-items: start; }
+  .up__main { display: grid; gap: 1.25rem; min-width: 0; }
+  .up [hidden] { display: none; }
 
-  .up { display: grid; gap: var(--s-6); align-items: start; }
-  .up__main { display: grid; gap: var(--s-5); min-width: 0; }
-  @media (min-width: 64rem) { .up { grid-template-columns: minmax(0, 1fr) 21rem; gap: var(--s-7); } }
-
-  /* ---------- Drop zone ---------- */
-  .drop {
-    position: relative; display: grid; justify-items: center; gap: var(--s-3);
-    padding: var(--s-6) var(--s-5) var(--s-5); text-align: center; cursor: pointer;
-    background: radial-gradient(70% 65% at 50% 36%, var(--cream-3), transparent), var(--cream-2); border: 1px solid var(--line); border-radius: 10px;
-    transition: border-color var(--dur-ui) ease;
+  /* ---------- The upload box ---------- */
+  .up__drop {
+    position: relative; display: flex; align-items: center; gap: 0.875rem; min-height: 4.875rem; padding: 1rem; cursor: pointer;
+    background: var(--green-tint); border: 1px dashed var(--green); color: var(--ink);
+    transition: background-color var(--dur-hover) ease, border-color var(--dur-hover) ease;
   }
-  .drop:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 3px; }
-  /* The real frame (23 x 30 cm), at most 45% of a phone's height. */
-  .drop__frame { display: block; width: min(80%, 45svh * 0.76, 19rem); margin-block-end: var(--s-4); }
-  .drop__frame :global(.frame__art) { position: relative; }
-  .drop:not(.is-compact) :is(.drop__icon, .drop__btn), .drop.is-compact .drop__frame { display: none; }
-  .drop.is-compact { background: var(--cream-3); border-color: var(--line-strong); }
-  .drop__icon {
-    display: grid; place-items: center; width: 3.75rem; height: 3.75rem; margin-block-end: var(--s-2);
-    font-size: 1.6rem; color: var(--green); border: 1px solid var(--line-strong); border-radius: 50%;
-    transition: transform 300ms var(--ease-out), background-color var(--dur-ui) ease, color var(--dur-ui) ease;
+  .up__drop:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 3px; }
+  .up__i { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; font-size: 1.15rem; color: #f7f4ef; background: var(--green-bg); border-radius: 50%; }
+  .up__dt { display: grid; gap: 0.2rem; min-width: 0; font-size: 0.75rem; line-height: 1.5; color: var(--body); }
+  .up__dt b { font-size: 0.875rem; line-height: 1.4; color: var(--ink); }
+  .up__drop.is-over { border-style: solid; }
+  .up__drop.is-full { cursor: default; border-color: var(--line-2); background: var(--paper-alt); }
+  .up__drop.is-full .up__i { background: var(--muted); }
+  @media (hover: hover) and (pointer: fine) { .up__drop:not(.is-full):hover { border-color: var(--ink); } }
+  .up__alert { display: flex; gap: 0.625rem; align-items: flex-start; padding: 0.75rem 1rem; font-size: 0.8125rem; color: var(--ink); background: var(--field); border: 1px solid var(--ink); }
+  .up__alert :global(.icon) { flex: none; margin-block-start: 0.15rem; }
+
+  /* ---------- No photo yet: an empty frame, waiting ---------- */
+  .up__empty { padding: 2.75rem 1rem; cursor: pointer; }
+  .up__fr { --k: 1.6; transition: width 600ms var(--ease), height 600ms var(--ease); }
+  .up__in { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; }
+
+  /* ---------- The format cards ---------- */
+  .up__same { margin-block-end: 1rem; }
+  .up__h { font-size: 1.5rem; line-height: 1.15; }
+  :lang(ar) .up__h { font-size: 1.15rem; line-height: 1.6; }
+  .up__same .small { margin-block-start: 0.3rem; }
+  .up__opts { display: grid; gap: 1.25rem; }
+  .up__prices { margin-block-start: 1.25rem; }
+  .up__k { margin-block-end: 0.625rem; color: var(--ink); }
+  .up__two { display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem; }
+  .up[data-n='many'] .up__all { padding: 1.125rem 1rem 1.25rem; background: var(--paper-alt); }
+  .up[data-n='many'] .up__prices { display: none; } /* the cards already show the price reached */
+
+  /* ---------- One card per photo ---------- */
+  .up__list { display: grid; gap: 1.25rem; min-width: 0; }
+  .up__list:empty { display: none; }
+  .ph { min-width: 0; border: 1px solid var(--line); background: var(--paper); }
+  .ph__wall { position: relative; min-height: 14.5rem; padding: 1.25rem 1rem 2.25rem; }
+  .ph__wall .fr { transition: width 600ms var(--ease), height 600ms var(--ease); }
+  .ph__n { position: absolute; top: 0; inset-inline-start: 0; display: grid; place-items: center; min-width: 2rem; height: 2rem; padding-inline: 0.4rem; font-size: 0.75rem; font-weight: 700; color: var(--body); }
+  .ph__dim { position: absolute; bottom: 0.75rem; inset-inline-start: 0.875rem; margin: 0; }
+  .ph__x { position: absolute; top: 0; inset-inline-end: 0; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; font-size: 1.15rem; color: var(--ink); }
+  .ph__x:focus-visible { outline-offset: -4px; }
+  .ph__busy { position: absolute; inset: auto 0 0.75rem; text-align: center; font-size: 0.75rem; font-weight: 600; color: var(--body); }
+  .ph:not(.is-busy) .ph__busy, .ph.is-busy :is(.ph__dim, img) { display: none; }
+  .ph.is-busy .fr { animation: up-wait 1.4s ease-in-out infinite alternate; }
+  @keyframes up-wait { to { background: var(--paper-alt); } }
+  .ph.is-busy .ph__body { opacity: 0.45; pointer-events: none; }
+
+  .ph__body { display: grid; padding: 0.875rem 1rem 0.5rem; }
+  .ph__top { display: flex; max-width: none; align-items: baseline; justify-content: space-between; gap: 1rem; margin-block-end: 0.25rem; font-size: 0.875rem; color: var(--ink); }
+  .ph__name { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; font-size: 0.78125rem; color: var(--body); }
+  .ph__top b { flex: none; }
+  .ph__warn { display: flex; gap: 0.5rem; align-items: flex-start; margin-block: 0.375rem 0.5rem; padding: 0.625rem 0.75rem; font-size: 0.78125rem; line-height: 1.5; color: var(--ink); background: var(--rose); }
+  .ph__warn :global(.icon) { flex: none; margin-block-start: 0.15rem; font-size: 1rem; }
+  .ph__row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 3.5rem; }
+  .ph__k { font-size: 0.78125rem; font-weight: 600; color: var(--ink); }
+  .ph__fin button { padding-inline: 0.7rem; letter-spacing: 0.03em; }
+  .ph__row .seg :global(button) { min-height: 2.75rem; }
+  .ph__foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
+  .ph__link { position: relative; display: inline-flex; align-items: center; min-height: 2.75rem; cursor: pointer; }
+  .ph__link:has(input:focus-visible) { outline: 2px solid var(--focus); }
+
+  /* Alone, a photo hangs larger and the format cards under it are its own. */
+  .up[data-n='1'] :is(.up__list, .ph) { display: contents; }
+  .up[data-n='1'] .up__all { order: 2; }
+  .up[data-n='1'] .ph__wall { order: 1; }
+  .up[data-n='1'] .ph__body { order: 3; }
+  .up[data-n='1'] .ph__wall { min-height: 23.75rem; padding: 2.75rem 1rem 3rem; }
+  .up[data-n='1'] .ph__wall .fr { --k: 1.6; }
+  .up[data-n='1'] :is(.ph__n, .ph__fmt) { display: none; }
+  .up[data-n='1'] .ph__body { padding: 0; }
+
+  /* ---------- The sums ---------- */
+  .up__aside { display: grid; gap: 0.625rem; min-width: 0; }
+  .up__ship { padding: 0.875rem 1rem 1rem; background: var(--green-bg); color: #efe9df; }
+  .up__ship p { display: flex; max-width: none; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; margin-block-end: 0.625rem; font-size: 0.78125rem; font-weight: 600; line-height: 1.5; }
+  .up__ship b { color: #f3dcd5; }
+  .up__ship .pbar { display: block; background: var(--green-line); }
+  .up__ship .pbar > i { background: var(--rose-on-dark); }
+  .up__sum { padding: 0.875rem 1rem 1rem; background: var(--paper-alt); }
+  .up__sum .up__lines { display: block; padding: 0; }
+  .up__lines :global(div) { display: flex; justify-content: space-between; gap: 1rem; padding-block: 0.25rem; }
+  .up__sum :global(dd) { font-weight: 700; white-space: nowrap; }
+  .up__sum + .btn { margin-block-start: 0.375rem; }
+  .up__notes { display: grid; gap: 0.375rem; margin-block-start: 0.5rem; font-size: 0.78125rem; line-height: 1.55; color: var(--body); }
+  .up__notes li { display: flex; gap: 0.5rem; }
+  .up__notes :global(.icon) { flex: none; margin-block-start: 0.2rem; color: var(--green); }
+
+  .up__bar {
+    position: fixed; inset-inline: 0; bottom: 0; z-index: 40; padding: 0.625rem var(--gutter) max(0.625rem, env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--paper) 97%, transparent); border-block-start: 1px solid var(--line-3);
   }
-  .drop__btn { margin-block: var(--s-2); pointer-events: none; }
-  .drop__hint { font-size: var(--fs-xs); color: var(--ink-2); }
-  .drop__left { font-size: var(--fs-xs); font-weight: 700; color: var(--green); }
-  .drop__left:empty { display: none; }
-  .drop.is-over { border-color: var(--green); }
-  .drop.is-over .drop__icon { transform: translateY(-4px); background: var(--green); color: var(--cream-3); }
-  @media (hover: hover) and (pointer: fine) { .drop:hover { border-color: var(--ink-deep); } }
-  .drop.is-full { cursor: default; opacity: 0.6; }
-  .drop.is-full .drop__btn { display: none !important; }
-  /* Once images are in, the zone shrinks to a slim "add another" row. */
-  .drop.is-compact {
-    grid-template-columns: auto 1fr auto; justify-items: start; align-items: center; text-align: start;
-    padding: var(--s-4) var(--s-5); column-gap: var(--s-4); row-gap: 0;
+  .up__bmsg { display: flex; max-width: none; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; margin-block-end: 0.375rem; font-size: 0.75rem; font-weight: 600; line-height: 1.5; color: var(--ink); }
+  .up__bmsg b { color: var(--green); }
+  .up__bar .pbar { display: block; }
+  .up__brow { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-block-start: 0.625rem; }
+  .up__brow > b { flex: none; font-size: 1.125rem; color: var(--ink); }
+  .up__brow .btn { flex: 1; max-width: 16rem; min-height: 2.875rem; padding-inline: 1rem; }
+
+  /* ---------- Larger screens ---------- */
+  @media (min-width: 40rem) {
+    .up[data-n='many'] .up__list { grid-template-columns: repeat(auto-fill, minmax(18.5rem, 1fr)); }
+    .up__opts { grid-template-columns: 1fr 1fr; align-items: end; }
+    .up__opts .opt--row { min-height: 5.5rem; }
   }
-  .drop.is-compact .drop__icon { grid-row: span 2; width: 2.75rem; height: 2.75rem; font-size: 1.2rem; margin: 0; }
-  .drop.is-compact .drop__btn { grid-column: 3; grid-row: 1 / span 2; margin: 0; }
-  .drop.is-compact .drop__hint, .drop.is-compact .drop__left { grid-column: 2; }
-  .drop.is-compact .drop__hint { display: none; }
-  @media (pointer: coarse) {
-    .drop.is-compact { grid-template-columns: auto 1fr; }
-    .drop.is-compact .drop__btn { grid-column: 2; grid-row: 1; justify-self: start; min-height: 2.75rem; padding-inline: var(--s-5); }
+  @media (min-width: 64rem) {
+    .up:not([data-n='0']) { grid-template-columns: minmax(0, 1fr) 22rem; gap: 2.5rem; }
+    .up__aside { position: sticky; top: calc(var(--header-h) + 1rem); }
+    .up__bar { display: none; }
   }
-
-  .alert {
-    display: flex; gap: var(--s-3); align-items: flex-start; padding: var(--s-3) var(--s-4);
-    font-size: var(--fs-sm); color: var(--ink-deep); background: var(--cream-3);
-    border: 1px solid var(--brass); border-radius: var(--radius);
-  }
-  .alert[hidden] { display: none; }
-  .alert :global(.icon) { flex: none; font-size: 1.15rem; color: var(--brass); margin-block-start: 1px; }
-
-  /* ---------- Image cards ---------- */
-  .cards { display: grid; gap: var(--s-4); }
-  .cards:empty { display: none; }
-  @media (min-width: 48rem) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-
-  .dcard {
-    display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: var(--s-4);
-    padding: var(--s-4); background: var(--cream-3); border: 1px solid var(--line); border-radius: 6px;
-    animation: card-in 360ms var(--ease-out) both;
-  }
-  @keyframes card-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
-  @media (min-width: 48rem) { .dcard { grid-template-columns: 1fr; } }
-
-  .dcard__visual {
-    position: relative; display: grid; place-items: center; align-self: start;
-    aspect-ratio: 1; padding: 12%; background: var(--cream-2); border-radius: var(--radius); overflow: hidden;
-  }
-  @media (min-width: 48rem) { .dcard__visual { aspect-ratio: 4 / 3.4; padding: 8% 24%; } .dcard.is-land .dcard__visual { padding: 12% 14%; } }
-  .dcard__frame { width: 100%; transition: transform 380ms var(--ease-out); }
-  .dcard__frame[data-size='a4'] { transform: scale(0.86); }
-  .dcard__frame :global(.frame__art) { background: #fff; }
-  .dcard[data-fit='contain'] :global(.frame__art img) { object-fit: contain; }
-  .dcard img:not([src]) { visibility: hidden; }
-  .dcard__busy {
-    position: absolute; inset: 0; display: grid; place-items: center; padding: var(--s-3); text-align: center;
-    font-size: var(--fs-xs); font-weight: 700; color: var(--ink-2); background: var(--cream-2);
-    opacity: 0; pointer-events: none; transition: opacity 300ms ease;
-  }
-  .dcard.is-busy .dcard__busy { opacity: 1; animation: busy 1.4s ease-in-out infinite alternate; }
-  @keyframes busy { to { color: var(--ink-deep); } }
-  .dcard.is-busy .dcard__body { opacity: 0.4; pointer-events: none; }
-  @media (prefers-reduced-motion: reduce) { .dcard { animation: none; } .dcard__frame { transition: none; } .dcard.is-busy .dcard__busy { animation: none; } }
-
-  /* Phones: picture and name side by side, the choices under them across the whole card. */
-  @media (max-width: 47.99rem) {
-    .dcard { gap: var(--s-2) var(--s-4); grid-template-rows: auto auto 1fr; }
-    .dcard .dcard__body { display: contents; }
-    .dcard .dcard__visual { grid-row: 1 / span 3; margin-block-end: var(--s-2); aspect-ratio: 4 / 5; }
-    .dcard__row, .dcard__foot { grid-column: 1 / -1; }
-    .dcard__cm { order: -1; }
-    .dcard__visual, .dcard__name, .dcard__px { order: -2; }
-    .dcard.is-busy :is(.dcard__row, .dcard__foot) { opacity: 0.4; pointer-events: none; }
-  }
-  .dcard__body { display: grid; gap: var(--s-2); align-content: start; min-width: 0; transition: opacity var(--dur-ui) ease; }
-  .dcard__name { font-size: var(--fs-sm); font-weight: 700; color: var(--ink-deep); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .dcard__px { margin-block-start: -0.35rem; font-size: var(--fs-xs); color: var(--ink-2); }
-  .dcard__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); }
-  .dcard__label { font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-2); }
-  :lang(ar) .dcard__label { letter-spacing: 0; font-size: var(--fs-xs); }
-  .dcard__row .seg { flex: none; }
-  .dcard__row .seg button { height: 1.75rem; padding-inline: var(--s-3); }
-  :lang(ar) .dcard__row .seg button { font-size: var(--fs-xs); letter-spacing: 0; }
-  .dcard__cm { margin-block-start: -0.2rem; font-size: var(--fs-xs); font-weight: 700; color: var(--ink-2); }
-  .dcard__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-4); padding-block-start: var(--s-2); border-block-start: 1px solid var(--line); }
-  .dcard__price { margin-inline-end: auto; font-weight: 800; font-size: var(--fs-sm); color: var(--green); }
-  .dcard__price :global(s) { font-weight: 500; color: var(--ink-2); margin-inline-end: 0.2em; }
-  .dcard__link { font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; padding-block: var(--s-2); position: relative; cursor: pointer; }
-  .dcard__link:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
-  @media (hover: hover) and (pointer: fine) { .dcard__link:hover { color: var(--ink-deep); } }
-
-  .notes { display: grid; gap: var(--s-2); font-size: var(--fs-sm); color: var(--ink); }
-  .notes li { display: flex; gap: var(--s-3); align-items: flex-start; }
-  .notes :global(.icon) { flex: none; font-size: 1.1rem; color: var(--green); margin-block-start: 2px; }
-
-  /* ---------- Aside ---------- */
-  .up__aside { display: none; }
-  @media (min-width: 64rem) { .up__aside { display: block; position: sticky; top: calc(var(--header-h) + var(--s-5)); } }
-  .aside__empty { display: grid; gap: var(--s-5); padding: var(--s-6); background: var(--cream-2); border-radius: 10px; }
-  .aside__empty[hidden] { display: none; }
-  .aside__title { font-family: var(--display); text-transform: var(--display-case); font-size: 1.4rem; line-height: 1.1; color: var(--ink-deep); }
-  :lang(ar) .aside__title { font-size: 1.15rem; font-weight: 700; line-height: 1.5; }
-  .aside__steps { display: grid; gap: var(--s-4); }
-  .aside__steps li { display: flex; align-items: center; gap: var(--s-3); font-size: var(--fs-sm); font-weight: 700; color: var(--ink-deep); }
-  .aside__steps span { flex: none; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--cream-3); color: var(--green); font-size: 1.15rem; }
-
-  .sel .btn { white-space: normal; text-align: center; line-height: 1.3; padding-inline: var(--s-4); letter-spacing: 0.14em; }
-  :lang(ar) .sel .btn { letter-spacing: 0; }
-  .sel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); padding: var(--s-5); background: var(--cream-3); border: 1px solid var(--line); border-radius: 6px; }
-  .sel[hidden] { display: none; }
-  .sel__title { font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-2); }
-  :lang(ar) .sel__title { letter-spacing: 0; font-size: var(--fs-xs); }
-  .sel__units { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-1) var(--s-4); padding-block: var(--s-3); border-block: 1px solid var(--line); font-size: var(--fs-sm); }
-  .sel__units dt { grid-column: 1 / -1; font-size: var(--fs-xs); color: var(--ink-2); }
-  .sel__units dd span { color: var(--ink-2); font-weight: 600; }
-  .sel__units strong { color: var(--ink-deep); }
-  .add__short { display: none; }
-  .sel__title, .sel__total { white-space: nowrap; }
-  .sel__total { font-family: var(--display); font-size: 2.4rem; line-height: 1; color: var(--green); }
-  :lang(ar) .sel__total { font-family: var(--sans); font-weight: 700; font-size: 1.8rem; }
-
-  /* Phones: the summary becomes a bar fixed to the bottom once images are in. */
-  @media (max-width: 63.99rem) {
-    :global(html.has-selection) .up__aside {
-      display: block; position: fixed; inset-inline: 0; bottom: 0; z-index: 40;
-      padding: var(--s-3) var(--gutter) max(var(--s-3), env(safe-area-inset-bottom));
-      background: var(--cream); border-block-start: 1px solid var(--line-strong);
-      box-shadow: 0 -12px 30px -18px rgb(18 21 19 / 0.35);
-      animation: bar-in 360ms var(--ease-out) both;
-    }
-    @keyframes bar-in { from { transform: translateY(100%); } }
-    .sel { grid-template-columns: auto 1fr; align-items: center; gap: var(--s-1) var(--s-4); padding: 0; background: none; border: 0; }
-    .sel__title { grid-column: 1; }
-    .sel__units { display: none; }
-    .sel__total { grid-column: 1; grid-row: 2; font-size: 1.6rem; }
-    .sel .btn { grid-column: 2; grid-row: 1 / span 2; min-height: 3rem; padding-inline: var(--s-4); letter-spacing: 0.12em; }
-    .sel .add__long { display: none; }
-    .sel .add__short { display: inline; }
-    :global(html.has-selection) .up { padding-block-end: 8rem; }
-  }
-  @media (max-width: 63.99rem) and (prefers-reduced-motion: reduce) { :global(html.has-selection) .up__aside { animation: none; } }
-
-  /* ---------- Tips ---------- */
 </style>

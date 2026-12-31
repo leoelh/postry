@@ -494,6 +494,7 @@
     },
     "orientLabel": "Orientation",
     "mat": "white margin",
+    "edge": "edge to edge",
     "frameOf": "{size} frame",
     "eyebrow": "Cart",
     "headline": "Your wall, almost ready.",
@@ -517,61 +518,73 @@
   },
   "design": {
     "eyebrow": "Your design",
-    "title": "Your image, framed",
-    "lead": "A family photo, a trip, an illustration: send it and we print and frame it in A4 or A3. Same price as the catalog.",
-    "chooseMore": "Add an image",
-    "hint": "JPEG, PNG or WebP · up to {max} images per order",
-    "left": {
-      "zero": "You've reached {max} images for this order.",
-      "one": "1 more image allowed",
-      "other": "{n} more images allowed"
-    },
-    "limit": "You can send {max} images per order. The extra images were not added.",
+    "title": "Your photo, framed.",
+    "lead": "A photo, a drawing, a memory. We print it in A4 or A3, frame it and deliver it to you. Same price as the catalog.",
+    "limit": "You can send {max} photos per order. The extra photos were not added.",
     "badFile": "\"{name}\" could not be opened. Try a JPEG or PNG.",
     "storage": "Your browser couldn't keep the image. Try again, or message us on WhatsApp.",
-    "busy": "Preparing your image…",
+    "busy": "Preparing…",
     "q": {
       "good": "Good resolution",
-      "low": "Low resolution: the print may look soft",
-      "lowA3": "For A3, a larger image gives a better result",
+      "low": "This photo is a little small for this size: the print may look soft.",
+      "lowA3": "A little small for A3: it will be sharper in A4.",
       "blurry": "The image looks blurry",
-      "tiny": "Very small image: the print will be blurry"
+      "tiny": "Very small photo: the print will be blurry. Do you have the original?"
     },
-    "px": "{w} × {h} px",
-    "size": "Size",
     "fit": "Fit",
     "fill": "Fill",
     "whole": "Whole image",
     "remove": "Remove",
-    "summary": "Your selection",
-    "add": {
-      "one": "Add 1 poster to cart",
-      "other": "Add {n} posters to cart"
-    },
-    "unit": "Price each, with your cart",
-    "check": "We check every image before printing and contact you if anything looks off.",
-    "privacy": "Your images are only used to print your order.",
+    "check": "We check every photo before printing and contact you if anything looks off.",
+    "privacy": "Your photos are only used to print your order.",
     "tips": {
-      "title": "For a great result",
+      "title": "For a beautiful print",
       "items": [
         {
-          "t": "Send the original",
-          "d": "Photos received on WhatsApp or Messenger are compressed. Pick the original file from your gallery."
+          "t": "Send the original photo.",
+          "d": "Not a screenshot: it loses sharpness."
         },
         {
-          "t": "Aim for sharpness",
-          "d": "At least 1500 pixels on the short side for A4, 2100 for A3."
+          "t": "Good light.",
+          "d": "A photo taken in daylight keeps its colours better."
         },
         {
-          "t": "Choose the fit",
-          "d": "\"Fill\" covers the whole frame and may trim the edges. \"Whole image\" keeps everything, with a white margin."
-        },
-        {
-          "t": "We check everything",
-          "d": "Every image is checked before printing. If in doubt, we'll call you."
+          "t": "Not sure?",
+          "d": "We call you to confirm your order."
         }
       ]
-    }
+    },
+    "pick": "Choose my photos",
+    "pickSub": "From your gallery, several at once · JPG, PNG, WebP, HEIC · {max} at most",
+    "more": "Add more photos",
+    "moreSub": "{n} of {max} photos",
+    "full": "You have your {max} photos: that is the most per order.",
+    "busyN": "Preparing your photos… {n}/{total}",
+    "same": {
+      "title": "Same format for all photos",
+      "lead": "Tap a choice: it applies to all your photos.",
+      "mixed": "Your photos have different formats. Tap a choice to make them all the same."
+    },
+    "photo": "Photo {n}",
+    "removeA": "Remove photo {n}",
+    "lessA": "One print less",
+    "moreA": "One print more",
+    "cut": "The frame cuts one edge of the photo.",
+    "showAll": "Show the whole photo",
+    "fillIt": "Fill the frame",
+    "bar": {
+      "left": {
+        "one": "{n} more poster → free delivery",
+        "other": "{n} more posters → free delivery"
+      },
+      "leftPrice": {
+        "one": "{n} more poster → pack price",
+        "other": "{n} more posters → pack price"
+      }
+    },
+    "wa": "Send on WhatsApp",
+    "waText": "Hello Postry, I would like to have my photos framed.",
+    "waList": "Hello Postry, I would like to have my photos framed: {list}. I am sending them here."
   },
   "irisPage": {
     "eyebrow": "Iris · Postry signature",

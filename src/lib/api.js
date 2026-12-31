@@ -8,6 +8,7 @@
 //   POST { action:'order', token, after:true, ... } -> { ok, id, total, uploadKey, after }
 //   POST { action:'after', id }               -> { ok } (the alerts of an order: see tell())
 //   POST { action:'upload', id, key, name, data(base64) } -> { ok }
+//   POST { action:'files', id, key }          -> { ok } (all the photos are in: their links go in the order's row)
 //   POST { action:'step', lp, v, lang, steps } -> { ok } (visits of the photo gift ad pages: src/lib/steps.js)
 //   POST { action:'admin', op, idToken, ... }  -> /admin only (src/scripts/admin.js)
 import { CONFIG } from '../config.js';

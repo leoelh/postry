@@ -29,7 +29,8 @@ export function uploadsFor(items) {
   items.forEach((it, i) => {
     const n = String(i + 1).padStart(2, '0');
     if (it.type === 'design' && it.fileId) {
-      out.push({ fileId: it.fileId, item: i + 1, name: `${n}-design-${(it.size || 'a4').toUpperCase()}-${slug(it.fileName || 'image')}.jpg` });
+      const heic = it.mime === 'image/heic';
+      out.push({ fileId: it.fileId, item: i + 1, name: `${n}-design-${(it.size || 'a4').toUpperCase()}-${slug(it.fileName || 'image')}.${heic ? 'heic' : 'jpg'}`, ...(heic ? { mime: it.mime } : {}) });
     }
     if (it.type === 'template') giftUploads(it, i + 1).forEach((u) => out.push({ ...u, item: i + 1 }));
     if (it.type === 'iris') {

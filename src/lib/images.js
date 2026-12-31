@@ -1,5 +1,7 @@
 // Turn a picked file into what the shop needs: a resized JPEG for printing,
 // a small preview for the cart, and quality signals (resolution, sharpness).
+import { isHeic, heicSize } from './photo-files.js';
+
 // "Your design": 3500 px / 0.9. Iris: 4000 px / 0.95 (owner's decision).
 
 /** Decode with an <img>: applies EXIF rotation and opens HEIC where the OS can (iPhone Safari). */
@@ -69,6 +71,39 @@ export async function prepareImage(file, { max = 3500, quality = 0.9, thumb = 48
     return { blob, thumb: thumbUrl, width: w, height: h, sharpness: sharpness(img, w, h) };
   } finally {
     URL.revokeObjectURL(url);
+  }
+}
+
+/**
+ * A HEIC photo this browser can't open: the file is kept as it is (Drive and
+ * the print shop open it), with a plain preview in its proportions.
+ */
+async function keepHeic(file, thumb) {
+  const size = heicSize(new Uint8Array(await file.slice(0, 262144).arrayBuffer()));
+  const w = size?.width ?? 3;
+  const h = size?.height ?? 4;
+  const k = Math.min(thumb, 300) / Math.max(w, h);
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * k);
+  c.height = Math.round(h * k);
+  const g = c.getContext('2d');
+  g.fillStyle = '#efeae2';
+  g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = '#4f4943';
+  g.font = '600 26px Manrope, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText('HEIC', c.width / 2, c.height / 2);
+  return { blob: file, mime: 'image/heic', thumb: c.toDataURL('image/jpeg', 0.8), width: size?.width ?? 0, height: size?.height ?? 0, sharpness: 100 };
+}
+
+/** prepareImage, but a HEIC photo the browser can't show is taken too (`mime` is then image/heic). */
+export async function preparePhoto(file, opts = {}) {
+  try {
+    return await prepareImage(file, opts);
+  } catch (err) {
+    if (isHeic(file) && file.size < 20e6) return keepHeic(file, opts.thumb ?? 480);
+    throw err;
   }
 }
 

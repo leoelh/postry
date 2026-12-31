@@ -182,6 +182,32 @@ p { text-wrap: pretty; max-width: 62ch; }
 @media (hover: hover) and (pointer: fine) { .chip:hover { border-color: var(--ink); } }
 @media (min-width: 64rem) { .chips { flex-wrap: wrap; overflow: visible; margin-inline: 0; padding-inline: 0; } }
 
+/* Option cards: the size drawn to scale, the finish, the picture. */
+.opt {
+  display: flex; align-items: center; gap: 0.625rem; min-width: 0; min-height: 3.25rem; padding: 0.75rem 0.875rem; cursor: pointer; text-align: start;
+  border: 1px solid var(--line-2); color: var(--ink);
+  transition: border-color 400ms ease, background-color 400ms ease, box-shadow 400ms ease;
+}
+.opt:is([aria-checked='true'], [aria-pressed='true'], :has(input:checked)) { border-color: var(--ink); background: var(--field); box-shadow: 0 10px 20px -14px rgb(20 15 10 / 0.45); }
+.opt:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .opt:hover { border-color: var(--ink); } }
+.opt--size { align-items: flex-end; gap: 0.75rem; padding: 0.875rem; }
+.opt__pic { flex: none; display: flex; align-items: flex-end; justify-content: center; width: 57px; height: 58px; }
+.opt__fr { display: block; width: 33px; height: 43px; border: 2px solid var(--frame); background: var(--wall-2); }
+.opt__fr--a3 { width: 43px; height: 57px; }
+.opt__fr.is-land { width: 43px; height: 33px; }
+.opt__fr--a3.is-land { width: 57px; height: 43px; }
+.opt__w { display: grid; gap: 3px; min-width: 0; }
+.opt__n { font-size: 1.5rem; line-height: 1; }
+.opt__cm { font-size: 0.71875rem; line-height: 1.4; white-space: nowrap; color: var(--body); }
+.opt__p { font-size: 0.78125rem; line-height: 1.4; white-space: nowrap; }
+.opt__i { flex: none; width: 22px; height: 28px; border: 2px solid var(--frame); background: var(--muted); }
+.opt__i--mat { background: linear-gradient(var(--muted), var(--muted)) center / calc(100% - 6px) calc(100% - 6px) no-repeat #fff; }
+.opt__l { font-size: 0.8125rem; font-weight: 600; line-height: 1.3; }
+.opt .icon { flex: none; font-size: 1.35rem; }
+:root[data-theme='dark'] :is(.opt__fr, .opt__i) { outline: 1px solid rgb(255 255 255 / 0.25); }
+@media (max-width: 23.99rem) { .opt--size { gap: 0.5rem; padding: 0.75rem 0.625rem; } .opt__pic { width: 45px; } }
+
 /* ---------- Frames: one scale for the whole site, 4.4 px per cm ----------
    .fr + a size: fr--a4 (default), fr--a3, fr--a5 (Iris); fr--land hangs it sideways;
    fr--mat shows the white margin; --k enlarges it (1.6 on a product preview).

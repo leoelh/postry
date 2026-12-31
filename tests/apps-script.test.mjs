@@ -104,7 +104,7 @@ test('order: refusals', () => {
   assert.equal(bad({ items: [{ type: 'catalog', id: 'nope', size: 'a4' }] }), 'unavailable');
   assert.equal(bad({ items: [{ type: 'catalog', id: 'old', size: 'a4' }] }), 'unavailable', 'switched off in the sheet');
   assert.equal(bad({ items: [{ type: 'mystery' }] }), 'invalid');
-  assert.equal(bad({ items: Array.from({ length: 7 }, () => ({ type: 'design', size: 'a4' })) }), 'too-many-designs');
+  assert.equal(bad({ items: Array.from({ length: 21 }, () => ({ type: 'design', size: 'a4' })) }), 'too-many-designs', 'at most 20 photos (Settings: max_uploads)');
   assert.equal(env.post({ action: 'nope' }).error, 'unknown-action');
   assert.equal(JSON.parse(env.ctx.doPost({ postData: { contents: '{oops' } }).body).error, 'bad-json');
   assert.equal(env.sheets.Orders.rows.length, 1, 'nothing written');
