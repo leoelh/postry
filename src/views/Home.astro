@@ -224,8 +224,8 @@ const N = { stories: next(), start: next(), packs: next(), reviews: next(), desi
         <SplitText as="h2" id="ih2-title" text={IH.title} lang={lang} />
       </div>
       <a class="iris__wall lift" href={href(lang, 'iris')} data-reveal>
-        <span><PosterFrame src="/iris/home-solo.webp" alt={IH.soloAlt} size="a6" k={2.74} dark /><span class="dim">{H.iris.solo}<br /><bdi>{irisCm(lang)} cm</bdi></span></span>
-        <span><PosterFrame src="/iris/home-duo.webp" alt={IH.duoAlt} size="a6" k={2.74} land dark /><span class="dim">{H.iris.duo}<br /><bdi>{irisCm(lang, true)} cm</bdi></span></span>
+        <span><PosterFrame src="/iris/home-solo.webp" alt={IH.soloAlt} size="a5" k={1.94} dark /><span class="dim">{H.iris.solo}<br /><bdi>{irisCm(lang)} cm</bdi></span></span>
+        <span><PosterFrame src="/iris/home-duo.webp" alt={IH.duoAlt} size="a5" k={1.94} land dark /><span class="dim">{H.iris.duo}<br /><bdi>{irisCm(lang, true)} cm</bdi></span></span>
       </a>
       <div class="iris__do">
         <p class="small">{H.iris.note}</p>
@@ -254,7 +254,7 @@ const N = { stories: next(), start: next(), packs: next(), reviews: next(), desi
       </div>
       <div class="prices__wall" data-reveal>
         <div class="prices__row">
-          <span><PosterFrame src="/iris/home-duo.webp" alt={IH.duoAlt} size="a6" land dark /><span class="dim">{H.formats.iris}<br /><bdi>{irisCm(lang)}</bdi></span></span>
+          <span><PosterFrame src="/iris/home-solo.webp" alt={IH.soloAlt} size="a5" dark /><span class="dim">{H.formats.iris}<br /><bdi>{irisCm(lang)}</bdi></span></span>
           <span><PosterFrame product={favs[0]} /><span class="dim">A4<br /><Fragment set:html={cm('a4')} /></span></span>
           <span><PosterFrame product={favs[0]} size="a3" /><span class="dim">A3<br /><Fragment set:html={cm('a3')} /></span></span>
         </div>
@@ -541,7 +541,7 @@ const N = { stories: next(), start: next(), packs: next(), reviews: next(), desi
   .ipc__d { font-size: 0.71875rem; line-height: 1.4; color: var(--muted); }
   .ipc__p { margin-block-start: 0.5rem; font-size: 0.8125rem; font-weight: 700; color: var(--ink); }
   .iris__do > .small:not(:first-child) { margin-block: 1rem 1.4rem; }
-  @media (max-width: 22.5rem) { .iris__wall { gap: 12px; } .iris__wall :global(.fr) { --k: 2.4 !important; } .ipc { padding-inline: 0.5rem; } }
+  @media (max-width: 22.5rem) { .iris__wall { gap: 12px; } .iris__wall :global(.fr) { --k: 1.7 !important; } .ipc { padding-inline: 0.5rem; } }
   @media (min-width: 64rem) {
     .iris__grid { display: grid; grid-template: auto 1fr / 7fr 5fr; gap: 0 var(--s-8); }
     .iris__wall { grid-area: 1 / 1 / 3 / 2; min-height: 26rem; align-items: center; gap: 48px; margin: 0; }
