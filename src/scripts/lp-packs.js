@@ -59,6 +59,9 @@ function render(pack, { slots = true } = {}) {
     while (wall.children.length > n) wall.lastElementChild.remove();
     while (wall.children.length < n) wall.append(tpl.content.firstElementChild.cloneNode(true));
     const sizes = packSizes(n, mode);
+    // A single frame is drawn about twice as wide: it takes the sharper file.
+    const wide = n === 1 ? '211px' : tpl.content.querySelector('source').sizes;
+    $$('source', wall).forEach((s) => { if (s.sizes !== wide) s.sizes = wide; });
     [...wall.children].forEach((li, i) => paintSlot(li, pack.slots[i], i, sizes[i], pack.mat));
   }
   $$('[data-pk-n]', el).forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.pkN) === n)));
