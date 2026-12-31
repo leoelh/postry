@@ -1,6 +1,10 @@
 {
  "ok": true,
  "settings": {
+  "template_price_a4": 199,
+  "template_price_a3": 249,
+  "template_free_delivery": true,
+  "templates_open": true,
   "a4_price_1": 139,
   "a4_price_2": 109,
   "a4_price_3plus": 99,

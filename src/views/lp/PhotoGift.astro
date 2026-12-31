@@ -150,7 +150,7 @@ const shot = (n: number, w: number, type: string) => `/media/howto/${lang}-${n}-
           <img src={`/media/gift-demo-${lang}.webp`} alt={G.liveAlt} width="720" height="1280" loading="lazy" decoding="async" />
           <video muted loop playsinline preload="none" width="720" height="1280" aria-hidden="true" data-demo data-mp4 data-src={`/media/gift-demo-${lang}`}></video>
         </div>
-        <button type="button" class="phl__btn" aria-pressed="true" aria-label={G.play} data-label-play={G.play} data-label-pause={G.pause} data-demo-btn><i></i><span>{G.play}</span><span>{G.pauseS}</span></button>
+        <button type="button" class="phl__btn" aria-pressed="true" aria-label={G.play} data-label-play={G.play} data-label-pause={G.pause} data-demo-btn><span class="phl__ic"></span><span class="phl__on">{G.play}</span><span class="phl__off">{G.pauseS}</span></button>
       </div>
     </div>
   </section>
@@ -300,15 +300,16 @@ const shot = (n: number, w: number, type: string) => `/media/howto/${lang}-${n}-
   .phl__m { display: grid; justify-items: center; gap: var(--s-4); }
   .phl__btn { display: inline-flex; align-items: center; gap: var(--s-3); min-height: 3rem; padding: 0.35rem 1.2rem 0.35rem 0.35rem; font-size: var(--fs-sm); font-weight: 800; color: var(--green); background: none; border: 1.5px solid var(--green); border-radius: var(--pill); }
   [dir='rtl'] .phl__btn { padding: 0.35rem 0.35rem 0.35rem 1.2rem; }
-  .phl__btn i { display: grid; place-items: center; width: 2.3rem; height: 2.3rem; background: var(--green); border-radius: 50%; }
-  .phl__btn i::before { content: ''; width: 0.7rem; height: 0.8rem; border: solid #fff; border-width: 0 0.22rem; }
-  .phl__btn[aria-pressed='true'] i::before { width: 0; height: 0; margin-left: 0.18rem; border-width: 0.45rem 0 0.45rem 0.72rem; border-color: transparent transparent transparent #fff; }
-  .phl__btn[aria-pressed='true'] span:last-child, .phl__btn[aria-pressed='false'] span:nth-child(2) { display: none; }
+  .phl__ic { display: grid; place-items: center; width: 2.3rem; height: 2.3rem; background: var(--green); border-radius: 50%; }
+  .phl__ic::before { content: ''; width: 0.7rem; height: 0.8rem; border: solid #fff; border-width: 0 0.22rem; }
+  .phl__btn[aria-pressed='true'] .phl__ic::before { width: 0; height: 0; margin-left: 0.18rem; border-width: 0.45rem 0 0.45rem 0.72rem; border-color: transparent transparent transparent #fff; }
+  .phl__btn[aria-pressed='true'] .phl__off, .phl__btn[aria-pressed='false'] .phl__on { display: none; }
   .phl__cta { display: none; }
   @media (min-width: 56rem) { .phl { grid-template-columns: 1fr auto; align-items: center; } .phl__cta { display: inline-flex; margin-block-start: var(--s-5); } }
 
   .phm { text-align: center; }
-  .phm__a { width: 100%; max-width: 26rem; }
+  .phm__a { width: 100%; max-width: 26rem; padding-inline: var(--s-3); letter-spacing: 0.06em; }
+  .phm__a .icon { flex: none; }
 
   .phr { display: grid; gap: var(--s-4); margin-block-start: var(--s-5); }
   .phr li { padding: var(--s-4); background: var(--cream-3); border-radius: var(--radius); }
