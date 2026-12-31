@@ -34,6 +34,7 @@ export function extraFor(items, k, size, s) {
  *   size   the size used for the next poster (addSize)
  *   need   posters missing to reach 3
  *   each3  the price of one poster of `size` at 3+
+ *   next   { a4, a3 }: what one more poster costs once the offer is reached (it never stops at 3)
  *   free3  free delivery once 3 are in (and not free already)
  *   extra  kind 'two': what the third poster adds to the total (priceCart difference)
  *   discount  { from, pct, need, on }: the extra % from discount_from posters (null when not offered above 3)
@@ -51,6 +52,7 @@ export function cartTier(items, s) {
   const out = {
     posters, iris: r.irisCount, step: Math.min(PACK_N, posters), size, need,
     each3: unitPrice(size, Math.max(PACK_N, posters), s),
+    next: { a4: unitPrice('a4', Math.max(PACK_N, posters + 1), s), a3: unitPrice('a3', Math.max(PACK_N, posters + 1), s) },
     free3: at3.freeDelivery && !r.freeDelivery,
     freeNow: r.freeDelivery,
     extra: 0, discount,
@@ -71,8 +73,8 @@ export function tierMessage(t) {
     case 'two': return { key: t.free3 ? 'two' : 'twoNoFree', vars: { x: t.extra, each: t.each3 } };
     case 'best':
       if (t.discount?.on) return { key: 'bestDiscount', vars: { pct: t.discount.pct } };
-      if (t.discount) return { key: 'bestNext', vars: { n: t.discount.need, pct: t.discount.pct } };
-      return { key: 'best', vars: {} };
+      if (t.discount) return { key: 'bestNext', vars: { n: t.discount.need, pct: t.discount.pct, ...t.next } };
+      return { key: 'best', vars: { ...t.next } };
     case 'iris': return { key: 'iris', vars: {} };
     case 'gift': return { key: 'gift', vars: {} };
     default: return { key: 'start', vars: { each: t.each3 } };

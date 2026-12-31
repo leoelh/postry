@@ -40,10 +40,6 @@
       "Approve on WhatsApp"
     ],
     "same": "Same price as the catalog · A4 {a4} cm or A3 {a3} cm",
-    "own": {
-      "tag": "100% yours",
-      "line": "Your photos, your words, your colours"
-    },
     "allGifts": "See all the designs",
     "seeAll": "See all",
     "scale": "Same frames, same scale · A4 and A3 count together",
@@ -423,9 +419,9 @@
       "oneNoFree": "Add {n} more → {each} each",
       "two": "Add 1 more poster for only {x} more and get free delivery",
       "twoNoFree": "Add 1 more poster for only {x} more: {each} each",
-      "best": "You unlocked the best price ✓",
-      "bestNext": "You unlocked the best price ✓ · {n} more for an extra −{pct}%",
-      "bestDiscount": "Best price unlocked ✓ + an extra −{pct}% on your posters",
+      "best": "Every extra poster: A4 {a4}, A3 {a3}.",
+      "bestNext": "Every extra poster: A4 {a4}, A3 {a3}. {n} more for −{pct}% on your posters.",
+      "bestDiscount": "−{pct}% applied to your posters. Add as many more as you like.",
       "step3": "{each} each + free delivery",
       "step3NoFree": "{each} each",
       "label": "Price per poster",
@@ -434,7 +430,8 @@
       "setLeadNoFree": "3 posters: {each} each",
       "setAdd": "Add",
       "setAddA": "Add “{name}” ({size})",
-      "setAdded": "Added"
+      "setAdded": "Added",
+      "setLeadMore": "Offer applied ✓ {each} each"
     },
     "title": "Your cart",
     "items": {
@@ -513,7 +510,11 @@
       "left": "{n} more → free delivery",
       "leftPrice": "{n} more → pack price",
       "free": "Free delivery ✓",
-      "best": "Pack price ✓"
+      "best": "Pack price ✓",
+      "applied": "Offer applied ✓",
+      "appliedFree": "Offer applied ✓ · Free delivery",
+      "more": "Add another poster",
+      "keep": "Keep adding: A4 {a4} · A3 {a3} each"
     }
   },
   "design": {
@@ -1076,9 +1077,8 @@
       "one": "{n} more poster for the pack price.",
       "other": "{n} more posters for the pack price."
     },
-    "reached": "Free delivery and pack price applied.",
-    "reachedPrice": "Pack price applied.",
-    "room": "Three framed Postry posters above a bed",
+    "reached": "Offer applied ✓ Free delivery. Add as many as you like.",
+    "reachedPrice": "Offer applied ✓ Add as many as you like.",
     "acc": {
       "size": [
         "Dimensions",

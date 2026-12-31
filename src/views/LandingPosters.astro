@@ -321,7 +321,7 @@ const categories = [...new Set(products.map((x) => x.category))].filter(Boolean)
   .lp-grid[hidden] { display: none; }
   .lp-card { align-content: start; }
   .lp-card :global(.product) { cursor: default; }
-  .lp-card :global(.product__price) { min-height: 2.25rem; padding-inline-end: 0; line-height: 2.25rem; }
+  .lp-card :global(.product__price) { min-height: 2rem; padding-inline-end: 0; line-height: 1.75rem; }
   .lp-add {
     display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; width: 100%; min-height: 2.75rem;
     border: 1px solid var(--ink); font-size: 0.8125rem; font-weight: 700; color: var(--ink);
@@ -350,5 +350,4 @@ const categories = [...new Set(products.map((x) => x.category))].filter(Boolean)
 
   /* Room for the sticky bar at the end of the page. */
   .lp-faq { padding-block-end: calc(var(--s-8) + 4rem); }
-  @media (prefers-reduced-motion: reduce) { .lp-add { transition: none; } }
 </style>

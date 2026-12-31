@@ -40,10 +40,6 @@
       "Validez sur WhatsApp"
     ],
     "same": "Même prix que le catalogue · A4 {a4} cm ou A3 {a3} cm",
-    "own": {
-      "tag": "100 % à vous",
-      "line": "Vos photos, vos mots, vos couleurs"
-    },
     "allGifts": "Voir tous les modèles",
     "seeAll": "Tout voir",
     "scale": "Mêmes cadres, à la même échelle · A4 et A3 comptent ensemble",
@@ -423,9 +419,9 @@
       "oneNoFree": "Ajoutez-en {n} → {each} l'unité",
       "two": "Ajoutez 1 affiche pour seulement {x} de plus et la livraison est offerte",
       "twoNoFree": "Ajoutez 1 affiche pour seulement {x} de plus : {each} l'unité",
-      "best": "Meilleur prix débloqué ✓",
-      "bestNext": "Meilleur prix débloqué ✓ · encore {n} pour −{pct}% en plus",
-      "bestDiscount": "Meilleur prix débloqué ✓ + −{pct}% en plus sur vos affiches",
+      "best": "Chaque affiche en plus : A4 {a4}, A3 {a3}.",
+      "bestNext": "Chaque affiche en plus : A4 {a4}, A3 {a3}. Encore {n} pour −{pct} % sur vos affiches.",
+      "bestDiscount": "−{pct} % appliqués sur vos affiches. Vous pouvez en ajouter autant que vous voulez.",
       "step3": "{each} l'unité + livraison offerte",
       "step3NoFree": "{each} l'unité",
       "label": "Prix par affiche",
@@ -434,7 +430,8 @@
       "setLeadNoFree": "3 affiches : {each} l'unité",
       "setAdd": "Ajouter",
       "setAddA": "Ajouter « {name} » ({size})",
-      "setAdded": "Ajoutée"
+      "setAdded": "Ajoutée",
+      "setLeadMore": "Offre appliquée ✓ {each} l'affiche"
     },
     "title": "Votre panier",
     "items": {
@@ -513,7 +510,11 @@
       "left": "Encore {n} → livraison offerte",
       "leftPrice": "Encore {n} → prix pack",
       "free": "Livraison offerte ✓",
-      "best": "Prix pack ✓"
+      "best": "Prix pack ✓",
+      "applied": "Offre appliquée ✓",
+      "appliedFree": "Offre appliquée ✓ · Livraison offerte",
+      "more": "Ajouter une autre affiche",
+      "keep": "Continuez d'ajouter : A4 {a4} · A3 {a3} l'affiche"
     }
   },
   "design": {
@@ -1082,9 +1083,8 @@
       "one": "Encore {n} affiche pour le prix pack.",
       "other": "Encore {n} affiches pour le prix pack."
     },
-    "reached": "Livraison offerte et prix pack appliqués.",
-    "reachedPrice": "Prix pack appliqué.",
-    "room": "Trois affiches Postry encadrées au-dessus d'un lit",
+    "reached": "Offre appliquée ✓ Livraison offerte. Ajoutez-en autant que vous voulez.",
+    "reachedPrice": "Offre appliquée ✓ Ajoutez-en autant que vous voulez.",
     "acc": {
       "size": [
         "Dimensions",

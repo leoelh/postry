@@ -1,7 +1,8 @@
 ---
 /**
- * "Complete your set": with 1 or 2 posters in the cart, posters of the same
- * category in one swipeable row, each one tap to add in the cart's size.
+ * "Complete your set": posters of the same category as the cart's in one
+ * swipeable row, each one tap to add in the cart's size. From 3 posters it
+ * says "Add another poster": the offer is a price, never a limit.
  * Filled by src/scripts/tier-boost.js.
  */
 import { t } from '../i18n/index.js';
@@ -11,7 +12,7 @@ const T = t(lang, Astro.locals.dialect);
 ---
 <section class="cs" data-cs hidden aria-labelledby="cs-title">
   <div class="cs__head">
-    <h3 class="cs__t" id="cs-title">{T.cart.tiers.setTitle}</h3>
+    <h3 class="cs__t" id="cs-title" data-cs-t>{T.cart.tiers.setTitle}</h3>
     <p class="cs__lead" data-cs-lead></p>
   </div>
   <ul class="cs__row" data-cs-row role="list"></ul>
@@ -28,10 +29,10 @@ const T = t(lang, Astro.locals.dialect);
     overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: var(--cs-bleed, 0px); scrollbar-width: none;
   }
   .cs__row::-webkit-scrollbar { display: none; }
-  .cs__row :global(.cs__it) { flex: none; display: grid; align-content: start; width: 150px; scroll-snap-align: start; }
-  .cs__row :global(.cs__img) { height: 176px; }
-  .cs__row :global(.cs__img .fr--a3) { --k: 0.9; }
-  .cs__row :global(.cs__name) { overflow: hidden; margin-block-start: 0.625rem; text-overflow: ellipsis; white-space: nowrap; font-size: 1.125rem; line-height: 1.25; color: var(--ink); }
+  .cs__row { --pc-col: 156px; }
+  .cs__row :global(.cs__it) { flex: none; display: grid; align-content: start; width: var(--pc-col); scroll-snap-align: start; }
+  .cs__row :global(.pcs:has(.fr--a3)) { --tall: calc(var(--pc-col) * 1.333); }
+  .cs__row :global(.cs__name) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cs__row :global(.cs__add) {
     justify-self: start; min-height: 2.75rem; font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink);
     transition: color var(--dur-hover) ease;

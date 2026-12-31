@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { eligible, searchable, postersFor, favourites, readParams, bundle, toFree, COUNTS, packSizes, packPrice, nextCount, fillFrom, resizePack, photoPlaces, searchPosters, offerPrice, deadlineOn, reviewsFor, pageDesigns, FIRST_DESIGNS } from '../src/lib/lp.js';
+import { eligible, searchable, postersFor, favourites, readParams, bundle, toFree, COUNTS, packSizes, packPrice, packMode, resizeSizes, fillFrom, resizePack, photoPlaces, searchPosters, offerPrice, deadlineOn, reviewsFor, pageDesigns, FIRST_DESIGNS } from '../src/lib/lp.js';
 import { readyPacks, packThemes } from '../src/lib/ready-packs.js';
 import { GROUPS, GIFT_TABS, THEMES, PACKS, PAGE_PACKS, FAN, FAN_ALIAS } from '../src/data/lp-posters.js';
 import { nextSource, sourceLabel } from '../src/lib/source.js';
@@ -93,8 +93,14 @@ test('pack sizes and prices come from Settings', () => {
   assert.deepEqual([p.goods, p.each, p.free, p.discount], [535, 89, true, 59]);
   const one = packPrice(['a4'], S);
   assert.deepEqual([one.goods, one.total, one.delivery, one.free], [139, 174, 35, false]);
-  assert.equal(nextCount(5), 6);
-  assert.equal(nextCount(12), 9);
+  // Any number of frames, in any mix: 7 posters, 4 A4 and 3 A3, less 10 %.
+  const seven = ['a4', 'a4', 'a4', 'a3', 'a4', 'a3', 'a3'];
+  assert.equal(packPrice(seven, S).goods, packPrice(packSizes(4, 'a4'), { ...S, discount_from: 0 }).goods + packPrice(packSizes(3, 'a3'), { ...S, discount_from: 0 }).goods - packPrice(seven, S).discount);
+  assert.equal(packMode(seven), 'mix');
+  assert.deepEqual(resizeSizes(seven, 8), [...seven, 'a4']);
+  assert.deepEqual(resizeSizes(packSizes(3, 'mix'), 6), packSizes(6, 'mix'));
+  assert.deepEqual(resizeSizes(packSizes(3, 'mix'), 4), ['a3', 'a4', 'a4', 'a4']);
+  assert.deepEqual(resizeSizes(['a3', 'a3'], 12), Array(12).fill('a3'));
 });
 
 test('packs: what the customer chose survives a change of size or theme', () => {

@@ -235,7 +235,3 @@
   .ge--wide textarea { height: 8rem; }
   .ge--wide .ge__main { margin-block-start: 1rem; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .ge__poster, .ge__page, .ge__stage, .ge__steps i, .ge button { transition: none; }
-  .ge :is(.ge__skels i, .ge__skel) { animation: none; }
-}

@@ -87,7 +87,8 @@ function paintChips() {
 export const pickerOpen = () => dlg.open;
 /**
  * { title, cat, first: ids shown first, marked: Set of ids, count(id), sum(): footer html,
- *   orient, onOrient, onRemove, onPick(product, size), onFiles(files), go() }
+ *   size (a4 | a3, to start with), orient, onOrient, onRemove, onPick(product, size), onFiles(files, size),
+ *   go(), goLabel }
  */
 export function openPicker(o) {
   const again = dlg.open;
@@ -100,6 +101,8 @@ export function openPicker(o) {
   paintOrient();
   $('[data-lpp-sizes]').hidden = !o.sum;
   $('[data-lpp-alert]').hidden = true;
+  $('[data-lpp-go]').textContent = o.goLabel ?? UI.go;
+  if (o.size) setSize(o.size);
   if (!again) {
     // The phone's Back button closes the window instead of leaving the page.
     history.pushState({ ...(history.state ?? {}), lpp: 1 }, '');
@@ -125,6 +128,11 @@ export function refreshPicker() {
 dlg.addEventListener('close', () => { if (history.state?.lpp) history.back(); });
 addEventListener('popstate', () => { if (dlg.open && !history.state?.lpp) dlg.close(); });
 
+function setSize(z) {
+  size = z;
+  $$('[data-lpp-size]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.lppSize === z)));
+  dlg.dataset.size = z; // the frames grow with it
+}
 function paintOrient() {
   $$('[data-lpp-orient]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lppOrient === opts.orient)));
 }
@@ -135,10 +143,8 @@ dlg.addEventListener('click', (e) => {
   if (!b) return;
   if (b.hasAttribute('data-lpp-close')) closePicker();
   else if (b.hasAttribute('data-lpp-go')) closePicker(opts.go);
-  else if (b.dataset.lppSize) {
-    size = b.dataset.lppSize;
-    $$('[data-lpp-size]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-  } else if (b.dataset.lppOrient) {
+  else if (b.dataset.lppSize) setSize(b.dataset.lppSize);
+  else if (b.dataset.lppOrient) {
     opts.orient = b.dataset.lppOrient;
     opts.onOrient?.(opts.orient);
     paintOrient();
@@ -155,6 +161,6 @@ q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault
 $('[data-lpp-file]').addEventListener('change', (e) => {
   const files = [...e.target.files];
   e.target.value = '';
-  const to = opts.onFiles;
-  if (files.length) closePicker(() => to?.(files));
+  const to = opts.onFiles, z = size;
+  if (files.length) closePicker(() => to?.(files, z));
 });

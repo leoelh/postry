@@ -80,7 +80,7 @@ const pageData = JSON.stringify({
     {home && <TopBar lang={lang} />}
     {!full && <Header lang={lang} slug={slug} landing={landing} wa={wa} langPaths={langPaths} />}
     <p class="closed-bar" data-closed-bar role="status" hidden={!closedNow}>{T.catalog.closed}</p>
-    {langPaths && <KeepQuery />}
+    <KeepQuery />
     <main id="main"><slot /></main>
     {!full && <Footer lang={lang} slug={slug} landing={landing} />}
     {tabs && <TabBar lang={lang} slug={slug} />}

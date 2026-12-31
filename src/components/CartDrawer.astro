@@ -97,7 +97,6 @@ const advance = Number(S.advance_amount) || 0;
   const $ = (sel: string, root: ParentNode = dlg): any => root.querySelector(sel);
   const list = $('[data-lines]');
   const tpl = $('#line-tpl');
-  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let refocus: { key: string; sel: string } | null = null;
   // The tier bar and "Complete your set" (src/scripts/tier-boost.js).
   const boost = mountBoost($('.drawer__body'));
@@ -188,7 +187,7 @@ const advance = Number(S.advance_amount) || 0;
     $('[data-checkout]').classList.toggle('is-disabled', !open);
     $('[data-checkout]').textContent = fill(T.cart.go, { total: money(r.total, lang) });
 
-    if (entering && !reduceMotion) {
+    if (entering) {
       list.classList.remove('is-entering');
       void list.offsetWidth;
       list.classList.add('is-entering');
@@ -213,13 +212,13 @@ const advance = Number(S.advance_amount) || 0;
   // On an ad landing page the order form is on the page itself: "open the
   // cart" and "checkout" take the visitor to it instead of another page.
   const orderHere = () => document.body.hasAttribute('data-landing') ? document.getElementById('order') : null;
-  const toOrder = (el: HTMLElement) => el.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+  const toOrder = (el: HTMLElement) => el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   document.addEventListener('cart:open', () => { const o = orderHere(); if (o) toOrder(o); else openCart(); });
   document.addEventListener('store:update', () => render());
   document.addEventListener('cart:change', (e: any) => {
     render();
     const key = e.detail?.added;
-    if (key && !reduceMotion) {
+    if (key) {
       list.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`)?.animate(
         [{ backgroundColor: 'var(--paper-alt)' }, { backgroundColor: 'transparent' }],
         { duration: 1400, easing: 'ease-out' },
@@ -261,7 +260,6 @@ const advance = Number(S.advance_amount) || 0;
         if (item.type === 'template') cleanup(cart.read());
         else (item.files ?? []).forEach((f: any) => deleteFile(f.fileId));
       };
-      if (reduceMotion) return go();
       li.style.pointerEvents = 'none';
       li.animate(
         [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${document.dir === 'rtl' ? -16 : 16}px)` }],
@@ -313,11 +311,6 @@ const advance = Number(S.advance_amount) || 0;
   :global([dir='rtl']) .drawer__panel { --off: -100%; box-shadow: 24px 0 60px -30px rgb(20 18 16 / 0.45); }
   .drawer[open] .drawer__panel { transform: none; transition-timing-function: var(--ease-drawer); }
   @starting-style { .drawer[open] .drawer__panel { transform: translateX(var(--off)); } }
-  @media (prefers-reduced-motion: reduce) {
-    .drawer__panel, .drawer[open] .drawer__panel { transform: none; opacity: 0; transition: opacity 200ms ease; }
-    .drawer[open] .drawer__panel { opacity: 1; }
-    @starting-style { .drawer[open] .drawer__panel { opacity: 0; transform: none; } }
-  }
 
   .drawer [hidden] { display: none !important; }
   .drawer__x {

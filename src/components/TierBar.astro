@@ -1,10 +1,11 @@
 ---
 /**
  * The way to free delivery, on green: how many posters, what is missing, a thin
- * progress line, and what the next poster brings in dirhams. Painted in the
+ * progress line, what the next poster brings in dirhams, and the way to add
+ * another one (three posters are a price, never a limit). Painted in the
  * browser by src/scripts/tier-boost.js (mountBoost) from priceCart.
  */
-import { t } from '../i18n/index.js';
+import { t, href } from '../i18n/index.js';
 interface Props { lang: string }
 const { lang } = Astro.props;
 const T = t(lang, Astro.locals.dialect);
@@ -13,15 +14,18 @@ const T = t(lang, Astro.locals.dialect);
   <p class="tb__row"><span data-tb-n></span><span class="tb__state" data-tb-state></span></p>
   <span class="pbar tb__bar" aria-hidden="true"><i data-tb-fill></i></span>
   <p class="tb__msg" data-tb-msg aria-live="polite"></p>
+  <a class="tb__more" href={href(lang, 'catalogue')} data-tb-more hidden><span aria-hidden="true">+</span> <span>{T.cart.bar.more}</span></a>
 </section>
 
 <style>
   .tb { padding: 0.875rem 1rem; background: var(--green-bg); color: #efe9df; }
-  .tb[hidden], .tb__msg[hidden] { display: none; }
+  :is(.tb, .tb__msg, .tb__more)[hidden] { display: none; }
   .tb__row { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; max-width: none; font-size: 0.78125rem; font-weight: 600; line-height: 1.5; }
   .tb__state { margin-inline-start: auto; color: #f3dcd5; }
   .tb__bar { display: block; margin-block-start: 0.625rem; background: var(--green-line); }
   .tb__bar > i { background: var(--rose-on-dark); }
   .tb__msg { margin-block-start: 0.625rem; font-size: 0.78125rem; line-height: 1.5; color: var(--on-green-muted); }
+  .tb__more { display: flex; align-items: center; gap: 0.4rem; width: fit-content; min-height: 2.75rem; margin-block-end: -0.5rem; font-size: 0.8125rem; font-weight: 700; color: #f7f4ef; }
+  .tb__more span:last-child { text-decoration: underline; text-underline-offset: 4px; }
   .tb__msg :global(strong) { color: #fff; font-weight: 700; white-space: nowrap; }
 </style>

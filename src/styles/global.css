@@ -9,9 +9,7 @@ html {
   scroll-padding-top: calc(var(--header-h) + 1rem);
   interpolate-size: allow-keywords; /* lets <details> animate to auto height */
 }
-@media (prefers-reduced-motion: no-preference) {
-  html { scroll-behavior: smooth; }
-}
+html { scroll-behavior: smooth; }
 body {
   min-height: 100svh;
   background: var(--paper);
@@ -32,6 +30,7 @@ picture { display: contents; } /* the <img> inside keeps the layout (PosterImage
 [data-lazy-sections] > section:nth-of-type(n + 3) { content-visibility: auto; contain-intrinsic-size: auto 780px; }
 /* The first screen of the home page: all of it but the green line above. */
 [data-home] { --hero-h: max(36rem, calc(100svh - 2rem)); }
+@media (min-width: 48rem) { [data-home] { --hero-h: clamp(36rem, calc(100svh - 2rem), 67rem); } } /* never taller than the film's 1080 px */
 @media (min-width: 64rem) { [data-home] { --hero-h: clamp(36rem, calc(100svh - 2rem), 56rem); } }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; background: none; border: 0; padding: 0; }
@@ -287,29 +286,56 @@ html:has(dialog[open]) { overflow: hidden; }
 }
 
 /* ==========================================================================
-   Motion: calm, one curve, CSS only. All of it is inside "no-preference", and
-   what appears on scroll is inside @supports: where the browser cannot do it,
-   everything is simply there.
+   Motion: calm, one curve, CSS only, always on (the owner's decision: also when
+   the phone asks for less motion). What appears on scroll is inside @supports:
+   where the browser cannot do it, everything is simply there.
    ========================================================================== */
 .split__word { display: inline-block; white-space: nowrap; }
 @keyframes rise { from { opacity: 0; transform: translateY(22px); } }
-@keyframes settle { from { transform: scale(1.08); } }
-@media (prefers-reduced-motion: no-preference) {
-  .fr { transition: transform 550ms var(--ease), box-shadow 550ms var(--ease), width 600ms var(--ease), height 600ms var(--ease), padding 600ms var(--ease); }
-  .acc > summary > :is(.icon, .acc__i) { transition: transform 450ms var(--ease); }
-  .acc::details-content { block-size: 0; overflow: clip; opacity: 0; transition: block-size 500ms var(--ease), opacity 500ms, content-visibility 500ms allow-discrete; }
-  .acc[open]::details-content { block-size: auto; opacity: 1; }
-  @supports (animation-timeline: view()) {
-    [data-reveal], [data-split] { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 75%; }
-  }
+@keyframes settle { from { transform: scale(1.04); } }
+.fr { transition: transform 550ms var(--ease), box-shadow 550ms var(--ease), width 600ms var(--ease), height 600ms var(--ease), padding 600ms var(--ease); }
+.acc > summary > :is(.icon, .acc__i) { transition: transform 450ms var(--ease); }
+.acc::details-content { block-size: 0; overflow: clip; opacity: 0; transition: block-size 500ms var(--ease), opacity 500ms, content-visibility 500ms allow-discrete; }
+.acc[open]::details-content { block-size: auto; opacity: 1; }
+@supports (animation-timeline: view()) {
+  [data-reveal], [data-split] { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 75%; }
 }
 .lift:active .fr, .fr.lift:active { transform: translateY(-5px); }
 @media (hover: hover) and (pointer: fine) {
   :is(.lift, .lift-host):hover .fr, .fr.lift:hover { transform: translateY(-5px); box-shadow: var(--shadow-frame-lift); }
 }
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
+
+/* ---------- Product cards: the frame itself, big, straight on the page ----------
+   .pcs (the frame's place) + .pcn (name) + .pcm (one quiet line), wherever posters
+   or gift designs are listed. Sizes come from --pc-col (tokens.css): every A4 frame
+   is the same on every page, and an fr--auto one grows to A3 with the switch. */
+.pcs {
+  --a4: calc(var(--pc-col) * 0.88); --tall: calc(var(--a4) * 1.304);
+  position: relative; display: flex; align-items: flex-end; justify-content: center;
+  width: 100%; height: calc(var(--tall) + 13px); transition: height 600ms var(--ease);
 }
+[data-size='a3'] .pcs--auto { --tall: calc(var(--pc-col) * 1.333); }
+.pcs .fr { --k: 1; --w: var(--a4); --h: calc(var(--a4) * 1.304); border-width: 5px; box-shadow: var(--shadow-pc); }
+.pcs .fr--a3, [data-size='a3'] .pcs .fr--auto { --w: var(--pc-col); --h: calc(var(--pc-col) * 1.333); }
+/* Sideways: as wide as the upright one, or it would leave its column. */
+.pcs .fr--land { --h: var(--a4); --w: calc(var(--a4) / 1.304); }
+.pcs .fr--a3.fr--land, [data-size='a3'] .pcs .fr--auto.fr--land { --h: var(--pc-col); --w: calc(var(--pc-col) * 0.75); }
+.pcs .fr img { width: 100%; height: 100%; }
+.lift:active .pcs .fr { transform: translateY(-4px); }
+@media (hover: hover) and (pointer: fine) { :is(.lift, .lift-host):hover .pcs .fr { transform: translateY(-4px); box-shadow: var(--shadow-pc-lift); } }
+.pcn {
+  display: block; margin-block-start: 12px; overflow-wrap: anywhere; text-wrap: wrap;
+  font-family: 'Manrope Variable', 'Manrope', system-ui, sans-serif; font-size: 0.90625rem; font-weight: 700; line-height: 1.25; letter-spacing: 0; color: var(--ink);
+}
+[dir='rtl'] .pcn[dir='ltr'] { text-align: right; }
+.pcm { display: block; max-width: none; margin-block-start: 2px; font-size: 0.78125rem; line-height: 1.5; color: var(--muted); }
+/* A small rounded tag in the middle of the frame's top edge. */
+.ptag {
+  position: absolute; z-index: 2; top: 0; left: 50%; transform: translateX(-50%); display: flex; align-items: center; height: 26px; padding-inline: 12px; border-radius: 13px;
+  font-family: var(--sans); font-size: 0.65625rem; font-weight: 700; letter-spacing: 0.02em; line-height: 1; white-space: nowrap; color: #5e1f2a; background: #f4e6e1;
+}
+.ptag--own { color: #f7f4ef; background: #5e1f2a; }
+:lang(ar) .ptag { letter-spacing: 0; font-size: 0.75rem; }
 
 /* Ad landing pages in Arabic: poster names and categories are English, so they
    read left to right (keeping "27 - EGT" in order) while staying right-aligned. */
@@ -333,7 +359,7 @@ html:has(dialog[open]) { overflow: hidden; }
 
 /* ---------- A row of cards: swiped on a phone, four across on a computer ---------- */
 ul.rail {
-  display: flex; gap: 14px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none;
+  display: flex; gap: var(--pc-gap); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none;
   padding: 1.75rem var(--gutter) 0.4rem; scroll-padding-inline: var(--gutter);
 }
 .rail::-webkit-scrollbar { display: none; }
@@ -344,7 +370,7 @@ ul.rail {
 
 /* ---------- A grid of posters: two across on a phone, four on a computer ----------
    The card is a link; the "+ Add" button sits on its price line. */
-.pgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 0.875rem; }
+.pgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.875rem var(--pc-gap); }
 .pgrid > li { position: relative; display: grid; min-width: 0; }
 .quick {
   position: absolute; inset-inline-end: 0; bottom: 0; z-index: 1; min-height: 2.75rem; padding-inline-start: 0.5rem;
@@ -354,7 +380,7 @@ ul.rail {
 .quick.is-done { color: var(--green); }
 @media (hover: hover) and (pointer: fine) { .quick:hover { color: var(--green); } }
 @media (min-width: 48rem) { .pgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (min-width: 64rem) { .pgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2.25rem 1.5rem; } }
+@media (min-width: 64rem) { .pgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 2.75rem; } }
 
 /* What follows the A4 / A3 switch besides the frames. */
 .for-a3 { display: none; }

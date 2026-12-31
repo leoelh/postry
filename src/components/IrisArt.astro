@@ -87,5 +87,4 @@ const body = square
   /* In a duo, the second eye turns the other way. */
   .iris-art :global(g > g:nth-of-type(2) .iris-rot) { animation-direction: reverse; }
   @keyframes iris-turn { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { .iris-art :global(.iris-rot) { animation: none; } }
 </style>

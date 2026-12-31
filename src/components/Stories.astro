@@ -245,8 +245,4 @@ const ui = { alt: R.alt, pause: R.pause, play: R.play };
   }
   :global([dir='rtl']) .sv__cta :global(.icon) { transform: scaleX(-1); }
 
-  @media (prefers-reduced-motion: reduce) {
-    .sv:not([open]) { transform: none; }
-    @starting-style { .sv[open] { transform: none; } }
-  }
 </style>

@@ -7,14 +7,13 @@ import { state, lang, findProduct, productName, paintPoster, storeOpen, nudgeClo
 import { money, fill, plural } from '../lib/format.js';
 import { putFile, newId } from '../lib/uploads.js';
 import { track } from '../lib/track.js';
-import { packSizes, packPrice, mixable, nextCount, fillFrom, resizePack, photoPlaces } from '../lib/lp.js';
-import { openPicker, closePicker, say } from './lp-picker.js';
+import { packSizes, packPrice, packMode, resizeSizes, mixable, fillFrom, resizePack, photoPlaces } from '../lib/lp.js';
+import { openPicker, closePicker, refreshPicker, say } from './lp-picker.js';
 import { packOffer } from '../lib/tiers.js';
 
 const UI = JSON.parse(document.getElementById('lp-ui').textContent);
 const K = UI.pk;
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const tpl = document.getElementById('lp-slot-tpl');
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
@@ -26,7 +25,8 @@ const list = (v) => (v || '').split(',').filter(Boolean);
 const packs = $$('[data-lp-pack]').map((el) => ({
   el,
   main: el.hasAttribute('data-main'),
-  n: Number(el.dataset.n), mode: el.dataset.mode, mat: false, own: Number(el.dataset.own) || 0,
+  n: Number(el.dataset.n), mat: false,
+  sizes: packSizes(Number(el.dataset.n), el.dataset.mode), // the size of each frame
   pool: list(el.dataset.pool),
   slots: $$('[data-slot]', el).map((li) => (li.dataset.slot ? { p: li.dataset.slot, auto: true } : null)),
 }));
@@ -51,14 +51,14 @@ function paintSlot(li, x, i, size, mat) { // size: a4 | a3
 }
 
 function render(pack, { slots = true } = {}) {
-  const { el, n, mode } = pack;
+  const { el, n, sizes } = pack;
+  const mode = packMode(sizes);
   const wall = el.querySelector('[data-wall]');
   wall.dataset.n = n;
   wall.dataset.mode = mode;
   if (slots) {
     while (wall.children.length > n) wall.lastElementChild.remove();
     while (wall.children.length < n) wall.append(tpl.content.firstElementChild.cloneNode(true));
-    const sizes = packSizes(n, mode);
     // A single frame is drawn about twice as wide: it takes the sharper file.
     const wide = n === 1 ? '211px' : tpl.content.querySelector('source').sizes;
     $$('source', wall).forEach((s) => { if (s.sizes !== wide) s.sizes = wide; });
@@ -67,9 +67,9 @@ function render(pack, { slots = true } = {}) {
   $$('[data-pk-n]', el).forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.pkN) === n)));
   $$('[data-pk-mode]', el).forEach((b) => {
     b.setAttribute('aria-pressed', String(b.dataset.pkMode === mode));
-    if (b.dataset.pkMode === 'mix') b.hidden = !mixable(n);
+    if (b.dataset.pkMode === 'mix') b.hidden = !mixable(n) && mode !== 'mix';
   });
-  const r = packPrice(packSizes(n, mode), state.settings);
+  const r = packPrice(sizes, state.settings);
   el.querySelector('[data-pk-total]').textContent = money(r.goods, lang);
   el.querySelector('[data-pk-note]').textContent = [
     n > 1 ? fill(K.each, { price: money(r.each, lang) }) : '',
@@ -79,7 +79,7 @@ function render(pack, { slots = true } = {}) {
   // "One at a time: 482 MAD · you save 185 MAD": the 1-poster price for each, delivery once.
   const save = el.querySelector('[data-pk-save]');
   if (save) {
-    const o = packOffer(packSizes(n, mode), state.settings);
+    const o = packOffer(sizes, state.settings);
     save.hidden = !(n > 1 && o.save > 0);
     save.innerHTML = fill(K.save, { single: money(o.single, lang), save: `<b>${money(o.save, lang)}</b>` });
   }
@@ -89,10 +89,12 @@ function render(pack, { slots = true } = {}) {
 
 // ---------- Changing a pack ----------
 /** What may be filled in by the page: never the frames meant for the customer's own photos. */
-function setPack(pack, { n = pack.n, mode = pack.mode } = {}) {
+function setPack(pack, { n = pack.n, mode } = {}) {
   pack.slots = resizePack(pack.slots, n, pack.pool);
+  // "Mix" on a pack that is one already leaves the customer's own mix alone.
+  if (!mode || (mode === 'mix' && !mixable(n))) pack.sizes = resizeSizes(pack.sizes, n);
+  else pack.sizes = packSizes(n, mode);
   pack.n = n;
-  pack.mode = mode === 'mix' && !mixable(n) ? 'a4' : mode;
   render(pack);
 }
 export const setBuilder = (opts) => builder && setPack(builder, opts);
@@ -104,17 +106,29 @@ export function setTheme(pack, ids) {
   render(pack);
 }
 
-/** Own photos into a pack: at the frame that was tapped, then wherever there is room. */
-async function putPhotos(pack, files, at = -1) {
+/** One more frame, after the others. */
+function addFrame(pack, slot, size) {
+  pack.slots = [...pack.slots, slot];
+  pack.sizes = [...pack.sizes, size];
+  pack.n = pack.slots.length;
+}
+
+/**
+ * Own photos into a pack: at the frame that was tapped, then wherever there is
+ * room; the pack grows to hold them all. `more`: frames of their own, in that
+ * size, after the ones the pack has.
+ */
+async function putPhotos(pack, files, at = -1, more = '') {
   const room = maxUploads() - inCart() - ownIn(pack) + (pack.slots[at]?.u ? 1 : 0);
   const take = [...files].filter((f) => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name)).slice(0, Math.max(0, room));
   if (files.length > room) say(fill(UI.pick.limit, { max: maxUploads() }));
   if (!take.length) return;
-  if (at < 0 || take.length > 1) {
-    const free = photoPlaces(pack.slots, 99).length;
-    if (take.length > free) setPack(pack, { n: nextCount(pack.n + take.length - free) });
+  if (more) take.forEach(() => addFrame(pack, null, more));
+  else if (at < 0 || take.length > 1) {
+    const free = photoPlaces(pack.slots, Infinity).filter((i) => i !== at).length + (at >= 0 ? 1 : 0);
+    if (take.length > free) setPack(pack, { n: pack.n + take.length - free });
   }
-  let places = photoPlaces(pack.slots, take.length);
+  let places = more ? take.map((_, k) => pack.n - take.length + k) : photoPlaces(pack.slots, take.length);
   if (at >= 0) places = [at, ...photoPlaces(pack.slots, take.length).filter((i) => i !== at)].slice(0, take.length);
   if (places.length < take.length) say(UI.pick.full);
   const before = places.map((i) => pack.slots[i]);
@@ -140,7 +154,7 @@ async function putPhotos(pack, files, at = -1) {
 /** Photos sent from anywhere on the page go to the builder, which comes into view. */
 export function photosToBuilder(files) {
   if (!builder || !files.length) return;
-  builder.el.querySelector('.lpk__stage').scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+  builder.el.querySelector('.lpk__stage').scrollIntoView({ block: 'center', behavior: 'smooth' });
   putPhotos(builder, files);
 }
 
@@ -159,11 +173,33 @@ function openSlot(pack, i) {
     onPick: (p) => {
       pack.slots[i] = { p: p.id };
       render(pack);
-      // Filling an empty pack: straight on to the next empty frame.
+      // Filling an empty pack: straight on to the next empty frame, and once it is
+      // full the designs stay, for as many more as they like.
       const next = wasEmpty ? pack.slots.findIndex((x) => !x) : -1;
       if (next >= 0) openSlot(pack, next);
+      else if (wasEmpty) openMore(pack);
       else closePicker();
     },
+  });
+}
+
+/** "Add another poster": every design chosen is one more frame. The pack's price is a price, never a limit. */
+function openMore(pack) {
+  const empty = pack.slots.findIndex((x) => !x);
+  if (empty >= 0) return openSlot(pack, empty);
+  openPicker({
+    title: K.another,
+    first: pack.pool,
+    size: packMode(pack.sizes) === 'a3' ? 'a3' : 'a4',
+    count: (id) => pack.slots.filter((x) => x?.p === id).length,
+    sum: () => {
+      const r = packPrice(pack.sizes, state.settings);
+      return [plural(K.frames, pack.n, lang), money(r.goods, lang), r.free ? UI.setShipFree : ''].filter(Boolean).join(' · ');
+    },
+    goLabel: K.see,
+    go: () => pack.el.querySelector('[data-pk-add]').scrollIntoView({ block: 'center', behavior: 'smooth' }),
+    onFiles: (files, size) => putPhotos(pack, files, -1, size),
+    onPick: (p, size) => { addFrame(pack, { p: p.id }, size); render(pack); refreshPicker(); },
   });
 }
 
@@ -175,7 +211,7 @@ async function addPack(pack, btn) {
   if (empty >= 0) return openSlot(pack, empty);
   const own = pack.slots.filter((x) => x.u).length;
   if (own && inCart() + own > maxUploads()) return say(fill(UI.pick.limit, { max: maxUploads() }));
-  const sizes = packSizes(pack.n, pack.mode);
+  const sizes = [...pack.sizes];
   const mat = pack.mat ? { mat: true } : {};
   const lines = [];
   pack.adding = true;
@@ -215,6 +251,7 @@ packs.forEach((pack) => {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.hasAttribute('data-slot-btn')) openSlot(pack, [...b.closest('[data-wall]').children].indexOf(b.closest('[data-slot]')));
+    else if (b.hasAttribute('data-pk-more')) openMore(pack);
     else if (b.dataset.pkN) setPack(pack, { n: Number(b.dataset.pkN) });
     else if (b.dataset.pkMode) setPack(pack, { mode: b.dataset.pkMode });
     else if (b.dataset.pkTheme !== undefined) {

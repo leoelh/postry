@@ -1,7 +1,7 @@
 ---
 /**
  * A catalog poster card (home favourites, the catalogue grid, the poster ad
- * page): the poster in its frame on a wall, its name and its price. Inside a
+ * page): the poster in its big frame, its name and its price. Inside a
  * [data-size] list it follows the A4 / A3 switch.
  * Rendered without `product` it becomes the blank that the pages clone in the
  * browser (fillCard in src/lib/card.js).
@@ -17,10 +17,9 @@ interface Props {
   link?: string | null; // null: no link (landing pages)
   level?: 2 | 3;
   eager?: boolean;
-  deep?: boolean;    // the darker wall, on an alternate section
   landing?: boolean; // ad landing page: English categories
 }
-const { lang, product, link = '#', level = 3, eager = false, deep = false, landing = false } = Astro.props;
+const { lang, product, link = '#', level = 3, eager = false, landing = false } = Astro.props;
 const T = t(lang, Astro.locals.dialect);
 const H = level === 2 ? 'h2' : 'h3';
 const name = product?.name.en || product?.name.fr || ''; // poster names stay in English
@@ -30,10 +29,10 @@ const cat = product ? (cats[product.category] ?? product.category) : '';
 const en = lang === 'ar' && product ? { lang: 'en', dir: 'ltr' as const } : {}; // English names keep the English look
 ---
 <a class="product lift" href={link} data-product={product?.id}>
-  <span class:list={['wall product__wall', { 'wall--2': deep }]}><PosterFrame product={product} alt={name} auto eager={eager} /></span>
-  <H class="product__name" data-name {...en}>{name}</H>
+  <span class="pcs pcs--auto"><PosterFrame product={product} alt={name} auto card eager={eager} /></span>
+  <H class="product__name pcn" data-name {...en}>{name}</H>
   <span class="visually-hidden" data-cat-label>{cat}</span>
-  <span class="product__price">
+  <span class="product__price pcm">
     <span class="for-a4" set:html={fill(T.featured.from, { price: priceTag('a4_price_3plus', S.a4_price_3plus, lang) })} />
     <span class="for-a3" set:html={fill(T.featured.from, { price: priceTag('a3_price_3plus', S.a3_price_3plus, lang) })} />
   </span>
@@ -41,10 +40,8 @@ const en = lang === 'ar' && product ? { lang: 'en', dir: 'ltr' as const } : {}; 
 
 <style>
   .product { display: flex; flex-direction: column; min-width: 0; color: inherit; }
-  .product__wall { flex: none; height: 200px; }
-  .product__name { margin-block-start: 0.625rem; font-size: 1.1875rem; line-height: 1.15; overflow-wrap: anywhere; text-wrap: wrap; }
-  .product__price { display: block; margin-block-start: auto; min-height: 2.75rem; padding-inline-end: 5.6rem; font-size: 0.78125rem; line-height: 2.75rem; white-space: nowrap; color: var(--body); }
+  .product .pcs { flex: none; }
+  .product__price { margin-block-start: auto; min-height: 2.75rem; padding-inline-end: 5.6rem; line-height: 2.75rem; white-space: nowrap; }
   .product:focus-visible { outline: none; }
-  .product:focus-visible .product__wall { outline: 2px solid var(--focus); outline-offset: 3px; }
-  @media (min-width: 64rem) { .product__wall { height: 260px; } .product__name { font-size: 1.3125rem; } }
+  .product:focus-visible :global(.fr) { outline: 2px solid var(--focus); outline-offset: 3px; }
 </style>

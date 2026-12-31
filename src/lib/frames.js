@@ -15,6 +15,9 @@ export function irisCm(lang, land = false) {
   return land ? `${b} × ${a}` : `${a} × ${b}`;
 }
 
+/** `sizes` of a picture on a product card: the A4 frame of .pcs (global.css). */
+export const CARD_SIZES = '(min-width: 82rem) 248px, (min-width: 64rem) 20vw, (min-width: 48rem) 27vw, 38vw';
+
 const FALLBACK = { a4: '23 × 30', a3: '30 × 40' };
 
 /** 'Horizontal', 'horizontale', 'paysage', 'landscape', 'أفقي', 'H' -> 'landscape'; anything else -> 'portrait'. */

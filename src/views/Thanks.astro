@@ -127,7 +127,6 @@ const K = T.thanks;
   .ty__mark svg { width: 3.25rem; height: 3.25rem; fill: none; stroke: #3f6153; stroke-width: 1.6; stroke-linecap: square; }
   .ty__mark path { stroke-dasharray: 40; stroke-dashoffset: 40; animation: ty-draw 700ms var(--ease) 300ms forwards; }
   @keyframes ty-draw { to { stroke-dashoffset: 0; } }
-  @media (prefers-reduced-motion: reduce) { .ty__mark path { animation: none; stroke-dashoffset: 0; } }
   .ty__title { font-size: 2.5rem; line-height: 1; }
   :lang(ar) .ty__title { font-size: 1.8rem; line-height: 1.4; }
   :global(html[lang='ar']) .ty__title[lang='en'] { font-size: 2.5rem; line-height: 1; }

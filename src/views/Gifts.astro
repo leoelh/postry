@@ -8,7 +8,7 @@
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
 import MakeItYours from '../components/MakeItYours.astro';
-import PosterFrame from '../components/PosterFrame.astro';
+import GiftCard from '../components/GiftCard.astro';
 import SplitText from '../components/SplitText.astro';
 import LIST from '../data/templates.json';
 import { bakedCatalog, SETTINGS as S } from '../lib/catalog-data.js';
@@ -45,7 +45,7 @@ const lead = fill(G.pageLead, { cm: `<bdi dir="ltr" data-frame-cm="a4">${frameCm
         <p class="gifts__free" data-gift-free hidden={!giftsFree(S)}><Icon name="truck" /> {G.free}</p>
       </header>
 
-      {own && <div class="gifts__own" data-own hidden={!own.active}><MakeItYours big href={go(own.id)} src={thumbOf(own)} tag={G.own.tag} line={G.own.line} text={G.own.text} can={G.own.can} cta={G.own.cta} label={fill(G.goA, { name: own.name })} /></div>}
+      {own && <div class="gifts__own" data-own hidden={!own.active}><MakeItYours href={go(own.id)} src={thumbOf(own)} tag={G.own.tag} text={G.own.text} can={G.own.can} cta={G.own.cta} label={fill(G.goA, { name: own.name })} /></div>}
 
       <div class="gifts__how">
         <h2 class="eyebrow">{G.how}</h2>
@@ -67,16 +67,7 @@ const lead = fill(G.pageLead, { cm: `<bdi dir="ltr" data-frame-cm="a4">${frameCm
       <ul class="gifts__grid" role="list" data-grid>
         {list.map((x) => (
           <li data-id={x.id} data-category={x.category} hidden={!x.active || late.has(x.id)}>
-            {x.free
-              ? <MakeItYours href={go(x.id)} src={thumbOf(x)} tag={T.home.own.tag} line={G.own.line} label={fill(G.goA, { name: x.name })} />
-              : (
-                <a class="gt lift" href={go(x.id)} aria-label={fill(G.goA, { name: x.name })}>
-                  <span class="wall gt__wall"><PosterFrame src={thumbOf(x)} alt="" /></span>
-                  <span class="gt__n" lang="en" dir="ltr">{x.name}</span>
-                  <span class="gt__d">{[plural(G.photos, x.photos, lang), ...x.text.map((k: string) => G[k])].join(' ')} · A4</span>
-                </a>
-              )}
-            <span class="gt__p" data-from>{fill(G.price, { price: from(x.id) })}</span>
+            <GiftCard t={x} own={x.free} href={go(x.id)} tag={x.free ? G.own.tag : undefined} label={fill(G.goA, { name: x.name })}>{x.free ? G.freePhotos : plural(G.photos, x.photos, lang)} · <span class="gt__p" data-from>{fill(T.featured.from, { price: from(x.id) })}</span></GiftCard>
           </li>
         ))}
       </ul>
@@ -97,7 +88,7 @@ const lead = fill(G.pageLead, { cm: `<bdi dir="ltr" data-frame-cm="a4">${frameCm
   </section>
 </Base>
 
-<script type="application/json" id="gifts-t" set:html={JSON.stringify({ price: G.price, more: G.more, first: FIRST }).replace(/</g, '\\u003c')}></script>
+<script type="application/json" id="gifts-t" set:html={JSON.stringify({ price: T.featured.from, more: G.more, first: FIRST }).replace(/</g, '\\u003c')}></script>
 <script>
   import LIST from '../data/templates.json';
   import { state, lang, giftTemplates } from '../lib/store.js';
@@ -193,18 +184,10 @@ const lead = fill(G.pageLead, { cm: `<bdi dir="ltr" data-frame-cm="a4">${frameCm
 
   .gifts :global(.gifts__h) { margin-block: 2.5rem 1rem; font-size: 2rem; }
   :lang(ar) .gifts :global(.gifts__h:not([lang='en'])) { font-size: 1.5rem; }
-  .gifts__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.875rem 0.875rem; margin-block-start: 1.5rem; }
+  .gifts__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.875rem var(--pc-gap); margin-block-start: 1.5rem; }
   .gifts__grid > li { display: flex; flex-direction: column; min-width: 0; }
   .gifts__grid > li[hidden] { display: none; }
-  .gt { display: block; }
-  .gt__wall { height: 200px; background: color-mix(in srgb, var(--rose) 55%, var(--rose-wall)); }
-  .gifts__grid :global(.miy) { flex: 1; }
-  .gt__n { display: block; margin-block-start: 0.625rem; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.1875rem; font-weight: 500; line-height: 1.15; color: var(--ink); }
-  :global([dir='rtl']) .gt__n { text-align: right; }
-  .gt__d { display: block; margin-block-start: 2px; font-size: 0.71875rem; line-height: 1.5; color: var(--body); }
-  .gt__p { margin-block-start: 1px; font-size: 0.75rem; font-weight: 700; line-height: 1.5; color: var(--ink); }
-  .gifts__grid :global(.miy + .gt__p) { margin-block-start: 0.5rem; }
-  :lang(ar) :is(.gt__d, .gt__p) { font-size: 0.8125rem; }
+  .gt__p { white-space: nowrap; }
   .gifts__end { display: grid; gap: 0.75rem; margin-block-start: 2.125rem; text-align: center; }
   .gifts__end .btn { width: 100%; }
   .gifts__end p { max-width: none; }
@@ -212,7 +195,7 @@ const lead = fill(G.pageLead, { cm: `<bdi dir="ltr" data-frame-cm="a4">${frameCm
   .gifts--soon { min-height: 60svh; }
   .gifts--soon .container { display: grid; gap: 1rem; justify-items: start; }
 
-  @media (min-width: 40rem) { .gifts__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (min-width: 48rem) { .gifts__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   @media (min-width: 64rem) {
     .gifts { padding-block: 3.5rem 5rem; }
     .gifts__top { display: grid; grid-template: 'h m' auto 'w m' 1fr / 1fr 1.05fr; gap: 2.25rem 4rem; }
@@ -220,9 +203,7 @@ const lead = fill(G.pageLead, { cm: `<bdi dir="ltr" data-frame-cm="a4">${frameCm
     .gifts__own { grid-area: m; margin: 0; align-self: start; }
     .gifts__how { grid-area: w; margin: 0; }
     .gifts :global(.gifts__h) { margin-block: 4.5rem 1.25rem; font-size: 2.75rem; }
-    .gifts__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2.5rem 1.25rem; }
-    .gt__wall { height: 270px; }
-    .gifts__grid :global(.miy__wall) { height: 270px; }
+    .gifts__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 2.75rem; }
     .gifts__end .btn { width: auto; justify-self: center; min-width: 22rem; }
   }
 </style>
