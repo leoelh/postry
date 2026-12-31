@@ -282,7 +282,9 @@ test('expenses: refused when not valid; upcoming 30 days listed with their total
   assert.equal(bad({ start: '2026-02-30' }), 'invalid');
   assert.equal(bad({ end: '2000-01-01' }), 'invalid');
   assert.equal(bad({ currency: 'EUR' }), 'invalid');
-  shop.owner('expenseSave', { expense: { name: 'Rent', category: 'Rent', amount: 1500, currency: 'MAD', repeat: { kind: 'monthly', day: 1 }, start: '2026-01-01' } });
+  // Due in 3 days, whatever the date: on 1 January the next 30 days have no "1st of the month".
+  const day = Number(addDays(todayKey(), 3).slice(8));
+  shop.owner('expenseSave', { expense: { name: 'Rent', category: 'Rent', amount: 1500, currency: 'MAD', repeat: { kind: 'monthly', day }, start: '2026-01-01' } });
   const r = shop.owner('expenses');
   assert.ok(r.upcoming.list.length >= 1 && r.upcoming.list.every((x) => x.day > todayKey()));
   assert.equal(r.upcoming.total, r.upcoming.list.length * 1500);
