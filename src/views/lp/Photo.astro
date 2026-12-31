@@ -45,7 +45,7 @@ const frames = (v: string) => Number(v.split(':')[0]);
       <p class="lpx__lead">{P.ideasLead}</p>
       <ul class="phi" role="list">
         {Object.entries(ideas).map(([k, v]) => (
-          <li><button type="button" data-set-pack={v} data-lp-pack-btn aria-pressed="false">
+          <li><button type="button" class="opt" data-set-pack={v} data-lp-pack-btn aria-pressed="false">
             <span class:list={['phi__wall', `phi__wall--${frames(v)}`, { 'is-mix': v.endsWith('mix') }]} aria-hidden="true">{Array.from({ length: frames(v) }, () => <i></i>)}</span>
             <strong>{(P.idea as any)[k].t}</strong><span>{(P.idea as any)[k].d}</span>
           </button></li>
@@ -59,7 +59,7 @@ const frames = (v: string) => Number(v.split(':')[0]);
       <img src="/photos/closeup.webp" alt={C.photoAlts[2]} width="736" height="981" loading="lazy" decoding="async" />
       <div>
         <h2 id="how-title" class="lpx__h">{P.how}</h2>
-        <ol class="phh__l" role="list">{P.steps.map((s, i) => <li><b class="num">{i + 1}</b><div><h3>{s.t}</h3><p>{s.d}</p></div></li>)}</ol>
+        <ol class="lpx__steps lpx__steps--1" role="list">{P.steps.map((s, i) => <li><b class="lpx__n num" aria-hidden="true">{i + 1}</b><div><h3>{s.t}</h3><p>{s.d}</p></div></li>)}</ol>
       </div>
     </div>
   </section>
@@ -77,35 +77,30 @@ const frames = (v: string) => Number(v.split(':')[0]);
 </LpShell>
 
 <style>
-  .ph { padding-block: var(--s-4) var(--s-6) !important; background: var(--cream); }
+  .lpx .ph.section { padding-block: 1.5rem 2.5rem; background: var(--paper); }
   .ph__in { max-width: 34rem; }
-  .ph__text { display: grid; gap: var(--s-2); text-align: center; justify-items: center; }
-  .ph__text :global(.lph2__h) { font-size: clamp(1.75rem, 1.4rem + 2vw, 2.8rem); }
-  .ph__in :global(.lpk) { grid-template-columns: 1fr; margin-block-start: var(--s-4); padding: 0; background: none; }
-  .ph__in :global(.lpk > .lpk__stage) { grid-row: auto; min-height: 0; padding: var(--s-4) var(--s-4) var(--s-5); border-radius: 8px; background: radial-gradient(120% 90% at 30% 0%, #f7f1e7, #ddd2c1); }
-  .ph__in :global(.lpk__wall[data-n='1']) { max-width: min(12.5rem, 27svh); }
-  .ph__adv { margin-block-start: var(--s-3); font-size: var(--fs-sm); text-align: center; color: var(--ink-2); }
-  .ph__iris { margin-block-start: var(--s-5); font-size: var(--fs-sm); }
-  .ph__iris a { font-weight: 800; color: var(--green); text-decoration: underline; text-underline-offset: 3px; }
+  .ph__text { display: grid; gap: 0.625rem; text-align: center; justify-items: center; }
+  .ph__in :global(.lpk) { display: flex; margin-block-start: 1.25rem; }
+  .ph__in :global(.lpk > .lpk__stage) { min-height: 0; padding-block: 1.5rem; }
+  .ph__adv { margin-block-start: 0.875rem; font-size: 0.78125rem; text-align: center; color: var(--muted); }
+  .ph__iris { margin-block-start: 1.5rem; font-size: 0.875rem; line-height: 1.65; }
+  .ph__iris a { font-weight: 700; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 
-  .phi { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); margin-block-start: var(--s-5); }
-  @media (min-width: 56rem) { .phi { grid-template-columns: repeat(3, 1fr); } }
-  .phi button { display: grid; align-content: start; justify-items: start; gap: var(--s-1); width: 100%; height: 100%; padding: var(--s-4); border-radius: 8px; border: 1.5px solid transparent; background: var(--cream-3); text-align: start; font-size: var(--fs-sm); line-height: 1.45; color: var(--ink); }
-  .phi button[aria-pressed='true'] { border-color: var(--green); }
-  .phi strong { font-size: 1.05rem; color: var(--ink-deep); }
-  .phi__wall { display: grid; grid-template-columns: repeat(3, 1.15rem); gap: 3px; align-content: end; height: 4.9rem; margin-block-end: var(--s-2); }
-  .phi__wall i { aspect-ratio: 3 / 4; border: 2px solid var(--ink-deep); background: var(--cream-2); }
-  .phi__wall--1 { grid-template-columns: 3.4rem; }
-  .phi__wall--2 { grid-template-columns: repeat(2, 2.2rem); }
-  .phi__wall--4 { grid-template-columns: repeat(4, 1.15rem); }
-  .phi__wall.is-mix i:first-child { grid-column: span 2; grid-row: span 2; aspect-ratio: auto; }
+  /* Each idea drawn with its frames, at one scale. */
+  .phi { display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem; margin-block-start: 1.75rem; }
+  @media (min-width: 56rem) { .phi { grid-template-columns: repeat(3, 1fr); gap: 1rem; } }
+  .phi button { display: grid; align-content: start; justify-items: start; gap: 2px; width: 100%; height: 100%; padding: 1rem; font-size: 0.78125rem; line-height: 1.45; }
+  .phi strong { font-family: var(--serif); font-size: 1.3125rem; font-weight: 500; line-height: 1.15; }
+  :lang(ar) .phi strong { font-size: 1.05rem; line-height: 1.6; }
+  .phi button > span:last-child { color: var(--body); }
+  .phi__wall { display: flex; flex-wrap: wrap; align-items: flex-end; align-content: flex-end; gap: 4px; height: 4.5rem; margin-block-end: 0.75rem; }
+  .phi__wall i { width: 21px; height: 27px; border: 2px solid var(--frame); background: var(--wall-2); }
+  .phi__wall--6 { display: grid; grid-template: repeat(2, 27px) / 30px repeat(3, 21px); }
+  .phi__wall--6 i:first-child { grid-row: span 2; align-self: center; }
+  .phi__wall--1 i, .phi__wall.is-mix i:first-child { width: 30px; height: 40px; }
+  :global(:root[data-theme='dark']) .phi__wall i { outline: 1px solid rgb(255 255 255 / 0.25); }
 
-  .phh { display: grid; gap: var(--s-5); }
-  .phh > img { width: 100%; max-height: 24rem; object-fit: cover; object-position: 50% 70%; border-radius: 8px; }
-  @media (min-width: 56rem) { .phh { grid-template-columns: 1fr 1fr; align-items: center; gap: var(--s-7); } .phh > img { max-height: 34rem; } }
-  .phh__l { display: grid; gap: var(--s-4); margin-block-start: var(--s-5); }
-  .phh__l li { display: grid; grid-template-columns: auto 1fr; gap: var(--s-4); }
-  .phh__l b { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border: 1.5px solid var(--green); border-radius: 50%; color: var(--green); }
-  .phh__l h3 { font-size: 1.1rem; line-height: 1.4; }
-  .phh__l p { font-size: var(--fs-sm); }
+  .phh { display: grid; gap: 2rem; }
+  .phh > img { width: 100%; max-height: 24rem; object-fit: cover; object-position: 50% 70%; }
+  @media (min-width: 56rem) { .phh { grid-template-columns: 1fr 1fr; align-items: center; gap: 4rem; } .phh > img { max-height: 34rem; } }
 </style>

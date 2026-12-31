@@ -17,7 +17,7 @@ const n = index + 1;
 ---
 <li class="lpk__slot" data-slot={product?.id ?? ''} data-state={product ? 'on' : 'empty'}>
   <button type="button" class="lpk__btn" data-slot-btn aria-haspopup="dialog" aria-label={product ? fill(K.changeA, { n, name }) : fill(K.emptyA, { n })}>
-    <span class:list={['fr', `fr--${size}`, { 'fr--land': product?.orient === 'landscape' }]} data-fr><PosterImage product={product} alt="" width={320} later={later} sizes="(min-width: 64rem) 16rem, 45vw" /></span>
+    <span class:list={['fr', `fr--${size}`, { 'fr--land': product?.orient === 'landscape' }]} data-fr><PosterImage product={product} alt="" width={320} later={later} sizes="(min-width: 72rem) 160px, 105px" /></span>
     <span class="lpk__empty" aria-hidden="true"><Icon name="plus" /><span>{K.slotEmpty}</span></span>
     <span class="lpk__edit" aria-hidden="true"><Icon name="edit" /><span>{K.change}</span></span>
     <span class="lpk__busy" aria-hidden="true"></span>

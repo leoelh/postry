@@ -1,0 +1,19 @@
+---
+/** The four promises in one band (fan and offer pages). */
+import Icon from '../Icon.astro';
+import { lpT, rich } from '../../i18n/lp.js';
+import { SETTINGS as S } from '../../lib/catalog-data.js';
+interface Props { lang: string }
+const { lang } = Astro.props;
+const icons = ['cash', 'truck', 'frame', 'whatsapp'] as const;
+---
+<ul class="lpt" role="list">
+  {lpT(lang).common.trust.map((x: string, i: number) => <li><Icon name={icons[i]} /><span set:html={rich(x, S, lang)} /></li>)}
+</ul>
+
+<style>
+  .lpt { display: grid; grid-template-columns: 1fr 1fr; gap: 0.875rem 1rem; padding: 1.375rem var(--gutter); font-size: 0.78125rem; font-weight: 600; line-height: 1.4; color: var(--on-dark); background: var(--green-bg); }
+  .lpt li { display: flex; align-items: center; gap: 0.6rem; }
+  .lpt :global(.icon) { flex: none; font-size: 1.2rem; color: var(--rose-on-dark); }
+  @media (min-width: 56rem) { .lpt { grid-template-columns: repeat(4, auto); justify-content: center; gap: 3rem; } }
+</style>

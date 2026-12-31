@@ -27,13 +27,13 @@ const K = lpT(lang).common.pick;
         <button type="button" class="lpp__rm" data-lpp-remove>{K.remove}</button>
       </div>
       <div class="lpp__tools">
-        <label class="lpp__photo">
+        <label class="btn btn--solid lpp__photo">
           <input class="visually-hidden" type="file" accept="image/*" multiple data-lpp-file />
           <Icon name="image" /> <span>{K.photo}</span>
         </label>
         <label class="lpp__q"><Icon name="search" /><input type="search" data-lpp-q placeholder={K.search} aria-label={K.title} autocomplete="off" enterkeyhint="search" /></label>
       </div>
-      <div class="lpp__chips" role="group" aria-label={K.filter} data-lpp-chips><button type="button" data-cat="" aria-pressed="true">{K.all}</button></div>
+      <div class="lpp__chips" role="group" aria-label={K.filter} data-lpp-chips><button type="button" class="chip" data-cat="" aria-pressed="true">{K.all}</button></div>
       <div class="lpp__size" data-lpp-sizes>
         <span>{K.size}</span>
         <div class="seg" role="group" aria-label={K.size}>
@@ -49,62 +49,63 @@ const K = lpT(lang).common.pick;
     </div>
     <footer class="lpp__foot" data-lpp-foot hidden>
       <p class="lpp__sum" data-lpp-sum aria-live="polite"></p>
-      <button type="button" class="lpp__go" data-lpp-go>{K.go}</button>
+      <button type="button" class="btn btn--solid lpp__go" data-lpp-go>{K.go}</button>
     </footer>
   </div>
 </dialog>
 <p class="lpp-toast" role="status" data-lp-toast hidden></p>
 <template id="lpp-tile">
   <li class="lpp__c"><button type="button" class="lpp__tile">
-    <span class="lpp__img"><PosterImage alt="" width={320} sizes="(min-width: 64rem) 9rem, 30vw" /></span>
+    <span class="wall lpp__img"><span class="fr fr--a4"><PosterImage alt="" width={320} sizes="(min-width: 56rem) 101px, 81px" /></span></span>
     <span class="lpp__n" lang="en" dir="ltr" data-name></span>
     <b class="lpp__b num" data-n hidden></b>
   </button></li>
 </template>
 
 <style is:global>
-  .lpp { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; background: none; overflow: hidden; color: var(--ink); }
+  .lpp { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: 0; background: none; overflow: hidden; color: var(--body); }
   .lpp::backdrop { background: rgb(0 0 0 / 0.5); }
-  .lpp__in { position: absolute; inset: auto 0 0; display: flex; flex-direction: column; height: 94dvh; background: var(--cream); border-radius: 14px 14px 0 0; }
+  .lpp__in { position: absolute; inset: auto 0 0; display: flex; flex-direction: column; height: 94dvh; background: var(--paper); }
   .lpp[open] .lpp__in { animation: lpp-up var(--dur-ui) var(--ease-drawer); }
   @keyframes lpp-up { from { transform: translateY(6%); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .lpp[open] .lpp__in { animation: none; } }
-  @media (min-width: 56rem) { .lpp__in { inset: 0; margin: auto; width: min(64rem, 94vw); height: min(88vh, 60rem); border-radius: 8px; } }
+  @media (min-width: 56rem) { .lpp__in { inset: 0; margin: auto; width: min(64rem, 94vw); height: min(88vh, 60rem); } }
   .lpp__head { display: grid; gap: var(--s-3); padding: var(--s-3) var(--s-4); border-block-end: 1px solid var(--line); }
   .lpp__top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
-  .lpp__t { font-size: 1.2rem; line-height: 1.3; }
-  .lpp__x { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-inline-end: -0.6rem; font-size: 1.4rem; color: var(--ink-deep); }
-  .lpp__tools { display: grid; grid-template-columns: auto 1fr; gap: var(--s-2); }
-  .lpp__photo { position: relative; display: inline-flex; align-items: center; gap: var(--s-2); min-height: 2.9rem; padding-inline: var(--s-4); border-radius: var(--pill); background: var(--green); color: var(--cream-3); font-size: var(--fs-sm); font-weight: 800; white-space: nowrap; cursor: pointer; }
-  .lpp__photo .icon { font-size: 1.2rem; }
-  :is(.lpp__photo, .lpo label, .lpk__photo, .lpb__photo):focus-within { outline: 2px solid var(--focus); outline-offset: 3px; }
-  .lpp__q { display: flex; align-items: center; gap: var(--s-2); min-width: 0; min-height: 2.9rem; padding-inline: var(--s-3); border: 1.5px solid var(--line-strong); border-radius: var(--pill); background: var(--field); }
+  .lpp__t { font-size: 1.625rem; line-height: 1.15; }
+  :lang(ar) .lpp__t { font-size: 1.25rem; line-height: 1.4; }
   .lpp__t:focus-visible { outline: none; }
-  .lpp__q:focus-within { border-color: var(--green); }
-  .lpp__q input { width: 100%; min-width: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 1rem; color: var(--ink-deep); }
+  .lpp__x { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-inline-end: -0.6rem; font-size: 1.4rem; color: var(--ink); }
+  .lpp__tools { display: grid; grid-template-columns: auto 1fr; gap: var(--s-2); }
+  .lpp__photo { position: relative; min-height: 2.875rem; padding: 0 0.875rem; letter-spacing: 0.06em; white-space: nowrap; cursor: pointer; }
+  :lang(ar) .lpp__photo { letter-spacing: 0; }
+  :is(.lpp__photo, .lpo label, .lpk__photo, .lpb__photo):focus-within { outline: 2px solid var(--focus); outline-offset: 3px; }
+  .lpp__q { display: flex; align-items: center; gap: var(--s-2); min-width: 0; min-height: 2.875rem; padding-inline: var(--s-3); border: 1px solid var(--line-2); background: var(--field); }
+  .lpp__q:focus-within { border-color: var(--ink); }
+  .lpp__q input { width: 100%; min-width: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 1rem; color: var(--ink); }
   .lpp__chips { display: flex; gap: var(--s-2); margin-inline: calc(-1 * var(--s-4)); padding-inline: var(--s-4); overflow-x: auto; scrollbar-width: none; }
-  .lpp__chips button { flex: none; min-height: 2.4rem; padding-inline: var(--s-3); border: 1px solid var(--line-strong); border-radius: var(--pill); font-size: var(--fs-sm); font-weight: 700; color: var(--ink-deep); }
-  .lpp__chips button[aria-pressed='true'] { background: var(--green); border-color: var(--green); color: var(--cream-3); }
-  .lpp__size, .lpp__own { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); font-size: var(--fs-sm); font-weight: 700; color: var(--ink-deep); }
+  .lpp__chips::-webkit-scrollbar { display: none; }
+  .lpp__chips .chip { flex: none; }
+  .lpp__size, .lpp__own { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); font-size: 0.8125rem; font-weight: 600; color: var(--ink); }
   .lpp .seg { direction: ltr; }
-  .lpp .seg button { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-width: 3.4rem; height: 2.2rem; }
+  .lpp .seg button { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-width: 3.4rem; }
   .lpp [hidden] { display: none !important; }
-  .lpp__rm { min-height: 2.5rem; font-size: var(--fs-sm); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; color: var(--ink-2); }
-  .lpp__alert { max-width: none; padding: var(--s-2) var(--s-3); border-radius: var(--radius); background: var(--cream-2); font-size: var(--fs-sm); font-weight: 700; color: var(--ink-deep); }
+  .lpp__rm { min-height: 2.75rem; font-size: 0.8125rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; color: var(--body); }
+  .lpp__alert { max-width: none; padding: var(--s-2) var(--s-3); background: var(--paper-alt); font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
   .lpp__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--s-4); }
-  .lpp__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4) var(--s-3); }
-  @media (min-width: 56rem) { .lpp__grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
-  .lpp__tile { position: relative; display: grid; gap: var(--s-1); width: 100%; text-align: center; }
-  .lpp__img { display: grid; place-items: center; aspect-ratio: 3 / 4; overflow: hidden; border-radius: 3px; background: var(--cream-2); }
-  .lpp__img img { width: 100%; height: 100%; object-fit: contain; }
-  .lpp__tile:active .lpp__img { transform: scale(0.97); }
-  .lpp__tile.is-in .lpp__img { outline: 3px solid var(--green); outline-offset: 2px; }
-  .lpp__n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); font-weight: 600; color: var(--ink); }
-  .lpp__b { position: absolute; inset-block-start: 0.35rem; inset-inline-end: 0.35rem; display: grid; place-items: center; min-width: 1.7rem; height: 1.7rem; padding-inline: 0.3rem; border-radius: var(--pill); background: var(--green); color: var(--cream-3); font-size: var(--fs-xs); font-weight: 800; }
+  .lpp__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4) var(--s-2); }
+  @media (min-width: 56rem) { .lpp__grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--s-5) var(--s-3); } }
+  .lpp__tile { position: relative; display: grid; gap: 0.4rem; width: 100%; text-align: center; }
+  .lpp__img { height: 8.25rem; }
+  .lpp__img .fr { --k: 0.8; box-shadow: var(--shadow-card); transition: none; }
+  @media (min-width: 56rem) { .lpp__img { height: 11rem; } .lpp__img .fr { --k: 1; } }
+  .lpp__tile:active .lpp__img { opacity: 0.8; }
+  .lpp__tile.is-in .lpp__img { outline: 2px solid var(--ink); outline-offset: -2px; }
+  .lpp__n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.71875rem; font-weight: 600; color: var(--body); }
+  .lpp__b { position: absolute; inset-block-start: 0; inset-inline-end: 0; display: grid; place-items: center; min-width: 1.7rem; height: 1.7rem; padding-inline: 0.3rem; background: var(--ink); color: var(--paper); font-size: var(--fs-xs); font-weight: 700; }
   .lpp__none { padding-block: var(--s-6); text-align: center; font-weight: 600; }
   .lpp__foot { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4) calc(var(--s-3) + env(safe-area-inset-bottom)); border-block-start: 1px solid var(--line); }
-  .lpp__sum { font-size: var(--fs-sm); font-weight: 700; line-height: 1.4; color: var(--ink-deep); }
-  .lpp__go { min-height: 2.9rem; padding-inline: var(--s-5); border-radius: var(--pill); background: var(--green); color: var(--cream-3); font-size: var(--fs-sm); font-weight: 800; }
-  .lpp-toast { position: fixed; inset-inline: var(--gutter); inset-block-end: 9rem; z-index: 45; width: fit-content; max-width: 28rem; margin-inline: auto; padding: var(--s-3) var(--s-4); border-radius: var(--radius); background: var(--ink-deep); color: var(--cream-3); font-size: var(--fs-sm); font-weight: 700; text-align: center; }
+  .lpp__sum { font-size: 0.8125rem; font-weight: 600; line-height: 1.4; color: var(--ink); }
+  .lpp-toast { position: fixed; inset-inline: var(--gutter); inset-block-end: 9rem; z-index: 45; width: fit-content; max-width: 28rem; margin-inline: auto; padding: var(--s-3) var(--s-4); background: var(--ink); color: var(--paper); font-size: var(--fs-sm); font-weight: 600; text-align: center; }
   .lpp-toast[hidden] { display: none; }
 </style>

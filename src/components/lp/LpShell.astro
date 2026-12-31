@@ -46,7 +46,7 @@ const advance = Number(S.advance_amount) > 0;
         {faq.filter((k) => k !== 'advance' || advance).map((k) => {
           const it = P.faq?.[k] ?? (C.faq as any)[k];
           return (
-            <details class="lpx__q">
+            <details class="acc acc--serif">
               <summary><span set:html={r(it.q)} /><Icon name="plus" /></summary>
               <p set:html={r(!advance && it.cod ? it.cod : it.a)} />
             </details>
@@ -85,78 +85,73 @@ const advance = Number(S.advance_amount) > 0;
      turn (settle() in src/scripts/lp.js), or for the visitor to come near:
      laying out the whole page at once froze a slow phone for seconds. */
   .lpx > section:nth-of-type(n + 2):not(.is-set) { content-visibility: auto; contain-intrinsic-size: auto 1100px; }
-  .lpx .section { padding-block: clamp(2.5rem, 2rem + 3vw, 5rem); }
-  .lpx__h { font-size: var(--fs-lg); line-height: 1.25; text-wrap: balance; }
-  .lpx__lead { margin-block-start: var(--s-2); color: var(--ink); }
-  .lpx__prices { margin-block-start: var(--s-2); font-size: var(--fs-sm); line-height: 1.6; color: var(--ink); }
-  .lpx__prices .price { font-weight: 700; color: var(--ink-deep); }
+  .lpx .section { padding-block: clamp(3.25rem, 2.7rem + 2.4vw, 5.5rem); }
+  .lpx__h { font-size: clamp(2rem, 1.65rem + 1.5vw, 3rem); line-height: 1.08; text-wrap: balance; }
+  :lang(ar) .lpx__h { font-size: clamp(1.5rem, 1.35rem + 0.7vw, 2.1rem); line-height: 1.4; }
+  .lpx__lead { margin-block-start: 0.75rem; font-size: 0.875rem; line-height: 1.65; color: var(--fg-2); }
+  .lpx__prices { margin-block-start: 0.75rem; font-size: var(--fs-sm); line-height: 1.7; color: var(--ink); }
+  .lpx__prices .price { font-weight: 700; }
   .lpx__narrow { max-width: 48rem; }
-  .lpx__final { font-weight: 700; color: var(--ink-2); }
+  .lpx__final { margin-block-end: var(--s-2); font-size: var(--fs-sm); font-weight: 700; color: var(--green); }
   .lpx [hidden] { display: none !important; }
   .lpx .price { white-space: nowrap; }
   .lpx [data-frame-cm] { display: inline-block; }
 
   /* Hero: text and button fit the first screen, also in the in-app browsers of the ad networks. */
-  .lph2 { padding-block: var(--s-4) var(--s-6); background: var(--cream); }
-  .lph2__in { display: grid; gap: var(--s-4); }
-  .lph2__media { position: relative; height: clamp(9.5rem, 31svh, 24rem); overflow: hidden; border-radius: var(--radius); background: var(--cream-2); }
+  .lph2 { padding-block: 0 var(--s-6); background: var(--paper); }
+  .lph2__in { display: grid; gap: 1.375rem; }
+  .lph2__media { position: relative; height: clamp(9.5rem, 32svh, 24rem); margin-inline: calc(-1 * var(--gutter)); overflow: hidden; background: var(--wall); }
   .lph2__media > img, .lph2__media > picture > img { width: 100%; height: 100%; object-fit: cover; }
   .lph2__media > picture { display: contents; }
-  .lph2__text { display: grid; gap: var(--s-2); justify-items: start; }
-  .lph2__eye { font-size: var(--fs-xs); font-weight: 700; color: var(--ink-2); }
-  .lph2__h { font-size: clamp(2rem, 1.5rem + 2.6vw, 3.6rem); line-height: 1.08; text-wrap: balance; }
-  .lph2__h .price { color: var(--green); }
+  .lph2__text { display: grid; gap: 0.625rem; justify-items: start; }
+  .lph2__h { font-size: clamp(2.125rem, 1.6rem + 2.7vw, 4rem); line-height: 1.04; text-wrap: balance; }
   /* Two lines kept from the start: until the Arabic font arrives the headline may
      take one, and the buttons below must not move under a finger. */
-  :lang(ar) .lph2__h { min-height: 2.7em; font-size: clamp(1.6rem, 1.2rem + 2vw, 2.8rem); line-height: 1.35; }
+  :lang(ar) .lph2__h { min-height: 2.8em; font-size: clamp(1.6rem, 1.2rem + 1.9vw, 2.8rem); line-height: 1.4; }
   :lang(ar) .lph2__media { height: clamp(9rem, 28svh, 24rem); }
-  .lph2__p { font-size: var(--fs-base); line-height: 1.5; color: var(--ink); }
-  .lph2__offer { font-size: var(--fs-sm); font-weight: 700; line-height: 1.5; color: var(--ink-deep); }
-  .lph2__offer .price { color: var(--green); }
+  .lph2__p { font-size: 0.875rem; line-height: 1.6; color: var(--fg-2); }
   .lph2__cta { width: 100%; margin-block-start: var(--s-1); }
-  .lph2__adv { font-size: var(--fs-xs); line-height: 1.5; color: var(--ink-2); }
+  .lph2__adv { font-size: var(--fs-xs); line-height: 1.5; color: var(--muted); }
   @media (min-width: 56rem) {
+    .lph2 { padding-block: var(--s-7); }
     .lph2__in { grid-template-columns: 1fr 1fr; align-items: center; gap: var(--s-7); }
-    :is(.lph2, :lang(ar) .lph2) .lph2__media { height: min(70svh, 36rem); order: 2; }
+    .lph2__text { gap: 1rem; }
+    :is(.lph2, :lang(ar) .lph2) .lph2__media { height: min(70svh, 36rem); order: 2; margin-inline: 0; }
     /* A photo (Photo.astro) has the room to be shown whole. */
     :is(.lph2, :lang(ar) .lph2) .lph2__media:has(> picture), .lph2__media > picture > img { height: auto; }
     .lph2__cta { width: auto; min-width: 20rem; }
+    .lph2__p { font-size: 1rem; }
   }
 
-  .lpx__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-5) var(--s-3); margin-block-start: var(--s-5); }
-  .tone-alt .lpc__view { background: var(--cream-3); }
+  /* A grid of posters, with the A4 / A3 switch above it. */
+  .lpx__tools { display: flex; justify-content: space-between; align-items: center; gap: var(--s-3); margin-block-start: 1.25rem; }
+  .lpx__tools > span { font-size: 0.8125rem; font-weight: 600; color: var(--ink); }
+  .lpx__grid { margin-block-start: 1.25rem; }
+  .lpx .section .lpo:not(.lpo--small) { margin-block-start: 1.5rem; }
 
-  /* Dark green and gold (the offer page). */
-  .lpx-dark { --bg: #0f2d25; --fg: #f4efe7; --fg-2: #ddd5c9; --cream: #0f2d25; --cream-2: #14382e; --cream-3: #173f34; --green: #e2c68c; --accent: #e2c68c; --accent-ink: #e2c68c; --ink-deep: #f4efe7; --ink: #ddd5c9; --ink-2: #bdb5a7; --line: rgb(244 239 231 / 0.16); --line-strong: rgb(244 239 231 / 0.34); --focus: #e2c68c; background: var(--bg); color: var(--fg-2); }
-  .lpx-dark .btn--solid, .lpx-dark .lpk__add, .lpx-dark button[aria-pressed='true'] { color: #0f2d25 !important; }
-  @media (min-width: 48rem) { .lpx__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-  @media (min-width: 64rem) { .lpx__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-6) var(--s-5); } }
+  /* Three promises on one line (.trust), and steps: numbers in the title font, or an icon. */
+  .lpx .trust { width: 100%; margin-block-start: var(--s-2); }
+  .lpx__steps { display: grid; gap: 1.375rem; margin-block-start: 1.75rem; }
+  .lpx__steps li { display: grid; grid-template-columns: auto 1fr; gap: 1rem; align-items: start; }
+  .lpx__n { min-width: 1.5rem; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 2.125rem; font-weight: 500; line-height: 1; color: var(--green); }
+  .lpx__ic { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; font-size: 1.3rem; color: var(--ink); background: var(--rose); }
+  .lpx__steps h3 { font-family: var(--sans); font-size: 0.9375rem; font-weight: 700; line-height: 1.45; letter-spacing: 0; }
+  .lpx__steps p { margin-block-start: 3px; font-size: var(--fs-sm); line-height: 1.6; color: var(--fg-2); }
+  @media (min-width: 48rem) { .lpx__steps { grid-template-columns: repeat(3, 1fr); gap: 2.5rem; } .lpx__steps--2 { grid-template-columns: repeat(2, 1fr); } .lpx__steps--1 { grid-template-columns: 1fr; gap: 1.375rem; } }
 
-  /* Short promises under a hero button, and steps with an icon (couple, iris). */
-  .lpx__trust { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); margin-block-start: var(--s-1); font-size: var(--fs-sm); font-weight: 700; line-height: 1.5; color: var(--ink-deep); }
-  .lpx__trust li { display: inline-flex; align-items: center; gap: 0.35rem; }
-  .lpx__trust .icon { flex: none; font-size: 1.1rem; color: var(--green); }
-  .lpx__steps { display: grid; gap: var(--s-5); margin-block-start: var(--s-5); }
-  .lpx__steps li { display: grid; grid-template-columns: auto 1fr; gap: var(--s-4); align-items: start; }
-  .lpx__steps li > .icon { font-size: 1.9rem; color: var(--green); }
-  .lpx__steps h3 { font-size: 1.15rem; line-height: 1.35; }
-  .lpx__steps p { margin-block-start: 0.15rem; font-size: var(--fs-sm); color: var(--ink); }
-  @media (min-width: 48rem) { .lpx__steps { grid-template-columns: repeat(3, 1fr); } .lpx__steps--2 { grid-template-columns: repeat(2, 1fr); } .lpx__steps--1 { grid-template-columns: 1fr; } }
-
-  .lpx__photos { display: grid; grid-auto-flow: column; grid-auto-columns: min(62%, 18rem); gap: var(--s-3); margin-block-start: var(--s-5); margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
+  /* Real photos, swiped on a phone. */
+  .lpx__photos { display: grid; grid-auto-flow: column; grid-auto-columns: min(68%, 18rem); gap: 0.875rem; margin-block-start: 1.25rem; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
+  .lpx__photos::-webkit-scrollbar { display: none; }
   .lpx__photos li { scroll-snap-align: center; }
-  .lpx__photos img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: var(--radius); }
+  .lpx__photos img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
+  @media (min-width: 56rem) { .lpx__photos { grid-auto-columns: 1fr; gap: 1.5rem; margin-inline: 0; padding-inline: 0; } }
 
-  .lpx__q { border-block-end: 1px solid var(--line); }
-  .lpx__q summary { display: flex; justify-content: space-between; align-items: center; gap: var(--s-3); min-height: 3.25rem; padding-block: var(--s-3); font-weight: 700; cursor: pointer; list-style: none; }
-  .lpx__q summary::-webkit-details-marker { display: none; }
-  .lpx__q summary .icon { flex: none; transition: transform var(--dur-ui) var(--ease-out); }
-  .lpx__q[open] summary .icon { transform: rotate(45deg); }
-  .lpx__q p { padding-block-end: var(--s-4); font-size: var(--fs-sm); color: var(--ink); }
+  .lpx .acc > p { padding-block-end: 1.25rem; font-size: 0.875rem; line-height: 1.65; color: var(--fg-2); }
+  .lpx .acc--serif > summary { line-height: 1.3; }
 
-  .lpx__adv { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); margin-block: var(--s-5); padding: var(--s-4); border: 1.5px solid var(--green); border-radius: var(--radius); font-size: var(--fs-sm); }
-  .lpx__adv > .icon { font-size: 1.6rem; color: var(--green); }
-  .lpx__adv-t { font-weight: 800; font-size: var(--fs-base); line-height: 1.45; color: var(--ink-deep); margin-block-end: var(--s-1); }
+  .lpx__adv { display: grid; grid-template-columns: auto 1fr; gap: 0.875rem; margin-block: 1.5rem; padding: 1rem; border: 1px solid var(--line-2); background: var(--field); font-size: var(--fs-sm); line-height: 1.6; color: var(--fg-2); }
+  .lpx__adv > .icon { font-size: 1.5rem; color: var(--green); }
+  .lpx__adv-t { margin-block-end: var(--s-1); font-weight: 700; font-size: var(--fs-base); line-height: 1.45; color: var(--ink); }
 
   /* "Confirm the order · 297 MAD" on one line on a phone. */
   .lpx .co__submit { gap: var(--s-2); padding-inline: var(--s-3); letter-spacing: 0.04em; }

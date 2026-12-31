@@ -15,6 +15,7 @@
 import LpShell from '../../components/lp/LpShell.astro';
 import LpPick from '../../components/lp/LpPick.astro';
 import GiftPic from '../../components/lp/GiftPic.astro';
+import MakeItYours from '../../components/MakeItYours.astro';
 import Icon from '../../components/Icon.astro';
 import LIST from '../../data/templates.json';
 import REVIEWS from '../../data/reviews.json';
@@ -22,7 +23,7 @@ import { lpT, rich } from '../../i18n/lp.js';
 import { href, plural, priceTag, t } from '../../i18n/index.js';
 import { money } from '../../lib/format.js';
 import { bakedCatalog, SETTINGS as S } from '../../lib/catalog-data.js';
-import { mergeTemplates } from '../../lib/gift.js';
+import { mergeTemplates, thumbOf } from '../../lib/gift.js';
 import { giftsFree, giftsOpen } from '../../lib/gift-open.js';
 import { templatePrice } from '../../lib/pricing.js';
 import { PHOTO_PAGES } from '../../lib/photo-pages.js';
@@ -34,7 +35,7 @@ const D = PHOTO_PAGES[lp] as any;
 const P = D[lang];
 const C = lpT(lang).common as any;
 const G = lpT(lang).gifts as any;
-const T = t(lang, Astro.locals.dialect).gift;
+const { gift: T, home: H } = t(lang, Astro.locals.dialect);
 const all = mergeTemplates(LIST, bakedCatalog().templates, { all: true }) as any[];
 const find = (id: string) => {
   const x = all.find((y) => y.id === id);
@@ -76,11 +77,11 @@ const shot = (n: number, w: number, type: string) => `/media/howto/${lang}-${n}-
       <template data-pick={`v:${v}`}>
         <div class="container phh__in">
           <div class="phh__head">
-            <p class="phh__eye">{P.eyebrow}</p>
+            <p class="eyebrow">{P.eyebrow}</p>
             <h1 class="phh__h">{P.h[v]}</h1>
             <p class="phh__p">{G.line}</p>
           </div>
-          <GiftPic t={find(D.hero[v])} alt={P.heroAlt} sizes="(min-width: 56rem) 25rem, 40vw" eager class="phh__pic" />
+          <GiftPic t={find(D.hero[v])} alt={P.heroAlt} sizes="(min-width: 56rem) 21rem, 37vw" eager class="phh__pic" />
           <div class="phh__info">
             <p class="phh__price"><span set:html={put(G.from, { price })} /> <small>{G.framed}</small></p>
             <p class="phh__free" data-gift-free hidden={!free}><Icon name="truck" /> {G.free}</p>
@@ -123,12 +124,15 @@ const shot = (n: number, w: number, type: string) => `/media/howto/${lang}-${n}-
       <ul class="php" role="list">
         {g.list.map((x) => (
           <li id={`t-${x.id}`} data-design={x.id} data-name={x.name} hidden={!x.active} data-late={late.has(x) ? '' : undefined}>
-            <a class="php__a lift-host" href={editor(x.id)} data-keep-query aria-label={put(G.open, { name: x.name })}>
-              {x.id === OWN_DESIGN ? <span class="php__most php__most--own">{G.own}</span> : x.id === D.chosen && <span class="php__most">{G.most}</span>}
-              <GiftPic t={x} sizes="(min-width: 64rem) 17rem, (min-width: 48rem) 30vw, 44vw" />
-              <span class="php__n" lang="en" dir="ltr">{x.name}</span>
-              <span class="php__c">{x.free ? T.freePhotos : plural(T.photos, x.photos, lang)}</span>
-            </a>
+            {x.id === OWN_DESIGN
+              ? <MakeItYours href={editor(x.id)} src={thumbOf(x)} tag={H.own.tag} line={T.freePhotos} label={put(G.open, { name: x.name })} data-keep-query />
+              : (
+                <a class="php__a lift" href={editor(x.id)} data-keep-query aria-label={put(G.open, { name: x.name })}>
+                  <span class="wall php__wall">{x.id === D.chosen && <span class="php__most">{G.most}</span>}<GiftPic t={x} sizes="(min-width: 64rem) 131px, 101px" /></span>
+                  <span class="php__n" lang="en" dir="ltr">{x.name}</span>
+                  <span class="php__c">{plural(T.photos, x.photos, lang)} · A4</span>
+                </a>
+              )}
           </li>
         ))}
       </ul>
@@ -166,9 +170,8 @@ const shot = (n: number, w: number, type: string) => `/media/howto/${lang}-${n}-
                 <source type="image/avif" srcset={[360, 640].map((w) => `${shot(i + 1, w, 'avif')} ${w}w`).join(', ')} sizes="(min-width: 64rem) 15rem, (min-width: 48rem) 22vw, 43vw" />
                 <img src={shot(i + 1, 640, 'webp')} alt="" width="640" height="960" loading="lazy" decoding="async" />
               </picture>
-              <b class="phs__n num" aria-hidden="true">{i + 1}</b>
             </div>
-            <p>{s}</p>
+            <p><b class="lpx__n num" aria-hidden="true">{i + 1}</b><span>{s}</span></p>
           </li>
         ))}
       </ol>
@@ -206,7 +209,7 @@ const shot = (n: number, w: number, type: string) => `/media/howto/${lang}-${n}-
 
   <section slot="final" class="section tone-plum phf" aria-labelledby="final-title" data-final data-when-open>
     <div class="container phf__in">
-      <GiftPic t={find(D.hero.a)} sizes="(min-width: 56rem) 18rem, 52vw" class="phf__pic" />
+      <GiftPic t={find(D.hero.a)} sizes="(min-width: 56rem) 14rem, 11rem" class="phf__pic" />
       <div>
         <h2 id="final-title" class="lpx__h">{P.final}</h2>
         <p class="phh__price"><span set:html={put(G.from, { price })} /> <small>{G.framed}</small></p>
@@ -230,103 +233,107 @@ const shot = (n: number, w: number, type: string) => `/media/howto/${lang}-${n}-
   [data-landing]:has([data-photo-lp]:not([data-open])) [data-lp-bar] { display: none !important; }
 
   /* The whole hero, button included, on a 360 × 640 screen. */
-  .phh { padding-block: var(--s-3) var(--s-5); background: var(--cream); }
-  .phh__in { display: grid; grid-template-columns: 40% 1fr; gap: var(--s-3) var(--s-4); align-items: center; }
+  .phh { padding-block: 1.125rem 1.5rem; background: var(--rose); }
+  .phh__in { display: grid; grid-template-columns: auto 1fr; gap: 0.875rem 1.25rem; align-items: center; }
   .phh__head, .phh__go { grid-column: 1 / -1; }
-  .phh__eye { font-size: var(--fs-xs); font-weight: 700; color: var(--ink-2); }
-  .phh__h { font-size: clamp(1.55rem, 1.05rem + 2.4vw, 3.3rem); line-height: 1.12; text-wrap: balance; }
-  .phh__p { margin-block-start: var(--s-2); font-size: var(--fs-sm); line-height: 1.45; color: var(--ink); }
-  .phh__price { line-height: 1.25; color: var(--ink-deep); }
-  .phh__price b { font-size: 1.5rem; font-weight: 800; color: var(--green); white-space: nowrap; }
-  .phh__price small { display: block; font-size: var(--fs-xs); color: var(--ink-2); }
-  .phh__free { display: inline-flex; align-items: center; gap: 0.4rem; margin-block-start: var(--s-2); padding: 0.2rem 0.7rem; font-size: var(--fs-xs); font-weight: 800; color: var(--cream-3); background: var(--green); border-radius: var(--pill); }
-  .phh__trust { display: grid; gap: 0.35rem; margin-block-start: var(--s-3); font-size: 0.8rem; font-weight: 700; line-height: 1.35; color: var(--ink-deep); }
-  .phh__trust li { display: flex; align-items: center; gap: 0.45rem; }
-  .phh__trust .icon { flex: none; font-size: 1.05rem; color: var(--green); }
+  .phh__h { margin-block-start: 0.5rem; font-size: clamp(1.875rem, 1.3rem + 2.8vw, 3.75rem); line-height: 1.04; text-wrap: balance; }
+  :lang(ar) .phh__h { font-size: clamp(1.45rem, 1rem + 2.1vw, 2.8rem); line-height: 1.4; }
+  .phh__p { margin-block-start: 0.5rem; font-size: 0.8125rem; line-height: 1.5; color: var(--body); }
+  .phh__pic { --k: 1.36; transition: none; }
+  @media (max-width: 23.99rem) { .phh__pic { --k: 1.22; } }
+  .phh__price { font-size: 0.8125rem; font-weight: 600; line-height: 1.3; color: var(--ink); }
+  .phh__price b { font-size: 1.5rem; font-weight: 700; white-space: nowrap; }
+  .phh__price small { display: block; font-size: var(--fs-xs); font-weight: 500; color: var(--body); }
+  .phh__free { display: flex; align-items: center; gap: 0.45rem; margin-block-start: 0.375rem; font-size: 0.78125rem; font-weight: 700; color: var(--green); }
+  .phh__free .icon { flex: none; font-size: 1.05rem; }
+  .phh__trust { display: grid; gap: 0.4rem; margin-block-start: 0.75rem; padding-block-start: 0.75rem; border-block-start: 1px solid var(--rose-line); font-size: 0.75rem; font-weight: 600; line-height: 1.35; color: var(--ink); }
+  .phh__trust li { display: flex; align-items: center; gap: 0.5rem; }
+  .phh__trust .icon { flex: none; font-size: 1rem; color: var(--green); }
   .phh__cta { width: 100%; }
   .phh__cta .icon { flex: none; }
   [data-when-closed] .phh__cta { padding-inline: var(--s-3); letter-spacing: 0.04em; }
   [dir='rtl'] :is(.phh__cta, .phl__cta, .phm__a) .icon { transform: scaleX(-1); }
   [dir='rtl'] [data-when-closed] .phh__cta .icon { transform: none; }
-  .phh__adv { margin-block-start: var(--s-2); font-size: var(--fs-xs); text-align: center; color: var(--ink-2); }
+  .phh__adv { margin-block-start: var(--s-2); font-size: var(--fs-xs); text-align: center; color: var(--body); }
   .phh__off { margin-block-start: var(--s-2); font-size: var(--fs-sm); color: var(--ink); }
-  .phh__until { margin-block-start: var(--s-3); padding: var(--s-3); font-size: var(--fs-sm); font-weight: 700; text-align: center; color: var(--ink-deep); background: var(--cream-2); border-radius: var(--radius); }
+  .phh__until { margin-block-start: 0.875rem; padding: 0.75rem; font-size: 0.8125rem; font-weight: 700; text-align: center; color: var(--ink); background: var(--rose-light); }
   @media (min-width: 56rem) {
-    .phh { padding-block: var(--s-7); }
-    .phh__in { grid-template: 'h m' auto 'i m' auto 'g m' auto / 1.15fr minmax(18rem, 25rem); align-content: center; justify-content: space-between; column-gap: var(--s-8); row-gap: var(--s-5); max-width: 72rem; }
+    .phh { padding-block: 3.5rem; }
+    .phh__in { grid-template: 'h m' auto 'i m' auto 'g m' auto / 1fr auto; align-content: center; justify-content: space-between; column-gap: 5rem; row-gap: 1.5rem; }
     .phh__head { grid-area: h; align-self: end; }
-    .phh__pic { grid-area: m; }
+    .phh__pic { --k: 3.3; grid-area: m; margin-inline-end: 3rem; }
     .phh__info { grid-area: i; }
     .phh__go { grid-area: g; align-self: start; }
-    .phh__p { font-size: var(--fs-base); max-width: 44ch; }
+    .phh__p { font-size: 1rem; max-width: 44ch; }
     .phh__price b { font-size: 2rem; }
-    .phh__trust { font-size: var(--fs-sm); }
+    .phh__trust { max-width: 26rem; font-size: 0.8125rem; }
     .phh__cta { width: auto; min-width: 20rem; }
     .phh__adv { text-align: start; }
   }
 
-  .phg__t { margin-block-start: var(--s-7); font-size: 1.35rem; line-height: 1.3; }
-  .phg__all { width: 100%; margin-block-start: var(--s-6); }
+  /* The designs, as on the photo gifts page: one size, "Make it yours" first in its bordeaux card. */
+  .phg__t { margin-block-start: 3rem; font-size: 1.625rem; line-height: 1.15; }
+  :lang(ar) .phg__t { font-size: 1.25rem; line-height: 1.45; }
+  .phg__all { width: 100%; margin-block-start: 2rem; }
   @media (max-width: 47.99rem) { .phk:not(.is-all) [data-late] { display: none; } }
   @media (min-width: 48rem) { .phg__all { display: none; } }
   .phk.is-all .phg__all { display: none; }
-  .php { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-5) var(--s-4); margin-block-start: var(--s-5); }
-  .php li { scroll-margin-block-start: 6rem; }
-  .php__a { position: relative; display: grid; gap: 0.1rem; }
-  .php__a .frame { margin-block-end: var(--s-3); }
-  .php__a:active .frame { transform: scale(0.985); }
-  .php__most { position: absolute; z-index: 1; inset-block-start: -0.6rem; inset-inline-start: 0.5rem; padding: 0.25rem 0.7rem; font-size: 0.72rem; font-weight: 800; color: #0f2d25; background: #e2c68c; border-radius: var(--pill); }
-  .php__most--own { padding-inline: 0.6rem; font-size: 0.68rem; white-space: nowrap; color: var(--cream-3); background: var(--green); }
-  .php__n { font-weight: 800; line-height: 1.3; color: var(--ink-deep); }
+  .php { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.875rem 0.875rem; margin-block-start: 1.5rem; }
+  .php li { display: flex; flex-direction: column; min-width: 0; scroll-margin-block-start: 6rem; }
+  .php .miy { flex: 1; }
+  .php__a { display: block; }
+  .php__wall { position: relative; height: 200px; background: var(--rose-wall); }
+  .php__most { position: absolute; z-index: 1; inset-block-start: 10px; inset-inline-start: 10px; padding: 0.2rem 0.5rem; font-size: 0.65625rem; font-weight: 700; line-height: 1.4; color: var(--bordeaux); background: var(--bordeaux-tint); }
+  .php__n { display: block; margin-block-start: 0.625rem; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.1875rem; font-weight: 500; line-height: 1.15; color: var(--ink); }
   [dir='rtl'] .php__n { text-align: right; }
-  .php__c { font-size: var(--fs-sm); color: var(--ink-2); }
+  .php__c { display: block; margin-block-start: 2px; font-size: 0.75rem; line-height: 1.5; color: var(--body); }
   @media (min-width: 48rem) { .php { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-  @media (min-width: 64rem) { .php { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-6) var(--s-5); } }
+  @media (min-width: 64rem) { .php { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2.5rem 1.25rem; } .php__wall, .php .miy__wall { height: 270px; } .php__wall .fr { --k: 1.3; } }
 
   /* The editor in four pictures, two by two on a phone, one row on a computer. */
-  .phs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-5) var(--s-4); margin-block-start: var(--s-5); }
-  .phs__v { position: relative; }
-  .phs__v img { width: 100%; height: auto; border: 3px solid #14120f; border-radius: 1rem; background: var(--cream); }
-  .phs__n { position: absolute; inset-block-start: -0.7rem; inset-inline-start: -0.4rem; display: grid; place-items: center; width: 2.9rem; height: 2.9rem; font-size: 1.6rem; font-weight: 800; line-height: 1; color: var(--cream-3); background: var(--green); border: 3px solid var(--cream-2); border-radius: 50%; }
-  .phs p { margin-block-start: var(--s-2); font-size: var(--fs-sm); font-weight: 700; line-height: 1.45; color: var(--ink-deep); }
-  @media (min-width: 48rem) { .phs { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 68rem; } }
+  .phs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.75rem 0.875rem; margin-block-start: 1.75rem; }
+  .phs__v img { width: 100%; height: auto; border: 3px solid var(--frame); background: var(--paper); box-shadow: var(--shadow-frame); }
+  .phs p { display: grid; grid-template-columns: auto 1fr; gap: 0.5rem; margin-block-start: 1rem; font-size: 0.8125rem; font-weight: 600; line-height: 1.5; color: var(--ink); }
+  .phs .lpx__n { min-width: 1.1rem; }
+  @media (min-width: 48rem) { .phs { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.5rem; max-width: 68rem; } }
 
-  .phl { display: grid; gap: var(--s-5); justify-items: center; }
+  .phl { display: grid; gap: 1.75rem; justify-items: center; }
   .phl > div:first-child { justify-self: stretch; }
-  .phl__v { position: relative; width: min(17rem, 72vw); aspect-ratio: 9 / 16; overflow: hidden; background: var(--cream); border: 6px solid #14120f; border-radius: 1.9rem; box-shadow: var(--shadow-frame); }
+  .phl__v { position: relative; width: min(17rem, 72vw); aspect-ratio: 9 / 16; overflow: hidden; background: var(--paper); border: 6px solid var(--frame); border-radius: 26px; box-shadow: var(--shadow-frame); }
   .phl__v > :is(img, video, canvas) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .phl__v video { opacity: 0; }
   .phl__v video.is-playing { opacity: 1; }
-  .phl__m { display: grid; justify-items: center; gap: var(--s-4); }
-  .phl__btn { display: inline-flex; align-items: center; gap: var(--s-3); min-height: 3rem; padding: 0.35rem 1.2rem 0.35rem 0.35rem; font-size: var(--fs-sm); font-weight: 800; color: var(--green); background: none; border: 1.5px solid var(--green); border-radius: var(--pill); }
-  [dir='rtl'] .phl__btn { padding: 0.35rem 0.35rem 0.35rem 1.2rem; }
-  .phl__ic { display: grid; place-items: center; width: 2.3rem; height: 2.3rem; background: var(--green); border-radius: 50%; }
-  .phl__ic::before { content: ''; width: 0.7rem; height: 0.8rem; border: solid #fff; border-width: 0 0.22rem; }
-  .phl__btn[aria-pressed='true'] .phl__ic::before { width: 0; height: 0; margin-left: 0.18rem; border-width: 0.45rem 0 0.45rem 0.72rem; border-color: transparent transparent transparent #fff; }
+  .phl__m { display: grid; justify-items: center; gap: 1.125rem; }
+  .phl__btn { display: inline-flex; align-items: center; gap: 0.75rem; min-height: 2.875rem; padding-inline: 1.125rem; border: 1px solid var(--ink); font-size: 0.8125rem; font-weight: 700; color: var(--ink); }
+  .phl__ic { display: grid; place-items: center; width: 1rem; height: 1rem; }
+  .phl__ic::before { content: ''; width: 0.7rem; height: 0.8rem; border: solid currentColor; border-width: 0 0.22rem; }
+  .phl__btn[aria-pressed='true'] .phl__ic::before { width: 0; height: 0; border-width: 0.42rem 0 0.42rem 0.68rem; border-color: transparent transparent transparent currentColor; }
   .phl__btn[aria-pressed='true'] .phl__off, .phl__btn[aria-pressed='false'] .phl__on { display: none; }
   .phl__cta { display: none; }
   @media (min-width: 56rem) { .phl { grid-template-columns: 1fr auto; align-items: center; } .phl__cta { display: inline-flex; margin-block-start: var(--s-5); } }
 
   .phm { text-align: center; }
-  .phm__a { width: 100%; max-width: 26rem; padding-inline: var(--s-3); letter-spacing: 0.06em; }
+  .phm__a { width: 100%; max-width: 26rem; padding-inline: var(--s-3); letter-spacing: 0.08em; }
+  :lang(ar) .phm__a { letter-spacing: 0; }
   .phm__a .icon { flex: none; }
 
-  .phr { display: grid; gap: var(--s-4); margin-block-start: var(--s-5); }
-  .phr li { padding: var(--s-4); background: var(--cream-3); border-radius: var(--radius); }
-  .phr img { width: 100%; height: auto; margin-block-end: var(--s-3); border-radius: var(--radius); }
-  .phr p { margin-block-start: var(--s-2); font-size: var(--fs-sm); font-weight: 700; color: var(--ink-2); }
+  .phr { display: grid; gap: 1rem; margin-block-start: 1.75rem; }
+  .phr li { padding: 1.125rem; border: 1px solid var(--line-2); background: var(--field); }
+  .phr img { width: 100%; height: auto; margin-block-end: var(--s-3); }
+  .phr p { margin-block-start: var(--s-2); font-size: 0.8125rem; font-weight: 600; color: var(--muted); }
   @media (min-width: 48rem) { .phr { grid-template-columns: repeat(3, 1fr); } }
 
-  .pho__free { margin-block: 0 var(--s-3); font-size: var(--fs-sm); }
-  .pho { margin-block-start: var(--s-4); }
-  .pho li { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-3); padding-block: var(--s-3); border-block-end: 1px solid var(--line); font-weight: 700; color: var(--ink-deep); }
-  .pho b { color: var(--green); font-size: 1.15rem; }
-  .pho small { color: var(--ink-2); }
+  .pho__free { margin-block: 0 0.75rem; }
+  .pho { margin-block-start: 1rem; border-block-start: 1px solid var(--line); }
+  .pho li { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; padding-block: 0.875rem; border-block-end: 1px solid var(--line); font-size: 0.875rem; font-weight: 600; color: var(--ink); }
+  .pho b { font-size: 1.125rem; font-weight: 700; }
+  .pho small { color: var(--body); }
 
-  .phf__in { display: grid; justify-items: center; gap: var(--s-5); text-align: center; }
-  .phf__in > div { display: grid; justify-items: center; gap: var(--s-4); width: 100%; }
-  .phf__pic { width: min(13rem, 52vw); }
+  .lpx .phf.section { background: var(--rose); }
+  .phf__in { display: grid; justify-items: center; gap: 1.75rem; text-align: center; }
+  .phf__in > div { display: grid; justify-items: center; gap: 1rem; width: 100%; }
+  .phf__pic { --k: 1.6; }
   .phf .phh__price small { display: inline; }
-  .phf__wa { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 2.75rem; font-weight: 700; color: var(--green); }
-  @media (min-width: 56rem) { .phf__in { grid-template-columns: auto auto; justify-content: center; align-items: center; column-gap: var(--s-8); text-align: start; } .phf__in > div { justify-items: start; } .phf__pic { width: 18rem; } }
+  .phf__wa { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 2.75rem; font-size: 0.875rem; font-weight: 700; color: var(--green); }
+  @media (min-width: 56rem) { .phf__in { grid-template-columns: auto auto; justify-content: center; align-items: center; column-gap: 5rem; text-align: start; } .phf__in > div { justify-items: start; } .phf__pic { --k: 2.2; } }
 </style>

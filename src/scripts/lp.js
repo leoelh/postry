@@ -59,7 +59,7 @@ function checkHero(box) {
   const ids = box.dataset.lpHero.split(',');
   if (ids.every((id) => !id || findProduct(id))) return;
   const pool = $$('[data-lp-pick] [data-lp-card]').map((li) => findProduct(li.dataset.lpCard)).filter((p) => p && p.orient !== 'landscape');
-  $$('.frame', box).forEach((frame, i) => {
+  $$('.fr', box).forEach((frame, i) => {
     if (!ids[i] || findProduct(ids[i])) return;
     const p = pool.find((x) => !ids.includes(x.id));
     frame.style.visibility = p ? '' : 'hidden';

@@ -5,6 +5,7 @@
     "three": "From {n3} posters: A4 for {a4_from}, A3 for {a3_from} each.",
     "ship": "Free delivery from {free} posters",
     "sizes": "Size",
+    "add": "Add",
     "addA": "Add {name} in {size}",
     "view": "See {name} larger",
     "setShipFree": "free delivery",
@@ -207,7 +208,7 @@
     "build": "Your photo and two love posters",
     "buildLead": "Put your photo in the empty frame. Tap a poster to change it.",
     "love": "Pick your love poster",
-    "loveLead": "Tap A4 or A3 to add it to your cart.",
+    "loveLead": "Choose A4 or A3, then tap “Add”.",
     "surprise": "Make it a surprise",
     "tips": [
       {
@@ -370,7 +371,6 @@
     "offText": "Creating online is paused. Send us your photos on WhatsApp and we take care of the rest.",
     "orderEmpty": "Pick a design above, then finish your order here.",
     "orderFinal": "Your gift is ready",
-    "own": "100% yours",
     "moreT": "More designs",
     "all": "See all the designs ({n})",
     "shop": "Discover more products",

@@ -11,7 +11,7 @@ const r = offerPrice(offer, S);
 ---
 <span class="lpof" data-offer={offer}>{label && <span>{label}</span>} <b class="num" data-of-price>{money(r.goods, lang)}</b> <small data-of-ship set:html={r.free ? C.setShipFree : rich(C.setShip, S, lang)} /></span>
 <style is:global>
-  .lpof { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s-2); font-size: var(--fs-sm); font-weight: 700; color: var(--ink-deep); }
-  .lpof b { font-size: 1.45rem; line-height: 1.3; color: var(--green); }
-  .lpof small { font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
+  .lpof { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s-2); font-size: var(--fs-sm); font-weight: 700; color: var(--ink); }
+  .lpof b { font-size: 1.25rem; line-height: 1.35; }
+  .lpof small { font-size: 0.78125rem; font-weight: 600; color: var(--green); }
 </style>

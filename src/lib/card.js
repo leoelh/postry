@@ -15,7 +15,7 @@ export function paintName(el, text) {
   el.dir = latin ? 'ltr' : 'rtl';
 }
 
-/** Fill a cloned card. `plain`: no link and no language marks (landing pages). */
+/** Fill a cloned card. `plain`: no link (landing pages). */
 export function fillCard(li, p, { plain = false, eager = false } = {}) {
   const name = productName(p);
   const a = li.querySelector('.product');
@@ -29,7 +29,7 @@ export function fillCard(li, p, { plain = false, eager = false } = {}) {
   paintPoster(img, p);
   const nameEl = li.querySelector('[data-name]');
   nameEl.textContent = name;
-  if (lang === 'ar' && !plain) { nameEl.lang = 'en'; nameEl.dir = 'ltr'; } // English names keep the English look
+  if (lang === 'ar') { nameEl.lang = 'en'; nameEl.dir = 'ltr'; } // English names keep the English look
   li.querySelector('[data-cat-label]').textContent = catLabel(p.category);
   paintPrices(li); // the template has the prices of the day the site was built
   return li;

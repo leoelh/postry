@@ -26,14 +26,13 @@ const photos = {
   gift: { name: '/iris/hero-hand', widths: [480, 800, 1200], width: 1200, height: 960 },
 };
 const free = String(S.iris_free_delivery).toUpperCase() === 'TRUE';
-const trust = ['cash', 'truck', 'frame'] as const;
 const shootIcons = ['sun', 'phone', 'macro'] as const;
 const sample = [I.style.namesPh, I.style.datePh].join(' · ');
 ---
 <LpShell lang={lang} lp="iris" langs designs={false} bar={free ? P.barFree : P.bar} faq={['date', 'eye', 'see', 'pay', 'returns']}>
   <section class="lph2 ilh">
     <div class="container">
-      <div class="ilh__tabs" role="tablist" aria-label={P.who}>
+      <div class="seg seg--wide ilh__tabs" role="tablist" aria-label={P.who}>
         {(['me', 'gift'] as const).map((k, i) => (
           <button type="button" role="tab" id={`tab-${k}`} aria-controls={`panel-${k}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-v={i === 0 ? 'a' : 'b'}>{P[k].tab}</button>
         ))}
@@ -46,7 +45,7 @@ const sample = [I.style.namesPh, I.style.datePh].join(' · ');
               <h1 class="lph2__h">{P[k].h}</h1>
               <p class="lph2__p">{P[k].p}</p>
               <a class="btn btn--solid lph2__cta" href="#pick" data-hero-cta>{P.cta} <Icon name="arrow" /></a>
-              <ul class="lpx__trust" role="list">{P.trust.map((x, j) => <li><Icon name={trust[j]} /><span>{x}</span></li>)}</ul>
+              <ul class="trust" role="list">{P.trust.map((x) => <li>{x}</li>)}</ul>
               <p class="lph2__adv" data-lp-adv set:html={r(C.advTitle)} />
               {k === 'gift' && (
                 <div class="ilh__tip">
@@ -81,7 +80,7 @@ const sample = [I.style.namesPh, I.style.datePh].join(' · ');
       <p class="lpx__lead">{P.eyesLead}</p>
       <ul class="ile__l" role="list">
         {P.n.map((x, i) => (
-          <li><button type="button" data-eyes={i + 1} aria-pressed={i === 0 ? 'true' : 'false'}>
+          <li><button type="button" class="opt" data-eyes={i + 1} aria-pressed={i === 0 ? 'true' : 'false'}>
             <span class="ile__dots" aria-hidden="true">{Array.from({ length: i + 1 }, () => <i></i>)}</span>
             <strong>{x.t}</strong>
             <span class="ile__d" set:html={r(x.d)} />
@@ -100,7 +99,7 @@ const sample = [I.style.namesPh, I.style.datePh].join(' · ');
       <p class="lpx__lead">{P.styleLead}</p>
       <ul class="ils" role="list">
         {(['merge', 'side'] as const).map((k) => (
-          <li><div class="ils__f"><IrisPreview layout={k} text={sample} /></div><h3>{P[k].t}</h3><p>{P[k].d}</p></li>
+          <li><div class="wall ils__f"><IrisPreview layout={k} text={sample} /></div><h3>{P[k].t}</h3><p>{P[k].d}</p></li>
         ))}
       </ul>
       <p class="ils__n">{P.names}</p>
@@ -112,7 +111,7 @@ const sample = [I.style.namesPh, I.style.datePh].join(' · ');
       <img src="/iris/how-to.webp" alt={P.photoAlt} width="900" height="830" loading="lazy" decoding="async" />
       <div>
         <h2 id="photo-title" class="lpx__h">{P.photo}</h2>
-        <ol class="lpx__steps lpx__steps--1" role="list">{P.shoot.map((s, i) => <li><Icon name={shootIcons[i]} /><div><h3>{s.t}</h3><p>{s.d}</p></div></li>)}</ol>
+        <ol class="lpx__steps lpx__steps--1" role="list">{P.shoot.map((s, i) => <li><span class="lpx__ic"><Icon name={shootIcons[i]} /></span><div><h3>{s.t}</h3><p>{s.d}</p></div></li>)}</ol>
         <p class="ilp__tip">{I.guide.tip}</p>
       </div>
     </div>
@@ -128,45 +127,53 @@ const sample = [I.style.namesPh, I.style.datePh].join(' · ');
 </LpShell>
 
 <style>
-  .ilh { padding-block-start: var(--s-3); }
-  .ilh__tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; max-width: 26rem; margin: 0 auto var(--s-4); padding: 3px; border: 1px solid var(--line-strong); border-radius: var(--pill); }
-  .ilh__tabs button { min-height: 2.75rem; padding-inline: var(--s-3); border-radius: var(--pill); font-size: var(--fs-sm); font-weight: 800; color: var(--ink-deep); transition: background-color var(--dur-hover) ease, color var(--dur-hover) ease; }
-  .ilh__tabs button[aria-selected='true'] { background: var(--green); color: var(--cream-3); }
+  /* The light rose of the Iris page. */
+  .ilh { --bg: var(--rose); --line: var(--rose-line); padding-block-start: 0.875rem; background: var(--rose); }
+  .ilh .lph2__media { background: var(--rose-wall); }
+  .ilh__tabs { max-width: 26rem; margin: 0 auto 0.875rem; }
+  .ilh__tabs button { letter-spacing: 0; }
+  .ilh__tabs button[aria-selected='true'] { background: var(--ink); color: var(--paper); }
   /* Phones: closer on the eye. The photo hangs from the line above its words (its last
      fifth), so they are left out whole and the eye stays in view at any height. */
   @media (max-width: 55.99rem) {
-    #panel-me :global(.lph2__media) { background: #0d0c0b; }
     #panel-me :global(.lph2__media img) { position: absolute; left: 0; bottom: 0; width: 125%; max-width: none; height: auto; transform: translateY(20%); }
   }
-  .ilh__tip { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3); margin-block-start: var(--s-2); padding: var(--s-3) var(--s-4); border-radius: var(--radius); background: var(--cream-2); font-size: var(--fs-sm); line-height: 1.5; color: var(--ink); }
-  .ilh__tip > :global(.icon) { margin-block-start: 0.2rem; font-size: 1.25rem; color: var(--green); }
-  .ilh__tip a { display: inline-block; padding-block: 0.3rem; font-weight: 800; color: var(--green); text-decoration: underline; text-underline-offset: 3px; }
+  @media (min-width: 56rem) { .ilh__tabs { margin-block: 0 2rem; } }
+  .ilh__tip { display: grid; grid-template-columns: auto 1fr; gap: 0.75rem; margin-block-start: var(--s-2); padding: 0.875rem 1rem; background: var(--rose-light); font-size: 0.8125rem; line-height: 1.6; color: var(--body); }
+  .ilh__tip > :global(.icon) { margin-block-start: 0.15rem; font-size: 1.25rem; color: var(--ink); }
+  .ilh__tip a { display: inline-block; padding-block: 0.3rem; font-weight: 700; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 
-  .ile__l { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); margin-block-start: var(--s-5); }
-  @media (min-width: 56rem) { .ile__l { grid-template-columns: repeat(4, 1fr); gap: var(--s-4); } }
-  .ile__l button { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-1); width: 100%; height: 100%; padding: var(--s-4); border: 1.5px solid transparent; border-radius: 8px; background: var(--cream-3); text-align: start; transition: transform var(--dur-press) var(--ease-out); }
-  .ile__l button:active { transform: scale(0.98); }
-  .ile__l button[aria-pressed='true'] { border-color: var(--green); }
+  .lpx :global(#creer) { padding-block-start: 0; }
+  .ile { --bg: var(--rose-light); --line-2: var(--rose-line); }
+  .ile__l { display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem; margin-block-start: 1.75rem; }
+  @media (min-width: 56rem) { .ile__l { grid-template-columns: repeat(4, 1fr); gap: 1rem; } }
+  .ile__l button { flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; height: 100%; padding: 1rem; }
   .ile__dots { display: flex; margin-block-end: var(--s-2); }
-  .ile__dots i { width: 1.9rem; height: 1.9rem; margin-inline-end: -0.6rem; border-radius: 50%; background: url('/iris/sample-2.webp') center / 104%; box-shadow: 0 0 0 2px var(--cream-3); }
+  .ile__dots i { width: 1.9rem; height: 1.9rem; margin-inline-end: -0.6rem; border-radius: 50%; background: url('/iris/sample-2.webp') center / 104%; box-shadow: 0 0 0 2px var(--rose-light); }
   .ile__dots i:nth-child(even) { background-image: url('/iris/sample-5.webp'); }
-  .ile__l strong { font-size: 1.1rem; line-height: 1.35; color: var(--ink-deep); }
-  .ile__d { font-size: var(--fs-sm); line-height: 1.45; color: var(--ink); }
+  .ile__l strong { font-family: var(--serif); font-size: 1.5rem; font-weight: 500; line-height: 1.1; }
+  :lang(ar) .ile__l strong { font-size: 1.1rem; line-height: 1.6; }
+  .ile__d { font-size: 0.78125rem; line-height: 1.5; color: var(--body); }
   .ile__l :global(.lpof) { margin-block-start: auto; padding-block-start: var(--s-2); }
   .ile__l :global(.lpof small) { flex-basis: 100%; }
 
-  .ils { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-4); max-width: 44rem; margin-block-start: var(--s-5); }
-  .ils__f { margin-block-end: var(--s-4); padding: 12% 16%; border-radius: 6px; background: linear-gradient(180deg, #ebe4d9, #ddd3c4); }
-  .ils h3 { font-size: 1.2rem; line-height: 1.35; }
-  .ils p { font-size: var(--fs-sm); color: var(--ink); }
-  .ils__n { margin-block-start: var(--s-5); font-weight: 700; color: var(--ink-deep); }
+  .ils { display: grid; grid-template-columns: 1fr 1fr; gap: 0.875rem; max-width: 44rem; margin-block-start: 1.75rem; }
+  .ils__f { height: 13.5rem; margin-block-end: 0.875rem; background: var(--rose-wall); }
+  .ils__f :global(.fr) { --k: 1.6; }
+  @media (min-width: 56rem) { .ils { gap: 1.5rem; } .ils__f { height: 22rem; } .ils__f :global(.fr) { --k: 2.8; } }
+  .ils h3 { font-size: 1.375rem; line-height: 1.15; }
+  :lang(ar) .ils h3 { font-size: 1.1rem; line-height: 1.6; }
+  .ils p { margin-block-start: 3px; font-size: 0.8125rem; line-height: 1.55; }
+  .ils__n { margin-block-start: 1.375rem; font-size: 0.875rem; font-weight: 600; color: var(--ink); }
 
-  .ilp { display: grid; gap: var(--s-5); }
-  .ilp > img { width: 100%; height: auto; border-radius: 8px; }
-  .ilp__tip { margin-block-start: var(--s-5); font-size: var(--fs-sm); color: var(--ink-2); }
-  @media (min-width: 56rem) { .ilp { grid-template-columns: 1fr 1fr; align-items: center; gap: var(--s-7); } }
+  .ilp { display: grid; gap: 2rem; }
+  .ilp > img { width: 100%; height: auto; }
+  .ilp__tip { margin-block-start: 1.375rem; font-size: 0.8125rem; line-height: 1.6; color: var(--body); }
+  @media (min-width: 56rem) { .ilp { grid-template-columns: 1fr 1fr; align-items: center; gap: 4rem; } }
 
-  .ilok { display: grid; grid-template-columns: auto 1fr; gap: var(--s-4); max-width: 48rem; padding: var(--s-5); border: 1.5px solid var(--green); border-radius: var(--radius); }
-  .ilok > :global(.icon) { font-size: 2rem; color: var(--green); }
-  .ilok p { margin-block-start: var(--s-2); color: var(--ink); }
+  .ilok { display: grid; grid-template-columns: auto 1fr; gap: 1rem; max-width: 48rem; padding: 1.375rem 1.25rem; background: var(--green-tint); }
+  .ilok > :global(.icon) { font-size: 1.6rem; color: var(--green); }
+  .ilok .lpx__h { font-size: 1.5rem; line-height: 1.15; }
+  :lang(ar) .ilok .lpx__h { font-size: 1.2rem; line-height: 1.5; }
+  .ilok p { margin-block-start: 0.375rem; font-size: 0.875rem; line-height: 1.6; }
 </style>
