@@ -39,7 +39,7 @@ const find = (id: string) => {
   return x;
 };
 // The most chosen first; the ones switched off in the admin are in the page, hidden.
-const list = [...new Set([D.chosen, ...D.templates])].map(find);
+const list = [...new Set([D.chosen, ...D.templates].filter(Boolean))].map(find);
 const on = list.filter((x) => x.active);
 const from = Math.min(...(on.length ? on : list).map((x) => templatePrice(x.id, 'a4', 1, S)));
 const price = `<b data-ph-from>${money(from, lang)}</b>`;

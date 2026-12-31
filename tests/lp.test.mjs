@@ -230,8 +230,8 @@ test('photo pages: each one is complete, in three languages, with designs that e
   const ids = new Set(json('../src/data/templates.json').map((t) => t.id));
   for (const page of PAGES) {
     const d = json(`../src/data/lp/${page}.json`);
-    for (const id of [...d.templates, d.chosen, d.hero.a, d.hero.b]) assert.ok(ids.has(id), `${page}: ${id}`);
-    assert.ok(d.templates.includes(d.chosen) && d.hero.a !== d.hero.b, page);
+    for (const id of [...d.templates, d.chosen || d.templates[0], d.hero.a, d.hero.b]) assert.ok(ids.has(id), `${page}: ${id}`);
+    assert.ok((!d.chosen || d.templates.includes(d.chosen)) && d.hero.a !== d.hero.b, page);
     const keys = (l) => flatten(d[l]).map(([k]) => k).sort();
     assert.deepEqual(keys('en'), keys('fr'), page);
     assert.deepEqual(keys('ar'), keys('fr'), page);
