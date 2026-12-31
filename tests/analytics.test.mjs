@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { adminShop, todayKey, addDays } from './support/admin-shop.mjs';
 import {
   simInputs, simulate, scenarios, levers, setShare, pace, perOrder,
-  posterStats, bundleStats, packTrend, sourceStats, cityStats, insights, MIN_ORDERS,
+  posterStats, bundleStats, packTrend, sourceStats, cityStats, insights, visitStats, MIN_ORDERS,
 } from '../src/lib/analytics.js';
 
 // The live prices: A4 149 / 109 / 99, A3 179 / 159 / 149, delivery 35 (free from 3), Iris duo 269.
@@ -310,4 +310,43 @@ test('analytics is owner only, checked on the server', () => {
   move(shop, shop.order([A4()]), 'Delivered');
   assert.equal(shop.staff('analytics', month()).error, 'owner-only');
   assert.equal(shop.owner('analytics', { from: 'x', to: 'y' }).error, 'invalid');
+});
+
+test('visits of the ad pages: counted without the lock, added up per day, read by the owner with the real orders', () => {
+  const shop = adminShop({ settings: LIVE });
+  const { env } = shop;
+  const send = (o) => env.post({ action: 'step', lp: 'photo-love', v: 'a', lang: 'fr', steps: ['lp_view'], ...o });
+  assert.equal(send({}).ok, true);
+  assert.equal(send({ steps: ['template_click', 'editor_open', 'nonsense'] }).ok, true);
+  assert.equal(send({ v: 'b', lang: 'ar' }).ok, true);
+  for (const bad of [{ lp: '=1+1' }, { lp: '' }, { steps: [] }, { steps: ['x'] }, { steps: 'lp_view' }]) assert.equal(send(bad).error, 'invalid');
+  const tab = env.sheets['Landing pages'];
+  assert.equal(tab.rows.length, 4);
+  assert.deepEqual([...tab.rows[1]], [todayKey(), 'photo-love', 'a', 'fr', 1, 0, 0, 0, 0, 0, 0]);
+  const id = shop.order([A4()]);
+  setCell(shop, id, 'Source', 'facebook / love | lp=photo-love | v=b | template: love-letter');
+  setCell(shop, id, 'Language', 'ar');
+  const { visits } = analytics(shop);
+  assert.deepEqual(visits, [
+    { lp: 'photo-love', v: 'a', lang: 'fr', steps: [1, 1, 1, 0, 0, 0, 0], orders: 0 },
+    { lp: 'photo-love', v: 'b', lang: 'ar', steps: [1, 0, 0, 0, 0, 0, 0], orders: 1 },
+  ]);
+  const s = visitStats(visits, { v: 'b' });
+  assert.deepEqual([s.pages, s.orders, s.bars[0].n, s.rows[0].orderPct], [['photo-love'], 1, 1, 100]);
+  assert.equal(visitStats(visits).bars[1].pct, 50);
+  assert.deepEqual(visitStats(undefined).pages, []);
+  assert.equal(env.post({ action: 'admin', op: 'analytics', idToken: 'nobody' }).ok, false);
+
+  // Days gone by: one row per day, page, version and language; today's rows stay as they are.
+  const old = addDays(todayKey(), -3);
+  tab.rows.splice(1, 0, ...Array.from({ length: 4198 }, (_, i) => [old, 'photo-love', i % 2 ? 'a' : 'b', 'fr', 1, i % 4 ? 0 : 1, 0, 0, 0, 0, 0]));
+  tab.rows.splice(tab.rows.length - 1, 1); // 4200 rows in all with the header
+  while (tab.rows.length < 4200) tab.rows.push([todayKey(), 'photo-love', 'a', 'fr', 1, 0, 0, 0, 0, 0, 0]);
+  tab.rows.length = 4200;
+  const total = () => tab.rows.slice(1).reduce((n, r) => n + r[4], 0);
+  const before = total();
+  assert.equal(send({}).ok, true);
+  assert.equal(total(), before + 1);
+  assert.ok(tab.rows.length < 10, String(tab.rows.length));
+  assert.deepEqual([...tab.rows[1]].slice(0, 5), [old, 'photo-love', 'b', 'fr', 2099]);
 });

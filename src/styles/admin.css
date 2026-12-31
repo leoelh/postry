@@ -2557,3 +2557,7 @@ button.achip:active { transform: scale(0.96); }
 .tmove { display: inline-flex; margin-inline-start: auto; }
 .tmove .iconbtn { width: 2rem; height: 2rem; font-size: 0.9375rem; }
 .tmove .iconbtn:disabled { opacity: 0.3; }
+
+/* Analytics: the photo gift ad pages. */
+.an-vis { display: flex; flex-wrap: wrap; gap: var(--s3); margin-block-end: var(--s3); }
+.an-vis .lbl { flex: 1 1 8rem; max-width: 14rem; }

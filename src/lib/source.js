@@ -8,10 +8,14 @@ const PARAMS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_
 const LABEL_MAX = 120; // Code.gs cuts the label here (sourceText_)
 
 /** The record to save, or null to leave the saved one alone. Pure. */
-export function nextSource(saved, { search = '', ref = '', landing = '/', lp = null, now = Date.now() } = {}) {
+// inside: the photo gift editor, opened from an ad page: still the same visit.
+export function nextSource(saved, { search = '', ref = '', landing = '/', lp = null, inside = false, now = Date.now() } = {}) {
   const q = new URLSearchParams(search);
   const found = Object.fromEntries(PARAMS.filter((k) => q.get(k)).map((k) => [k, q.get(k).slice(0, 120)]));
   const fresh = saved && now - saved.at < TTL;
+  if (inside && fresh && saved.lp === lp?.lp) return null;
+  // Back on the ad page from its editor: the first record stays, with the design that was opened.
+  if (fresh && saved.template && saved.lp === lp?.lp && saved.v === lp?.v && PARAMS.every((k) => (saved[k] ?? '') === (found[k] ?? ''))) return null;
   if (Object.keys(found).length === 0 && fresh) {
     if (!lp) return null; // keep the first touch
     const { lp: _l, v: _v, c: _c, ...first } = saved;
@@ -28,9 +32,17 @@ export function captureSource() {
       const r = document.referrer ? new URL(document.referrer).hostname : '';
       ref = r && r !== location.hostname ? r : '';
     } catch {}
-    const next = nextSource(saved, { search: location.search, ref, landing: location.pathname, lp: window.postryLp ?? null });
+    const { inside, ...lp } = window.postryLp ?? {};
+    const next = nextSource(saved, { search: location.search, ref, landing: inside || location.pathname, lp: window.postryLp ? lp : null, inside: Boolean(inside) });
     if (next) localStorage.setItem(KEY, JSON.stringify(next));
   } catch {}
+}
+
+/** The design opened from an ad page goes with the order's source. */
+export function noteTemplate(id) {
+  const s = getSource();
+  if (!s.at) return;
+  try { localStorage.setItem(KEY, JSON.stringify({ ...s, template: String(id).slice(0, 60) })); } catch {}
 }
 
 /** The saved source object (may be empty). */

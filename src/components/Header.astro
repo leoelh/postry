@@ -5,7 +5,7 @@ import { giftsOpen } from '../lib/gift-open.js';
 import Icon from './Icon.astro';
 import { DEFAULT_SETTINGS } from '../data/defaults.js';
 import LangSwitch from './LangSwitch.astro';
-interface Props { lang: string; slug?: string; landing?: boolean; wa?: boolean; langPaths?: Record<string, string> }
+interface Props { lang: string; slug?: string; landing?: boolean; wa?: boolean | string; langPaths?: Record<string, string> }
 const { lang, slug = '', landing = false, wa = false, langPaths } = Astro.props;
 const T = t(lang, Astro.locals.dialect);
 const links = [
@@ -27,7 +27,7 @@ const menu = ([['votre-design', 'photo'], ['catalogue', 'posters'], ['cadeau-pho
     <span class="wordmark">Postry</span>
     <div class="header__end">
       {langPaths && <LangSwitch lang={lang} paths={langPaths} class="header__lang header__lang--lp" />}
-      {wa && <a class="icon-btn" href={`https://wa.me/${DEFAULT_SETTINGS.whatsapp}`} target="_blank" rel="noopener" data-wa-link aria-label={T.sticky.wa}><Icon name="whatsapp" /></a>}
+      {wa && <a class="icon-btn" href={`https://wa.me/${DEFAULT_SETTINGS.whatsapp}${typeof wa === 'string' ? `?text=${encodeURIComponent(wa)}` : ''}`} target="_blank" rel="noopener" data-wa-link data-wa-text={typeof wa === 'string' ? wa : undefined} aria-label={T.sticky.wa}><Icon name="whatsapp" /></a>}
       <button class="icon-btn cart-btn" type="button" data-cart-open aria-label={T.nav.cart}>
         <Icon name="bag" />
         <span class="cart-count num" data-cart-count hidden>0</span>

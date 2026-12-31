@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { eligible, searchable, postersFor, favourites, readParams, bundle, toFree, COUNTS, packSizes, packPrice, nextCount, fillFrom, resizePack, photoPlaces, searchPosters, offerPrice } from '../src/lib/lp.js';
+import { eligible, searchable, postersFor, favourites, readParams, bundle, toFree, COUNTS, packSizes, packPrice, nextCount, fillFrom, resizePack, photoPlaces, searchPosters, offerPrice, deadlineOn, reviewsFor } from '../src/lib/lp.js';
 import { readyPacks, packThemes } from '../src/lib/ready-packs.js';
 import { GROUPS, GIFT_TABS, THEMES, PACKS, PAGE_PACKS, FAN, FAN_ALIAS } from '../src/data/lp-posters.js';
 import { nextSource, sourceLabel } from '../src/lib/source.js';
-import { withQuery } from '../src/lib/keep-query.js';
+import { withQuery, withoutNames } from '../src/lib/keep-query.js';
 import { lpName, track } from '../src/lib/track.js';
 import { DEFAULT_SETTINGS as S } from '../src/data/defaults.js';
 
@@ -171,7 +171,7 @@ test('texts: same keys in French and Darija, no typed prices, no deadline promis
     assert.doesNotMatch(bare, /\d+\s*(MAD|DH|درهم|%)/i, k);
     assert.doesNotMatch(bare, /\b\d{1,2}\s*(h\b|h\d|:\d)|demain|aujourd'hui|le jour même|24\s*h|غدا|غدّا|اليوم|نهار الثاني/i, k);
     assert.doesNotMatch(bare, /marrak|مراكش/i, k);
-    for (const [, name] of v.matchAll(/\{(\w+)\}/g)) assert.match(name, /^(a4_from|a3_from|a4_one|a3_one|advance|fee|iris2|free|n3|cm_a4|cm_a3|wa|name|size|n|total|price|pct|q|max|iris1|iris_extra|pack3|single|save)$/, k);
+    for (const [, name] of v.matchAll(/\{(\w+)\}/g)) assert.match(name, /^(a4_from|a3_from|a4_one|a3_one|advance|fee|iris2|free|n3|cm_a4|cm_a3|wa|name|size|n|total|price|pct|q|max|iris1|iris_extra|pack3|single|save|cta|days|page)$/, k);
   }
 });
 
@@ -218,4 +218,57 @@ test('events carry the language, and the page name on the couple and iris pages'
     track('AddToCart', { value: 99 });
     assert.deepEqual(sent, [{ currency: 'MAD', lang: 'ar', content_name: 'lp_couple', value: 139 }, { currency: 'MAD', lang: 'fr', value: 99 }]);
   } finally { for (const k of ['window', 'document', 'postryLp']) delete globalThis[k]; }
+});
+
+// ---------------------------------------------------------------- the photo gift ad pages
+
+const PAGES = fs.readdirSync(new URL('../src/data/lp/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.replace('.json', ''));
+const flatten = (o, at = '') => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' ? flatten(v, `${at}${k}.`) : [[at + k, String(v)]]));
+
+test('photo pages: each one is complete, in three languages, with designs that exist', () => {
+  assert.deepEqual(PAGES.sort(), ['photo-birthday', 'photo-friends', 'photo-love', 'vision-board']);
+  const ids = new Set(json('../src/data/templates.json').map((t) => t.id));
+  for (const page of PAGES) {
+    const d = json(`../src/data/lp/${page}.json`);
+    for (const id of [...d.templates, d.chosen || d.templates[0], d.hero.a, d.hero.b]) assert.ok(ids.has(id), `${page}: ${id}`);
+    assert.ok((!d.chosen || d.templates.includes(d.chosen)) && d.hero.a !== d.hero.b, page);
+    const keys = (l) => flatten(d[l]).map(([k]) => k).sort();
+    assert.deepEqual(keys('en'), keys('fr'), page);
+    assert.deepEqual(keys('ar'), keys('fr'), page);
+    for (const l of ['fr', 'en', 'ar']) {
+      assert.notEqual(d[l].h.a, d[l].h.b, `${page} ${l}: two headlines to compare`);
+      assert.ok(d.delivery[l], page);
+      if (d.deadline) assert.ok(d.deadline.text[l], page);
+      for (const [k, v] of flatten(d[l])) assert.doesNotMatch(v, /marrak|مراكش|\d\s*(MAD|DH|درهم|%)/i, `${page} ${l} ${k}`);
+    }
+    if (d.deadline) assert.match(d.deadline.date, /^\d{4}-\d{2}-\d{2}$/);
+  }
+});
+
+test('photo pages: shared texts, the same in every language, amounts always from Settings', () => {
+  const [fr, en, ary] = ['fr', 'en', 'ary'].map((l) => flatten(json(`../src/i18n/lp.${l}.json`).gifts));
+  assert.deepEqual(en.map(([k]) => k).sort(), fr.map(([k]) => k).sort());
+  assert.deepEqual(ary.map(([k]) => k).sort(), fr.map(([k]) => k).sort());
+  for (const [k, v] of [...fr, ...en, ...ary]) assert.doesNotMatch(v, /\d\s*(MAD|DH|درهم|%)|marrak|مراكش|24\s*h|demain|tomorrow/i, k);
+});
+
+test('photo pages: the deadline goes away by itself, reviews only when there are real ones', () => {
+  const on = (y, m, d, h = 12) => deadlineOn('2027-02-09', new Date(y, m - 1, d, h));
+  assert.deepEqual([on(2026, 12, 30), on(2027, 2, 8, 23), on(2027, 2, 9, 0), on(2027, 3, 1)], [true, true, false, false]);
+  assert.deepEqual(json('../src/data/reviews.json'), [], 'never invented: added by the owner');
+  const r = [{ name: 'A', text: 'x', page: 'photo-love' }, { name: 'B', text: 'y' }, { name: 'C', text: '' }, { name: 'D', text: 'z', page: ['vision-board', 'photo-love'] }];
+  assert.deepEqual(reviewsFor(r, 'photo-love').map((x) => x.name), ['A', 'B', 'D']);
+  assert.deepEqual(reviewsFor(r, 'vision-board').map((x) => x.name), ['B', 'D']);
+});
+
+test('photo pages: the editor belongs to the same visit, and the design goes with the order', () => {
+  const first = nextSource(null, { search: '?utm_source=facebook&utm_campaign=love&v=b', landing: '/lp/photo-love/', lp: { lp: 'photo-love', v: 'b' }, now: 1000 });
+  assert.deepEqual([first.utm_campaign, first.lp, first.v], ['love', 'photo-love', 'b']);
+  assert.equal(nextSource(first, { search: '?t=x&lp=photo-love&v=b&utm_source=facebook', landing: '/lp/photo-love/', lp: { lp: 'photo-love', v: 'b' }, inside: true, now: 2000 }), null);
+  const chosen = { ...first, template: 'love-letter' };
+  assert.equal(nextSource(chosen, { search: '?utm_source=facebook&utm_campaign=love&v=b', landing: '/lp/photo-love/', lp: { lp: 'photo-love', v: 'b' }, now: 3000 }), null);
+  assert.equal(sourceLabel(chosen), 'facebook / love | lp=photo-love | v=b');
+  assert.equal(withoutNames('?t=x&lp=photo-love&v=b&utm_source=facebook', ['t', 'lp']), '?v=b&utm_source=facebook');
+  assert.equal(withoutNames('?t=x', ['t']), '');
+  assert.equal(lpName({ lp: 'photo-love', v: 'b' }), 'lp_photo_love');
 });

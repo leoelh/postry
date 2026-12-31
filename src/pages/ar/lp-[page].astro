@@ -1,0 +1,8 @@
+---
+// Photo gift ad pages, in Moroccan Darija: /ar/lp-photo-love/… One file per page in src/data/lp/.
+import View from '../../views/lp/PhotoGift.astro';
+import { photoPagePaths } from '../../lib/photo-pages.js';
+export const getStaticPaths = photoPagePaths;
+Astro.locals.dialect = 'darija';
+---
+<View lang="ar" lp={Astro.params.page!} />

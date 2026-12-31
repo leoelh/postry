@@ -1,0 +1,56 @@
+{
+  "templates": [
+    "vision-board-classic",
+    "neutral-photo-grid"
+  ],
+  "chosen": "vision-board-classic",
+  "hero": {
+    "a": "vision-board-classic",
+    "b": "neutral-photo-grid"
+  },
+  "deadline": null,
+  "delivery": {
+    "fr": "2 à 5 jours",
+    "en": "2 to 5 days",
+    "ar": "2 حتى 5 أيام"
+  },
+  "fr": {
+    "name": "Vision board 2027",
+    "title": "Votre vision board 2027, encadré",
+    "description": "Vos objectifs de 2027 en photos, dans un vrai cadre : choisissez un modèle, ajoutez vos photos, on imprime, on encadre et on livre partout au Maroc.",
+    "eyebrow": "Vision board 2027",
+    "h": {
+      "a": "Vos objectifs 2027, sous vos yeux chaque matin",
+      "b": "2027 commence sur votre mur"
+    },
+    "heroAlt": "Vision board 2027 Postry encadré, rempli de photos",
+    "pick": "Choisissez votre vision board",
+    "final": "À quoi ressemble votre 2027 ?"
+  },
+  "en": {
+    "name": "Vision board 2027",
+    "title": "Your 2027 vision board, framed",
+    "description": "Your goals for 2027 in photos, in a real frame: pick a design, add your photos, we print it, frame it and deliver it all over Morocco.",
+    "eyebrow": "Vision board 2027",
+    "h": {
+      "a": "Your 2027 goals, in sight every morning",
+      "b": "2027 starts on your wall"
+    },
+    "heroAlt": "Framed Postry vision board 2027, filled with photos",
+    "pick": "Choose your vision board",
+    "final": "What does your 2027 look like?"
+  },
+  "ar": {
+    "name": "Vision board 2027",
+    "title": "Vision board ديال 2027، مكادري",
+    "description": "الأهداف ديالكم ف 2027 بالتصاور، فكادر حقيقي: ختارو ديزاين، زيدو التصاور، وحنا نطبعو ونكادريو ونوصلو لكل المغرب.",
+    "eyebrow": "Vision board 2027",
+    "h": {
+      "a": "الأهداف ديالكم ف 2027، قدّام عينيكم كل صباح",
+      "b": "2027 كتبدا من الحيط ديالكم"
+    },
+    "heroAlt": "Vision board 2027 من Postry مكادري وعامر بالتصاور",
+    "pick": "ختارو ال vision board ديالكم",
+    "final": "كيفاش كتشوفو 2027 ديالكم؟"
+  }
+}

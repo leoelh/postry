@@ -302,6 +302,28 @@ function sourceKey(x, level) {
 
 export const SOURCE_LEVELS = ['source', 'campaign', 'content', 'landing', 'lang'];
 const LANGS = { fr: 'French', en: 'English', ar: 'Arabic' };
+// ---------------------------------------------------------------- the photo gift ad pages
+
+export const VISIT_STEPS = ['Visits', 'Design tapped', 'Editor open', 'Photos added', 'Added to cart', 'Checkout', 'Order sent'];
+
+/**
+ * How far the visitors got: visits is op analytics' [{ lp, v, lang, steps, orders }],
+ * pick what to keep ('' = all). bars: a line per step with its share of the visits;
+ * rows: page by page, version by version and language by language, best first.
+ */
+export function visitStats(visits, pick = {}) {
+  const list = (visits ?? []).filter((x) => ['lp', 'v', 'lang'].every((k) => !pick[k] || x[k] === pick[k]));
+  const sum = (l) => ({ steps: VISIT_STEPS.map((_, i) => l.reduce((n, x) => n + (Number(x.steps[i]) || 0), 0)), orders: l.reduce((n, x) => n + x.orders, 0) });
+  const all = sum(list);
+  return {
+    pages: [...new Set((visits ?? []).map((x) => x.lp))].sort(),
+    orders: all.orders,
+    bars: VISIT_STEPS.map((label, i) => ({ label, n: all.steps[i], pct: rate(all.steps[i], all.steps[0]) })),
+    rows: list.map((x) => ({ ...x, visits: x.steps[0], editor: x.steps[2], cart: x.steps[4], orderPct: rate(x.orders, x.steps[0]) }))
+      .sort((a, b) => b.orders - a.orders || b.visits - a.visits),
+  };
+}
+
 const landingOf = (o) => (o.lp ? `/lp/${o.lp}/` : o.landing || 'unknown');
 
 /**

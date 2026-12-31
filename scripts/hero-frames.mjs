@@ -1,12 +1,13 @@
-// The header clip, packed for src/lib/canvas-video.js. By hand, only when the clip changes:
-//   node scripts/hero-frames.mjs            (needs ffmpeg)
-// public/media/hero.mp4 -> public/media/hero.frames
+// A silent clip (720 x 1280), packed for src/lib/canvas-video.js. By hand, only when it changes (needs ffmpeg):
+//   node scripts/hero-frames.mjs                     public/media/hero.mp4 -> hero.frames (the header)
+//   node scripts/hero-frames.mjs gift-demo-fr        the same for another clip of public/media
 // File: [header length, 4 bytes][header, JSON][the frames' H.264 data, one after the other].
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 
-const FROM = 'public/media/hero.mp4';
-const TO = 'public/media/hero.frames';
+const NAME = process.argv[2] ?? 'hero';
+const FROM = `public/media/${NAME}.mp4`;
+const TO = `public/media/${NAME}.frames`;
 const FPS = 30;
 
 // No B-frames: every frame comes out as soon as it goes in. A key frame every 2 s, to start again from.
