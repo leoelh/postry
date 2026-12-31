@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { eligible, searchable, postersFor, favourites, readParams, bundle, toFree, COUNTS, packSizes, packPrice, nextCount, fillFrom, resizePack, photoPlaces, searchPosters, offerPrice, deadlineOn, reviewsFor } from '../src/lib/lp.js';
+import { eligible, searchable, postersFor, favourites, readParams, bundle, toFree, COUNTS, packSizes, packPrice, nextCount, fillFrom, resizePack, photoPlaces, searchPosters, offerPrice, deadlineOn, reviewsFor, pageDesigns, FIRST_DESIGNS } from '../src/lib/lp.js';
 import { readyPacks, packThemes } from '../src/lib/ready-packs.js';
 import { GROUPS, GIFT_TABS, THEMES, PACKS, PAGE_PACKS, FAN, FAN_ALIAS } from '../src/data/lp-posters.js';
 import { nextSource, sourceLabel } from '../src/lib/source.js';
@@ -168,7 +168,7 @@ test('texts: same keys in French and Darija, no typed prices, no deadline promis
   assert.deepEqual(keys(fr), keys(ary));
   for (const [k, v] of [...flat(fr), ...flat(ary)]) {
     const bare = v.replace(/\{\w+\}/g, '');
-    assert.doesNotMatch(bare, /\d+\s*(MAD|DH|درهم|%)/i, k);
+    if (k !== 'gifts.own') assert.doesNotMatch(bare, /\d+\s*(MAD|DH|درهم|%)/i, k); // "100% yours" is no price
     assert.doesNotMatch(bare, /\b\d{1,2}\s*(h\b|h\d|:\d)|demain|aujourd'hui|le jour même|24\s*h|غدا|غدّا|اليوم|نهار الثاني/i, k);
     assert.doesNotMatch(bare, /marrak|مراكش/i, k);
     for (const [, name] of v.matchAll(/\{(\w+)\}/g)) assert.match(name, /^(a4_from|a3_from|a4_one|a3_one|advance|fee|iris2|free|n3|cm_a4|cm_a3|wa|name|size|n|total|price|pct|q|max|iris1|iris_extra|pack3|single|save|cta|days|page)$/, k);
@@ -249,7 +249,7 @@ test('photo pages: shared texts, the same in every language, amounts always from
   const [fr, en, ary] = ['fr', 'en', 'ary'].map((l) => flatten(json(`../src/i18n/lp.${l}.json`).gifts));
   assert.deepEqual(en.map(([k]) => k).sort(), fr.map(([k]) => k).sort());
   assert.deepEqual(ary.map(([k]) => k).sort(), fr.map(([k]) => k).sort());
-  for (const [k, v] of [...fr, ...en, ...ary]) assert.doesNotMatch(v, /\d\s*(MAD|DH|درهم|%)|marrak|مراكش|24\s*h|demain|tomorrow/i, k);
+  for (const [k, v] of [...fr, ...en, ...ary]) if (k !== 'own') assert.doesNotMatch(v, /\d\s*(MAD|DH|درهم|%)|marrak|مراكش|24\s*h|demain|tomorrow/i, k);
 });
 
 test('photo pages: the deadline goes away by itself, reviews only when there are real ones', () => {
@@ -271,4 +271,27 @@ test('photo pages: the editor belongs to the same visit, and the design goes wit
   assert.equal(withoutNames('?t=x&lp=photo-love&v=b&utm_source=facebook', ['t', 'lp']), '?v=b&utm_source=facebook');
   assert.equal(withoutNames('?t=x', ['t']), '');
   assert.equal(lpName({ lp: 'photo-love', v: 'b' }), 'lp_photo_love');
+});
+
+test('photo pages: every design on every page, the fully editable one first, a new one by itself', () => {
+  const all = json('../src/data/templates.json');
+  const added = [...all, { id: 'a-new-one' }];
+  for (const page of PAGES) {
+    const { templates } = json(`../src/data/lp/${page}.json`);
+    const { own, more } = pageDesigns(added, templates);
+    assert.deepEqual(own.map((t) => t.id), ['make-it-yours', ...templates], page);
+    assert.equal(more.at(-1).id, 'a-new-one');
+    assert.deepEqual([...own, ...more].map((t) => t.id).sort(), added.map((t) => t.id).sort(), 'all of them, once');
+  }
+  assert.equal(FIRST_DESIGNS, 6);
+  assert.deepEqual(pageDesigns(all, ['make-it-yours', 'together']).own.map((t) => t.id), ['make-it-yours', 'together']);
+});
+
+test('photo pages: the film and the four pictures exist in every language', () => {
+  const size = (f) => fs.statSync(new URL(`../public/media/${f}`, import.meta.url)).size;
+  for (const l of ['fr', 'en', 'ar']) {
+    for (const ext of ['mp4', 'frames', 'webp']) assert.ok(size(`gift-demo-${l}.${ext}`) < 1.5e6, `${l} ${ext}`);
+    for (const n of [1, 2, 3, 4]) for (const f of ['360.avif', '640.avif', '640.webp']) assert.ok(size(`howto/${l}-${n}-${f}`) < 120e3, `${l} ${n} ${f}`);
+  }
+  for (const l of ['fr', 'en', 'ary']) assert.equal(json(`../src/i18n/lp.${l}.json`).gifts.steps.length, 4);
 });

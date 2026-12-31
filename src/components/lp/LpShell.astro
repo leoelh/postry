@@ -13,6 +13,7 @@
  * The photo gift pages bring their own texts (`page`: title, description, cta,
  * final, orderEmpty, faq), the WhatsApp message (`wa`) and a last call to action
  * (slot "final") that gives way to the order form once something is in the cart.
+ * Slot "end": what comes after the order form, at the very bottom.
  */
 import Base from '../../layouts/Base.astro';
 import ProductWindow from '../ProductWindow.astro';
@@ -69,6 +70,8 @@ const advance = Number(S.advance_amount) > 0;
         <OrderForm lang={lang} landing emptyText={P.orderEmpty} />
       </div>
     </section>
+
+    <slot name="end" />
   </div>
   <LpBar lang={lang} cta={P.cta} idle={bar} designs={designs} />
   {cards && <ProductWindow lang={lang} />}

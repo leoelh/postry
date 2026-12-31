@@ -128,6 +128,21 @@ export function searchable(products) {
 }
 
 // ---------- The photo gift pages (src/views/lp/PhotoGift.astro) ----------
+
+/** The fully editable design: first on every photo gift page. */
+export const OWN_DESIGN = 'make-it-yours';
+/**
+ * Every design, for one page: { own, more }. own: the fully editable one, then
+ * the page's own list (src/data/lp/<page>.json) in its order; more: all the
+ * others, so a new design shows up on every page by itself.
+ */
+export function pageDesigns(list, ids) {
+  const own = [...new Set([OWN_DESIGN, ...ids])].map((id) => list.find((t) => t.id === id)).filter(Boolean);
+  return { own, more: list.filter((t) => !own.includes(t)) };
+}
+/** Phones show this many designs, the others behind a button. */
+export const FIRST_DESIGNS = 6;
+
 /** "Order before 9 February": shown until that day begins, never after. Written into the page as it is (PhotoGift.astro). */
 export function deadlineOn(date, now) {
   const [y, m, d] = String(date).split('-').map(Number);

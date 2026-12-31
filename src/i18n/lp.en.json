@@ -328,22 +328,14 @@
     "pickLead": "Tap a design to put your photos in it.",
     "most": "Most chosen",
     "open": "Personalise the design {name}",
-    "how": "How it works",
+    "how": "Your gift in 4 steps",
     "steps": [
-      {
-        "t": "You pick a design",
-        "d": "Tap the one you like, it opens straight away."
-      },
-      {
-        "t": "You add your photos",
-        "d": "We place them for you. You can move them and zoom in."
-      },
-      {
-        "t": "We print, frame and deliver",
-        "d": "You pay on delivery."
-      }
+      "Choose your design",
+      "Add your photos, we place them for you",
+      "Drag to move, pinch to zoom, write your message",
+      "Order: we print, frame and deliver, you pay on delivery"
     ],
-    "live": "See how easy it is",
+    "live": "How it works, in 30 seconds",
     "liveLead": "The real editor, on a phone.",
     "liveAlt": "The Postry editor: photos drop into a design, then one of them is zoomed",
     "play": "Play the video",
@@ -376,6 +368,11 @@
     "off": "Write to us on WhatsApp",
     "offText": "Creating online is paused. Send us your photos on WhatsApp and we take care of the rest.",
     "orderEmpty": "Pick a design above, then finish your order here.",
-    "orderFinal": "Your gift is ready"
+    "orderFinal": "Your gift is ready",
+    "own": "100% yours",
+    "moreT": "More designs",
+    "all": "See all the designs ({n})",
+    "shop": "Discover more products",
+    "pauseS": "Pause"
   }
 }
