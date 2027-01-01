@@ -31,6 +31,16 @@
       "n": 4
     }
   ],
+  "mix": [
+    "pink",
+    "cars",
+    "art",
+    "football",
+    "anime",
+    "cats",
+    "rap",
+    "motivation"
+  ],
   "pack": {
     "n": 3,
     "mode": "a4",
@@ -59,7 +69,7 @@
       "Il arrive encadré, prêt à offrir",
       "Il reste au mur, les fleurs non"
     ],
-    "from": "Iris Duo à {iris2} · affiches dès {a4_from}",
+    "from": "Iris dès {iris1} · affiches dès {a4_from}",
     "cta": "Choisir son cadeau",
     "until": {
       "before": "Commandez avant le {by} pour le recevoir avant le {day}.",
@@ -71,9 +81,6 @@
       "after": "Pour vous deux"
     },
     "heroAlt": "Iris Duo de Postry : deux iris côte à côte dans un cadre noir, tenu à la main",
-    "packT": "Le pack de 3 : votre photo et 2 affiches d'amour",
-    "packLead": "Mettez votre photo dans le cadre vide. Touchez une affiche pour la changer.",
-    "packCta": "Mettre notre photo",
     "delay": {
       "before": "En {min} à {max} jours, partout au Maroc. Commandez avant le {by} pour le recevoir avant le {day}.",
       "late": "En {min} à {max} jours, partout au Maroc. Après le {by}, il peut arriver après le {day}.",
@@ -99,7 +106,7 @@
       "Arrives framed, ready to give",
       "It stays on the wall, flowers don't"
     ],
-    "from": "Iris Duo for {iris2} · posters from {a4_from}",
+    "from": "Iris from {iris1} · posters from {a4_from}",
     "cta": "Choose the gift",
     "until": {
       "before": "Order before {by} to get it before the {day}th.",
@@ -111,9 +118,6 @@
       "after": "For the two of you"
     },
     "heroAlt": "Iris Duo by Postry: two irises side by side in a black frame, held in one hand",
-    "packT": "The pack of 3: your photo and 2 love posters",
-    "packLead": "Put your photo in the empty frame. Tap a poster to change it.",
-    "packCta": "Add our photo",
     "delay": {
       "before": "In {min} to {max} days, anywhere in Morocco. Order before {by} to get it before the {day}th.",
       "late": "In {min} to {max} days, anywhere in Morocco. After {by}, it may arrive after the {day}th.",
@@ -139,7 +143,7 @@
       "كيوصل مكادري، واجد يتعطى",
       "كيبقى فالحيط، والورد لا"
     ],
-    "from": "Iris Duo ب {iris2} · بوسترات من {a4_from}",
+    "from": "Iris من {iris1} · بوسترات من {a4_from}",
     "cta": "ختارو الكادو",
     "until": {
       "before": "طلبو قبل {by} باش يوصلكم قبل {day}.",
@@ -151,9 +155,6 @@
       "after": "ليكم بجوج"
     },
     "heroAlt": "Iris Duo ديال Postry: جوج قزحيات حدا بعضياتهم فكادر كحل، فاليد",
-    "packT": "باك ديال 3: تصويرتكم وجوج بوسترات ديال الحب",
-    "packLead": "ديرو تصويرتكم فالكادر الخاوي. كليكيو على بوستر باش تبدّلوه.",
-    "packCta": "ديرو تصويرتكم",
     "delay": {
       "before": "ف {min} حتى {max} أيام، لكل المغرب. طلبو قبل {by} باش يوصلكم قبل {day}.",
       "late": "ف {min} حتى {max} أيام، لكل المغرب. من بعد {by}، يقدر يوصل من بعد {day}.",

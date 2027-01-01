@@ -32,6 +32,22 @@
       "n": 3
     }
   ],
+  "mix": [
+    "art",
+    "pink",
+    "cats",
+    "couple",
+    "cars",
+    "football",
+    "anime",
+    "motivation"
+  ],
+  "pack": {
+    "n": 3,
+    "mode": "a4",
+    "own": 0,
+    "group": "maman"
+  },
   "tuto": [
     "gift",
     "iris"
@@ -51,13 +67,11 @@
       "Les photos de votre téléphone suffisent",
       "Il arrive encadré, elle n'a rien à faire"
     ],
-    "from": "Cadeau photo dès {gift} · Iris Famille dès {iris3}",
+    "from": "Cadeau photo dès {gift} · Iris dès {iris1}",
     "cta": "Choisir son cadeau",
     "pick": "Ce qui va la toucher",
     "heroAlt": "Un cadeau photo encadré rempli de souvenirs, à côté d'un Iris Famille",
     "note": "Iris Famille : {iris3} pour 3 yeux, {iris4} pour 4, puis +{iris_extra} par œil.",
-    "ownT": "Votre photo de famille, en grand",
-    "ownLead": "Votre photo est dans le cadre. Touchez-la pour la changer.",
     "final": "Faites-lui la surprise"
   },
   "en": {
@@ -75,13 +89,11 @@
       "Photos from your phone are enough",
       "It arrives framed, nothing for her to do"
     ],
-    "from": "Photo gift from {gift} · Iris Family from {iris3}",
+    "from": "Photo gift from {gift} · Iris from {iris1}",
     "cta": "Choose her gift",
     "pick": "What will touch her",
     "heroAlt": "A framed photo gift full of memories, next to an Iris Family",
     "note": "Iris Family: {iris3} for 3 eyes, {iris4} for 4, then +{iris_extra} per eye.",
-    "ownT": "Your family photo, large",
-    "ownLead": "Your photo is in the frame. Tap it to change it.",
     "final": "Surprise her"
   },
   "ar": {
@@ -99,13 +111,11 @@
       "تصاور التيليفون كافيين",
       "كيوصل مكادري، ما عندها ما دير"
     ],
-    "from": "هدية بالتصاور من {gift} · Iris العائلة من {iris3}",
+    "from": "هدية بالتصاور من {gift} · Iris من {iris1}",
     "cta": "ختارو الكادو ديالها",
     "pick": "اللي غادي يفرّحها",
     "heroAlt": "هدية بالتصاور مكادرية عامرة بالذكريات، حداها Iris ديال العائلة",
     "note": "Iris العائلة: {iris3} ل 3 عينين، {iris4} ل 4، ومن بعد +{iris_extra} لكل عين.",
-    "ownT": "تصويرة العائلة، كبيرة",
-    "ownLead": "التصويرة ديالكم فالكادر. كليكيو عليها باش تبدّلوها.",
     "final": "ديرو ليها السوربريز"
   }
 }

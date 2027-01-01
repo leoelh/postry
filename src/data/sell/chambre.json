@@ -60,25 +60,58 @@
       "height": 1654
     }
   ],
-  "tuto": [],
+  "items": [
+    {
+      "own": "a3"
+    },
+    {
+      "iris": 2
+    },
+    {
+      "gift": "make-it-yours"
+    },
+    {
+      "gift": "photo-dump-bw"
+    }
+  ],
+  "mix": [
+    "pink",
+    "dark",
+    "cars",
+    "anime",
+    "motivation",
+    "football",
+    "rap",
+    "cats"
+  ],
+  "pack": {
+    "n": 3,
+    "mode": "a4",
+    "own": 0,
+    "group": "art"
+  },
+  "tuto": [
+    "gift",
+    "iris"
+  ],
   "fr": {
     "name": "Chambre",
-    "title": "Relooke ta chambre avec 3 affiches encadrées",
-    "description": "Un pack de 3 affiches encadrées dans ton style : art sombre, girls, voitures, anime, motivation. Livré partout au Maroc, payé à la livraison.",
-    "eyebrow": "Packs de 3 affiches encadrées",
+    "title": "Relooke ta chambre avec des affiches encadrées",
+    "description": "Des affiches encadrées dans ton style, à l'unité ou en pack : art, girls, voitures, anime, motivation, ta photo. Livré partout au Maroc, payé à la livraison.",
+    "eyebrow": "Affiches encadrées, à l'unité ou en pack",
     "h": {
       "a": "Relooke ta chambre pour moins de {under}.",
       "b": "3 cadres au mur, et ta chambre change."
     },
-    "p": "3 affiches encadrées dans ton style. Tu les accroches, c'est fini.",
+    "p": "Une affiche, un pack, ta photo : tu prends ce que tu veux. Tu l'accroches, c'est fini.",
     "benefits": [
       "Tu choisis ton style",
       "Tu changes l'affiche que tu veux",
       "Tu paies quand tu reçois"
     ],
-    "cta": "Choisir mon pack",
+    "cta": "Choisir mes affiches",
     "pick": "C'est quoi, ton style ?",
-    "pickLead": "Touche une affiche pour la changer, ou mets ta photo.",
+    "pickLead": "Change les affiches, le nombre et la taille. Ou mets ta photo.",
     "heroAlt": "Une chambre avec trois affiches encadrées au-dessus du lit, sous une étagère éclairée",
     "after": "Après",
     "photosT": "Après : quelques cadres, une autre chambre",
@@ -104,22 +137,22 @@
   },
   "en": {
     "name": "Bedroom",
-    "title": "Redo your room with 3 framed posters",
-    "description": "A pack of 3 framed posters in your style: dark art, girls, cars, anime, motivation. Delivered all over Morocco, cash on delivery.",
-    "eyebrow": "Packs of 3 framed posters",
+    "title": "Redo your room with framed posters",
+    "description": "Framed posters in your style, one by one or in a pack: art, girls, cars, anime, motivation, your own photo. Delivered all over Morocco, cash on delivery.",
+    "eyebrow": "Framed posters, one by one or in a pack",
     "h": {
       "a": "Redo your room for less than {under}.",
       "b": "3 frames on the wall, and your room changes."
     },
-    "p": "3 framed posters in your style. Hang them up, and you're done.",
+    "p": "One poster, a pack, your own photo: take what you like. Hang it up, and you're done.",
     "benefits": [
       "You pick your style",
       "You swap any poster you like",
       "You pay when you get it"
     ],
-    "cta": "Choose my pack",
+    "cta": "Choose my posters",
     "pick": "What's your style?",
-    "pickLead": "Tap a poster to change it, or use your photo.",
+    "pickLead": "Change the posters, how many, and the size. Or use your photo.",
     "heroAlt": "A bedroom with three framed posters above the bed, under a lit shelf",
     "after": "After",
     "photosT": "After: a few frames, another room",
@@ -145,22 +178,22 @@
   },
   "ar": {
     "name": "البيت",
-    "title": "بدّل البيت ديالك ب 3 بوسترات مكادرين",
-    "description": "باك ديال 3 بوسترات مكادرين على ذوقك: فن مظلم، بنات، طوموبيلات، أنمي، موتيفاسيون. كنوصلو لكل المغرب والخلاص عند التوصيل.",
-    "eyebrow": "باكات ديال 3 بوسترات مكادرين",
+    "title": "بدّل البيت ديالك ببوسترات مكادرين",
+    "description": "بوسترات مكادرين على ذوقك، وحدة بوحدة ولا فباك: فن، بنات، طوموبيلات، أنمي، موتيفاسيون، وتصويرتك. كنوصلو لكل المغرب والخلاص عند التوصيل.",
+    "eyebrow": "بوسترات مكادرين، وحدة بوحدة ولا فباك",
     "h": {
       "a": "بدّل البيت ديالك بقل من {under}.",
       "b": "3 كادرات فالحيط، والبيت يولّي آخر."
     },
-    "p": "3 بوسترات مكادرين على ذوقك. علّقهم وصافي.",
+    "p": "بوستر واحد، باك، ولا تصويرتك: خود اللي بغيتي. علّقو وصافي.",
     "benefits": [
       "كتختار الستيل ديالك",
       "كتبدّل البوستر اللي بغيتي",
       "كتخلّص ملّي توصلك"
     ],
-    "cta": "نختار الباك ديالي",
+    "cta": "نختار البوسترات ديالي",
     "pick": "شنو هو الستيل ديالك؟",
-    "pickLead": "كليكي على بوستر باش تبدّلو، ولا دير تصويرتك.",
+    "pickLead": "بدّل البوسترات، شحال من واحد، والقياس. ولا دير تصويرتك.",
     "heroAlt": "بيت النعاس فيه تلاتة ديال البوسترات مكادرين فوق الناموسية، تحت رف مضوّي",
     "after": "من بعد",
     "photosT": "من بعد: شي كادرات، وبيت آخر",

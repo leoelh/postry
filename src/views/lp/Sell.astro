@@ -4,19 +4,25 @@
  * /ar/lp-saint-valentin/ and the others. Everything that differs is in
  * src/data/sell/<page>.json; the shared texts are `sell` in src/i18n/lp.*.json.
  *
- * Short on purpose: the angle, the products (one tap each), the prices, proof,
- * three steps, four questions. The order form is in the cart (LpShell `sheet`),
+ * The angle is in the words, the pictures and what comes first, never in what
+ * can be bought: every page sells the whole shop (every poster, packs of any
+ * number, Iris for one, two or a family, every photo gift, their own photo).
+ * Then the prices, proof, three steps, four questions. The order form is in the cart (LpShell `sheet`),
  * which opens on it from the bottom bar. What is made with the customer's eyes
  * or photos unfolds in the page: the Iris builder, the frame for their photo.
  *
- *   items   { posters: group, n } · { chips: true, n } · { iris: eyes } · { gift: id } · { own: 'a3' }
- *   pack    the page's pack, open to change · packs: a row of packs of 3, by style
+ *   items   what comes first: { posters: group, n } · { iris: eyes } · { gift: id } · { own: 'a3' }
+ *   mix     groups that take turns at the top of "all the posters"; cats: its first chips;
+ *           browse: 'first' puts it before the other products
+ *   pack    how the pack builder starts · packs: a row of ready packs, by style
  *   season  'valentine': the words follow the calendar (valentine() in src/lib/lp.js)
  */
 import LpShell from '../../components/lp/LpShell.astro';
 import LpPack from '../../components/lp/LpPack.astro';
 import LpBuilder from '../../components/lp/LpBuilder.astro';
 import LpPhotos from '../../components/lp/LpPhotos.astro';
+import LpPosters from '../../components/lp/LpPosters.astro';
+import GiftCard from '../../components/GiftCard.astro';
 import LpTuto from '../../components/lp/LpTuto.astro';
 import LpOffer3 from '../../components/lp/LpOffer3.astro';
 import GiftPic from '../../components/lp/GiftPic.astro';
@@ -37,7 +43,7 @@ import { giftsFree, giftsOpen } from '../../lib/gift-open.js';
 import { irisCm } from '../../lib/frames.js';
 import { packOffer, tierRows } from '../../lib/tiers.js';
 import { SELL_PAGES } from '../../lib/sell-pages.js';
-import { DELIVERY, offerPrice, postersFor, under, valentine, valentineBy } from '../../lib/lp.js';
+import { DELIVERY, mixOf, offerPrice, postersFor, under, valentine, valentineBy } from '../../lib/lp.js';
 
 interface Props { lang: 'fr' | 'en' | 'ar'; lp: string }
 const { lang, lp } = Astro.props;
@@ -69,30 +75,19 @@ const say = (x: string | Record<string, string>) => (typeof x === 'string' ? r(x
 
 // ---------- Products ----------
 const SPARE = 2; // for a poster switched off in the sheet
-const posterItem = D.items?.find((x: any) => x.posters || x.chips);
+const posterItem = D.items.find((x: any) => x.posters);
 const show = posterItem?.n ?? 0;
-let posters: { p: any; k: string[] }[] = [];
-if (posterItem?.posters) posters = postersFor(posterItem.posters, products, show + SPARE).map((p) => ({ p, k: ['all'] }));
-const chips: string[] = (posterItem?.chips ? D.chips : []).filter((k: string) => postersFor(k, products).length >= 3);
-if (chips.length) {
-  // "All" starts with the best of each passion, then a second one.
-  const lists = chips.map((k) => postersFor(k, products, show + SPARE).map((p) => ({ p, k })));
-  const mix = [0, 1].flatMap((i) => lists.map((l) => l[i])).filter(Boolean);
-  const byId = new Map<string, { p: any; k: string[] }>();
-  for (const { p } of mix) if (!byId.has(p.id)) byId.set(p.id, { p, k: ['all'] });
-  for (const { p, k } of lists.flat()) { if (!byId.has(p.id)) byId.set(p.id, { p, k: [] }); byId.get(p.id)!.k.push(k); }
-  posters = [...byId.values()];
-}
-const first = new Set(posters.filter((x) => x.k.includes('all')).slice(0, show).map((x) => x.p.id));
-const made = (D.items ?? []).filter((x: any) => x.iris || x.own || (x.gift && open)); // with the customer's eyes or photos
+const posters: any[] = posterItem ? postersFor(posterItem.posters, products, show + SPARE) : [];
+const mix = mixOf(D.mix, products, 6, posters.map((p) => p.id));
+const made = D.items.filter((x: any) => x.iris || x.own || (x.gift && open)); // with the customer's eyes or photos
 const before = made.filter((x: any) => D.items.indexOf(x) < D.items.indexOf(posterItem)), after = made.filter((x: any) => !before.includes(x));
 const packs = (D.packs ?? []).map((x: any) => ({ ...x, pool: postersFor(x.group, products, 14) })).filter((x: any) => x.pool.length >= 3);
-const ownCard = D.items?.find((x: any) => x.own);
-const hasIris = made.some((x: any) => x.iris), hasGift = made.some((x: any) => x.gift);
+const allGifts = gifts.filter((x) => x.active);
+const inPicks = new Set(made.map((x: any) => x.gift).filter(Boolean));
 const kinds = (D.tuto ?? []).filter((k: string) => k !== 'gift' || open);
 const editor = (id: string) => `${href(lang, 'cadeau-photo/creer')}?t=${id}&lp=${lp}`;
-const pool = D.pack ? postersFor(D.pack.group, products, 14) : [];
-const packOn = D.pack && pool.length >= D.pack.n - D.pack.own;
+const pool = postersFor(D.pack.group, products, 14);
+const shop = [['#posters', W.shop.posters], ['#pack', W.shop.packs], ['#creer', W.shop.iris], ...(open ? [['#gifts', W.shop.gifts]] : []), ['', W.shop.photo]];
 
 // ---------- Prices ----------
 const rows = tierRows('a4', S).map((x, i) => ({ t: W.offer[`row${i + 1}`], k: ['1', '2', '3plus'][i] }));
@@ -102,8 +97,8 @@ const wa = W.waHello.replace('{page}', P.name);
 const page = {
   title: P.title, description: P.description, cta: P.cta,
   faq: {
-    ...(P.delay ? { delay: { q: C.faq.delay.q, a: `${say(P.delay)} ${hasGift || hasIris ? r(`${W.offer.free}.`) : ''}` } } : {}),
-    sizes: { q: C.faq.sizes.q, a: `${C.faq.sizes.a}${hasIris ? ` ${W.sizesIris}` : ''}` },
+    ...(P.delay ? { delay: { q: C.faq.delay.q, a: `${say(P.delay)} ${r(`${W.offer.free}.`)}` } } : {}),
+    sizes: { q: C.faq.sizes.q, a: `${C.faq.sizes.a} ${W.sizesIris}` },
     change: W.change, ...P.faq,
   },
 };
@@ -118,9 +113,10 @@ const sizes = '(min-width: 80rem) 38rem, (min-width: 56rem) 46vw, 92vw';
         {D.hero.photo && <Photo {...D.hero.photo} alt={P.heroAlt} sizes={sizes} eager />}
         {D.hero.after && <span class="sl__tag">{P.after}</span>}
         {D.hero.frames && (
-          <div class="sl__pair" role="img" aria-label={P.heroAlt}>
+          <div class:list={['sl__pair', { 'sl__pair--two': D.hero.frames.gift2 }]} role="img" aria-label={P.heroAlt}>
             <GiftPic t={giftOf(D.hero.frames.gift)} sizes="(min-width: 56rem) 18rem, 42vw" eager />
-            <IrisPreview layout="merge" samples={D.hero.frames.iris} />
+            {D.hero.frames.gift2 && <GiftPic t={giftOf(D.hero.frames.gift2)} sizes="(min-width: 56rem) 18rem, 42vw" eager />}
+            {D.hero.frames.iris && <IrisPreview layout="merge" samples={D.hero.frames.iris} />}
           </div>
         )}
       </div>
@@ -144,15 +140,20 @@ const sizes = '(min-width: 80rem) 38rem, (min-width: 56rem) 46vw, 92vw';
     </div>
   </section>
 
+  {/* The whole shop, one tap away. */}
+  <nav class="sl__shopnav tone-plum" aria-label={W.shop.label}>
+    <div class="container"><ul class="chips" role="list">
+      {shop.map(([to, text]) => <li>{to === '#creer' ? <button type="button" class="chip" data-iris-go="1">{text}</button>
+        : to ? <a class="chip" href={to}>{text}</a>
+        : <label class="chip"><input class="visually-hidden" type="file" accept="image/*" multiple data-lp-file data-own-photo />{text}</label>}</li>)}
+    </ul></div>
+  </nav>
+
   <section id="pick" class="section tone-plum tone-alt sl__pick" aria-labelledby="pick-title" data-lp-pick>
     <div class="container">
       <h2 id="pick-title" class="lpx__h" set:html={say(P.pick)} />
       {P.pickLead && <p class="lpx__lead">{P.pickLead}</p>}
-      {chips.length > 0 && (
-        <div class="chips sl__chips" role="group" aria-label={W.passion}>
-          {['all', ...chips].map((k, i) => <button type="button" class="chip" data-chip={k} aria-pressed={i === 0 ? 'true' : 'false'}>{k === 'all' ? W.all : W.chips[k]}</button>)}
-        </div>
-      )}
+      {D.browse === 'first' && <div id="posters"><LpPosters lang={lang} first={mix} cats={D.cats} /></div>}
       {packs.length > 0 && (
         <ul class="lpks" role="list">
           {packs.map((x: any) => <LpPack lang={lang} slim title={P.packsT[x.k]} n={3} mode="a4" pool={x.pool} add={W.add} />)}
@@ -160,16 +161,16 @@ const sizes = '(min-width: 80rem) 38rem, (min-width: 56rem) 46vw, 92vw';
       )}
       {D.items && (
         <ul class="pgrid sl__grid" role="list" data-sell-grid data-show={show} data-size="a4">
-          {[before, null, after].map((list) => list === null ? posters.map(({ p, k }) => (
-            <li data-poster={p.id} data-k={k.join(' ')} hidden={!first.has(p.id)}><ProductCard lang={lang} product={p} landing /><QuickAdd lang={lang} product={p} /></li>
+          {[before, null, after].map((list) => list === null ? posters.map((p, i) => (
+            <li data-poster={p.id} hidden={i >= show}><ProductCard lang={lang} product={p} landing /><QuickAdd lang={lang} product={p} /></li>
           )) : list.map((x: any) => x.iris ? (
             <li class="sl__made">
-              <button type="button" class="gc lift" data-iris-go={x.iris} data-family={x.family ? '' : undefined} aria-label={W.createA.replace('{name}', x.family ? W.irisFamily : W.irisDuo)}>
+              <button type="button" class="gc lift" data-iris-go={x.iris} aria-label={W.createA.replace('{name}', W.irisAll)}>
                 <span class="pcs">{x.family ? <IrisPreview layout="merge" samples={[1, 5, 2, 4]} /> : <PosterFrame src="/iris/home-duo.webp" size="a5" land dark />}</span>
-                <span class="pcn">{x.family ? W.irisFamily : W.irisDuo}</span>
-                <span class="pcm" set:html={(x.family ? W.from : W.at).replace('{size}', 'A5').replace('{price}', live(`iris:${x.iris}`))} />
+                <span class="pcn">{W.irisAll}</span>
+                <span class="pcm" set:html={W.from.replace('{size}', 'A5').replace('{price}', live('iris:1'))} />
               </button>
-              <button type="button" class="quick" data-iris-go={x.iris} data-family={x.family ? '' : undefined} tabindex="-1" aria-hidden="true">+ {W.create}</button>
+              <button type="button" class="quick" data-iris-go={x.iris} tabindex="-1" aria-hidden="true">+ {W.create}</button>
             </li>
           ) : x.gift ? (
             <li class="sl__made" id={`t-${x.gift}`} data-gift={x.gift} hidden={!giftOf(x.gift).active}>
@@ -183,12 +184,12 @@ const sizes = '(min-width: 80rem) 38rem, (min-width: 56rem) 46vw, 92vw';
           ) : (
             <li class="sl__made">
               <label class="gc lift">
-                <input class="visually-hidden" type="file" accept="image/*" multiple data-lp-file />
+                <input class="visually-hidden" type="file" accept="image/*" multiple data-lp-file data-own-photo />
                 <span class="pcs"><span class="fr fr--a4"><span class="sl__mine"><Icon name="image" /><b>{W.frameTap}</b></span></span></span>
                 <span class="pcn">{W.yourPhoto}</span>
                 <span class="pcm" set:html={W.at.replace('{size}', x.own.toUpperCase()).replace('{price}', live(`poster:${x.own}`))} />
               </label>
-              <label class="quick" aria-hidden="true"><input class="visually-hidden" type="file" accept="image/*" multiple tabindex="-1" data-lp-file />+ {W.create}</label>
+              <label class="quick" aria-hidden="true"><input class="visually-hidden" type="file" accept="image/*" multiple tabindex="-1" data-lp-file data-own-photo />+ {W.create}</label>
             </li>
           )))}
         </ul>
@@ -197,9 +198,31 @@ const sizes = '(min-width: 80rem) 38rem, (min-width: 56rem) 46vw, 92vw';
     </div>
   </section>
 
-  {hasIris && <div data-fold="iris" hidden><IrisBuilder lang={lang} start={2} guideOpen={false} /></div>}
-  {packOn && <LpBuilder lang={lang} id="pack" title={P.packT} lead={P.packLead} n={D.pack.n} mode={D.pack.mode} own={D.pack.own} pool={pool} themes={false} photoCta={P.packCta} class="tone-plum sl__pack" />}
-  {ownCard && !packOn && <div data-fold="own" hidden><LpBuilder lang={lang} id="own" title={P.ownT} lead={P.ownLead} n={1} mode={ownCard.own} own={1} pool={[]} themes={false} class="tone-plum sl__pack" /></div>}
+  <div data-fold="iris" hidden><IrisBuilder lang={lang} start={1} guideOpen={false} /></div>
+
+  {D.browse !== 'first' && (
+    <section id="posters" class="section tone-plum" aria-labelledby="posters-title">
+      <div class="container">
+        <h2 id="posters-title" class="lpx__h">{W.shop.postersT}</h2>
+        <p class="lpx__lead">{W.shop.postersLead}</p>
+        <LpPosters lang={lang} first={mix} cats={D.cats} />
+      </div>
+    </section>
+  )}
+
+  <LpBuilder lang={lang} id="pack" title={W.shop.packT} lead={W.shop.packLead} n={D.pack.n} mode={D.pack.mode} own={D.pack.own} pool={pool} photoCta={W.shop.packCta} class="tone-plum tone-alt sl__pack" />
+
+  {open && (
+    <section id="gifts" class="section tone-rose sl__gifts" aria-labelledby="gifts-title" data-gift-link>
+      <div class="container">
+        <h2 id="gifts-title" class="lpx__h">{W.shop.giftsT}</h2>
+        <p class="lpx__lead">{W.shop.giftsLead}</p>
+      </div>
+      <ul class="rail" role="list">
+        {allGifts.map((x) => <li id={inPicks.has(x.id) ? undefined : `t-${x.id}`} data-gift={x.id}><GiftCard t={x} own={x.free} tag={x.free ? own : undefined} href={editor(x.id)} label={W.createA.replace('{name}', x.name)} data-keep-query><Fragment set:html={W.at.replace('{size}', 'A4').replace('{price}', live(`gift:${x.id}:a4`))} /></GiftCard></li>)}
+      </ul>
+    </section>
+  )}
 
   <section class="section tone-plum" aria-labelledby="offer-title">
     <div class="container lpx__narrow">
@@ -210,7 +233,7 @@ const sizes = '(min-width: 80rem) 38rem, (min-width: 56rem) 46vw, 92vw';
         <tbody>{rows.map((x) => <tr><th scope="row">{x.t}</th>{(['a4', 'a3'] as const).map((z) => <td set:html={priceTag(`${z}_price_${x.k}`, S[`${z}_price_${x.k}` as keyof typeof S], lang)} />)}</tr>)}</tbody>
       </table>
       <ul class="sl__plus sl__plus--offer" role="list">
-        {[['truck', W.offer.free], ['check', W.offer.off], ['plus', W.offer.more], ...(giftShip && (hasGift || hasIris) ? [['heart', W.offer.gift]] : [])].map(([i, x]) => <li><Icon name={i as any} /> <span set:html={r(x)} /></li>)}
+        {[['truck', W.offer.free], ['check', W.offer.off], ['plus', W.offer.more], ...(giftShip ? [['heart', W.offer.gift]] : [])].map(([i, x]) => <li><Icon name={i as any} /> <span set:html={r(x)} /></li>)}
       </ul>
     </div>
   </section>
@@ -271,9 +294,20 @@ const sizes = '(min-width: 80rem) 38rem, (min-width: 56rem) 46vw, 92vw';
   :lang(ar) .sl__pair .fr { --k: 1.45; }
   .sl__pair .fr { transition: none; }
   @media (min-width: 56rem) { .lph2 .lph2__media.sl__wall { height: min(70svh, 36rem); } .sl__pair { gap: 2.5rem; } .lph2 .sl__pair .fr { --k: 2.8; } }
+  /* Two big frames side by side: a little smaller, both whole. */
+  @media (min-width: 56rem) { .lph2 .sl__pair--two .fr { --k: 2.15; } .sl__pair.sl__pair--two { gap: 1.75rem; } }
+  @media (min-width: 80rem) { .lph2 .sl__pair--two .fr { --k: 2.35; } }
   .sl__tag { position: absolute; inset-block-start: 0.875rem; inset-inline-start: 0.875rem; padding: 0.3rem 0.75rem; font-size: 0.75rem; font-weight: 700; color: #191715; background: #f7f4ef; }
 
-  .sl__chips { margin-block-start: 1.125rem; }
+  .sl__shopnav { padding-block: 0.25rem 1.5rem; }
+  @media (max-width: 63.99rem) { .sl__shopnav ul.chips { padding-inline: var(--gutter); } }
+  .sl__shopnav .chip { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
+  .sl__shopnav label:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+  :is(#posters, #pack, #gifts, #pick) { scroll-margin-block-start: 3.5rem; }
+  .sl__gifts .rail > li { width: var(--pc-col); }
+  .sl__gifts .rail > li[hidden] { display: none; }
+  .sl__gifts .pcm { color: var(--body); }
+  @media (min-width: 64rem) { .sl__gifts ul.rail { --cols: 5; row-gap: 2.5rem; --pc-col: calc((min(100vw - 2 * var(--gutter), var(--container)) - 4 * 1.5rem) / 5); } .sl__gifts .rail > li { width: auto; } }
   .sl__grid { margin-block-start: 1.5rem; }
   .sl__grid .gc { display: flex; flex-direction: column; width: 100%; min-width: 0; text-align: start; color: inherit; cursor: pointer; }
   .sl__grid .quick { display: inline-flex; align-items: center; gap: 0.3em; cursor: pointer; }
@@ -286,9 +320,9 @@ const sizes = '(min-width: 80rem) 38rem, (min-width: 56rem) 46vw, 92vw';
   .sl__mine { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 0.4rem; padding: 0.5rem; text-align: center; font-size: 0.8125rem; line-height: 1.35; color: #191715; background: linear-gradient(rgb(247 244 239 / 0.62), rgb(247 244 239 / 0.62)), url('/media/ph-photo.webp') center / cover, #ddd3c6; }
   .sl__mine .icon { font-size: 1.6rem; }
   .sl__note { margin-block-start: 1.5rem; max-width: none; font-size: 0.8125rem; font-weight: 600; line-height: 1.6; color: var(--body); }
-  /* Packs by style: the choice is the picture. Size and number are in the cart. */
-  .sl__pick .lpks .lpk :is(.lpk__opts, .lpk__more) { display: none; }
-  .sl__pick .lpks .lpk__stage { min-height: 0; }
+  /* Packs by style: any number, any size. */
+  .sl__pick .lpks .lpk__mat { display: none; }
+  .sl__pick .lpks .lpk__stage { flex: none; min-height: 13rem; }
   @media (min-width: 72rem) { .sl__pick ul.lpks { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
   .sl__t { width: 100%; margin-block-start: 1rem; border-collapse: collapse; font-size: 0.875rem; color: var(--ink); }

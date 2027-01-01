@@ -1,0 +1,54 @@
+---
+/**
+ * Every poster of the shop on an ad page: search, a chip for each category, one
+ * tap to add. The page chooses what comes first (`first`, poster ids) and the
+ * order of the chips (`cats`, the sheet's categories); nothing is left out but
+ * the few that ad platforms refuse (AVOID). Behaviour: src/scripts/sell-lp.js.
+ */
+import ProductCard from '../ProductCard.astro';
+import QuickAdd from '../QuickAdd.astro';
+import Icon from '../Icon.astro';
+import { lpT } from '../../i18n/lp.js';
+import { t } from '../../i18n/index.js';
+import { bakedCatalog } from '../../lib/catalog-data.js';
+import { eligible, ordered } from '../../lib/lp.js';
+interface Props { lang: string; first?: string[]; cats?: string[]; show?: number }
+const { lang, first = [], cats = [], show = 8 } = Astro.props;
+const C = t(lang, Astro.locals.dialect).catalog;
+const names = (lpT(lang) as any).sell.cats;
+const list = ordered(eligible(bakedCatalog().products), first) as any[];
+const own = new Set(list.map((p) => p.category).filter(Boolean));
+const chips = [...new Set([...cats, ...Object.keys(names), ...own])].filter((c) => own.has(c));
+---
+<div class="lpall" data-posters data-first={first.join(',')} data-show={show}>
+  <label class="lpall__search">
+    <Icon name="search" />
+    <input type="search" data-pp-search placeholder={C.search} aria-label={C.searchA} enterkeyhint="search" autocomplete="off" />
+  </label>
+  <div class="chips lpall__chips" role="group" aria-label={C.filter}>
+    <button type="button" class="chip" data-pp-cat="" aria-pressed="true">{C.all}</button>
+    {chips.map((c) => <button type="button" class="chip" data-pp-cat={c} aria-pressed="false">{names[c] ?? c}</button>)}
+  </div>
+  <ul class="pgrid lpall__grid" role="list" data-pp-grid data-size="a4">
+    {list.slice(0, show).map((p) => <li data-id={p.id}><ProductCard lang={lang} product={p} landing /><QuickAdd lang={lang} product={p} /></li>)}
+  </ul>
+  <p class="lpall__none" data-pp-none hidden>{C.empty}</p>
+  <button type="button" class="btn btn--outline lpall__more" data-pp-more>{C.moreBtn}</button>
+  <template data-pp-tpl><li><ProductCard lang={lang} landing /><QuickAdd lang={lang} /></li></template>
+</div>
+
+<style>
+  .lpall { margin-block-start: 1.25rem; }
+  .lpall__search { display: flex; align-items: center; gap: 0.625rem; max-width: 34rem; min-height: 3rem; padding-inline: 0.875rem; background: var(--field); border: 1px solid var(--line-2); color: var(--muted); font-size: 1.1rem; }
+  .lpall__search:focus-within { border-color: var(--ink); }
+  .lpall__search input { flex: 1; min-width: 0; min-height: 2.875rem; border: 0; background: none; font: inherit; font-size: 1rem; color: var(--ink); outline: none; }
+  .lpall__search input::placeholder { font-size: 0.875rem; color: var(--muted); opacity: 1; }
+  .lpall__chips { margin-block-start: 0.875rem; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); }
+  @media (min-width: 64rem) { .lpall__chips { margin-inline: 0; padding-inline: 0; } }
+  .lpall__grid { margin-block-start: 1.5rem; }
+  /* Three rows first on a phone, two full rows on a computer. */
+  @media (max-width: 63.99rem) { .lpall__grid:not([data-on]) > li:nth-child(n + 7) { display: none; } }
+  .lpall__none { padding-block: 2rem; text-align: center; }
+  .lpall__more { display: flex; width: 100%; max-width: 26rem; margin: 1.75rem auto 0; }
+  :is(.lpall__none, .lpall__more)[hidden] { display: none; }
+</style>

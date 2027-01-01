@@ -138,6 +138,17 @@ export function searchable(products) {
   return products.filter((p) => n.get(p.id) === 1);
 }
 
+/** A list with these ids first, in their order; the rest follows as it was. */
+export function ordered(list, first) {
+  const at = new Map(first.map((id, i) => [id, i]));
+  return [...list].sort((a, b) => (at.get(a.id) ?? Infinity) - (at.get(b.id) ?? Infinity) || 0);
+}
+/** The best posters of several groups in turn: one of each, then the next of each. `skip`: ids shown elsewhere. */
+export function mixOf(groups, products, rounds = 6, skip = []) {
+  const lists = groups.map((k) => postersFor(k, products, rounds + skip.length).filter((p) => !skip.includes(p.id)).map((p) => p.id));
+  return [...new Set(Array.from({ length: rounds }, (_, i) => lists.map((l) => l[i])).flat().filter(Boolean))];
+}
+
 // ---------- The photo gift pages (src/views/lp/PhotoGift.astro) ----------
 
 /** The fully editable design: first on every photo gift page. */

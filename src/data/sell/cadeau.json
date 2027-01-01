@@ -1,0 +1,116 @@
+{
+  "hero": {
+    "frames": {
+      "gift": "friendship-polaroids",
+      "iris": [
+        1,
+        5,
+        2
+      ]
+    }
+  },
+  "items": [
+    {
+      "gift": "make-it-yours"
+    },
+    {
+      "iris": 2
+    },
+    {
+      "gift": "friendship-polaroids"
+    },
+    {
+      "own": "a3"
+    },
+    {
+      "gift": "birthday-letter"
+    },
+    {
+      "posters": "gift",
+      "n": 3
+    }
+  ],
+  "mix": [
+    "pink",
+    "cars",
+    "football",
+    "art",
+    "anime",
+    "cats",
+    "rap",
+    "motivation"
+  ],
+  "pack": {
+    "n": 3,
+    "mode": "a4",
+    "own": 0,
+    "group": "gift"
+  },
+  "tuto": [
+    "gift",
+    "iris"
+  ],
+  "fr": {
+    "name": "Cadeau",
+    "title": "Un cadeau pour ceux que vous aimez",
+    "description": "Leurs photos, leurs yeux ou l'affiche qui leur ressemble, dans un vrai cadre. Livré partout au Maroc, payé à la livraison.",
+    "eyebrow": "Un cadeau personnel",
+    "h": {
+      "a": "Un cadeau fait pour ceux que vous aimez.",
+      "b": "Offrez un souvenir, pas encore un objet."
+    },
+    "p": "Leurs photos, leurs yeux ou l'affiche qui leur ressemble, dans un vrai cadre.",
+    "benefits": [
+      "Pour une maman, un frère, une amie, un ami",
+      "Avec leurs photos, leurs yeux ou leur passion",
+      "Il arrive encadré, prêt à offrir"
+    ],
+    "from": "Cadeau photo dès {gift} · affiches dès {a4_from}",
+    "cta": "Choisir un cadeau",
+    "pick": "Pour ceux que vous aimez",
+    "heroAlt": "Un cadeau photo encadré plein de photos d'amis, à côté d'un Iris",
+    "final": "Qui allez-vous surprendre ?"
+  },
+  "en": {
+    "name": "Gift",
+    "title": "A gift for the people you love",
+    "description": "Their photos, their eyes or the poster that is just like them, in a real frame. Delivered all over Morocco, cash on delivery.",
+    "eyebrow": "A personal gift",
+    "h": {
+      "a": "A gift made for the people you love.",
+      "b": "Give a memory, not one more thing."
+    },
+    "p": "Their photos, their eyes or the poster that is just like them, in a real frame.",
+    "benefits": [
+      "For a mum, a brother, a sister, a friend",
+      "With their photos, their eyes or what they love",
+      "It arrives framed, ready to give"
+    ],
+    "from": "Photo gift from {gift} · posters from {a4_from}",
+    "cta": "Choose a gift",
+    "pick": "For the people you love",
+    "heroAlt": "A framed photo gift full of photos of friends, next to an Iris",
+    "final": "Who will you surprise?"
+  },
+  "ar": {
+    "name": "كادو",
+    "title": "كادو للناس اللي كتبغيو",
+    "description": "تصاورهم، عينيهم ولا البوستر اللي كيشبه ليهم، فكادر حقيقي. كنوصلو لكل المغرب والخلاص عند التوصيل.",
+    "eyebrow": "كادو مصاوب ليهم",
+    "h": {
+      "a": "كادو مصاوب للناس اللي كتبغيو.",
+      "b": "عطيو ذكرى، ماشي غير حاجة أخرى."
+    },
+    "p": "تصاورهم، عينيهم ولا البوستر اللي كيشبه ليهم، فكادر حقيقي.",
+    "benefits": [
+      "للوالدة، لخوك، لختك، ولا لصاحبك",
+      "بتصاورهم، بعينيهم، ولا بالحاجة اللي كيبغيو",
+      "كيوصل مكادري، واجد يتعطى"
+    ],
+    "from": "هدية بالتصاور من {gift} · بوسترات من {a4_from}",
+    "cta": "ختارو كادو",
+    "pick": "للناس اللي كتبغيو",
+    "heroAlt": "هدية بالتصاور مكادرية عامرة بتصاور الصحاب، حداها Iris",
+    "final": "شكون غادي تفرّحو؟"
+  }
+}

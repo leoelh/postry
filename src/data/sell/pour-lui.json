@@ -13,27 +13,48 @@
       "pos": "60% 52%"
     }
   },
-  "chips": [
+  "mix": [
     "cars",
     "football",
     "anime",
     "rap",
-    "motivation"
+    "motivation",
+    "pink",
+    "art",
+    "couple"
   ],
+  "cats": [
+    "Voitures",
+    "Sport",
+    "Anime",
+    "Musique",
+    "Motivation",
+    "Girls"
+  ],
+  "browse": "first",
   "items": [
-    {
-      "chips": true,
-      "n": 6
-    },
     {
       "iris": 2
     },
     {
       "own": "a3"
+    },
+    {
+      "gift": "make-it-yours"
+    },
+    {
+      "gift": "photo-dump-bw"
     }
   ],
+  "pack": {
+    "n": 3,
+    "mode": "a4",
+    "own": 0,
+    "group": "cars"
+  },
   "tuto": [
-    "iris"
+    "iris",
+    "gift"
   ],
   "fr": {
     "name": "Pour lui",
@@ -53,9 +74,8 @@
     "from": "Dès {a4_from} l'affiche encadrée",
     "cta": "Trouver son cadeau",
     "pick": "C'est quoi, sa passion ?",
+    "pickLead": "Des affiches pour lui, pour elle, pour vous : tout est là.",
     "heroAlt": "Une chambre avec des affiches encadrées de noir au mur et sur un meuble",
-    "ownT": "Sa photo, encadrée",
-    "ownLead": "Votre photo est dans le cadre. Touchez-la pour la changer.",
     "final": "Vous avez trouvé le sien ?"
   },
   "en": {
@@ -76,9 +96,8 @@
     "from": "From {a4_from} per framed poster",
     "cta": "Find his gift",
     "pick": "What is he into?",
+    "pickLead": "Posters for him, for her, for you: it is all here.",
     "heroAlt": "A room with black-framed posters on the wall and on a cabinet",
-    "ownT": "His photo, framed",
-    "ownLead": "Your photo is in the frame. Tap it to change it.",
     "final": "Found his?"
   },
   "ar": {
@@ -99,9 +118,8 @@
     "from": "البوستر المكادري من {a4_from}",
     "cta": "لقاو الكادو ديالو",
     "pick": "شنو كيعجبو؟",
+    "pickLead": "بوسترات ليه، ليها، وليكم: كلشي هنا.",
     "heroAlt": "بيت فيه بوسترات بكادر كحل فالحيط وفوق الموبل",
-    "ownT": "تصويرتو، مكادرية",
-    "ownLead": "التصويرة ديالكم فالكادر. كليكيو عليها باش تبدّلوها.",
     "final": "لقيتو الكادو ديالو؟"
   }
 }
