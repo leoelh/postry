@@ -9,13 +9,14 @@ import Base from '../layouts/Base.astro';
 import { t, href } from '../i18n/index.js';
 import { lpPath } from '../i18n/lp.js';
 import { PHOTO_PAGES } from '../lib/photo-pages.js';
+import { SELL_PAGES } from '../lib/sell-pages.js';
 interface Props { lang: string }
 const { lang } = Astro.props;
 const T = t(lang, Astro.locals.dialect);
 const G = T.gift;
 const E = G.ed;
 // Opened from an ad page (&lp=photo-love&v=a): the way back, and where the order is finished.
-const pages = Object.fromEntries(Object.keys(PHOTO_PAGES).map((k) => [k, lpPath(lang, k)]));
+const pages = Object.fromEntries(Object.keys({ ...PHOTO_PAGES, ...SELL_PAGES }).map((k) => [k, lpPath(lang, k)]));
 ---
 <Base lang={lang} slug="cadeau-photo/creer" title={E.title} description={G.lead} noindex>
   <script is:inline define:vars={{ pages }}>

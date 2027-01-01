@@ -1,0 +1,107 @@
+{
+  "hero": {
+    "photo": {
+      "name": "/photos/hero-room-p",
+      "widths": [
+        640,
+        800,
+        1080,
+        1200
+      ],
+      "width": 1200,
+      "height": 1654,
+      "pos": "60% 52%"
+    }
+  },
+  "chips": [
+    "cars",
+    "football",
+    "anime",
+    "rap",
+    "motivation"
+  ],
+  "items": [
+    {
+      "chips": true,
+      "n": 6
+    },
+    {
+      "iris": 2
+    },
+    {
+      "own": "a3"
+    }
+  ],
+  "tuto": [
+    "iris"
+  ],
+  "fr": {
+    "name": "Pour lui",
+    "title": "Le cadeau qu'il va vraiment accrocher",
+    "description": "Voitures, foot, anime, rap ou motivation : sa passion encadrée, prête à accrocher. Livré partout au Maroc, payé à la livraison.",
+    "eyebrow": "Pour votre copain, votre frère, votre ami",
+    "h": {
+      "a": "Le cadeau qu'il va vraiment accrocher.",
+      "b": "Sa passion au mur, pas un cadeau oublié au tiroir."
+    },
+    "p": "Sa voiture de rêve, son joueur, son anime ou son rappeur : vous choisissez, on l'encadre.",
+    "benefits": [
+      "Un cadeau qui parle de lui",
+      "Cadre noir, prêt à accrocher",
+      "En A4 ou en A3, vous choisissez"
+    ],
+    "from": "Dès {a4_from} l'affiche encadrée",
+    "cta": "Trouver son cadeau",
+    "pick": "C'est quoi, sa passion ?",
+    "heroAlt": "Une chambre avec des affiches encadrées de noir au mur et sur un meuble",
+    "ownT": "Sa photo, encadrée",
+    "ownLead": "Votre photo est dans le cadre. Touchez-la pour la changer.",
+    "final": "Vous avez trouvé le sien ?"
+  },
+  "en": {
+    "name": "For him",
+    "title": "The gift he'll actually hang up",
+    "description": "Cars, football, anime, rap or motivation: what he loves, framed and ready to hang. Delivered all over Morocco, cash on delivery.",
+    "eyebrow": "For your boyfriend, brother or friend",
+    "h": {
+      "a": "The gift he'll actually hang up.",
+      "b": "What he loves on the wall, not a gift lost in a drawer."
+    },
+    "p": "His dream car, his player, his anime or his rapper: you pick, we frame it.",
+    "benefits": [
+      "A gift that is all about him",
+      "Black frame, ready to hang",
+      "A4 or A3, you choose"
+    ],
+    "from": "From {a4_from} per framed poster",
+    "cta": "Find his gift",
+    "pick": "What is he into?",
+    "heroAlt": "A room with black-framed posters on the wall and on a cabinet",
+    "ownT": "His photo, framed",
+    "ownLead": "Your photo is in the frame. Tap it to change it.",
+    "final": "Found his?"
+  },
+  "ar": {
+    "name": "ليه",
+    "title": "الكادو اللي غادي يعلّقو بصح",
+    "description": "طوموبيلات، كورة، أنمي، راب ولا موتيفاسيون: الحاجة اللي كيبغي، مكادرية وواجدة تتعلق. كنوصلو لكل المغرب والخلاص عند التوصيل.",
+    "eyebrow": "لصاحبك، لخوك، ولا للي عزيز عليك",
+    "h": {
+      "a": "الكادو اللي غادي يعلّقو بصح.",
+      "b": "الحاجة اللي كيبغي فالحيط، ماشي كادو منسي فالمجر."
+    },
+    "p": "الطوموبيل ديال حلامو، اللاعب ديالو، الأنمي ولا الرابور: ختارو، وحنا نكادريو.",
+    "benefits": [
+      "كادو كيهضر عليه هو",
+      "كادر كحل، واجد يتعلق",
+      "A4 ولا A3، كتختارو فالسلة"
+    ],
+    "from": "البوستر المكادري من {a4_from}",
+    "cta": "لقاو الكادو ديالو",
+    "pick": "شنو كيعجبو؟",
+    "heroAlt": "بيت فيه بوسترات بكادر كحل فالحيط وفوق الموبل",
+    "ownT": "تصويرتو، مكادرية",
+    "ownLead": "التصويرة ديالكم فالكادر. كليكيو عليها باش تبدّلوها.",
+    "final": "لقيتو الكادو ديالو؟"
+  }
+}

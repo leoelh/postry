@@ -1,13 +1,16 @@
 ---
 /** Bottom bar: the live cart total, how far free delivery is, and every design one tap away. Hidden over the order form.
+ *  slim: only once something is in the cart, as in the shop (OrderBar.astro): "3 affiches · 297 DH · Commander", to the form in the cart.
  *  idle: the line shown while the cart is empty (default: free delivery from n posters). designs: false without posters on the page. */
 import Icon from '../Icon.astro';
+import OrderBar from '../OrderBar.astro';
 import { lpT, rich } from '../../i18n/lp.js';
 import { SETTINGS as S } from '../../lib/catalog-data.js';
-interface Props { lang: string; cta: string; idle?: string; designs?: boolean }
-const { lang, cta, idle, designs = true } = Astro.props;
+interface Props { lang: string; cta: string; idle?: string; designs?: boolean; slim?: boolean }
+const { lang, cta, idle, designs = true, slim = false } = Astro.props;
 const C = lpT(lang).common;
 ---
+{slim ? <OrderBar lang={lang} toForm /> : (
 <div class="lpb" data-lp-bar aria-hidden="true" inert>
   <div class="lpb__in">
     <p class="lpb__t" data-bar-text aria-live="polite" set:html={rich(idle ?? C.bar.idle, S, lang)} />
@@ -15,6 +18,7 @@ const C = lpT(lang).common;
     <a class="lpb__cta" href="#pick" data-bar-cta data-idle={cta}><span data-bar-label>{cta}</span> <Icon name="arrow" /></a>
   </div>
 </div>
+)}
 
 <style>
   .lpb {

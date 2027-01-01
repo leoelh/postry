@@ -1,0 +1,8 @@
+---
+// Ad pages with one angle each, in Moroccan Darija: /ar/lp-saint-valentin/…. One file per page in src/data/sell/.
+import View from '../../views/lp/Sell.astro';
+import { sellPagePaths } from '../../lib/sell-pages.js';
+export const getStaticPaths = sellPagePaths;
+Astro.locals.dialect = 'darija';
+---
+<View lang="ar" lp={Astro.params.angle!} />

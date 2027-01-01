@@ -1,0 +1,111 @@
+{
+  "hero": {
+    "frames": {
+      "gift": "polaroid-wall",
+      "iris": [
+        1,
+        5,
+        2,
+        4
+      ]
+    }
+  },
+  "items": [
+    {
+      "iris": 3,
+      "family": true
+    },
+    {
+      "gift": "make-it-yours"
+    },
+    {
+      "gift": "polaroid-wall"
+    },
+    {
+      "own": "a3"
+    },
+    {
+      "gift": "unforgettable-moments"
+    },
+    {
+      "posters": "maman",
+      "n": 3
+    }
+  ],
+  "tuto": [
+    "gift",
+    "iris"
+  ],
+  "fr": {
+    "name": "Maman",
+    "title": "Pour celle qui garde toutes nos photos",
+    "description": "Vos photos de famille ou les yeux de toute la famille, dans un vrai cadre pour maman. Livré partout au Maroc, payé à la livraison.",
+    "eyebrow": "Un cadeau pour maman",
+    "h": {
+      "a": "Pour celle qui garde toutes nos photos.",
+      "b": "Toute la famille dans un cadre, pour elle."
+    },
+    "p": "Vos photos de famille, ou vos yeux à tous, dans un vrai cadre qu'elle verra chaque jour.",
+    "benefits": [
+      "Toute la famille réunie",
+      "Les photos de votre téléphone suffisent",
+      "Il arrive encadré, elle n'a rien à faire"
+    ],
+    "from": "Cadeau photo dès {gift} · Iris Famille dès {iris3}",
+    "cta": "Choisir son cadeau",
+    "pick": "Ce qui va la toucher",
+    "heroAlt": "Un cadeau photo encadré rempli de souvenirs, à côté d'un Iris Famille",
+    "note": "Iris Famille : {iris3} pour 3 yeux, {iris4} pour 4, puis +{iris_extra} par œil.",
+    "ownT": "Votre photo de famille, en grand",
+    "ownLead": "Votre photo est dans le cadre. Touchez-la pour la changer.",
+    "final": "Faites-lui la surprise"
+  },
+  "en": {
+    "name": "Mum",
+    "title": "For the one who keeps all our photos",
+    "description": "Your family photos, or the eyes of the whole family, in a real frame for mum. Delivered all over Morocco, cash on delivery.",
+    "eyebrow": "A gift for mum",
+    "h": {
+      "a": "For the one who keeps all our photos.",
+      "b": "The whole family in one frame, for her."
+    },
+    "p": "Your family photos, or everyone's eyes, in a real frame she will see every day.",
+    "benefits": [
+      "The whole family together",
+      "Photos from your phone are enough",
+      "It arrives framed, nothing for her to do"
+    ],
+    "from": "Photo gift from {gift} · Iris Family from {iris3}",
+    "cta": "Choose her gift",
+    "pick": "What will touch her",
+    "heroAlt": "A framed photo gift full of memories, next to an Iris Family",
+    "note": "Iris Family: {iris3} for 3 eyes, {iris4} for 4, then +{iris_extra} per eye.",
+    "ownT": "Your family photo, large",
+    "ownLead": "Your photo is in the frame. Tap it to change it.",
+    "final": "Surprise her"
+  },
+  "ar": {
+    "name": "ماما",
+    "title": "للي محافظة على كاع تصاورنا",
+    "description": "تصاور العائلة ولا العينين ديال العائلة كاملة، فكادر حقيقي لماما. كنوصلو لكل المغرب والخلاص عند التوصيل.",
+    "eyebrow": "كادو لماما",
+    "h": {
+      "a": "للي محافظة على كاع تصاورنا.",
+      "b": "العائلة كاملة فكادر واحد، ليها هي."
+    },
+    "p": "تصاور العائلة، ولا العينين ديالكم كاملين، فكادر حقيقي تشوفو كل نهار.",
+    "benefits": [
+      "العائلة كاملة مجموعة",
+      "تصاور التيليفون كافيين",
+      "كيوصل مكادري، ما عندها ما دير"
+    ],
+    "from": "هدية بالتصاور من {gift} · Iris العائلة من {iris3}",
+    "cta": "ختارو الكادو ديالها",
+    "pick": "اللي غادي يفرّحها",
+    "heroAlt": "هدية بالتصاور مكادرية عامرة بالذكريات، حداها Iris ديال العائلة",
+    "note": "Iris العائلة: {iris3} ل 3 عينين، {iris4} ل 4، ومن بعد +{iris_extra} لكل عين.",
+    "ownT": "تصويرة العائلة، كبيرة",
+    "ownLead": "التصويرة ديالكم فالكادر. كليكيو عليها باش تبدّلوها.",
+    "final": "ديرو ليها السوربريز"
+  }
+}

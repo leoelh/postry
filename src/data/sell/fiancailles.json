@@ -1,0 +1,105 @@
+{
+  "hero": {
+    "frames": {
+      "gift": "happy-engagement",
+      "iris": [
+        2,
+        5
+      ]
+    }
+  },
+  "items": [
+    {
+      "gift": "happy-engagement"
+    },
+    {
+      "iris": 2
+    },
+    {
+      "gift": "our-love-story"
+    },
+    {
+      "gift": "make-it-yours"
+    },
+    {
+      "own": "a3"
+    },
+    {
+      "posters": "couple",
+      "n": 3
+    }
+  ],
+  "tuto": [
+    "gift",
+    "iris"
+  ],
+  "fr": {
+    "name": "Fiançailles",
+    "title": "Leur histoire mérite d'être encadrée",
+    "description": "Un cadeau pour des fiancés ou de jeunes mariés : leur photo, leurs prénoms, leurs deux regards, dans un vrai cadre. Payé à la livraison.",
+    "eyebrow": "Fiançailles · Mariage",
+    "h": {
+      "a": "Leur histoire mérite d'être encadrée.",
+      "b": "Le cadeau qu'ils accrocheront chez eux."
+    },
+    "p": "Leur photo, leurs prénoms ou leurs deux regards, dans un cadre fait pour leur premier mur.",
+    "benefits": [
+      "Leurs prénoms et leur date sur Make it yours",
+      "Quelques photos d'eux suffisent",
+      "Il arrive encadré, prêt à offrir"
+    ],
+    "from": "Cadeau photo dès {gift} · Iris Duo à {iris2}",
+    "cta": "Choisir leur cadeau",
+    "pick": "Pour les fiancés",
+    "heroAlt": "Le modèle Happy Engagement encadré, à côté d'un Iris Duo",
+    "ownT": "Leur photo, encadrée en grand",
+    "ownLead": "La photo est dans le cadre. Touchez-la pour la changer.",
+    "final": "Un cadeau rien que pour eux"
+  },
+  "en": {
+    "name": "Engagement",
+    "title": "Their story deserves a frame",
+    "description": "A gift for an engaged or newly married couple: their photo, their names, their eyes, in a real frame. Cash on delivery.",
+    "eyebrow": "Engagement · Wedding",
+    "h": {
+      "a": "Their story deserves a frame.",
+      "b": "The gift they will hang in their home."
+    },
+    "p": "Their photo, their names or their eyes, in a frame made for their first wall.",
+    "benefits": [
+      "Their names and their date on Make it yours",
+      "A few photos of them are enough",
+      "It arrives framed, ready to give"
+    ],
+    "from": "Photo gift from {gift} · Iris Duo for {iris2}",
+    "cta": "Choose their gift",
+    "pick": "For the couple",
+    "heroAlt": "The Happy Engagement design in its frame, next to an Iris Duo",
+    "ownT": "Their photo, framed large",
+    "ownLead": "The photo is in the frame. Tap it to change it.",
+    "final": "A gift for the two of them"
+  },
+  "ar": {
+    "name": "الخطوبة",
+    "title": "القصة ديالهم تستاهل كادر",
+    "description": "كادو للمخطوبين ولا للعرسان الجداد: تصويرتهم، سمياتهم، ولا العينين ديالهم بجوج، فكادر حقيقي. الخلاص عند التوصيل.",
+    "eyebrow": "الخطوبة · العرس",
+    "h": {
+      "a": "القصة ديالهم تستاهل كادر.",
+      "b": "الكادو اللي غادي يعلّقوه فدارهم."
+    },
+    "p": "تصويرتهم، سمياتهم ولا العينين ديالهم بجوج، فكادر لأول حيط فدارهم.",
+    "benefits": [
+      "سمياتهم والتاريخ ديالهم على Make it yours",
+      "شي تصاور ديالهم كافيين",
+      "كيوصل مكادري، واجد يتعطى"
+    ],
+    "from": "هدية بالتصاور من {gift} · Iris Duo ب {iris2}",
+    "cta": "ختارو الكادو ديالهم",
+    "pick": "للمخطوبين",
+    "heroAlt": "الديزاين Happy Engagement فالكادر ديالو، حداه Iris Duo",
+    "ownT": "تصويرتهم، مكادرية كبيرة",
+    "ownLead": "التصويرة فالكادر. كليكيو عليها باش تبدّلوها.",
+    "final": "كادو ليهم بجوج"
+  }
+}

@@ -555,5 +555,72 @@
     "all": "Voir tous les modèles ({n})",
     "shop": "Découvrir plus de produits",
     "pauseS": "Pause"
+  },
+  "sell": {
+    "trust": [
+      "Payé à la livraison",
+      "Livré en {min} à {max} jours",
+      "Cadre en bois et verre, prêt à accrocher"
+    ],
+    "create": "Créer",
+    "add": "+ Ajouter",
+    "yourPhoto": "Votre photo",
+    "frameTap": "Choisir une photo",
+    "irisDuo": "Iris Duo",
+    "irisFamily": "Iris Famille",
+    "at": "{size} · {price}",
+    "from": "{size} · dès {price}",
+    "createA": "Créer : {name}",
+    "passion": "Sa passion",
+    "all": "Tout",
+    "chips": {
+      "cars": "Voitures & F1",
+      "football": "Foot",
+      "anime": "Anime",
+      "rap": "Rap",
+      "motivation": "Motivation"
+    },
+    "offer": {
+      "t": "Plus vous en prenez, moins ça coûte",
+      "row1": "1 affiche",
+      "row2": "2 affiches",
+      "row3": "3 affiches ou plus",
+      "each": "Prix de chaque affiche, cadre compris",
+      "free": "Livraison offerte dès {free} affiches",
+      "off": "−{off_pct} % dès {off_from} affiches",
+      "more": "Ajoutez-en autant que vous voulez",
+      "gift": "Livraison offerte aussi avec un Iris ou un cadeau photo"
+    },
+    "steps": {
+      "t": "Comment ça marche",
+      "list": [
+        {
+          "t": "Vous commandez",
+          "d": "Nom, téléphone, ville et adresse. Sans carte bancaire."
+        },
+        {
+          "t": "Nous vous appelons",
+          "d": "On confirme la commande avec vous avant l'envoi."
+        },
+        {
+          "t": "Vous payez à la livraison",
+          "d": "Le livreur vient chez vous, partout au Maroc."
+        }
+      ]
+    },
+    "tuto": {
+      "t": "Facile à faire, en images",
+      "gift": "Cadeau photo",
+      "iris": "Iris",
+      "irisVideo": "Comment prendre la photo de l'œil"
+    },
+    "sizesIris": "Un Iris est en A5 : {cm_a5} cm.",
+    "change": {
+      "q": "Je peux changer une photo ?",
+      "a": "Oui. Avant de commander, changez-la depuis le panier ou dans son cadre. Après, écrivez-nous vite sur WhatsApp : {wa}, tant que l'impression n'a pas commencé."
+    },
+    "now": "Commander maintenant",
+    "waOrder": "Commander sur WhatsApp",
+    "waHello": "Bonjour Postry, je veux commander (page {page})."
   }
 }

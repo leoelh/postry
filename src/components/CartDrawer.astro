@@ -6,6 +6,7 @@
  * form: the order form is in it, ready to fill in, with one button at the
  * bottom. Without it (the checkout page and the ad landing pages, where the
  * form is on the page) the button goes to that form.
+ * wa: a second way to send the same order, on WhatsApp (src/scripts/sell-lp.js).
  */
 import SplitText from './SplitText.astro';
 import Icon from './Icon.astro';
@@ -16,8 +17,9 @@ import OrderStatus from './OrderStatus.astro';
 import { t, href, fill, enAttrs } from '../i18n/index.js';
 import { money } from '../lib/format.js';
 import { SETTINGS as S } from '../lib/catalog-data.js';
-interface Props { lang: string; form?: boolean }
-const { lang, form = true } = Astro.props;
+import { lpT } from '../i18n/lp.js';
+interface Props { lang: string; form?: boolean; wa?: boolean }
+const { lang, form = true, wa = false } = Astro.props;
 const T = t(lang, Astro.locals.dialect);
 const C = T.checkout;
 const advance = Number(S.advance_amount) || 0;
@@ -74,6 +76,7 @@ const agree = fill(C.agree, { terms: `<a href="${href(lang, 'conditions')}" targ
         <Fragment>
           <OrderStatus lang={lang} />
           <button type="submit" form="cart-form" class="btn btn--solid btn--block drawer__go" data-submit data-checkout><span><span data-submit-label>{T.cart.checkout}</span><span data-submit-price></span></span></button>
+          {wa && <a class="drawer__wa" href={`https://wa.me/${S.whatsapp}`} target="_blank" rel="noopener" data-wa-order><Icon name="whatsapp" /> {lpT(lang).sell.waOrder}</a>}
         </Fragment>
       ) : (
         <Fragment>
@@ -162,7 +165,7 @@ const agree = fill(C.agree, { terms: `<a href="${href(lang, 'conditions')}" targ
       edit.href = `${links.gift}?t=${encodeURIComponent(line.id)}&line=${encodeURIComponent(line.key)}`;
       // From a photo gift ad page: the editor comes back to it.
       const ad = (window as any).postryLp;
-      if (document.querySelector('[data-photo-lp]')) edit.href = withQuery(`${edit.getAttribute('href')}&lp=${ad.lp}&v=${ad.v}`, location.search);
+      if (document.querySelector('[data-photo-lp], [data-sell]')) edit.href = withQuery(`${edit.getAttribute('href')}&lp=${ad.lp}&v=${ad.v}`, location.search);
     }
     $('[data-qty]', li).textContent = String(line.qty);
     $('[data-dec]', li).disabled = line.qty <= 1;
@@ -277,22 +280,28 @@ const agree = fill(C.agree, { terms: `<a href="${href(lang, 'conditions')}" targ
     else document.addEventListener('cart:change', () => idle(orderForm), { once: true });
   }
 
-  async function openCart() {
+  let atForm = false; // opened on the form the last time
+  async function openCart(toForm = false) {
     await painted();
     render();
     if (form) orderForm();
     panel.open();
+    const box = $('.drawer__body');
+    if (toForm && form && !form.hidden) { form.style.contentVisibility = 'visible'; box.scrollTop += form.getBoundingClientRect().top - box.getBoundingClientRect().top; } // what is ordered is just above it
+    else if (atForm) box.scrollTop = 0;
+    atForm = toForm;
   }
 
   // ---- Events ----
   document.addEventListener('click', (e) => {
-    if ((e.target as Element).closest?.('[data-cart-open]')) { e.preventDefault(); openCart(); }
+    const b = (e.target as Element).closest?.('[data-cart-open]');
+    if (b) { e.preventDefault(); openCart(b.hasAttribute('data-to-form')); }
   });
   // On an ad landing page the order form is on the page itself: "open the
   // cart" and "checkout" take the visitor to it instead of another page.
   const orderHere = () => (document.body.hasAttribute('data-landing') ? document.getElementById('order') : null);
   const toOrder = (el: HTMLElement) => el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  document.addEventListener('cart:open', () => { const o = orderHere(); if (o) toOrder(o); else openCart(); });
+  document.addEventListener('cart:open', (e: any) => { const o = orderHere(); if (o) toOrder(o); else openCart(Boolean(e.detail?.form)); });
   document.addEventListener('store:update', refresh);
   document.addEventListener('cart:change', (e: any) => {
     refresh();
@@ -425,6 +434,7 @@ const agree = fill(C.agree, { terms: `<a href="${href(lang, 'conditions')}" targ
 
   /* ---- Foot: the one button ---- */
   .drawer__foot { display: grid; gap: 0.5rem; padding: 0.75rem var(--pad) max(0.875rem, env(safe-area-inset-bottom)); background: var(--paper); border-block-start: 1px solid var(--line-3); touch-action: none; }
+  .drawer__wa { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.75rem; font-size: 0.875rem; font-weight: 700; color: var(--green); }
   .drawer__go { padding-inline: 0.75rem; font-size: 0.875rem; letter-spacing: 0; text-transform: none; text-wrap: balance; }
   .btn.is-disabled { opacity: 0.45; pointer-events: none; }
   .drawer__cod { max-width: none; font-size: 0.71875rem; line-height: 1.5; color: var(--body); }
