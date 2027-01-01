@@ -4,14 +4,12 @@
 //
 // A project:
 //   { v: 1, template, title, size: 'a4'|'a3', theme, texts: { year }, message: { text, font, ink },
-//     free?: the fully editable gift's own choices (gift-free.js),
+//     free?: the fully editable gift's own items (gift-free.js; view.rules reads them, so the shop's pages never load it),
 //     photos: { '<slot>': { id, name, w, h, zoom, x, y, rot, fit, bw? } }, tray?: [{ id, name, w, h }] }
 // id is where the original photo waits (IndexedDB on the customer's phone, the
 // file's name in the order's Drive folder in the admin). x and y move the photo
 // from the middle of its slot, in slot widths and heights. tray holds every photo
 // added, used or not, in the customer's browser only: it never goes with the order.
-
-import { SHOW, TEXT_CHARS, TEXT_LINES, newFree, readFree } from './gift-free.js';
 
 export const PROJECT_V = 1;
 export const MAX_ZOOM = 5;  // what a saved project may hold
@@ -22,12 +20,13 @@ export const PRINT_PX = { a4: [2480, 3508], a3: [3508, 4961] }; // 300 dpi
 const PAGE_MM = { a4: 210, a3: 297 };
 export const MAX_GIFTS = 10; // per order, like MAX_GIFTS in Code.gs
 export const FONTS = ['handwritten', 'elegant', 'simple'];
+export const SHOW = [0.1, 1, 0.35]; // how strongly a background photo is seen: from, to, at first
 
 export const newProject = (view, size = 'a4', lang = 'en') => ({
   v: PROJECT_V, template: view.id, title: view.name ?? view.id, size: size === 'a3' ? 'a3' : 'a4', theme: '',
   texts: view.texts.year ? { year: view.texts.year.default } : {},
   ...(view.texts.message ? { message: { text: '', font: view.texts.message.fonts[0], ink: view.texts.message.inks[0] } } : {}),
-  ...(view.free ? { free: newFree(lang) } : {}),
+  ...(view.free ? { free: view.rules.fresh(lang) } : {}),
   photos: {},
 });
 
@@ -39,6 +38,9 @@ export function uprightTurn(m) {
   return ((turn % 360) + 360) % 360;
 }
 
+/** The same for a slot; in the fully editable gift (`own`) a photo turns with the frame the customer turned. */
+const upright = (slot) => (slot.own ? 0 : uprightTurn(slot.m));
+
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 /**
@@ -49,7 +51,7 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
  */
 export function place(photo, slot) {
   const [bx, by, bw, bh] = slot.box;
-  const turn = (((photo.rot || 0) + uprightTurn(slot.m)) % 360 + 360) % 360;
+  const turn = (((photo.rot || 0) + upright(slot)) % 360 + 360) % 360;
   const [ew, eh] = turn % 180 ? [photo.h, photo.w] : [photo.w, photo.h];
   const zoom = clamp(Number(photo.zoom) || 1, 1, MAX_ZOOM);
   const base = photo.fit === 'fit' ? Math.min(bw / ew, bh / eh) : Math.max(bw / ew, bh / eh);
@@ -105,7 +107,7 @@ export function trayOf(project) {
 const areaOf = (s) => Math.abs(s.m[0] * s.m[3] - s.m[1] * s.m[2]) * s.box[2] * s.box[3];
 /** How far a photo's shape is from its slot's (0 = the same: nothing is cut off). */
 function shapeGap(photo, slot) {
-  const side = uprightTurn(slot.m) % 180 !== 0;
+  const side = upright(slot) % 180 !== 0;
   return Math.abs(Math.log((side ? photo.h / photo.w : photo.w / photo.h) / (slot.box[2] / slot.box[3])));
 }
 
@@ -168,7 +170,7 @@ export function lineDir(line) {
 }
 
 // What the bundled fonts can print: Latin with accents, Arabic (and Darija) letters, usual punctuation.
-const PRINTABLE = /[\n\u0020-\u007E\u00A0-\u00FF\u0152\u0153\u0178\u2013\u2014\u2018-\u201E\u2026\u20AC\u060C\u061B\u061F\u0621-\u0652\u0660-\u066D\u0670-\u06D3\u06F0-\u06F9\u200C\u200D]/u;
+export const PRINTABLE = /[\n\u0020-\u007E\u00A0-\u00FF\u0152\u0153\u0178\u2013\u2014\u2018-\u201E\u2026\u20AC\u060C\u061B\u061F\u0621-\u0652\u0660-\u066D\u0670-\u06D3\u06F0-\u06F9\u200C\u200D]/u;
 
 /** A message within its limits. `dropped`: something in it can't be printed (an emoji) and was left out. */
 export function cleanMessage(raw, spec) {
@@ -222,12 +224,9 @@ export function layoutMessage(text, spec, measure) {
   }
 }
 
-/** A text of the fully editable gift within its limits. */
-export const cleanFree = (raw) => cleanMessage(raw, { maxChars: TEXT_CHARS, maxLines: TEXT_LINES }).text;
-
 /** Everything the customer wrote: shown with the order, to check the spelling. */
 export const writtenText = (project) => (project?.free
-  ? project.free.texts.map((t) => t.text.trim()).filter(Boolean).join('\n')
+  ? (project.free.items ?? project.free.texts ?? []).filter((t) => typeof t.text === 'string').map((t) => t.text.trim()).filter(Boolean).join('\n')
   : String(project?.message?.text ?? '').trim());
 
 /** "٢٠٢٧" or "2027 !" -> "2027": digits only, at most n. */
@@ -261,9 +260,9 @@ export function readProject(raw, view) {
       ink: spec.inks.includes(m.ink) ? m.ink : spec.inks[0],
     };
   }
-  if (view.free) out.free = readFree(raw.free, cleanFree);
+  if (view.free) out.free = view.rules.read(raw.free) ?? out.free;
   // The fully editable one has as many places as the customer chose, and one behind everything (0).
-  const places = view.free ? Array.from({ length: out.free.n + 1 }, (_, n) => ({ n })) : view.slots;
+  const places = view.free ? [{ n: 0 }, ...view.rules.places(out.free)] : view.slots;
   for (const s of places) {
     const p = raw.photos?.[s.n];
     if (!p || typeof p.id !== 'string' || !(num(p.w) > 0) || !(num(p.h) > 0)) continue;
@@ -274,6 +273,7 @@ export function readProject(raw, view) {
       ...(s.n === 0 ? { show: clamp(num(p.show, SHOW[2]), SHOW[0], SHOW[1]) } : {}),
     };
   }
+  if (view.free) out.free.bg = view.rules.background(out.free.bg, !!out.photos[0]);
   if (Array.isArray(raw.tray)) {
     out.tray = raw.tray.filter((p) => p && typeof p.id === 'string' && num(p.w) > 0 && num(p.h) > 0).slice(0, MAX_TRAY)
       .map((p) => ({ id: p.id, name: String(p.name ?? '').slice(0, 80), w: num(p.w), h: num(p.h) }));
@@ -282,7 +282,12 @@ export function readProject(raw, view) {
 }
 
 /** The order's line keeps 300 letters: the rest is in the project, one tap away in the admin. */
-export const shortened = (s) => (s.length > 300 ? `${s.slice(0, 299)}…` : s);
+export function shortened(s) {
+  if (s.length <= 300) return s;
+  let out = '';
+  for (const ch of s) { if (out.length + ch.length > 299) break; out += ch; } // never half an emoji
+  return `${out}…`;
+}
 
 const slug = (s) => String(s).replace(/\.[a-z0-9]+$/i, '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
   .replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 40) || 'photo';
