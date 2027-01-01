@@ -4,7 +4,7 @@ export const CONFIG = {
   APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbwfXvBPcIH-yUotQ2a86fitNOhm4Kjjae0lKYw0VOiI31WXh1TIc_NfrFl88grEHzkbTA/exec',
 
   // Meta (Facebook/Instagram) Pixel ID. Leave empty to disable.
-  META_PIXEL_ID: '',
+  META_PIXEL_ID: '832090396576009',
 
   // TikTok Pixel: set the ID and switch TIKTOK_ENABLED to true to turn it on.
   TIKTOK_PIXEL_ID: '',

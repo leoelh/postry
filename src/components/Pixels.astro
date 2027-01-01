@@ -4,13 +4,17 @@
  * The tiny queue stubs run at once, so no event is lost (PageView included: it
  * waits in the queue). The vendor scripts load at the visitor's first tap, key
  * or scroll, or once the page has settled (load + idle), whichever comes first.
+ * `now` (the thank-you page): at once, so that an order counts even if the
+ * customer leaves straight away.
  */
 import { CONFIG } from '../config.js';
+interface Props { now?: boolean }
+const { now = false } = Astro.props;
 const meta = CONFIG.META_PIXEL_ID;
 const tiktok = CONFIG.TIKTOK_ENABLED ? CONFIG.TIKTOK_PIXEL_ID : '';
 ---
 {(meta || tiktok) && (
-  <script is:inline define:vars={{ meta, tiktok }}>
+  <script is:inline define:vars={{ meta, tiktok, now }}>
     (function () {
       var later = [];
       if (meta) {
@@ -38,6 +42,7 @@ const tiktok = CONFIG.TIKTOK_ENABLED ? CONFIG.TIKTOK_PIXEL_ID : '';
         later.forEach(function (src) { var s = document.createElement('script'); s.async = true; s.src = src; document.head.appendChild(s); });
       }
       function idle() { (window.requestIdleCallback || function (cb) { setTimeout(cb, 1500); })(go, { timeout: 4000 }); }
+      if (now) return go();
       first.forEach(function (e) { addEventListener(e, go, { capture: true, passive: true }); });
       if (document.readyState === 'complete') idle(); else addEventListener('load', idle, { once: true });
     })();

@@ -75,7 +75,7 @@ const pageData = JSON.stringify({
     {titleFonts.map((f) => <link rel="preload" href={f} as="font" type="font/woff2" crossorigin />)}
     {lang === 'ar' && <style is:inline set:html={AR_FONT_CSS}></style>}
     <script is:inline>document.documentElement.classList.add('js');try{if(localStorage.getItem('postry-theme')==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script>
-    <Pixels />
+    <Pixels now={slug === 'commande/merci'} />
   </head>
   <body style={headerBg ? `--header-bg:${headerBg}` : undefined} data-landing={landing || undefined} data-tabs={tabs || undefined} data-home={home || undefined}>
     <a class="skip-link" href="#main">{T.nav.skip}</a>
