@@ -1,0 +1,89 @@
+---
+/**
+ * How to make a photo gift or an Iris, filmed and in pictures (the site's own
+ * tutorials), one at a time when a page sells both. The tabs are those of every
+ * ad page (src/scripts/lp.js); the films are played by src/scripts/sell-lp.js.
+ */
+import Icon from '../Icon.astro';
+import { lpT } from '../../i18n/lp.js';
+import { t } from '../../i18n/index.js';
+interface Props { lang: string; kinds: ('gift' | 'iris')[] }
+const { lang, kinds } = Astro.props;
+const T = lpT(lang) as any, S = T.sell.tuto, G = T.gifts, P = T.iris;
+const guide = t(lang, Astro.locals.dialect).irisPage.guide;
+const shot = (n: number, w: number, type: string) => `/media/howto/${lang}-${n}-${w}.${type}`;
+const icons = ['sun', 'phone', 'macro'] as const;
+const tabs = kinds.length > 1;
+const film = {
+  gift: { src: `/media/gift-demo-${lang}`, h: 1280, alt: G.liveAlt, play: G.play, pause: G.pause, title: G.live },
+  iris: { src: '/media/iris-tuto', h: 976, alt: guide.video, play: guide.videoPlay, pause: guide.videoPause, title: S.irisVideo },
+};
+---
+<section class="section tone-plum tone-alt" aria-labelledby="tuto-title">
+  <div class="container">
+    <h2 id="tuto-title" class="lpx__h">{S.t}</h2>
+    {tabs && (
+      <div class="seg seg--wide lptu__tabs" role="tablist" aria-label={S.t}>
+        {kinds.map((k, i) => <button type="button" role="tab" id={`tuto-${k}`} aria-controls={`tuto-p-${k}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1}>{S[k]}</button>)}
+      </div>
+    )}
+    {kinds.map((k, i) => (
+      <div class="lptu" id={`tuto-p-${k}`} role={tabs ? 'tabpanel' : undefined} aria-labelledby={tabs ? `tuto-${k}` : undefined} hidden={i > 0}>
+        <div class="lptu__film" data-film-box>
+          <div class:list={['lptu__v', { 'lptu__v--iris': k === 'iris' }]}>
+            <img src={`${film[k].src}.webp`} alt={film[k].alt} width="720" height={film[k].h} loading="lazy" decoding="async" />
+            <video muted loop playsinline preload="none" width="720" height={film[k].h} aria-hidden="true" data-film data-mp4={k === 'gift' ? '' : undefined} data-src={film[k].src}></video>
+            <button type="button" class="lptu__btn" aria-pressed="true" aria-label={film[k].play} data-label-play={film[k].play} data-label-pause={film[k].pause} data-film-btn><span class="lptu__ic"></span></button>
+          </div>
+        </div>
+        <div class="lptu__do">
+          <h3 class="lptu__t">{film[k].title}</h3>
+          {k === 'gift' ? (
+            <ol class="lptu__steps" role="list">
+              {G.steps.map((s: string, n: number) => (
+                <li>
+                  <picture>
+                    <source type="image/avif" srcset={[360, 640].map((w) => `${shot(n + 1, w, 'avif')} ${w}w`).join(', ')} sizes="(min-width: 56rem) 9rem, 42vw" />
+                    <img src={shot(n + 1, 640, 'webp')} alt="" width="640" height="960" loading="lazy" decoding="async" />
+                  </picture>
+                  <p><b class="lpx__n num" aria-hidden="true">{n + 1}</b><span>{s}</span></p>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <Fragment>
+              <img class="lptu__how" src="/iris/how-to.webp" alt={P.photoAlt} width="900" height="830" loading="lazy" decoding="async" />
+              <ol class="lpx__steps lpx__steps--1" role="list">{P.shoot.map((s: any, n: number) => <li><span class="lpx__ic"><Icon name={icons[n]} /></span><div><h3>{s.t}</h3><p>{s.d}</p></div></li>)}</ol>
+            </Fragment>
+          )}
+        </div>
+      </div>
+    ))}
+  </div>
+</section>
+
+<style>
+  .lptu__tabs { margin-block-start: 1.5rem; max-width: 30rem; }
+  .lptu__tabs button[aria-selected='true'] { background: var(--ink); color: var(--paper); }
+  .lptu { display: grid; gap: 1.75rem; margin-block-start: 1.75rem; }
+  .lptu__film { display: grid; justify-items: center; }
+  .lptu__v { position: relative; width: min(15rem, 62vw); aspect-ratio: 9 / 16; overflow: hidden; background: var(--paper); border: 6px solid var(--frame); border-radius: 26px; box-shadow: var(--shadow-frame); }
+  .lptu__v--iris { aspect-ratio: 720 / 976; }
+  .lptu__v > :is(img, video, :global(canvas)) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .lptu__v video { opacity: 0; }
+  .lptu__v video:global(.is-playing) { opacity: 1; }
+  .lptu__btn { position: absolute; z-index: 1; inset-block-end: 0.5rem; inset-inline-end: 0.5rem; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; color: #f7f4ef; background: rgb(20 18 16 / 0.72); }
+  .lptu__ic { width: 0.7rem; height: 0.8rem; border: solid currentColor; border-width: 0 0.2rem; }
+  .lptu__btn[aria-pressed='true'] .lptu__ic { width: 0; height: 0; margin-left: 0.15rem; border-width: 0.42rem 0 0.42rem 0.68rem; border-color: transparent transparent transparent currentColor; }
+  .lptu__t { font-size: 1.5rem; line-height: 1.2; }
+  :lang(ar) .lptu__t { font-size: 1.2rem; line-height: 1.5; }
+  .lptu__steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 0.875rem; margin-block-start: 1.25rem; }
+  .lptu__steps img { width: 100%; height: auto; border: 3px solid var(--frame); background: var(--paper); box-shadow: var(--shadow-frame); }
+  .lptu__steps p { display: grid; grid-template-columns: auto 1fr; gap: 0.5rem; margin-block-start: 0.875rem; font-size: 0.8125rem; font-weight: 600; line-height: 1.5; color: var(--ink); }
+  .lptu__steps .lpx__n { min-width: 1.1rem; }
+  .lptu__how { width: 100%; max-width: 28rem; height: auto; margin-block-start: 1.25rem; }
+  @media (min-width: 56rem) {
+    .lptu { grid-template-columns: auto 1fr; gap: 4rem; align-items: start; }
+    .lptu__steps { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.25rem; }
+  }
+</style>

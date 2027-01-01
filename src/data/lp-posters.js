@@ -71,6 +71,16 @@ export const GROUPS = {
     first: ['Stormy – OMEGA', 'Inkonnu', 'Starboy – The Weeknd', 'Take Care – Drake', '27 – EGT', 'DAMN. – Kendrick Lamar', 'The Beatles', 'Thriller – Michael Jackson', 'Travis Scott – Cactus Jack', 'Trône – Booba'],
     cats: ['Musique'],
   },
+  // The rappers of the "Musique" category (/lp/pour-lui).
+  rap: {
+    first: ['Stormy – OMEGA', 'Inkonnu', '27 – EGT', 'Take Care – Drake', 'DAMN. – Kendrick Lamar', 'Travis Scott – Cactus Jack', 'Trône – Booba', '7ari – Omerta', 'Gala – L’Morphine', 'Snor'],
+    cats: ['Musique'], not: /lana del rey|beatles|tayc|taylor swift|bieber|tame impala|weeknd|manal|michael jackson/i,
+  },
+  // Soft ones, next to the family gifts (/lp/maman).
+  maman: {
+    first: ['Hibiscus Flower', 'Coffee & Books', 'Capri, Italy', 'Morocco – Vintage', 'Torii & Cherry Blossom', 'Beauty Comes From Inside'],
+    cats: ['Art'], words: /flower|blossom|coffee|hibiscus/i,
+  },
   dark: {
     first: ['The Wandering Samurai', 'Knight in the Flowers', 'Wolf Among Sheep', 'Reaching Hands', 'The Thinker'],
     cats: ['Art'], words: /samurai|knight|wolf|dark|night|skull|raven/i,

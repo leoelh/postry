@@ -1,0 +1,309 @@
+---
+/**
+ * Ad pages with one angle each: /lp/saint-valentin/, /lp/en/saint-valentin/,
+ * /ar/lp-saint-valentin/ and the others. Everything that differs is in
+ * src/data/sell/<page>.json; the shared texts are `sell` in src/i18n/lp.*.json.
+ *
+ * Short on purpose: the angle, the products (one tap each), the prices, proof,
+ * three steps, four questions. The order form is in the cart (LpShell `sheet`),
+ * which opens on it from the bottom bar. What is made with the customer's eyes
+ * or photos unfolds in the page: the Iris builder, the frame for their photo.
+ *
+ *   items   { posters: group, n } · { chips: true, n } · { iris: eyes } · { gift: id } · { own: 'a3' }
+ *   pack    the page's pack, open to change · packs: a row of packs of 3, by style
+ *   season  'valentine': the words follow the calendar (valentine() in src/lib/lp.js)
+ */
+import LpShell from '../../components/lp/LpShell.astro';
+import LpPack from '../../components/lp/LpPack.astro';
+import LpBuilder from '../../components/lp/LpBuilder.astro';
+import LpPhotos from '../../components/lp/LpPhotos.astro';
+import LpTuto from '../../components/lp/LpTuto.astro';
+import LpOffer3 from '../../components/lp/LpOffer3.astro';
+import GiftPic from '../../components/lp/GiftPic.astro';
+import IrisPreview from '../../components/lp/IrisPreview.astro';
+import IrisBuilder from '../../components/IrisBuilder.astro';
+import ProductCard from '../../components/ProductCard.astro';
+import QuickAdd from '../../components/QuickAdd.astro';
+import PosterFrame from '../../components/PosterFrame.astro';
+import Photo from '../../components/Photo.astro';
+import Icon from '../../components/Icon.astro';
+import LIST from '../../data/templates.json';
+import { lpT, rich } from '../../i18n/lp.js';
+import { href, priceTag, t } from '../../i18n/index.js';
+import { money } from '../../lib/format.js';
+import { bakedCatalog, SETTINGS as S } from '../../lib/catalog-data.js';
+import { mergeTemplates } from '../../lib/gift.js';
+import { giftsFree, giftsOpen } from '../../lib/gift-open.js';
+import { irisCm } from '../../lib/frames.js';
+import { packOffer, tierRows } from '../../lib/tiers.js';
+import { SELL_PAGES } from '../../lib/sell-pages.js';
+import { DELIVERY, offerPrice, postersFor, under, valentine, valentineBy } from '../../lib/lp.js';
+
+interface Props { lang: 'fr' | 'en' | 'ar'; lp: string }
+const { lang, lp } = Astro.props;
+const D = SELL_PAGES[lp] as any;
+const P = D[lang];
+const L = lpT(lang) as any, C = L.common, W = L.sell, G = L.gifts;
+const own = t(lang, Astro.locals.dialect).gift.own.tag; // "fully editable"
+const { products } = bakedCatalog();
+const gifts = mergeTemplates(LIST, bakedCatalog().templates, { all: true }) as any[];
+const giftOf = (id: string) => {
+  const x = gifts.find((y) => y.id === id);
+  if (!x) throw new Error(`src/data/sell/${lp}.json: no template "${id}"`);
+  return x;
+};
+const open = giftsOpen(S);
+
+// ---------- Words, with the amounts of the Settings ----------
+const live = (offer: string) => `<span data-offer="${offer}"><span class="price" data-of-price>${money(offerPrice(offer, S).goods, lang)}</span></span>`;
+const by = new Intl.DateTimeFormat({ fr: 'fr-FR', en: 'en-GB', ar: 'ar-MA-u-nu-latn' }[lang], { day: 'numeric', month: 'long' }).format(valentineBy(2027));
+const set = (k: string) => `<span class="num" data-set="${k}">${S[k as keyof typeof S]}</span>`;
+const r = (s: string) => rich(s, S, lang, {
+  min: String(DELIVERY.min), max: String(DELIVERY.max), by, day: '14',
+  gift: live('gift:make-it-yours:a4'), iris3: priceTag('iris_price_3', S.iris_price_3, lang), iris4: priceTag('iris_price_4plus', S.iris_price_4plus, lang),
+  off_from: set('discount_from'), off_pct: set('discount_percent'), cm_a5: `<bdi>${irisCm(lang)}</bdi>`,
+  under: `<span class="price" data-under>${money(under(packOffer('a4', S).total), lang)}</span>`,
+});
+/** A text that follows the calendar: one line per moment, the right one shown before the first paint. */
+const say = (x: string | Record<string, string>) => (typeof x === 'string' ? r(x) : Object.entries(x).map(([k, v]) => `<span data-when="${k}">${r(v)}</span>`).join(''));
+
+// ---------- Products ----------
+const SPARE = 2; // for a poster switched off in the sheet
+const posterItem = D.items?.find((x: any) => x.posters || x.chips);
+const show = posterItem?.n ?? 0;
+let posters: { p: any; k: string[] }[] = [];
+if (posterItem?.posters) posters = postersFor(posterItem.posters, products, show + SPARE).map((p) => ({ p, k: ['all'] }));
+const chips: string[] = (posterItem?.chips ? D.chips : []).filter((k: string) => postersFor(k, products).length >= 3);
+if (chips.length) {
+  // "All" starts with the best of each passion, then a second one.
+  const lists = chips.map((k) => postersFor(k, products, show + SPARE).map((p) => ({ p, k })));
+  const mix = [0, 1].flatMap((i) => lists.map((l) => l[i])).filter(Boolean);
+  const byId = new Map<string, { p: any; k: string[] }>();
+  for (const { p } of mix) if (!byId.has(p.id)) byId.set(p.id, { p, k: ['all'] });
+  for (const { p, k } of lists.flat()) { if (!byId.has(p.id)) byId.set(p.id, { p, k: [] }); byId.get(p.id)!.k.push(k); }
+  posters = [...byId.values()];
+}
+const first = new Set(posters.filter((x) => x.k.includes('all')).slice(0, show).map((x) => x.p.id));
+const made = (D.items ?? []).filter((x: any) => x.iris || x.own || (x.gift && open)); // with the customer's eyes or photos
+const before = made.filter((x: any) => D.items.indexOf(x) < D.items.indexOf(posterItem)), after = made.filter((x: any) => !before.includes(x));
+const packs = (D.packs ?? []).map((x: any) => ({ ...x, pool: postersFor(x.group, products, 14) })).filter((x: any) => x.pool.length >= 3);
+const ownCard = D.items?.find((x: any) => x.own);
+const hasIris = made.some((x: any) => x.iris), hasGift = made.some((x: any) => x.gift);
+const kinds = (D.tuto ?? []).filter((k: string) => k !== 'gift' || open);
+const editor = (id: string) => `${href(lang, 'cadeau-photo/creer')}?t=${id}&lp=${lp}`;
+const pool = D.pack ? postersFor(D.pack.group, products, 14) : [];
+const packOn = D.pack && pool.length >= D.pack.n - D.pack.own;
+
+// ---------- Prices ----------
+const rows = tierRows('a4', S).map((x, i) => ({ t: W.offer[`row${i + 1}`], k: ['1', '2', '3plus'][i] }));
+const giftShip = giftsFree(S) && String(S.iris_free_delivery).toUpperCase() === 'TRUE';
+const trust = W.trust.map((x: string) => r(x));
+const wa = W.waHello.replace('{page}', P.name);
+const page = {
+  title: P.title, description: P.description, cta: P.cta,
+  faq: {
+    ...(P.delay ? { delay: { q: C.faq.delay.q, a: `${say(P.delay)} ${hasGift || hasIris ? r(`${W.offer.free}.`) : ''}` } } : {}),
+    sizes: { q: C.faq.sizes.q, a: `${C.faq.sizes.a}${hasIris ? ` ${W.sizesIris}` : ''}` },
+    change: W.change, ...P.faq,
+  },
+};
+for (const it of Object.values(page.faq) as any[]) it.a = r(it.a);
+const ui = { page: P.name, hello: wa, price: '{price}' };
+const sizes = '(min-width: 80rem) 38rem, (min-width: 56rem) 46vw, 92vw';
+---
+<LpShell lang={lang} lp={lp} langs cards designs={false} sheet page={page} wa={wa} packAdd={packs.length ? W.add : undefined} faq={['delay', 'pay', 'sizes', 'change']}>
+  <section class="lph2 sl__hero" data-sell={lp}>
+    <div class="container lph2__in">
+      <div class:list={['lph2__media', { 'sl__wall': D.hero.frames }]}>
+        {D.hero.photo && <Photo {...D.hero.photo} alt={P.heroAlt} sizes={sizes} eager />}
+        {D.hero.after && <span class="sl__tag">{P.after}</span>}
+        {D.hero.frames && (
+          <div class="sl__pair" role="img" aria-label={P.heroAlt}>
+            <GiftPic t={giftOf(D.hero.frames.gift)} sizes="(min-width: 56rem) 18rem, 42vw" eager />
+            <IrisPreview layout="merge" samples={D.hero.frames.iris} />
+          </div>
+        )}
+      </div>
+      <div class="lph2__text">
+        <p class="eyebrow" set:html={say(P.eyebrow)} />
+        <h1 class="lph2__h"><span data-h="a" set:html={r(P.h.a)} /><span data-h="b" hidden set:html={r(P.h.b)} /></h1>
+        {/* ?v=b and the calendar, before the first paint. */}
+        <script is:inline set:html={`(function () {
+          var b = (new URLSearchParams(location.search).get('v') || '').toLowerCase() === 'b', h = document.currentScript.previousElementSibling;
+          window.postryLp = { lp: ${JSON.stringify(lp)}, v: b ? 'b' : 'a' };
+          h.firstElementChild.hidden = b; h.lastElementChild.hidden = !b;
+          ${D.season === 'valentine' ? `document.documentElement.dataset.season = (${valentine.toString()})(new Date(), ${DELIVERY.max});` : ''}
+        })();`} />
+        <p class="lph2__p">{P.p}</p>
+        {P.until && <p class="sl__until" set:html={say(P.until)} />}
+        {P.from ? <p class="sl__from" set:html={r(P.from)} /> : <LpOffer3 lang={lang} button={false} single={false} />}
+        <a class="btn btn--solid lph2__cta" href="#pick" data-hero-cta>{P.cta} <Icon name="arrow" /></a>
+        <ul class="trust" role="list">{trust.map((x: string) => <li><span set:html={x} /></li>)}</ul>
+        <ul class="sl__plus" role="list">{P.benefits.map((x: string) => <li><Icon name="check" /> <span>{x}</span></li>)}</ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="pick" class="section tone-plum tone-alt sl__pick" aria-labelledby="pick-title" data-lp-pick>
+    <div class="container">
+      <h2 id="pick-title" class="lpx__h" set:html={say(P.pick)} />
+      {P.pickLead && <p class="lpx__lead">{P.pickLead}</p>}
+      {chips.length > 0 && (
+        <div class="chips sl__chips" role="group" aria-label={W.passion}>
+          {['all', ...chips].map((k, i) => <button type="button" class="chip" data-chip={k} aria-pressed={i === 0 ? 'true' : 'false'}>{k === 'all' ? W.all : W.chips[k]}</button>)}
+        </div>
+      )}
+      {packs.length > 0 && (
+        <ul class="lpks" role="list">
+          {packs.map((x: any) => <LpPack lang={lang} slim title={P.packsT[x.k]} n={3} mode="a4" pool={x.pool} add={W.add} />)}
+        </ul>
+      )}
+      {D.items && (
+        <ul class="pgrid sl__grid" role="list" data-sell-grid data-show={show} data-size="a4">
+          {[before, null, after].map((list) => list === null ? posters.map(({ p, k }) => (
+            <li data-poster={p.id} data-k={k.join(' ')} hidden={!first.has(p.id)}><ProductCard lang={lang} product={p} landing /><QuickAdd lang={lang} product={p} /></li>
+          )) : list.map((x: any) => x.iris ? (
+            <li class="sl__made">
+              <button type="button" class="gc lift" data-iris-go={x.iris} data-family={x.family ? '' : undefined} aria-label={W.createA.replace('{name}', x.family ? W.irisFamily : W.irisDuo)}>
+                <span class="pcs">{x.family ? <IrisPreview layout="merge" samples={[1, 5, 2, 4]} /> : <PosterFrame src="/iris/home-duo.webp" size="a5" land dark />}</span>
+                <span class="pcn">{x.family ? W.irisFamily : W.irisDuo}</span>
+                <span class="pcm" set:html={(x.family ? W.from : W.at).replace('{size}', 'A5').replace('{price}', live(`iris:${x.iris}`))} />
+              </button>
+              <button type="button" class="quick" data-iris-go={x.iris} data-family={x.family ? '' : undefined} tabindex="-1" aria-hidden="true">+ {W.create}</button>
+            </li>
+          ) : x.gift ? (
+            <li class="sl__made" id={`t-${x.gift}`} data-gift={x.gift} hidden={!giftOf(x.gift).active}>
+              <a class="gc lift" href={editor(x.gift)} data-keep-query aria-label={W.createA.replace('{name}', giftOf(x.gift).name)}>
+                <span class="pcs">{x.gift === 'make-it-yours' && <span class="ptag ptag--own">{own}</span>}<GiftPic t={giftOf(x.gift)} sizes="(min-width: 64rem) 20vw, (min-width: 48rem) 27vw, 38vw" /></span>
+                <span class="pcn" lang="en" dir="ltr">{giftOf(x.gift).name}</span>
+                <span class="pcm" set:html={W.at.replace('{size}', 'A4').replace('{price}', live(`gift:${x.gift}:a4`))} />
+              </a>
+              <a class="quick" href={editor(x.gift)} data-keep-query tabindex="-1" aria-hidden="true">+ {W.create}</a>
+            </li>
+          ) : (
+            <li class="sl__made">
+              <label class="gc lift">
+                <input class="visually-hidden" type="file" accept="image/*" multiple data-lp-file />
+                <span class="pcs"><span class="fr fr--a4"><span class="sl__mine"><Icon name="image" /><b>{W.frameTap}</b></span></span></span>
+                <span class="pcn">{W.yourPhoto}</span>
+                <span class="pcm" set:html={W.at.replace('{size}', x.own.toUpperCase()).replace('{price}', live(`poster:${x.own}`))} />
+              </label>
+              <label class="quick" aria-hidden="true"><input class="visually-hidden" type="file" accept="image/*" multiple tabindex="-1" data-lp-file />+ {W.create}</label>
+            </li>
+          )))}
+        </ul>
+      )}
+      {P.note && <p class="sl__note" set:html={r(P.note)} />}
+    </div>
+  </section>
+
+  {hasIris && <div data-fold="iris" hidden><IrisBuilder lang={lang} start={2} guideOpen={false} /></div>}
+  {packOn && <LpBuilder lang={lang} id="pack" title={P.packT} lead={P.packLead} n={D.pack.n} mode={D.pack.mode} own={D.pack.own} pool={pool} themes={false} photoCta={P.packCta} class="tone-plum sl__pack" />}
+  {ownCard && !packOn && <div data-fold="own" hidden><LpBuilder lang={lang} id="own" title={P.ownT} lead={P.ownLead} n={1} mode={ownCard.own} own={1} pool={[]} themes={false} class="tone-plum sl__pack" /></div>}
+
+  <section class="section tone-plum" aria-labelledby="offer-title">
+    <div class="container lpx__narrow">
+      <h2 id="offer-title" class="lpx__h">{W.offer.t}</h2>
+      <p class="lpx__lead">{W.offer.each}</p>
+      <table class="sl__t">
+        <thead><tr><td></td><th scope="col">A4</th><th scope="col">A3</th></tr></thead>
+        <tbody>{rows.map((x) => <tr><th scope="row">{x.t}</th>{(['a4', 'a3'] as const).map((z) => <td set:html={priceTag(`${z}_price_${x.k}`, S[`${z}_price_${x.k}` as keyof typeof S], lang)} />)}</tr>)}</tbody>
+      </table>
+      <ul class="sl__plus sl__plus--offer" role="list">
+        {[['truck', W.offer.free], ['check', W.offer.off], ['plus', W.offer.more], ...(giftShip && (hasGift || hasIris) ? [['heart', W.offer.gift]] : [])].map(([i, x]) => <li><Icon name={i as any} /> <span set:html={r(x)} /></li>)}
+      </ul>
+    </div>
+  </section>
+
+  {D.photos && (
+    <section class="section tone-plum tone-alt" aria-labelledby="after-title">
+      <div class="container">
+        <h2 id="after-title" class="lpx__h">{P.photosT}</h2>
+        <ul class="sl__after" role="list">{D.photos.map((x: any, i: number) => <li><Photo {...x} alt={P.photosAlt[i]} sizes="(min-width: 56rem) 34rem, 92vw" /></li>)}</ul>
+      </div>
+    </section>
+  )}
+
+  <LpPhotos lang={lang} photos />
+
+  <section class="section tone-plum tone-alt" aria-labelledby="how-title">
+    <div class="container">
+      <h2 id="how-title" class="lpx__h">{W.steps.t}</h2>
+      <ol class="lpx__steps" role="list">{W.steps.list.map((s: any, i: number) => <li><b class="lpx__n num" aria-hidden="true">{i + 1}</b><div><h3>{s.t}</h3><p>{s.d}</p></div></li>)}</ol>
+    </div>
+  </section>
+
+  {kinds.length > 0 && <LpTuto lang={lang} kinds={kinds} />}
+
+  <section slot="final" class="section tone-plum sl__end" aria-labelledby="final-title">
+    <div class="container lpx__narrow">
+      <h2 id="final-title" class="lpx__h">{P.final}</h2>
+      <button type="button" class="btn btn--solid" data-order-now>{W.now} <Icon name="arrow" /></button>
+      <a class="btn btn--outline" href={`https://wa.me/${S.whatsapp}?text=${encodeURIComponent(wa)}`} target="_blank" rel="noopener" data-wa-order><Icon name="whatsapp" /> {W.waOrder}</a>
+      <a class="sl__shop" href={href(lang, 'catalogue')} data-keep-query data-more-products>{G.shop} <Icon name="arrow" /></a>
+    </div>
+  </section>
+</LpShell>
+
+<script type="application/json" id="sell-t" set:html={JSON.stringify(ui).replace(/</g, '\\u003c')}></script>
+<script src="../../scripts/sell-lp.js"></script>
+
+<style is:global>
+  /* The calendar's words (?season on <html>, set before the first paint). */
+  html:not([data-season='before']) [data-when='before'], html:not([data-season='late']) [data-when='late'],
+  html:is([data-season='before'], [data-season='late']) [data-when='after'], html:not([data-season='before'], [data-season='late']) [data-when='season'] { display: none; }
+
+  .lph2.sl__hero .lph2__in { gap: 1.125rem; }
+  .sl__hero .lph2__media > picture > img { object-position: var(--pos, 50% 50%); }
+  :lang(ar) .sl__hero .lph2__h { min-height: 0; }
+  .sl__hero .eyebrow { margin-block-end: -0.25rem; }
+  .sl__from { font-size: 0.9375rem; font-weight: 700; line-height: 1.45; color: var(--ink); }
+  .sl__from .price { color: var(--green); }
+  .sl__until { width: 100%; max-width: none; padding: 0.625rem 0.75rem; font-size: 0.8125rem; font-weight: 700; line-height: 1.45; color: var(--ink); background: var(--rose); }
+  .sl__plus { display: grid; gap: 0.5rem; margin-block-start: 0.25rem; font-size: 0.875rem; font-weight: 600; line-height: 1.45; color: var(--ink); }
+  .sl__plus li { display: flex; align-items: center; gap: 0.625rem; }
+  .sl__plus .icon { flex: none; font-size: 1.1rem; color: var(--green); }
+  .sl__plus--offer { margin-block-start: 1.25rem; }
+  /* Two frames on a rose wall, at their real sizes side by side. */
+  .lph2__media.sl__wall { display: grid; place-items: center; background: var(--rose-wall); }
+  .sl__pair { display: flex; align-items: flex-end; gap: 1.25rem; }
+  .sl__pair .fr { --k: 1.62; }
+  :lang(ar) .sl__pair .fr { --k: 1.45; }
+  .sl__pair .fr { transition: none; }
+  @media (min-width: 56rem) { .lph2 .lph2__media.sl__wall { height: min(70svh, 36rem); } .sl__pair { gap: 2.5rem; } .lph2 .sl__pair .fr { --k: 2.8; } }
+  .sl__tag { position: absolute; inset-block-start: 0.875rem; inset-inline-start: 0.875rem; padding: 0.3rem 0.75rem; font-size: 0.75rem; font-weight: 700; color: #191715; background: #f7f4ef; }
+
+  .sl__chips { margin-block-start: 1.125rem; }
+  .sl__grid { margin-block-start: 1.5rem; }
+  .sl__grid .gc { display: flex; flex-direction: column; width: 100%; min-width: 0; text-align: start; color: inherit; cursor: pointer; }
+  .sl__grid .quick { display: inline-flex; align-items: center; gap: 0.3em; cursor: pointer; }
+  .sl__grid label:focus-within { outline: 2px solid var(--focus); outline-offset: 3px; }
+  .sl__grid .pcs .fr--a5 { --w: calc(var(--a4) * 0.8); --h: calc(var(--a4) * 1.135); }
+  .sl__grid .pcs .fr--a5.fr--land { --h: var(--pc-col); --w: calc(var(--pc-col) * 0.705); }
+  .sl__grid .fr { position: relative; }
+  /* The price line of a poster card, where its button sits. */
+  .sl__made .pcm { min-height: 2.75rem; margin-block-start: auto; line-height: 2.75rem; white-space: nowrap; }
+  .sl__mine { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 0.4rem; padding: 0.5rem; text-align: center; font-size: 0.8125rem; line-height: 1.35; color: #191715; background: linear-gradient(rgb(247 244 239 / 0.62), rgb(247 244 239 / 0.62)), url('/media/ph-photo.webp') center / cover, #ddd3c6; }
+  .sl__mine .icon { font-size: 1.6rem; }
+  .sl__note { margin-block-start: 1.5rem; max-width: none; font-size: 0.8125rem; font-weight: 600; line-height: 1.6; color: var(--body); }
+  /* Packs by style: the choice is the picture. Size and number are in the cart. */
+  .sl__pick .lpks .lpk :is(.lpk__opts, .lpk__more) { display: none; }
+  .sl__pick .lpks .lpk__stage { min-height: 0; }
+  @media (min-width: 72rem) { .sl__pick ul.lpks { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+  .sl__t { width: 100%; margin-block-start: 1rem; border-collapse: collapse; font-size: 0.875rem; color: var(--ink); }
+  .sl__t :is(th, td) { padding-block: 0.8rem; border-block-end: 1px solid var(--line); text-align: end; font-weight: 700; white-space: nowrap; }
+  .sl__t :is(th[scope='row']) { text-align: start; font-weight: 600; white-space: normal; }
+  .sl__t thead :is(th, td) { padding-block: 0.4rem; font-size: 0.75rem; color: var(--body); }
+  .sl__t tbody tr:last-child td { color: var(--green); font-size: 1rem; }
+  .sl__after { display: grid; gap: 1rem; margin-block-start: 1.5rem; }
+  .sl__after img { width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; }
+  @media (min-width: 56rem) { .sl__after { grid-template-columns: 1fr 1fr; gap: 1.5rem; } }
+
+  .lpx .sl__end.section { background: var(--rose); }
+  .sl__end > div { display: grid; justify-items: center; gap: 0.75rem; text-align: center; }
+  .sl__end .lpx__h { margin-block-end: 0.5rem; }
+  .sl__end .btn { width: 100%; max-width: 26rem; }
+  .sl__shop { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; margin-block-start: 0.5rem; font-size: 0.875rem; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; color: var(--ink); }
+  [dir='rtl'] .sl__end :is([data-order-now], .sl__shop) .icon { transform: scaleX(-1); }
+</style>

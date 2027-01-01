@@ -13,6 +13,8 @@
  * The photo gift pages bring their own texts (`page`: title, description, cta,
  * final, orderEmpty, faq), the WhatsApp message (`wa`) and a last call to action
  * (slot "final") that gives way to the order form once something is in the cart.
+ * sheet: no order form on the page: it is in the cart, which opens on it from the
+ * bottom bar (src/views/lp/Sell.astro). packAdd: the words on the packs' button.
  * Slot "end": what comes after the order form, at the very bottom.
  */
 import Base from '../../layouts/Base.astro';
@@ -26,8 +28,8 @@ import { LANGS } from '../../i18n/index.js';
 import { SETTINGS as S } from '../../lib/catalog-data.js';
 
 // cards: the page shows poster cards, which open the large view (ProductWindow).
-interface Props { lang: string; lp: string; faq: string[]; cards?: boolean; langs?: boolean; designs?: boolean; bar?: string; page?: any; wa?: string }
-const { lang, lp, faq, cards = false, langs = false, designs = true, bar, page, wa = '' } = Astro.props;
+interface Props { lang: string; lp: string; faq: string[]; cards?: boolean; langs?: boolean; designs?: boolean; bar?: string; page?: any; wa?: string; sheet?: boolean; packAdd?: string }
+const { lang, lp, faq, cards = false, langs = false, designs = true, bar, page, wa = '', sheet = false, packAdd } = Astro.props;
 const T = lpT(lang);
 const C = T.common;
 const P = page ?? (T as any)[lp];
@@ -36,7 +38,7 @@ const r = (s: string) => rich(s, S, lang);
 const langPaths = langs ? Object.fromEntries(LANGS.map((l) => [l, lpPath(l, lp)])) : undefined;
 const advance = Number(S.advance_amount) > 0;
 ---
-<Base lang={lang} path={lpPath(lang, lp)} langPaths={langPaths} title={P.title} description={P.description} landing noindex wa={wa || true}>
+<Base lang={lang} path={lpPath(lang, lp)} langPaths={langPaths} title={P.title} description={P.description} landing noindex wa={wa || true} orderHere={sheet}>
   <div class="lpx" data-lp={lp}>
     <slot />
 
@@ -57,7 +59,7 @@ const advance = Number(S.advance_amount) > 0;
 
     <slot name="final" />
 
-    <section id="order" class="section tone-plum" aria-labelledby="order-title" data-order-later={last || undefined} hidden={last}>
+    {!sheet && <section id="order" class="section tone-plum" aria-labelledby="order-title" data-order-later={last || undefined} hidden={last}>
       <div class="container">
         <p class="lpx__final">{P.final}</p>
         <h2 id="order-title" class="lpx__h">{C.orderTitle}</h2>
@@ -69,13 +71,13 @@ const advance = Number(S.advance_amount) > 0;
         </div>
         <OrderForm lang={lang} landing emptyText={P.orderEmpty} />
       </div>
-    </section>
+    </section>}
 
     <slot name="end" />
   </div>
-  <LpBar lang={lang} cta={P.cta} idle={bar} designs={designs} />
+  <LpBar lang={lang} cta={P.cta} idle={bar} designs={designs} slim={sheet} />
   {cards && <ProductWindow lang={lang} />}
-  <LpPackKit lang={lang} ui={{ bar: C.bar }} />
+  <LpPackKit lang={lang} ui={{ bar: C.bar }} add={packAdd} />
 </Base>
 
 <script src="../../scripts/lp.js"></script>

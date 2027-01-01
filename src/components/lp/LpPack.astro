@@ -17,8 +17,8 @@ import { COUNTS, mixable, packSizes, packPrice } from '../../lib/lp.js';
 import { SETTINGS as S } from '../../lib/catalog-data.js';
 import { packOffer } from '../../lib/tiers.js';
 
-interface Props { lang: string; n?: number; mode?: 'a4' | 'a3' | 'mix'; own?: number; pool?: any[]; title?: string; main?: boolean; slim?: boolean; themes?: { k: string; ids: string[] }[]; counts?: number[]; photoCta?: string; later?: boolean }
-const { lang, n = 3, mode = 'a4', own = 0, pool = [], title, main = false, slim = false, themes = [], counts = COUNTS, photoCta, later = false } = Astro.props;
+interface Props { lang: string; n?: number; mode?: 'a4' | 'a3' | 'mix'; own?: number; pool?: any[]; title?: string; main?: boolean; slim?: boolean; themes?: { k: string; ids: string[] }[]; counts?: number[]; photoCta?: string; later?: boolean; add?: string }
+const { lang, n = 3, mode = 'a4', own = 0, pool = [], title, main = false, slim = false, themes = [], counts = COUNTS, photoCta, later = false, add } = Astro.props;
 const C = lpT(lang).common, K = C.pk;
 const sizes = packSizes(n, mode);
 const slots = Array.from({ length: n }, (_, i) => (i < own ? null : pool[i - own] ?? null));
@@ -66,6 +66,6 @@ const Tag = slim ? 'li' : 'div';
   </div>
   <div class="lpk__buy">
     <p class="lpk__price"><b class="num" data-pk-total>{money(r.goods, lang)}</b> <small data-pk-note>{[n > 1 ? fill(K.each, { price: money(r.each, lang) }) : '', r.free ? C.setShipFree : ''].filter(Boolean).join(' · ')}{!r.free && <Fragment set:html={`${n > 1 ? ' · ' : ''}${rich(C.setShip, S, lang)}`} />}</small><small class="lpk__save" data-pk-save hidden={!(n > 1 && o.save > 0)} set:html={fill(K.save, { single: money(o.single, lang), save: `<b>${money(o.save, lang)}</b>` })} /></p>
-    <button type="button" class="lpk__add" data-pk-add><span data-l>{left ? plural(K.more, left, lang) : K.add}</span></button>
+    <button type="button" class="lpk__add" data-pk-add><span data-l>{left ? plural(K.more, left, lang) : add ?? K.add}</span></button>
   </div>
 </Tag>

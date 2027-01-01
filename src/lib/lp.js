@@ -64,12 +64,12 @@ export function packPrice(sizes, s) {
 
 /**
  * Price of one choice on a gift card, from Settings: 'iris:2' (eyes),
- * 'pack:3:mix' (frames, sizes) or 'poster:a4'.
+ * 'pack:3:mix' (frames, sizes), 'gift:love-letter:a4' (a photo gift) or 'poster:a4'.
  */
 export function offerPrice(spec, s) {
   const [kind, a, b] = spec.split(':');
   const poster = (size) => ({ type: 'catalog', size, qty: 1 });
-  const r = priceCart(kind === 'iris' ? [{ type: 'iris', eyes: Number(a), qty: 1 }] : kind === 'pack' ? packSizes(Number(a), b).map(poster) : [poster(a)], s);
+  const r = priceCart(kind === 'iris' ? [{ type: 'iris', eyes: Number(a), qty: 1 }] : kind === 'gift' ? [{ type: 'template', id: a, size: b, qty: 1 }] : kind === 'pack' ? packSizes(Number(a), b).map(poster) : [poster(a)], s);
   return { goods: r.total - r.delivery, delivery: r.delivery, free: r.freeDelivery };
 }
 
@@ -159,6 +159,23 @@ export function deadlineOn(date, now) {
   const [y, m, d] = String(date).split('-').map(Number);
   return now < new Date(y, m - 1, d);
 }
+
+/** Delivery, in days, as every page says it. */
+export const DELIVERY = { min: 2, max: 5 };
+/** The last day an order still arrives before 14 February: {max} days earlier. */
+export const valentineBy = (year, max = DELIVERY.max) => new Date(year, 1, 14 - max);
+/**
+ * Where the Valentine's page stands on a day: 'before' that last day, 'late'
+ * (it may arrive after the 14th) or 'after' (from the 15th: a couple gift, until
+ * the new year). Written into the page as it is (Sell.astro): nothing from outside.
+ */
+export function valentine(now, max) {
+  const y = now.getFullYear();
+  if (now >= new Date(y, 1, 15)) return 'after';
+  return now < new Date(y, 1, 14 - max) ? 'before' : 'late';
+}
+/** "less than 300": the next round fifty above a price. */
+export const under = (price) => Math.floor(price / 50) * 50 + 50;
 
 /** The reviews of a page: `page` in src/data/reviews.json is a page, a list of pages, or left out (every page). */
 export const reviewsFor = (list, page) => list.filter((r) => r.name && r.text && (!r.page || [r.page].flat().includes(page)));

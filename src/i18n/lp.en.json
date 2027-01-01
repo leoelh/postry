@@ -383,5 +383,72 @@
     "all": "See all the designs ({n})",
     "shop": "Discover more products",
     "pauseS": "Pause"
+  },
+  "sell": {
+    "trust": [
+      "Cash on delivery",
+      "Delivered in {min} to {max} days",
+      "Wood and glass frame, ready to hang"
+    ],
+    "create": "Create",
+    "add": "+ Add",
+    "yourPhoto": "Your photo",
+    "frameTap": "Choose a photo",
+    "irisDuo": "Iris Duo",
+    "irisFamily": "Iris Family",
+    "at": "{size} · {price}",
+    "from": "{size} · from {price}",
+    "createA": "Create: {name}",
+    "passion": "What he loves",
+    "all": "All",
+    "chips": {
+      "cars": "Cars & F1",
+      "football": "Football",
+      "anime": "Anime",
+      "rap": "Rap",
+      "motivation": "Motivation"
+    },
+    "offer": {
+      "t": "The more you take, the less each one costs",
+      "row1": "1 poster",
+      "row2": "2 posters",
+      "row3": "3 posters or more",
+      "each": "Price of each poster, frame included",
+      "free": "Free delivery from {free} posters",
+      "off": "−{off_pct}% from {off_from} posters",
+      "more": "Add as many as you like",
+      "gift": "Free delivery too with an Iris or a photo gift"
+    },
+    "steps": {
+      "t": "How it works",
+      "list": [
+        {
+          "t": "You order",
+          "d": "Name, phone, city and address. No bank card."
+        },
+        {
+          "t": "We call you",
+          "d": "We confirm the order with you before we ship it."
+        },
+        {
+          "t": "You pay on delivery",
+          "d": "The courier comes to you, anywhere in Morocco."
+        }
+      ]
+    },
+    "tuto": {
+      "t": "Easy to make, in pictures",
+      "gift": "Photo gift",
+      "iris": "Iris",
+      "irisVideo": "How to take the eye photo"
+    },
+    "sizesIris": "An Iris is A5: {cm_a5} cm.",
+    "change": {
+      "q": "Can I change a photo?",
+      "a": "Yes. Before you order, change it from the cart or in its frame. After that, write to us quickly on WhatsApp: {wa}, as long as we have not started printing."
+    },
+    "now": "Order now",
+    "waOrder": "Order on WhatsApp",
+    "waHello": "Hello Postry, I would like to order ({page} page)."
   }
 }

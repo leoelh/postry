@@ -74,7 +74,8 @@ function checkHero(box) {
 
 // ---------- Every design, in one tap ----------
 const goTo = (el) => { settle(); el?.scrollIntoView({ behavior: 'smooth' }); };
-const toOrder = () => goTo(document.getElementById('order'));
+const order = document.getElementById('order'); // not on every page: the form may be in the cart (LpShell `sheet`)
+const toOrder = () => (order ? goTo(order) : document.dispatchEvent(new CustomEvent('cart:open', { detail: { form: true } })));
 const toBuilder = () => goTo(builder?.el);
 const ownPhotos = (files) => { settle(); photosToBuilder(files); };
 /** Free delivery, and from 3 posters the offer: "offer applied ✓ free delivery" (more can always be added). */
@@ -190,7 +191,8 @@ function paintOffers() {
   $$('[data-offer]').forEach((el) => {
     const r = offerPrice(el.dataset.offer, state.settings);
     el.querySelector('[data-of-price]').textContent = money(r.goods, lang);
-    el.querySelector('[data-of-ship]').textContent = r.free ? UI.setShipFree : fill(UI.setShip, { fee: money(r.delivery, lang) });
+    const ship = el.querySelector('[data-of-ship]');
+    if (ship) ship.textContent = r.free ? UI.setShipFree : fill(UI.setShip, { fee: money(r.delivery, lang) });
   });
 }
 
@@ -210,11 +212,12 @@ function paintCards() {
 
 // ---------- Bottom bar ----------
 const bar = document.querySelector('[data-lp-bar]');
-const barText = bar.querySelector('[data-bar-text]');
-const idleHtml = barText.innerHTML;
-const cta = bar.querySelector('[data-bar-cta]');
+const barText = bar?.querySelector('[data-bar-text]');
+const idleHtml = barText?.innerHTML;
+const cta = bar?.querySelector('[data-bar-cta]');
 let atHero = true, atOrder = false, atWork = false;
 function paintBar() {
+  if (!bar) return; // the shop's own bar (OrderBar.astro)
   const items = cart.read();
   if (!items.length) {
     if (cta.getAttribute('href') !== '#pick') barText.innerHTML = idleHtml;
@@ -254,7 +257,7 @@ if (work.length) {
   }, { rootMargin: '-30% 0px' });
   work.forEach((el) => io.observe(el));
 }
-new IntersectionObserver(([e]) => { atOrder = e.isIntersecting; paintBar(); }, { rootMargin: '0px 0px -25% 0px' }).observe(document.getElementById('order'));
+if (order) new IntersectionObserver(([e]) => { atOrder = e.isIntersecting; paintBar(); }, { rootMargin: '0px 0px -25% 0px' }).observe(order);
 
 // ---------- Wiring ----------
 function onStore() {

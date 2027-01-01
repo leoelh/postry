@@ -1,0 +1,187 @@
+{
+  "hero": {
+    "photo": {
+      "name": "/photos/pack-bedroom",
+      "widths": [
+        640,
+        1080
+      ],
+      "width": 1080,
+      "height": 1221,
+      "pos": "70% 32%"
+    },
+    "after": true
+  },
+  "packs": [
+    {
+      "k": "dark",
+      "group": "dark"
+    },
+    {
+      "k": "girls",
+      "group": "pink"
+    },
+    {
+      "k": "cars",
+      "group": "cars"
+    },
+    {
+      "k": "anime",
+      "group": "anime"
+    },
+    {
+      "k": "motivation",
+      "group": "motivation"
+    },
+    {
+      "k": "football",
+      "group": "football"
+    }
+  ],
+  "photos": [
+    {
+      "name": "/photos/pack-bedroom",
+      "widths": [
+        640,
+        1080
+      ],
+      "width": 1080,
+      "height": 1221
+    },
+    {
+      "name": "/photos/hero-room-p",
+      "widths": [
+        640,
+        800,
+        1080,
+        1200
+      ],
+      "width": 1200,
+      "height": 1654
+    }
+  ],
+  "tuto": [],
+  "fr": {
+    "name": "Chambre",
+    "title": "Relooke ta chambre avec 3 affiches encadrées",
+    "description": "Un pack de 3 affiches encadrées dans ton style : art sombre, girls, voitures, anime, motivation. Livré partout au Maroc, payé à la livraison.",
+    "eyebrow": "Packs de 3 affiches encadrées",
+    "h": {
+      "a": "Relooke ta chambre pour moins de {under}.",
+      "b": "3 cadres au mur, et ta chambre change."
+    },
+    "p": "3 affiches encadrées dans ton style. Tu les accroches, c'est fini.",
+    "benefits": [
+      "Tu choisis ton style",
+      "Tu changes l'affiche que tu veux",
+      "Tu paies quand tu reçois"
+    ],
+    "cta": "Choisir mon pack",
+    "pick": "C'est quoi, ton style ?",
+    "pickLead": "Touche une affiche pour la changer, ou mets ta photo.",
+    "heroAlt": "Une chambre avec trois affiches encadrées au-dessus du lit, sous une étagère éclairée",
+    "after": "Après",
+    "photosT": "Après : quelques cadres, une autre chambre",
+    "photosAlt": [
+      "Une chambre avec trois affiches encadrées au-dessus du lit",
+      "Un coin de chambre avec des affiches encadrées au mur et sur le meuble"
+    ],
+    "packsT": {
+      "dark": "Art sombre",
+      "girls": "Girls",
+      "cars": "Voitures",
+      "anime": "Anime",
+      "motivation": "Motivation",
+      "football": "Foot"
+    },
+    "faq": {
+      "change": {
+        "q": "Je peux changer une affiche du pack ?",
+        "a": "Oui. Touche l'affiche, puis choisis-en une autre ou mets ta propre photo. Le prix ne change pas."
+      }
+    },
+    "final": "On refait ta chambre ?"
+  },
+  "en": {
+    "name": "Bedroom",
+    "title": "Redo your room with 3 framed posters",
+    "description": "A pack of 3 framed posters in your style: dark art, girls, cars, anime, motivation. Delivered all over Morocco, cash on delivery.",
+    "eyebrow": "Packs of 3 framed posters",
+    "h": {
+      "a": "Redo your room for less than {under}.",
+      "b": "3 frames on the wall, and your room changes."
+    },
+    "p": "3 framed posters in your style. Hang them up, and you're done.",
+    "benefits": [
+      "You pick your style",
+      "You swap any poster you like",
+      "You pay when you get it"
+    ],
+    "cta": "Choose my pack",
+    "pick": "What's your style?",
+    "pickLead": "Tap a poster to change it, or use your photo.",
+    "heroAlt": "A bedroom with three framed posters above the bed, under a lit shelf",
+    "after": "After",
+    "photosT": "After: a few frames, another room",
+    "photosAlt": [
+      "A bedroom with three framed posters above the bed",
+      "A corner of a room with framed posters on the wall and the cabinet"
+    ],
+    "packsT": {
+      "dark": "Dark art",
+      "girls": "Girls",
+      "cars": "Cars",
+      "anime": "Anime",
+      "motivation": "Motivation",
+      "football": "Football"
+    },
+    "faq": {
+      "change": {
+        "q": "Can I change a poster in the pack?",
+        "a": "Yes. Tap the poster, then pick another one or use your own photo. The price stays the same."
+      }
+    },
+    "final": "Shall we redo your room?"
+  },
+  "ar": {
+    "name": "البيت",
+    "title": "بدّل البيت ديالك ب 3 بوسترات مكادرين",
+    "description": "باك ديال 3 بوسترات مكادرين على ذوقك: فن مظلم، بنات، طوموبيلات، أنمي، موتيفاسيون. كنوصلو لكل المغرب والخلاص عند التوصيل.",
+    "eyebrow": "باكات ديال 3 بوسترات مكادرين",
+    "h": {
+      "a": "بدّل البيت ديالك بقل من {under}.",
+      "b": "3 كادرات فالحيط، والبيت يولّي آخر."
+    },
+    "p": "3 بوسترات مكادرين على ذوقك. علّقهم وصافي.",
+    "benefits": [
+      "كتختار الستيل ديالك",
+      "كتبدّل البوستر اللي بغيتي",
+      "كتخلّص ملّي توصلك"
+    ],
+    "cta": "نختار الباك ديالي",
+    "pick": "شنو هو الستيل ديالك؟",
+    "pickLead": "كليكي على بوستر باش تبدّلو، ولا دير تصويرتك.",
+    "heroAlt": "بيت النعاس فيه تلاتة ديال البوسترات مكادرين فوق الناموسية، تحت رف مضوّي",
+    "after": "من بعد",
+    "photosT": "من بعد: شي كادرات، وبيت آخر",
+    "photosAlt": [
+      "بيت النعاس فيه تلاتة ديال البوسترات مكادرين فوق الناموسية",
+      "قنت ديال البيت فيه بوسترات مكادرين فالحيط وفوق الموبل"
+    ],
+    "packsT": {
+      "dark": "الفن المظلم",
+      "girls": "بنات",
+      "cars": "طوموبيلات",
+      "anime": "أنمي",
+      "motivation": "موتيفاسيون",
+      "football": "الكورة"
+    },
+    "faq": {
+      "change": {
+        "q": "واش نقدر نبدّل شي بوستر فالباك؟",
+        "a": "إيه. كليكي على البوستر، وختار واحد آخر ولا دير التصويرة ديالك. الثمن ما كيتبدّلش."
+      }
+    },
+    "final": "نبدّلو البيت ديالك؟"
+  }
+}

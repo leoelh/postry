@@ -1,0 +1,164 @@
+{
+  "season": "valentine",
+  "hero": {
+    "photo": {
+      "name": "/iris/hero-hand",
+      "widths": [
+        480,
+        800,
+        1200
+      ],
+      "width": 1200,
+      "height": 960,
+      "pos": "62% 45%"
+    }
+  },
+  "items": [
+    {
+      "iris": 2
+    },
+    {
+      "gift": "make-it-yours"
+    },
+    {
+      "gift": "our-love-story"
+    },
+    {
+      "gift": "love-letter"
+    },
+    {
+      "posters": "couple",
+      "n": 4
+    }
+  ],
+  "pack": {
+    "n": 3,
+    "mode": "a4",
+    "own": 1,
+    "group": "couple"
+  },
+  "tuto": [
+    "iris",
+    "gift"
+  ],
+  "fr": {
+    "name": "Saint-Valentin",
+    "title": "Un souvenir encadré pour votre moitié",
+    "description": "Vos deux regards, vos photos ou une affiche d'amour, dans un vrai cadre. Livré partout au Maroc, payé à la livraison.",
+    "eyebrow": {
+      "season": "Saint-Valentin",
+      "after": "Cadeau couple"
+    },
+    "h": {
+      "a": "Offrez-lui un souvenir, pas des fleurs qui fanent.",
+      "b": "Vos deux regards, réunis dans un même cadre."
+    },
+    "p": "Fait avec vos yeux ou vos photos : personne d'autre ne peut lui offrir le même.",
+    "benefits": [
+      "Vos yeux, vos photos, vos mots",
+      "Il arrive encadré, prêt à offrir",
+      "Il reste au mur, les fleurs non"
+    ],
+    "from": "Iris Duo à {iris2} · affiches dès {a4_from}",
+    "cta": "Choisir son cadeau",
+    "until": {
+      "before": "Commandez avant le {by} pour le recevoir avant le {day}.",
+      "late": "La livraison prend {min} à {max} jours : votre cadeau peut arriver après le {day}.",
+      "after": "Anniversaire de couple, mariage, ou juste pour lui faire plaisir."
+    },
+    "pick": {
+      "season": "Pour votre Saint-Valentin",
+      "after": "Pour vous deux"
+    },
+    "heroAlt": "Iris Duo de Postry : deux iris côte à côte dans un cadre noir, tenu à la main",
+    "packT": "Le pack de 3 : votre photo et 2 affiches d'amour",
+    "packLead": "Mettez votre photo dans le cadre vide. Touchez une affiche pour la changer.",
+    "packCta": "Mettre notre photo",
+    "delay": {
+      "before": "En {min} à {max} jours, partout au Maroc. Commandez avant le {by} pour le recevoir avant le {day}.",
+      "late": "En {min} à {max} jours, partout au Maroc. Après le {by}, il peut arriver après le {day}.",
+      "after": "En {min} à {max} jours, partout au Maroc, une fois la commande confirmée avec vous."
+    },
+    "final": "Prêt à lui faire plaisir ?"
+  },
+  "en": {
+    "name": "Valentine's Day",
+    "title": "A framed keepsake for your other half",
+    "description": "Your two eyes, your photos or a love poster, in a real frame. Delivered all over Morocco, cash on delivery.",
+    "eyebrow": {
+      "season": "Valentine's Day",
+      "after": "Couple gift"
+    },
+    "h": {
+      "a": "Give a memory, not flowers that fade.",
+      "b": "Your eyes and theirs, in one frame."
+    },
+    "p": "Made from your eyes or your photos: nobody else can give the same one.",
+    "benefits": [
+      "Your eyes, your photos, your words",
+      "Arrives framed, ready to give",
+      "It stays on the wall, flowers don't"
+    ],
+    "from": "Iris Duo for {iris2} · posters from {a4_from}",
+    "cta": "Choose the gift",
+    "until": {
+      "before": "Order before {by} to get it before the {day}th.",
+      "late": "Delivery takes {min} to {max} days: your gift may arrive after the {day}th.",
+      "after": "For an anniversary, a wedding, or just because."
+    },
+    "pick": {
+      "season": "For your Valentine",
+      "after": "For the two of you"
+    },
+    "heroAlt": "Iris Duo by Postry: two irises side by side in a black frame, held in one hand",
+    "packT": "The pack of 3: your photo and 2 love posters",
+    "packLead": "Put your photo in the empty frame. Tap a poster to change it.",
+    "packCta": "Add our photo",
+    "delay": {
+      "before": "In {min} to {max} days, anywhere in Morocco. Order before {by} to get it before the {day}th.",
+      "late": "In {min} to {max} days, anywhere in Morocco. After {by}, it may arrive after the {day}th.",
+      "after": "In {min} to {max} days, anywhere in Morocco, once the order is confirmed with you."
+    },
+    "final": "Ready to make them happy?"
+  },
+  "ar": {
+    "name": "عيد الحب",
+    "title": "ذكرى مكادرية للي كتبغيو",
+    "description": "العينين ديالكم بجوج، تصاوركم ولا بوستر ديال الحب، فكادر حقيقي. كنوصلو لكل المغرب والخلاص عند التوصيل.",
+    "eyebrow": {
+      "season": "عيد الحب",
+      "after": "كادو للكوبل"
+    },
+    "h": {
+      "a": "عطيو ذكرى كتبقى، ماشي ورد كيذبال.",
+      "b": "العينين ديالكم بجوج، فكادر واحد."
+    },
+    "p": "مصاوب من عينيكم ولا من تصاوركم: حتى واحد آخر ما يقدر يعطي بحالو.",
+    "benefits": [
+      "عينيكم، تصاوركم، وكلامكم",
+      "كيوصل مكادري، واجد يتعطى",
+      "كيبقى فالحيط، والورد لا"
+    ],
+    "from": "Iris Duo ب {iris2} · بوسترات من {a4_from}",
+    "cta": "ختارو الكادو",
+    "until": {
+      "before": "طلبو قبل {by} باش يوصلكم قبل {day}.",
+      "late": "التوصيل كياخد من {min} حتى {max} أيام: الكادو يقدر يوصل من بعد {day}.",
+      "after": "لذكرى الزواج، للخطوبة، ولا غير باش تفرّحو اللي كتبغيو."
+    },
+    "pick": {
+      "season": "لعيد الحب ديالكم",
+      "after": "ليكم بجوج"
+    },
+    "heroAlt": "Iris Duo ديال Postry: جوج قزحيات حدا بعضياتهم فكادر كحل، فاليد",
+    "packT": "باك ديال 3: تصويرتكم وجوج بوسترات ديال الحب",
+    "packLead": "ديرو تصويرتكم فالكادر الخاوي. كليكيو على بوستر باش تبدّلوه.",
+    "packCta": "ديرو تصويرتكم",
+    "delay": {
+      "before": "ف {min} حتى {max} أيام، لكل المغرب. طلبو قبل {by} باش يوصلكم قبل {day}.",
+      "late": "ف {min} حتى {max} أيام، لكل المغرب. من بعد {by}، يقدر يوصل من بعد {day}.",
+      "after": "ف {min} حتى {max} أيام، لكل المغرب، من بعد ما نأكدو معاكم الطلب."
+    },
+    "final": "واجدين تفرّحو اللي كتبغيو؟"
+  }
+}
