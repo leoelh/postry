@@ -52,7 +52,11 @@ const lead = fill(G.pageLead, { cm: `<bdi dir="ltr" data-frame-cm="a4">${frameCm
         <ol role="list">{G.steps.map((s: string, i: number) => <li><b class="num" aria-hidden="true">{i + 1}</b>{s}</li>)}</ol>
         <details class="film" data-film>
           <summary><span class="ul"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" /></svg>{G.video}</span></summary>
-          <video controls muted loop playsinline preload="none" width="720" height="1280" aria-label={film.liveAlt} data-poster={`/media/gift-demo-${lang}.webp`} src={`/media/gift-demo-${lang}.mp4`}></video>
+          <div class="film__which" role="group" aria-label={G.video}>
+            {own && <button type="button" class="chip" data-clip={`/media/own-demo-${lang}`} data-alt={G.videoOwn} aria-pressed="true">{own.name}</button>}
+            <button type="button" class="chip" data-clip={`/media/gift-demo-${lang}`} data-alt={film.liveAlt} aria-pressed="false">{G.models}</button>
+          </div>
+          <video controls muted loop playsinline preload="none" width="720" height="1280"></video>
         </details>
       </div>
     </div>
@@ -149,14 +153,25 @@ const lead = fill(G.pageLead, { cm: `<bdi dir="ltr" data-frame-cm="a4">${frameCm
   document.addEventListener('store:update', render);
   render();
 
-  // The tutorial: nothing is downloaded before it is opened; it plays by itself then.
+  // The tutorials ("Make it yours", the designs): nothing is downloaded before they are opened; they play by themselves then.
   const film = $('[data-film]') as HTMLDetailsElement;
   const video = film.querySelector('video')!;
   film.addEventListener('toggle', () => {
     if (!film.open) return video.pause();
-    video.poster ||= video.dataset.poster!;
-    video.play().catch(() => {});
+    if (video.src) return void video.play().catch(() => {});
+    const ownOff = $('[data-own]')?.hidden; // switched off: only the designs
+    clips[0].hidden = clips.length > 1 && !!ownOff;
+    showClip(clips.find((b) => !b.hidden)!);
   });
+  const clips = [...film.querySelectorAll<HTMLButtonElement>('[data-clip]')];
+  function showClip(b: HTMLButtonElement) {
+    clips.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    video.setAttribute('aria-label', b.dataset.alt!);
+    video.poster = `${b.dataset.clip}.webp`;
+    video.src = `${b.dataset.clip}.mp4`;
+    video.play().catch(() => {});
+  }
+  clips.forEach((b) => b.addEventListener('click', () => showClip(b)));
 </script>
 
 <style>
@@ -179,8 +194,10 @@ const lead = fill(G.pageLead, { cm: `<bdi dir="ltr" data-frame-cm="a4">${frameCm
   .film summary { display: inline-flex; align-items: center; min-height: 2.75rem; cursor: pointer; list-style: none; color: var(--ink); }
   .film summary::-webkit-details-marker { display: none; }
   .film .ul { display: inline-flex; align-items: center; gap: 0.5rem; }
+  .film__which { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block-start: 0.5rem; }
+  .film__which .chip { min-height: 2.75rem; }
   .film svg { width: 0.75rem; height: 0.75rem; fill: currentColor; }
-  .film video { display: block; width: min(100%, 16rem); height: auto; margin-block-start: 0.75rem; aspect-ratio: 9 / 16; border: 3px solid var(--frame); background: var(--rose-wall); box-shadow: var(--shadow-frame); }
+  .film video { display: block; width: min(100%, 16rem); height: auto; margin-block-start: 0.75rem; aspect-ratio: 9 / 16; object-fit: cover; border: 3px solid var(--frame); background: var(--rose-wall); box-shadow: var(--shadow-frame); }
 
   .gifts :global(.gifts__h) { margin-block: 2.5rem 1rem; font-size: 2rem; }
   :lang(ar) .gifts :global(.gifts__h:not([lang='en'])) { font-size: 1.5rem; }

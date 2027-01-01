@@ -675,8 +675,19 @@ test('make it yours: a photo behind everything, as strong as the customer wants'
   assert.deepEqual(G.emptySlots(r, view), [2, 3, 4]);
   const filled = G.autoFill(r, view).photos;
   assert.deepEqual([filled[0].id, filled[2]], ['sea', undefined]);
-  // Taken away: the background under it is back.
+  // It replaces the background: white paper behind it, whatever was there. Taken away, that one is back.
+  const dots = { ...start.free, bg: F.readFree({ bg: BACKGROUNDS.find((b) => b.type === 'pattern') }).bg };
+  const sea = F.withBackground(dots, F.withPhotoBg(dots.bg, true), () => [10, 10]);
+  assert.deepEqual([sea.bg.type, sea.bg.under], ['photo', { type: 'color', value: '#FFFFFF' }]);
+  assert.deepEqual(F.readFree(plain(sea)).bg, sea.bg);
+  assert.deepEqual(F.withPhotoBg(F.withPhotoBg(sea.bg, true), false), dots.bg, 'also after another photo');
   assert.deepEqual(F.withPhotoBg(r.free.bg, false), start.free.bg);
+  // A design saved with a pattern behind its photo is printed as it was ordered.
+  const ordered = { ...p, free: { ...start.free, bg: { type: 'photo', value: 0, under: dots.bg } } };
+  assert.deepEqual(G.readProject(plain(ordered), FREE).free.bg, ordered.free.bg);
+  assert.deepEqual(G.readProject(plain({ ...p, free: sea }), FREE).free.bg, sea.bg);
+  // And a colour replaces the photo.
+  assert.deepEqual(F.withBackground(sea, { type: 'color', value: '#1F3A2E' }, () => [10, 10]).bg, { type: 'color', value: '#1F3A2E' });
   // It goes with the order, under a name the server takes (GIFT_NAMES.photo in Code.gs).
   const line = { project: r, size: 'a4', files: [{ slot: 0, fileId: 'sea', name: 'Mer été.jpg', mime: 'image/jpeg' }, { slot: 1, fileId: 'us', name: 'us.jpg', mime: 'image/jpeg' }] };
   const up = G.giftUploads(line, 1);

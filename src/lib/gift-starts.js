@@ -1,7 +1,7 @@
 // The eight starting designs of "Make it yours" ("Départs"). Each one is a whole
 // page of ordinary items: everything in it can be moved, changed or removed.
 // Small pictures of them: made by hand with scripts/starts.mjs -> public/gift/make-it-yours/starts/.
-import { PAGE, freeSlots, ratioOf, readFree, withLayout, withPhotoBg } from './gift-free.js';
+import { PAGE, freeSlots, ratioOf, readFree, savedPhotoBg, withLayout } from './gift-free.js';
 import { WORDS } from './gift-words.js';
 
 const CX = PAGE[0] / 2;
@@ -71,5 +71,5 @@ export const rules = {
   fresh: (lang) => startOf(STARTS[0], lang),
   read: readFree,
   places: freeSlots,
-  background: withPhotoBg,
+  background: savedPhotoBg,
 };
