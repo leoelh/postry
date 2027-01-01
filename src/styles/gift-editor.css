@@ -84,7 +84,7 @@
 .ge__toast.is-on { opacity: 1; }
 
 /* ---------- the sheet ---------- */
-.ge__sheet { position: relative; z-index: 1; min-height: 0; margin-block-start: -8px; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; background: var(--e-sheet); border-radius: 20px 20px 0 0; box-shadow: 0 -6px 20px -12px rgb(40 30 20 / 0.35); }
+.ge__sheet { position: relative; z-index: 1; min-height: 0; margin-block-start: -8px; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; background: linear-gradient(var(--e-sheet), var(--e-sheet)); /* a flat colour here leaves black corners in Chrome when the list is long */ border-radius: 20px 20px 0 0; box-shadow: 0 -6px 20px -12px rgb(40 30 20 / 0.35); }
 .ge__view { display: flex; flex-direction: column; min-height: 100%; padding: 0.875rem 1rem calc(0.875rem + env(safe-area-inset-bottom)); }
 .ge__view h2 { font-size: 0.875rem; }
 .ge__row { display: flex; align-items: center; gap: 0.75rem; }
@@ -139,8 +139,16 @@
 .ge__msg small { font-size: inherit; font-weight: 600; color: var(--e-dim); }
 .ge__count { flex: none !important; font-weight: 700; color: var(--e-dim); }
 .ge__count.is-near { color: var(--e-near); }
-.ge :is(textarea, .ge__year input) { width: 100%; padding: 8px 11px; font-family: inherit; font-size: 1rem; font-weight: 500; line-height: 1.35; color: var(--e-ink); background: var(--e-field); border: 1px solid var(--e-line); border-radius: 10px; resize: none; }
+.ge :is(textarea, .ge__year input, .ge__line input) { width: 100%; padding: 8px 11px; font-family: inherit; font-size: 1rem; font-weight: 500; line-height: 1.35; color: var(--e-ink); background: var(--e-field); border: 1px solid var(--e-line); border-radius: 10px; resize: none; }
 .ge textarea { display: block; height: 100%; min-height: 3.75rem; }
+/* A design whose texts can all be rewritten: one box for each. */
+.ge__lines { display: grid; gap: 10px; margin-block: 0.25rem 0.875rem; }
+.ge__line { display: flex; align-items: end; gap: 8px; }
+.ge__line label { flex: 1; min-width: 0; display: grid; gap: 5px; font-size: 0.75rem; font-weight: 800; }
+.ge .ge__line input { min-height: 2.875rem; }
+.ge .ge__line textarea { height: auto; min-height: 2.875rem; max-height: 9.5rem; field-sizing: content; }
+.ge__line.is-on :is(input, textarea) { border-color: var(--e-green); box-shadow: 0 0 0 1px var(--e-green); }
+.ge__line [data-line-next] { display: none; flex: none; }
 .ge__ideas { display: flex; gap: 6px; margin-inline: -1rem; padding-inline: 1rem; overflow-x: auto; scrollbar-width: none; }
 .ge__ideas button { flex: none; min-height: 2.75rem; }
 .ge__ideas span { display: block; padding-inline: 12px; font-size: 0.75rem; font-weight: 700; line-height: 28px; background: var(--e-field); border: 1px solid var(--e-line); border-radius: 15px; }
@@ -185,6 +193,10 @@
 .ge.is-typing { position: fixed; inset-inline: 0; top: var(--vt, 0); z-index: 60; height: var(--vh, 100%); grid-template-rows: minmax(0, 1fr) auto; /* the bar and the steps are gone */ }
 .ge.is-typing :is(.ge__top, .ge__steps, .ge__fonts, .ge__inks, .ge__main) { display: none; }
 .ge.is-typing .ge__view { padding-block-end: 0.5rem; }
+.ge.is-typing .ge__view:has(.ge__lines) > :not(.ge__lines), .ge.is-typing .ge__line:not(.is-on) { display: none; } /* only the text being written */
+.ge.is-typing .ge__lines { margin: 0; }
+.ge.is-typing .ge__line textarea { max-height: 6.5rem; }
+.ge.is-typing .ge__line [data-line-next] { display: grid; }
 
 /* The admin on a computer: the poster takes the room there is, the controls stay beside it. */
 @media (min-width: 60rem) {

@@ -2,7 +2,7 @@
 // the full design.svg with the original photos in it, at 300 dpi.
 //   A4 = 2480 × 3508 px, A3 = 3508 × 4961 px.
 import { PRINT_PX, yearBox } from './gift.js';
-import { canvasOf, drawMessage, drawPhoto, giftUrl, loadImage, loadFonts, toBlob, toGrey, YEAR_FONTS } from './gift-draw.js';
+import { canvasOf, drawLines, drawMessage, drawPhoto, giftUrl, loadImage, loadFonts, toBlob, toGrey, YEAR_FONTS } from './gift-draw.js';
 import { readDesign, rebuild, sized } from './gift-svg.js';
 import { pdfFromJpeg, pngWithDpi } from './gift-files.js';
 
@@ -95,9 +95,9 @@ export async function renderPrint({ view: given, project, photoBlob, size = proj
     URL.revokeObjectURL(url);
   }
   // Centred like the design (preserveAspectRatio slice): less than a pixel each side.
-  const spec = view.texts.message;
-  if (spec && project.message?.text.trim()) {
+  if (view.texts.lines || (view.texts.message && project.message?.text.trim())) {
     const layer = canvasOf(view.vb[2] * k, view.vb[3] * k);
+    drawLines(layer.getContext('2d'), view, project.texts.lines, k);
     drawMessage(layer.getContext('2d'), view, project.message, k);
     ctx.drawImage(layer, (w - layer.width) / 2, (h - layer.height) / 2);
   }

@@ -1,6 +1,7 @@
 // Drawing a "Design your gift" project on a canvas: the same photo, black and
 // white and text code serves the phone's preview and the admin's print file.
 import { place, layoutMessage, lineDir, yearBox } from './gift.js';
+import { drawLine, forgetLines, lineFaces } from './gift-lines.js';
 import playfair400 from '../assets/fonts/gift/playfair-display-latin-400-normal.woff2?url';
 import playfair800 from '../assets/fonts/gift/playfair-display-latin-800-normal.woff2?url';
 import poppins500 from '../assets/fonts/gift/poppins-latin-500-normal.woff2?url';
@@ -39,24 +40,30 @@ function face(family, url, range) {
   const key = `${family}|${url}`;
   if (!faces.has(key)) {
     const f = new FontFace(family, `url(${url})`, range ? { unicodeRange: range } : {});
-    document.fonts.add(f);
     faces.set(key, f.load().catch((err) => { faces.delete(key); throw err; }));
   }
   return faces.get(key);
 }
+/** Loads fonts, then gives them to the page all at once: each one added makes the phone lay the page out again. */
+const useFaces = async (list) => {
+  const ready = await Promise.all(list.map((f) => face(...f)));
+  ready.forEach((f) => { if (!document.fonts.has(f)) document.fonts.add(f); });
+  forgetLines();
+};
 
 /** The fonts of one message style ("Simple" too: it fills in for the others). */
-export const loadMessageFont = (font) =>
-  Promise.all([...(MESSAGE_FACES[font] ?? []), ...MESSAGE_FACES.simple].map((f) => face(...f)));
+const messageFaces = (font) => [...(MESSAGE_FACES[font] ?? []), ...MESSAGE_FACES.simple];
+export const loadMessageFont = (font) => useFaces(messageFaces(font));
 
 /** Every font a template's texts need. */
 export function loadFonts(view, project) {
-  const jobs = [];
-  if (view.texts.message) jobs.push(loadMessageFont(project.message?.font ?? 'simple'));
-  new Set((project.free?.items ?? []).filter((t) => t.type === 'text').map((t) => t.font)).forEach((f) => jobs.push(loadMessageFont(f)));
+  const list = [];
+  if (view.texts.message) list.push(...messageFaces(project.message?.font ?? 'simple'));
+  new Set((project.free?.items ?? []).filter((t) => t.type === 'text').map((t) => t.font)).forEach((f) => list.push(...messageFaces(f)));
+  if (view.texts.lines) list.push(...messageFaces('simple'), ...lineFaces(view.texts.lines, { ARABIC, LATIN }, project.texts?.lines));
   const y = view.texts.year;
-  if (y) jobs.push(face(yearFamily(y), YEAR_FONTS[`${y.font} ${y.weight}`]));
-  return Promise.all(jobs);
+  if (y) list.push([yearFamily(y), YEAR_FONTS[`${y.font} ${y.weight}`]]);
+  return useFaces(list);
 }
 
 export function canvasOf(w, h) {
@@ -99,6 +106,16 @@ export function drawMessage(ctx, view, message, k) {
     ctx.fillText(line, 0, top + (i + 0.5) * lineHeight + size * 0.32);
   });
   ctx.restore();
+}
+
+/** Every rewritable text of the design. `k` as above. */
+export function drawLines(ctx, view, texts, k) {
+  for (const f of view.texts.lines ?? []) {
+    ctx.save();
+    ctx.setTransform(k, 0, 0, k, -view.vb[0] * k, -view.vb[1] * k);
+    drawLine(ctx, f, texts?.[f.id], k);
+    ctx.restore();
+  }
 }
 
 /** The year, on its own layer: what the design puts over it still covers it. */
@@ -251,6 +268,7 @@ export class Stage {
     ctx.drawImage(this.sum, 0, 0);
     const k = canvas.width / view.vb[2];
     if (view.texts.year) drawYear(ctx, view, project.texts.year, k, view.masks.get('year'));
+    if (view.texts.lines) drawLines(ctx, view, project.texts.lines, k);
     if (view.texts.message && project.message.text.trim()) drawMessage(ctx, view, project.message, k);
     else if (view.texts.message && ghost) {
       ctx.globalAlpha = 0.4;

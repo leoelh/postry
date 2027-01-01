@@ -1,0 +1,5 @@
+Vision board rose
+Category: minimal-text
+Photos: 7
+Editable text: all of it (title)
+From the owner's Canva design, cut to A4. Fonts: the closest open ones (src/assets/fonts/gift/LICENSES.txt).

@@ -102,7 +102,10 @@ async function build(id, map, svg, dir) {
 
   const texts = {};
   for (const f of map.textFields) {
-    if (f.kind === 'message') {
+    if (f.kind === 'rewrite') { // a text of the design, rewritten by the customer: src/lib/gift-lines.js draws it
+      const { kind, ...rest } = f;
+      (texts.lines ??= []).push(rest);
+    } else if (f.kind === 'message') {
       // The text is centred on `center`, which is not always the middle of the box:
       // it may use what is free on both sides of it, so it never runs off the paper.
       const [cx, cy] = f.center;
@@ -171,7 +174,7 @@ export async function run({ force = false, only = '' } = {}) {
     } else console.warn(`::warning::templates: ${id} has no mockup.webp: the gallery shows the empty design`);
     list.push({
       id, name: entry.name, category: entry.category, photos: map.free ? map.free.photos : map.photoSlots.length, ...(map.free ? { free: true } : {}),
-      text: map.free ? ['freeWhat'] : map.textFields.map((f) => f.id), v, mock: mock ? createHash('sha256').update(mock).digest('hex').slice(0, 8) : '',
+      text: map.free ? ['freeWhat'] : [...new Set(map.textFields.map((f) => (f.kind === 'rewrite' ? 'lines' : f.id)))], v, mock: mock ? createHash('sha256').update(mock).digest('hex').slice(0, 8) : '',
     });
   }
   const text = `${JSON.stringify(list, null, 1)}\n`;

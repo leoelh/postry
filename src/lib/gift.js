@@ -3,7 +3,7 @@
 // admin and the tests share it. Drawing is in gift-draw.js and gift-print.js.
 //
 // A project:
-//   { v: 1, template, title, size: 'a4'|'a3', theme, texts: { year }, message: { text, font, ink },
+//   { v: 1, template, title, size: 'a4'|'a3', theme, texts: { year, lines: { id: text } }, message: { text, font, ink },
 //     free?: the fully editable gift's own items (gift-free.js; view.rules reads them, so the shop's pages never load it),
 //     photos: { '<slot>': { id, name, w, h, zoom, x, y, rot, fit, bw? } }, tray?: [{ id, name, w, h }] }
 // id is where the original photo waits (IndexedDB on the customer's phone, the
@@ -22,9 +22,18 @@ export const MAX_GIFTS = 10; // per order, like MAX_GIFTS in Code.gs
 export const FONTS = ['handwritten', 'elegant', 'simple'];
 export const SHOW = [0.1, 1, 0.35]; // how strongly a background photo is seen: from, to, at first
 
+/** What a rewritable text says before the customer writes their own (some have one per language). */
+export const lineSample = (f, lang = 'en') => (typeof f.default === 'string' ? f.default : f.default[lang] ?? f.default.en);
+/** The texts that still hold our example where the customer's own words belong: names, notes. */
+export const samplesLeft = (view, project) => (view.texts.lines ?? [])
+  .filter((f) => f.own && (typeof f.default === 'string' ? [f.default] : Object.values(f.default)).includes(project.texts?.lines?.[f.id]));
+
 export const newProject = (view, size = 'a4', lang = 'en') => ({
   v: PROJECT_V, template: view.id, title: view.name ?? view.id, size: size === 'a3' ? 'a3' : 'a4', theme: '',
-  texts: view.texts.year ? { year: view.texts.year.default } : {},
+  texts: {
+    ...(view.texts.year ? { year: view.texts.year.default } : {}),
+    ...(view.texts.lines ? { lines: Object.fromEntries(view.texts.lines.map((f) => [f.id, lineSample(f, lang)])) } : {}),
+  },
   ...(view.texts.message ? { message: { text: '', font: view.texts.message.fonts[0], ink: view.texts.message.inks[0] } } : {}),
   ...(view.free ? { free: view.rules.fresh(lang) } : {}),
   photos: {},
@@ -199,7 +208,7 @@ export function layoutMessage(text, spec, measure) {
     dir: lineDir(p),
     words: p.trim().replace(/\s+([!?:;»%؟]+)(?=\s|$)/g, '\u00A0$1').replace(/«\s+/g, '«\u00A0').split(/[^\S\u00A0]+/).filter(Boolean),
   }));
-  const lead = AR.test(text) ? 1.5 : 1.22;
+  const lead = AR.test(text) ? Math.max(1.5, spec.lead ?? 0) : spec.lead ?? 1.22;
   const widths = new Map();
   const width = (s) => { if (!widths.has(s)) widths.set(s, measure(s)); return widths.get(s); };
   const wrap = (size) => {
@@ -227,7 +236,7 @@ export function layoutMessage(text, spec, measure) {
 /** Everything the customer wrote: shown with the order, to check the spelling. */
 export const writtenText = (project) => (project?.free
   ? (project.free.items ?? project.free.texts ?? []).filter((t) => typeof t.text === 'string').map((t) => t.text.trim()).filter(Boolean).join('\n')
-  : String(project?.message?.text ?? '').trim());
+  : [project?.message?.text, ...Object.values(project?.texts?.lines ?? {})].map((t) => String(t ?? '').trim()).filter(Boolean).join('\n'));
 
 /** "٢٠٢٧" or "2027 !" -> "2027": digits only, at most n. */
 export const cleanYear = (raw, n = 4) => String(raw ?? '')
@@ -251,6 +260,10 @@ export function readProject(raw, view) {
   const out = newProject(view, raw.size);
   out.theme = typeof raw.theme === 'string' ? raw.theme.slice(0, 40) : '';
   if (out.texts.year !== undefined) out.texts.year = cleanYear(raw.texts?.year);
+  for (const f of view.texts.lines ?? []) {
+    const t = raw.texts?.lines?.[f.id];
+    if (typeof t === 'string') out.texts.lines[f.id] = cleanMessage(t, f).text;
+  }
   const spec = view.texts.message;
   if (spec) {
     const m = raw.message ?? {};
@@ -309,7 +322,7 @@ export function toFile(project, fileOf, size = project.size) {
   for (const [n, p] of Object.entries(project.photos)) photos[n] = { ...p, id: fileOf(Number(n), p) };
   const { tray, ...rest } = project;
   // The server reads message.text again when the admin saves a project (Code.gs, adminGiftFile_).
-  return { ...rest, ...(rest.free ? { message: { text: shortened(writtenText(rest)) } } : {}), size, photos };
+  return { ...rest, ...(rest.free || rest.texts?.lines ? { message: { text: shortened(writtenText(rest)) } } : {}), size, photos };
 }
 
 /** The photos, project and preview of one cart line, to upload: [{ fileId | json, name, mime }]. */

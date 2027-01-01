@@ -4,8 +4,9 @@
 // the texts; where photos are kept (files), what is saved (onChange) and what
 // the last button does (onAdd) belong to the page.
 import '../styles/gift-editor.css';
-import { autoFill, cleanMessage, cleanYear, emptySlots, fresh, isBlurry, moved, putPhoto, tooSmall, trayOf, zoomed, EDIT_ZOOM, MAX_TRAY } from '../lib/gift.js';
+import { autoFill, cleanMessage, cleanYear, emptySlots, fresh, isBlurry, moved, putPhoto, samplesLeft, tooSmall, trayOf, zoomed, EDIT_ZOOM, MAX_TRAY } from '../lib/gift.js';
 import { FAMILY, Stage, canvasOf, loadFonts, loadMessageFont, messageLayout, snapshot, toGrey, workingCopy } from '../lib/gift-draw.js';
+import { isArabic, lineLayout } from '../lib/gift-lines.js';
 import { fill, plural } from '../lib/format.js';
 
 const IDEAS = ['Joyeux anniversaire !', 'Happy birthday', 'عيد ميلاد سعيد'];
@@ -56,14 +57,18 @@ async function mountDesign(root, {
   const total = order.length;
   const msg = view.texts.message;
   const year = view.texts.year;
+  const lines = view.texts.lines; // every text of the design, when all of them can be rewritten
+  const named = (f) => { const same = lines.filter((x) => x.label === f.label); return same.length > 1 ? `${t.lines[f.label]} ${same.indexOf(f) + 1}` : t.lines[f.label]; };
   const [vx, vy, vw, vh] = view.vb;
   const unitsPerPx = vw / view.w; // the masks' pixels -> page units
-  const steps = ['photos', ...(msg || year ? ['text'] : []), 'review'];
-  const stepName = { photos: t.steps.photos, text: msg ? t.steps.message : t.steps.year, review: t.steps.review };
+  const steps = ['photos', ...(msg || year || lines ? ['text'] : []), 'review'];
+  const stepName = { photos: t.steps.photos, text: msg ? t.steps.message : lines ? t.steps.texts : t.steps.year, review: t.steps.review };
 
   project.tray = trayOf(project);
   let step = 'photos';
   let selected = null;  // the spot being worked on
+  let writing = null;   // the text being written
+  let asked = null;     // … because it was tapped on the poster
   let picking = false;  // choosing another photo for it
   let adding = null;    // { done, count, first } while photos come in
   let pending = 0;      // pictures being opened
@@ -121,7 +126,12 @@ async function mountDesign(root, {
           <button type="button" data-bw>${icon('bw')}${esc(t.bw)}</button><button type="button" data-clear>${icon('reset')}${esc(t.resetPhoto)}</button></div>
         <button type="button" class="ge__main" data-done>${esc(t.done)}</button>
       </div>
-      ${msg || year ? `<div class="ge__view" data-view="text">
+      ${msg || year || lines ? `<div class="ge__view" data-view="text">
+        ${lines ? `<div class="ge__row"><h2 data-title tabindex="-1">${esc(t.linesT)}</h2></div><p class="ge__sub">${esc(t.linesD)}</p>
+        <div class="ge__lines">${lines.map((f) => `<div class="ge__line" data-line-box="${esc(f.id)}"><label><span>${esc(named(f))}</span>${f.maxLines > 1
+          ? `<textarea data-line="${esc(f.id)}" dir="auto" rows="${Math.min(3, f.maxLines)}" maxlength="${f.maxChars}" autocomplete="off"></textarea>`
+          : `<input data-line="${esc(f.id)}" dir="auto" maxlength="${f.maxChars}" autocomplete="off" enterkeyhint="next" />`}</label>
+          <button type="button" class="ge__round" data-line-next aria-label="${esc(t.nextLine)}"><span class="ge__flip">${icon('next', 18)}</span></button></div>`).join('')}</div>` : ''}
         ${msg ? `<label class="ge__msg"><span class="ge__row"><span>${esc(t.msg)} <small>${esc(t.optional)}</small></span><span class="ge__count num" data-count dir="ltr"></span></span>
           <textarea data-msg dir="auto" rows="2" maxlength="${msg.maxChars}" placeholder="${esc(t.msgPh)}" autocomplete="off" aria-describedby="ge-spell"></textarea></label>
         <div class="ge__ideas">${IDEAS.map((x) => `<button type="button" data-idea="${esc(x)}" dir="auto"><span>${esc(x)}</span></button>`).join('')}</div>
@@ -273,7 +283,7 @@ async function mountDesign(root, {
     // Photos added since stay in the tray; ones cleared by "Start again" come back.
     project = { ...was, tray: [...project.tray, ...(was.tray ?? []).filter((p) => !now.has(p.id))] };
     lastKey = '';
-    if (msg) loadFonts(view, project).then(draw, () => {});
+    if (msg || lines) loadFonts(view, project).then(draw, () => {});
     picking = false;
     if (selected && !photoOf(selected)) selected = null;
     if (step !== 'photos' && filled() < total) step = 'photos';
@@ -305,6 +315,16 @@ async function mountDesign(root, {
     if (step === 'text' && msg) {
       const u = w0 / vw;
       return { x: (msg.center[0] - vx) * u, y: (msg.center[1] - vy) * u, w: msg.box[2] * u * 1.25, h: msg.box[3] * u * 1.25 };
+    }
+    if (step === 'text' && lines) {
+      const f = lines.find((x) => x.id === writing);
+      if (!f) return null;
+      const u = w0 / vw;
+      const a = ((f.rot || 0) * Math.PI) / 180;
+      const [w, h] = [f.w, Math.max(f.h, f.size * 1.2)];
+      const mid = f.align === 'left' ? w / 2 : f.align === 'right' ? -w / 2 : 0;
+      const up = -f.size * 0.33; // x, y is on the letters' feet
+      return { x: (f.x + mid * Math.cos(a) - up * Math.sin(a) - vx) * u, y: (f.y + mid * Math.sin(a) + up * Math.cos(a) - vy) * u, w: (w * Math.abs(Math.cos(a)) + h * Math.abs(Math.sin(a))) * u * 1.15, h: (h * Math.abs(Math.cos(a)) + w * Math.abs(Math.sin(a))) * u * 1.5 };
     }
     if (step === 'text') {
       const [x, y, w, h] = year.mask.at;
@@ -420,7 +440,7 @@ async function mountDesign(root, {
     }
     return alphas.get(s.n);
   }
-  /** A slot number, 'text' (the note), or null. */
+  /** A slot number, 'text' (the note), 'line:<id>' (a text of the design), or null. */
   function hit(e) {
     const r = stage.canvas.getBoundingClientRect();
     const x = ((e.clientX - r.left) / r.width) * view.w;
@@ -431,6 +451,19 @@ async function mountDesign(root, {
       const dx = vx + x * unitsPerPx - msg.center[0];
       const dy = vy + y * unitsPerPx - msg.center[1];
       if (Math.abs(dx * Math.cos(a) - dy * Math.sin(a)) < msg.box[2] / 2 && Math.abs(dx * Math.sin(a) + dy * Math.cos(a)) < msg.box[3] / 2) return 'text';
+    }
+    if (lines && !selected && filled() === total) {
+      const over = [...lines].reverse().find((f) => {
+        const a = (-(f.rot || 0) * Math.PI) / 180;
+        const [dx, dy] = [vx + x * unitsPerPx - f.x, vy + y * unitsPerPx - f.y];
+        const px = dx * Math.cos(a) - dy * Math.sin(a);
+        const py = dx * Math.sin(a) + dy * Math.cos(a) + f.size * 0.33;
+        const text = project.texts.lines[f.id];
+        if (!text?.trim()) return false;
+        const half = Math.max(f.h, f.size * 1.1) / 2;
+        return Math.abs(py) < half && (f.align === 'left' ? px > -4 && px < f.w : f.align === 'right' ? px < 4 && px > -f.w : Math.abs(px) < f.w / 2);
+      });
+      if (over) return `line:${over.id}`;
     }
     const inside = [...view.slots].reverse().filter(({ mask: { at } }) => x >= at[0] && y >= at[1] && x < at[0] + at[2] && y < at[1] + at[3]);
     const seen = inside.find((s) => {
@@ -447,6 +480,7 @@ async function mountDesign(root, {
     say('');
     step = next;
     selected = null;
+    writing = null;
     picking = false;
     if (step === 'text' && msg) Promise.all(msg.fonts.map(loadMessageFont)).catch(() => {}); // the names of the styles are written in them
     draw();
@@ -500,7 +534,7 @@ async function mountDesign(root, {
     else if (now === 'text') paintText();
     else if (now === 'review') paintReview();
     $$('[data-next]').forEach((b) => {
-      const text = step === 'text' && msg && !project.message.text.trim() ? t.skip : after() === 'review' ? t.nextReview : msg ? t.nextMsg : t.nextYear;
+      const text = step === 'text' && msg && !project.message.text.trim() ? t.skip : after() === 'review' ? t.nextReview : msg ? t.nextMsg : lines ? t.nextLines : t.nextYear;
       b.textContent = all ? text : fill(t.fillAll, { n: count, total });
       b.classList.toggle('is-waiting', !all);
     });
@@ -575,6 +609,12 @@ async function mountDesign(root, {
       $$('[data-font]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.font === font)));
       $$('[data-ink]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ink === ink)));
     }
+    lines?.forEach((f) => {
+      const el = $(`[data-line="${f.id}"]`);
+      const text = project.texts.lines[f.id] ?? '';
+      if (el.value !== text) el.value = text;
+      $(`[data-line-box="${f.id}"]`).classList.toggle('is-on', f.id === writing);
+    });
     if (year && yearIn.value !== project.texts.year) yearIn.value = project.texts.year;
   }
 
@@ -588,9 +628,10 @@ async function mountDesign(root, {
     });
     const low = order.filter(soft);
     const rows = [
-      { ok: 1, text: fill(t.cPhotos, { n: filled(), total }), fix: 'photos', label: t.edit },
+      { ok: 1, text: total === 1 ? t.cPhoto : fill(t.cPhotos, { n: filled(), total }), fix: 'photos', label: t.edit },
       ...(msg ? [project.message.text.trim() ? { ok: 1, text: t.cMsg, fix: 'text', label: t.edit } : { ok: 0, text: t.cNoMsg, fix: 'text', label: t.addOne }] : []),
       ...(year ? [{ ok: 1, text: fill(t.cYear, { year: `\u2066${project.texts.year || year.default}\u2069` }), fix: 'text', label: t.edit }] : []),
+      ...(lines ? [((left) => (left.length ? { ok: 0, text: plural(t.cExamples, left.length, lang), fix: `line:${left[0].id}`, label: t.edit } : { ok: 1, text: t.cLines, fix: 'text', label: t.edit }))(samplesLeft(view, project))] : []),
       low.length ? { ok: -1, text: low.length === 1 ? fill(t.cSoft, { n: low[0], size }) : plural(t.cSoftN, low.length, lang, { size }), fix: `spot:${low[0]}`, label: t.fix } : { ok: 1, text: fill(t.cGood, { size }) },
       ...extras().map((text) => ({ ok: 1, text })),
     ];
@@ -679,6 +720,7 @@ async function mountDesign(root, {
   function tap(n) {
     if (n === null) return;
     if (n === 'text') { if (step === 'text') area.focus(); else go('text'); return; }
+    if (typeof n === 'string') { asked = n.slice(5); write(asked); return; }
     if (!project.tray.length) { if (!adding) say(t.addFirst); return; }
     if (n !== selected) { say(''); select(n); }
   }
@@ -727,6 +769,9 @@ async function mountDesign(root, {
   };
   addEventListener('pointerup', letGo);
   addEventListener('pointercancel', letGo);
+  // The tap that chose a text must not take the keyboard away again (the mouse events that follow a touch).
+  stageBox.addEventListener('mousedown', (e) => { if (step === 'text') e.preventDefault(); });
+  stageBox.addEventListener('click', () => { const id = asked; asked = null; if (id && document.activeElement?.dataset.line !== id) write(id); });
   // A keyboard or a screen reader presses the spot itself.
   poster.addEventListener('click', (e) => {
     const b = e.target.closest('[data-spot]');
@@ -789,6 +834,49 @@ async function mountDesign(root, {
     changed();
   }
   area?.addEventListener('input', () => setMessage({ text: area.value }, 'text'));
+  /** Goes to one text of the design: its box ready to write, the poster closer to it. */
+  function write(id) {
+    if (step !== 'text') go('text');
+    if (step !== 'text') return;
+    writing = id;
+    refresh(); // its box is shown before it takes the keyboard
+    const el = $(`[data-line="${id}"]`);
+    el.focus({ preventScroll: true });
+    el.closest('[data-line-box]').scrollIntoView({ block: 'nearest' });
+  }
+  function setLine(el) {
+    const f = lines.find((x) => x.id === el.dataset.line);
+    const was = project.texts.lines[f.id] ?? '';
+    const cleaned = cleanMessage(el.value, f);
+    let { text } = cleaned;
+    if (text.trim() && text.length > was.length && !lineLayout(f, text).fits) {
+      const chars = [...text];
+      let n = chars.length;
+      while (n > 0 && !lineLayout(f, chars.slice(0, n).join('')).fits) n--;
+      text = chars.slice(0, n).join('');
+      say(t.long);
+    } else if (cleaned.dropped) say(t.emoji, 4000);
+    if (el.value !== text) { const at = el.selectionStart - (el.value.length - text.length); el.value = text; el.setSelectionRange(Math.max(0, at), Math.max(0, at)); }
+    keep(`line:${f.id}`);
+    const first = isArabic(text) && !Object.values(project.texts.lines).some(isArabic);
+    project.texts.lines[f.id] = text;
+    changed();
+    if (first) loadFonts(view, project).then(draw, () => say(t.offline, 4000)); // the Arabic letters of these styles
+  }
+  $$('[data-line]').forEach((el) => {
+    el.addEventListener('input', (e) => { if (!e.isComposing) setLine(el); });
+    el.addEventListener('compositionend', () => setLine(el));
+    el.addEventListener('focus', () => { if (writing !== el.dataset.line) { writing = el.dataset.line; refresh(); } });
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && el.tagName === 'INPUT' && !e.isComposing) { e.preventDefault(); nextLine(el.dataset.line); } });
+  });
+  function nextLine(id) {
+    const next = lines[lines.findIndex((f) => f.id === id) + 1];
+    if (next) write(next.id); else document.activeElement?.blur();
+  }
+  root.addEventListener('focusout', (e) => {
+    if (!e.target.matches?.('[data-line]')) return;
+    setTimeout(() => { if (!dead && writing && !document.activeElement?.matches('[data-line]')) { writing = null; refresh(); } }, 60);
+  });
   yearIn?.addEventListener('input', () => {
     keep('year');
     project.texts.year = cleanYear(yearIn.value, year.maxChars);
@@ -797,7 +885,7 @@ async function mountDesign(root, {
   // While the phone's keyboard is open, the poster and the text box share what is left of the screen.
   const vv = globalThis.visualViewport;
   function fitKeyboard() {
-    const typing = !!vv && (document.activeElement === area || document.activeElement === yearIn) && !!document.activeElement && innerHeight - vv.height > 140;
+    const typing = !!vv && !!document.activeElement && (document.activeElement === area || document.activeElement === yearIn || document.activeElement.matches('[data-line]')) && innerHeight - vv.height > 140;
     root.classList.toggle('is-typing', typing);
     root.style.setProperty('--vh', typing ? `${vv.height}px` : '');
     root.style.setProperty('--vt', typing ? `${vv.offsetTop}px` : '');
@@ -805,7 +893,7 @@ async function mountDesign(root, {
   vv?.addEventListener('resize', fitKeyboard);
   vv?.addEventListener('scroll', fitKeyboard);
   root.addEventListener('focusout', () => setTimeout(fitKeyboard));
-  root.addEventListener('mousedown', (e) => { if (e.target.closest('[data-idea], [data-font], [data-ink]')) e.preventDefault(); }); // the keyboard stays
+  root.addEventListener('mousedown', (e) => { if (e.target.closest('[data-idea], [data-font], [data-ink], [data-line-next]')) e.preventDefault(); }); // the keyboard stays
 
   // ---------------------------------------------------------------- buttons
   slider.addEventListener('input', () => { gotIt(); edit('zoom', (p, s) => zoomTo(p, s, Number(slider.value) / 100)); });
@@ -818,6 +906,7 @@ async function mountDesign(root, {
     else if ('undo' in d) undo();
     else if ('add' in d) pick();
     else if (d.pick) usePhoto(d.pick);
+    else if ('lineNext' in d) nextLine(b.closest('[data-line-box]').dataset.lineBox);
     else if ('cancel' in d) { picking = false; refresh(); }
     else if ('next' in d) go(after());
     else if (d.go) {
@@ -836,6 +925,7 @@ async function mountDesign(root, {
     else if (d.font) setMessage({ font: d.font });
     else if (d.ink) setMessage({ ink: d.ink });
     else if (d.size) { if (d.size !== project.size) { keep(); project.size = d.size; changed(); } }
+    else if (d.fix?.startsWith('line:')) write(d.fix.slice(5));
     else if (d.fix) { const n = Number(d.fix.split(':')[1]); if (n) select(n); else go(d.fix); }
     else if ('buy' in d) onAdd();
     else if ('reset' in d) onReset();

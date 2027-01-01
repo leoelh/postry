@@ -1,0 +1,265 @@
+{
+ "id": "movie-of-us",
+ "name": "Movie of us",
+ "category": "couples",
+ "viewBox": [
+  0,
+  265,
+  810,
+  1145.5
+ ],
+ "shape": "A4",
+ "photoSlots": [
+  {
+   "n": 1,
+   "box": [
+    0,
+    265,
+    810,
+    1145.5
+   ],
+   "imageLocal": [
+    0,
+    265,
+    810,
+    1145.5
+   ],
+   "rotation": 0,
+   "bw": false
+  }
+ ],
+ "textFields": [
+  {
+   "kind": "rewrite",
+   "id": "title",
+   "label": "title",
+   "own": true,
+   "default": {
+    "fr": "Andrea et Noa",
+    "en": "Andrea & Noa",
+    "ar": "Andrea & Noa"
+   },
+   "font": "sans-bold",
+   "x": 42.909,
+   "y": 1042.06,
+   "rot": 0,
+   "size": 52.006,
+   "lead": 1.15,
+   "w": 700,
+   "h": 62.797,
+   "maxLines": 1,
+   "maxChars": 26,
+   "align": "left",
+   "fill": "#ffffff"
+  },
+  {
+   "kind": "rewrite",
+   "id": "story",
+   "label": "note",
+   "own": true,
+   "default": {
+    "fr": "Une histoire d’amour unique entre Andrea et Noa. Découvrez leur quotidien et partagez un moment privilégié avec eux.",
+    "en": "A one-of-a-kind love story between Andrea and Noa. Discover their everyday life and share a special moment with them.",
+    "ar": "قصة حب فريدة بين Andrea و Noa. كتاشفو حياتهم اليومية وعيشو معاهم لحظة خاصة."
+   },
+   "font": "sans",
+   "x": 42.909,
+   "y": 1323.59,
+   "rot": 0,
+   "size": 22.95,
+   "lead": 1.277,
+   "w": 438,
+   "h": 92.292,
+   "maxLines": 4,
+   "maxChars": 234,
+   "align": "left",
+   "fill": "#ffffff"
+  },
+  {
+   "kind": "rewrite",
+   "id": "cast",
+   "label": "name",
+   "own": true,
+   "default": "Andrea Sanchez,\nNoa Andrieux",
+   "font": "sans",
+   "x": 557.674,
+   "y": 1273.626,
+   "rot": 0,
+   "size": 21.6,
+   "lead": 1.294,
+   "w": 222,
+   "h": 58.054,
+   "maxLines": 3,
+   "maxChars": 56,
+   "align": "left",
+   "fill": "#ffffff"
+  },
+  {
+   "kind": "rewrite",
+   "id": "play",
+   "label": "button",
+   "default": {
+    "fr": "Lecture",
+    "en": "Play",
+    "ar": "تفرج"
+   },
+   "font": "sans-bold",
+   "x": 115.192,
+   "y": 1121.034,
+   "rot": 0,
+   "size": 39.021,
+   "lead": 1.15,
+   "w": 152,
+   "h": 47.117,
+   "maxLines": 1,
+   "maxChars": 24,
+   "align": "left",
+   "fill": "#000000"
+  },
+  {
+   "kind": "rewrite",
+   "id": "match",
+   "label": "small",
+   "default": {
+    "fr": "100% recommandé",
+    "en": "100% recommended",
+    "ar": "ننصحو بيه 100%"
+   },
+   "font": "sans-bold",
+   "x": 42.909,
+   "y": 1181.455,
+   "rot": 0,
+   "size": 30.82,
+   "lead": 1.15,
+   "w": 285,
+   "h": 37.215,
+   "maxLines": 1,
+   "maxChars": 32,
+   "align": "left",
+   "fill": "#44cb52"
+  },
+  {
+   "kind": "rewrite",
+   "id": "year",
+   "label": "date",
+   "default": "2030",
+   "font": "sans-bold",
+   "x": 344.196,
+   "y": 1180.335,
+   "rot": 0,
+   "size": 28.732,
+   "lead": 1.15,
+   "w": 190,
+   "h": 34.693,
+   "maxLines": 1,
+   "maxChars": 24,
+   "align": "left",
+   "fill": "#ffffff"
+  },
+  {
+   "kind": "rewrite",
+   "id": "badge",
+   "label": "small",
+   "default": "N°1",
+   "font": "sans-bold",
+   "x": 60.488,
+   "y": 1240.514,
+   "rot": 0,
+   "size": 19.082,
+   "lead": 1.15,
+   "w": 33,
+   "h": 23.041,
+   "maxLines": 1,
+   "maxChars": 24,
+   "fill": "#ffffff"
+  },
+  {
+   "kind": "rewrite",
+   "id": "rank",
+   "label": "sentence",
+   "default": {
+    "fr": "N°1 des films aujourd’hui",
+    "en": "No. 1 movie today",
+    "ar": "الفيلم رقم 1 اليوم"
+   },
+   "font": "sans-bold",
+   "x": 101.857,
+   "y": 1242.205,
+   "rot": 0,
+   "size": 32.348,
+   "lead": 1.15,
+   "w": 430,
+   "h": 39.061,
+   "maxLines": 1,
+   "maxChars": 50,
+   "align": "left",
+   "fill": "#ffffff"
+  },
+  {
+   "kind": "rewrite",
+   "id": "castT",
+   "label": "small",
+   "default": {
+    "fr": "Distribution",
+    "en": "Cast",
+    "ar": "البطولة"
+   },
+   "font": "sans",
+   "x": 557.674,
+   "y": 1227.372,
+   "rot": 0,
+   "size": 21.6,
+   "lead": 1.15,
+   "w": 222,
+   "h": 26.866,
+   "maxLines": 1,
+   "maxChars": 24,
+   "align": "left",
+   "fill": "#a8a8a8"
+  },
+  {
+   "kind": "rewrite",
+   "id": "kindT",
+   "label": "small",
+   "default": {
+    "fr": "Genre",
+    "en": "Genre",
+    "ar": "النوع"
+   },
+   "font": "sans",
+   "x": 557.674,
+   "y": 1326.711,
+   "rot": 0,
+   "size": 21.6,
+   "lead": 1.15,
+   "w": 222,
+   "h": 25.434,
+   "maxLines": 1,
+   "maxChars": 24,
+   "align": "left",
+   "fill": "#a8a8a8"
+  },
+  {
+   "kind": "rewrite",
+   "id": "kind",
+   "label": "small",
+   "default": {
+    "fr": "Comédie romantique",
+    "en": "Romantic comedy",
+    "ar": "كوميديا رومانسية"
+   },
+   "font": "sans",
+   "x": 557.674,
+   "y": 1354.336,
+   "rot": 0,
+   "size": 21.6,
+   "lead": 1.15,
+   "w": 222,
+   "h": 26.202,
+   "maxLines": 1,
+   "maxChars": 36,
+   "align": "left",
+   "fill": "#ffffff"
+  }
+ ]
+}

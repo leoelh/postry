@@ -1,0 +1,141 @@
+{
+ "id": "birthday-heart",
+ "name": "Birthday heart",
+ "category": "friends-birthdays",
+ "viewBox": [
+  0,
+  24.3,
+  567,
+  801.86
+ ],
+ "shape": "A4",
+ "photoSlots": [
+  {
+   "n": 1,
+   "box": [
+    0.17,
+    24.3,
+    289,
+    493.63
+   ],
+   "imageLocal": [
+    562.82,
+    26.26,
+    312.5,
+    533.48
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 2,
+   "box": [
+    289.17,
+    24.3,
+    277.66,
+    361.7
+   ],
+   "imageLocal": [
+    517.8,
+    35.24,
+    402.32,
+    524.57
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 3,
+   "box": [
+    0.17,
+    518,
+    289,
+    308.16
+   ],
+   "imageLocal": [
+    475.53,
+    0.11,
+    487.59,
+    519.95
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 4,
+   "box": [
+    289.17,
+    386.47,
+    277.66,
+    439.69
+   ],
+   "imageLocal": [
+    551.48,
+    0,
+    335.57,
+    531.65
+   ],
+   "rotation": 0,
+   "bw": false
+  }
+ ],
+ "textFields": [
+  {
+   "kind": "rewrite",
+   "id": "top",
+   "label": "title",
+   "default": "Happy\nBirthday",
+   "font": "pen",
+   "x": 124.861,
+   "y": 94.705,
+   "rot": -13.942,
+   "size": 31.504,
+   "lead": 1.475,
+   "w": 200,
+   "h": 97.605,
+   "maxLines": 3,
+   "maxChars": 28,
+   "fill": "#ffffff",
+   "bold": 0.02,
+   "shade": true
+  },
+  {
+   "kind": "rewrite",
+   "id": "note",
+   "label": "note",
+   "own": true,
+   "default": "Wishing you the happiest\nbirthday, love. You\nmean so much to me.",
+   "font": "pen",
+   "x": 282.82,
+   "y": 501.717,
+   "rot": 0,
+   "size": 14.79,
+   "lead": 1.673,
+   "w": 200,
+   "h": 77.926,
+   "maxLines": 5,
+   "maxChars": 128,
+   "fill": "#000000"
+  },
+  {
+   "kind": "rewrite",
+   "id": "name",
+   "label": "name",
+   "own": true,
+   "default": "Murad\nNaser",
+   "font": "pen",
+   "x": 458.617,
+   "y": 733.421,
+   "rot": -20.175,
+   "size": 32.553,
+   "lead": 1.368,
+   "w": 165,
+   "h": 93.496,
+   "maxLines": 2,
+   "maxChars": 24,
+   "fill": "#ffffff",
+   "bold": 0.02,
+   "shade": true
+  }
+ ]
+}

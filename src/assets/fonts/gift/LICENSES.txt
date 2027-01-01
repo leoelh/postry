@@ -8,3 +8,14 @@ Manrope           Copyright The Manrope Project Authors           https://github
 Poppins           Copyright The Poppins Project Authors           https://github.com/itfoundry/Poppins
 Amiri             Copyright The Amiri Project Authors             https://github.com/aliftype/amiri
 Aref Ruqaa        Copyright The Aref Ruqaa Project Authors        https://github.com/aliftype/aref-ruqaa
+Bodoni Moda       Copyright The Bodoni Moda Project Authors       https://github.com/indestructible-type/Bodoni
+Libre Caslon Condensed  Copyright The Libre Caslon Condensed Project Authors  https://github.com/ertekinno/libre-caslon-condensed
+Great Vibes       Copyright The Great Vibes Pro Project Authors   https://github.com/googlefonts/great-vibes
+Marcellus         Copyright Brian J. Bonislawsky DBA Astigmatic   Reserved Font Name "Marcellus"
+Sansita Swashed   Copyright The Sansita Swashed Project Authors   https://github.com/Omnibus-Type/Sansita-Swashed
+Oooh Baby         Copyright The Oooh Baby Project Authors         https://github.com/googlefonts/oooh-baby
+Nothing You Could Do  Copyright Kimberly Geswein                  https://kimberlygeswein.com
+Patrick Hand      Copyright Patrick Wagesreiter
+Kaushan Script    Copyright Pablo Impallari                       https://www.impallari.com
+League Spartan    Copyright The League Spartan Project Authors    https://github.com/theleagueof/league-spartan
+Hanken Grotesk    Copyright The Hanken Grotesk Project Authors    https://github.com/marcologous/hanken-grotesk
