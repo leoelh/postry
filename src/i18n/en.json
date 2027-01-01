@@ -1435,7 +1435,8 @@
         "photos": "Photos",
         "message": "Message",
         "year": "Year",
-        "review": "Review"
+        "review": "Review",
+        "texts": "Texts"
       },
       "savedAuto": "Your draft saves automatically",
       "savedPhone": "Draft saved on this phone",
@@ -1521,7 +1522,29 @@
       "addOne": "Add",
       "fix": "Fix",
       "free": "Free delivery",
-      "back": "Back to templates"
+      "back": "Back to templates",
+      "linesT": "Your texts",
+      "linesD": "Change any of them. Leave a box empty to remove that text.",
+      "nextLine": "Next text",
+      "nextLines": "Next: your texts",
+      "cLines": "Your texts are ready",
+      "cExamples": {
+        "one": "1 text is still our example",
+        "other": "{n} texts are still our examples"
+      },
+      "lines": {
+        "title": "Title",
+        "small": "Small text",
+        "name": "Name",
+        "sentence": "Sentence",
+        "credits": "Other names",
+        "date": "Date",
+        "note": "Message",
+        "word": "Word",
+        "award": "Award",
+        "button": "Button"
+      },
+      "cPhoto": "Your photo is in place"
     }
   }
 }

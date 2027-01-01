@@ -1,0 +1,5 @@
+Birthday scrapbook
+Category: friends-birthdays
+Photos: 6
+Editable text: all of it (big1, big2, note)
+From the owner's Canva design, cut to A4. Fonts: the closest open ones (src/assets/fonts/gift/LICENSES.txt).

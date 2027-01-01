@@ -1,0 +1,5 @@
+Love in Bloom
+Category: couples
+Photos: 1
+Editable text: all of it (title, small, title2, name1, name2, name3, name4, credits, tagline, date)
+From the owner's Canva design, cut to A4. Fonts: the closest open ones (src/assets/fonts/gift/LICENSES.txt).

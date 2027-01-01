@@ -1,0 +1,118 @@
+{
+ "id": "our-love-story",
+ "name": "Our love story",
+ "category": "couples",
+ "viewBox": [
+  0,
+  24.3,
+  567,
+  801.86
+ ],
+ "shape": "A4",
+ "photoSlots": [
+  {
+   "n": 1,
+   "box": [
+    40.48,
+    134.95,
+    261.55,
+    196.86
+   ],
+   "imageLocal": [
+    329.27,
+    0,
+    779.62,
+    560
+   ],
+   "rotation": -4.3,
+   "bw": false
+  },
+  {
+   "n": 2,
+   "box": [
+    264.24,
+    73.74,
+    268.36,
+    207.07
+   ],
+   "imageLocal": [
+    329.27,
+    0,
+    779.62,
+    560
+   ],
+   "rotation": 6.8,
+   "bw": false
+  },
+  {
+   "n": 3,
+   "box": [
+    40.48,
+    600.95,
+    261.55,
+    196.86
+   ],
+   "imageLocal": [
+    329.27,
+    0,
+    779.62,
+    560
+   ],
+   "rotation": -4.3,
+   "bw": false
+  },
+  {
+   "n": 4,
+   "box": [
+    264.24,
+    539.74,
+    268.36,
+    207.07
+   ],
+   "imageLocal": [
+    329.27,
+    0,
+    779.62,
+    560
+   ],
+   "rotation": 6.8,
+   "bw": false
+  }
+ ],
+ "textFields": [
+  {
+   "kind": "rewrite",
+   "id": "title",
+   "label": "title",
+   "default": "Our Love",
+   "font": "serif",
+   "x": 303.029,
+   "y": 408.378,
+   "rot": 0,
+   "size": 43.088,
+   "lead": 1.15,
+   "w": 196,
+   "h": 52.029,
+   "maxLines": 1,
+   "maxChars": 24,
+   "fill": "#221c17"
+  },
+  {
+   "kind": "rewrite",
+   "id": "title2",
+   "label": "title",
+   "default": "Story",
+   "font": "formal",
+   "x": 288.909,
+   "y": 463.171,
+   "rot": 0,
+   "size": 57.384,
+   "lead": 1.15,
+   "w": 190,
+   "h": 69.291,
+   "maxLines": 1,
+   "maxChars": 24,
+   "fill": "#221c17"
+  }
+ ]
+}

@@ -1,0 +1,5 @@
+The Summer of Us
+Category: couples
+Photos: 1
+Editable text: all of it (title, story, name1, name2, name3, by, director, award1, tagline, award2, soon, soon2)
+From the owner's Canva design, cut to A4. Fonts: the closest open ones (src/assets/fonts/gift/LICENSES.txt).

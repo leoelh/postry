@@ -1441,7 +1441,8 @@
         "photos": "Photos",
         "message": "Message",
         "year": "Année",
-        "review": "Vérifier"
+        "review": "Vérifier",
+        "texts": "Textes"
       },
       "savedAuto": "Votre brouillon s'enregistre tout seul",
       "savedPhone": "Brouillon enregistré sur ce téléphone",
@@ -1527,7 +1528,29 @@
       "addOne": "Ajouter",
       "fix": "Corriger",
       "free": "Livraison offerte",
-      "back": "Retour aux modèles"
+      "back": "Retour aux modèles",
+      "linesT": "Vos textes",
+      "linesD": "Tout se change. Laissez une case vide pour enlever le texte.",
+      "nextLine": "Texte suivant",
+      "nextLines": "Suivant : vos textes",
+      "cLines": "Vos textes sont prêts",
+      "cExamples": {
+        "one": "1 texte est encore notre exemple",
+        "other": "{n} textes sont encore nos exemples"
+      },
+      "lines": {
+        "title": "Titre",
+        "small": "Petit texte",
+        "name": "Nom",
+        "sentence": "Phrase",
+        "credits": "Autres noms",
+        "date": "Date",
+        "note": "Message",
+        "word": "Mot",
+        "award": "Récompense",
+        "button": "Bouton"
+      },
+      "cPhoto": "Votre photo est placée"
     }
   }
 }

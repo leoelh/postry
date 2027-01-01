@@ -1,0 +1,183 @@
+{
+ "id": "birthday-scrapbook",
+ "name": "Birthday scrapbook",
+ "category": "friends-birthdays",
+ "viewBox": [
+  0,
+  24.3,
+  567,
+  801.86
+ ],
+ "shape": "A4",
+ "photoSlots": [
+  {
+   "n": 1,
+   "box": [
+    -12.96,
+    37.85,
+    339.17,
+    224.92
+   ],
+   "imageLocal": [
+    306.31,
+    0,
+    895.31,
+    560
+   ],
+   "rotation": -3.6,
+   "bw": false
+  },
+  {
+   "n": 2,
+   "box": [
+    354.09,
+    49.41,
+    226.76,
+    175.54
+   ],
+   "imageLocal": [
+    253.16,
+    0,
+    760.48,
+    560
+   ],
+   "rotation": 5,
+   "bw": false
+  },
+  {
+   "n": 3,
+   "box": [
+    402.44,
+    263.11,
+    143.1,
+    149.17
+   ],
+   "imageLocal": [
+    454.78,
+    0,
+    528.17,
+    559.99
+   ],
+   "rotation": 8.9,
+   "bw": false
+  },
+  {
+   "n": 4,
+   "box": [
+    378.69,
+    400.97,
+    143.1,
+    149.17
+   ],
+   "imageLocal": [
+    454.78,
+    0,
+    528.17,
+    560
+   ],
+   "rotation": 8.9,
+   "bw": false
+  },
+  {
+   "n": 5,
+   "box": [
+    14.35,
+    524.03,
+    222.3,
+    166.4
+   ],
+   "imageLocal": [
+    311.84,
+    0,
+    814.21,
+    560
+   ],
+   "rotation": -7.1,
+   "bw": false
+  },
+  {
+   "n": 6,
+   "box": [
+    356.95,
+    541.71,
+    143.1,
+    149.17
+   ],
+   "imageLocal": [
+    454.77,
+    0,
+    528.17,
+    560
+   ],
+   "rotation": 8.9,
+   "bw": false
+  }
+ ],
+ "textFields": [
+  {
+   "kind": "rewrite",
+   "id": "big1",
+   "label": "title",
+   "default": {
+    "fr": "joyeux",
+    "en": "happy",
+    "ar": "عيد ميلاد"
+   },
+   "font": "cutout",
+   "x": 146,
+   "y": 366.06,
+   "rot": -2,
+   "size": 82,
+   "lead": 1,
+   "w": 252,
+   "h": 100,
+   "seed": 0,
+   "maxLines": 1,
+   "maxChars": 24
+  },
+  {
+   "kind": "rewrite",
+   "id": "big2",
+   "label": "title",
+   "default": {
+    "fr": "anniv",
+    "en": "birthday",
+    "ar": "سعيد"
+   },
+   "font": "cutout",
+   "x": 178,
+   "y": 446.74,
+   "rot": -1,
+   "size": 78,
+   "lead": 1,
+   "w": 300,
+   "h": 96,
+   "seed": 5,
+   "maxLines": 1,
+   "maxChars": 24
+  },
+  {
+   "kind": "rewrite",
+   "id": "note",
+   "label": "note",
+   "own": true,
+   "default": {
+    "fr": "Joyeux anniversaire !\nQue cette nouvelle année t’apporte\nbeaucoup de joie, d’amour et de réussite.\nMerci d’être dans ma vie.\nJe t’aime fort !",
+    "en": "Happy birthday, my friend!\nMay this new year bring you\nlots of joy, love and success.\nI am so grateful to have you\nin my life. Love you!",
+    "ar": "عيد ميلاد سعيد!\nكنتمنى ليك هاد العام يكون\nعامر بالفرحة والحب والنجاح.\nشكراً على وجودك فحياتي.\nكنبغيك بزاف!"
+   },
+   "font": "print",
+   "x": 412.155,
+   "y": 769.005,
+   "rot": 2.37,
+   "size": 16.454,
+   "lead": 1.139,
+   "w": 228,
+   "h": 98.392,
+   "maxLines": 7,
+   "maxChars": 282,
+   "fill": "#000000",
+   "halo": "#ffffff"
+  }
+ ]
+}

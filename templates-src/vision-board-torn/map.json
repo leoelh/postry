@@ -1,0 +1,278 @@
+{
+ "id": "vision-board-torn",
+ "name": "Vision board torn paper",
+ "category": "minimal-text",
+ "viewBox": [
+  0,
+  24.3,
+  567,
+  801.86
+ ],
+ "shape": "A4",
+ "photoSlots": [
+  {
+   "n": 1,
+   "box": [
+    76.88,
+    24.3,
+    280.06,
+    408.74
+   ],
+   "imageLocal": [
+    538.1,
+    31.35,
+    361.56,
+    527.24
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 2,
+   "box": [
+    337.75,
+    24.3,
+    229.08,
+    411.45
+   ],
+   "imageLocal": [
+    538.1,
+    27.84,
+    295.75,
+    530.74
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 3,
+   "box": [
+    0.17,
+    117,
+    228.8,
+    325
+   ],
+   "imageLocal": [
+    605.31,
+    0.57,
+    393.71,
+    559.25
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 4,
+   "box": [
+    270.57,
+    391.43,
+    326.02,
+    257.2
+   ],
+   "imageLocal": [
+    273.23,
+    0,
+    773.21,
+    560
+   ],
+   "rotation": -8.6,
+   "bw": false
+  },
+  {
+   "n": 5,
+   "box": [
+    0.17,
+    436.22,
+    242.81,
+    389.94
+   ],
+   "imageLocal": [
+    579.28,
+    1.12,
+    321,
+    515.63
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 6,
+   "box": [
+    98.2,
+    436.22,
+    293.87,
+    389.94
+   ],
+   "imageLocal": [
+    524.7,
+    1.12,
+    387.9,
+    514.6
+   ],
+   "rotation": 0,
+   "bw": false
+  },
+  {
+   "n": 7,
+   "box": [
+    377.34,
+    587.25,
+    225.98,
+    249.14
+   ],
+   "imageLocal": [
+    474.39,
+    0,
+    488.33,
+    559.35
+   ],
+   "rotation": -9.6,
+   "bw": false
+  }
+ ],
+ "textFields": [
+  {
+   "kind": "rewrite",
+   "id": "title",
+   "label": "title",
+   "default": "Vision\nBoard",
+   "font": "retro",
+   "x": 283.804,
+   "y": 438.812,
+   "rot": 0,
+   "size": 67.336,
+   "lead": 0.847,
+   "w": 220,
+   "h": 119.731,
+   "maxLines": 3,
+   "maxChars": 24,
+   "fill": "#503a34"
+  },
+  {
+   "kind": "rewrite",
+   "id": "travel",
+   "label": "word",
+   "default": "Travel",
+   "font": "marker",
+   "x": 218.14,
+   "y": 100.417,
+   "rot": -13.05,
+   "size": 26.89,
+   "lead": 1.15,
+   "w": 118,
+   "h": 32.47,
+   "maxLines": 1,
+   "maxChars": 24,
+   "fill": "#ffffff",
+   "bold": 0.035
+  },
+  {
+   "kind": "rewrite",
+   "id": "career",
+   "label": "word",
+   "default": "career",
+   "font": "marker",
+   "x": 470.185,
+   "y": 107.039,
+   "rot": 18.008,
+   "size": 36.07,
+   "lead": 1.15,
+   "w": 112,
+   "h": 43.554,
+   "maxLines": 1,
+   "maxChars": 24,
+   "fill": "#ffffff",
+   "bold": 0.035
+  },
+  {
+   "kind": "rewrite",
+   "id": "health",
+   "label": "word",
+   "default": "health",
+   "font": "marker",
+   "x": 72.646,
+   "y": 363.494,
+   "rot": 12.407,
+   "size": 33.119,
+   "lead": 1.15,
+   "w": 118,
+   "h": 39.992,
+   "maxLines": 1,
+   "maxChars": 24,
+   "fill": "#ffffff",
+   "bold": 0.035
+  },
+  {
+   "kind": "rewrite",
+   "id": "love",
+   "label": "word",
+   "default": "love",
+   "font": "marker",
+   "x": 512.367,
+   "y": 589.135,
+   "rot": -13.05,
+   "size": 28.74,
+   "lead": 1.15,
+   "w": 84,
+   "h": 34.703,
+   "maxLines": 1,
+   "maxChars": 24,
+   "fill": "#ffffff",
+   "bold": 0.035
+  },
+  {
+   "kind": "rewrite",
+   "id": "travel2",
+   "label": "word",
+   "default": "Travel more",
+   "font": "marker",
+   "x": 286.456,
+   "y": 738.25,
+   "rot": 1.037,
+   "size": 25.786,
+   "lead": 1.15,
+   "w": 118,
+   "h": 31.136,
+   "maxLines": 1,
+   "maxChars": 24,
+   "fill": "#ffffff",
+   "bold": 0.035
+  },
+  {
+   "kind": "rewrite",
+   "id": "self",
+   "label": "word",
+   "default": "self love",
+   "font": "marker",
+   "x": 56.885,
+   "y": 790.385,
+   "rot": 7.888,
+   "size": 31.881,
+   "lead": 1.15,
+   "w": 104,
+   "h": 38.496,
+   "maxLines": 1,
+   "maxChars": 24,
+   "fill": "#ffffff",
+   "bold": 0.035
+  },
+  {
+   "kind": "rewrite",
+   "id": "friends",
+   "label": "word",
+   "default": "friends",
+   "font": "marker",
+   "x": 446.742,
+   "y": 798.624,
+   "rot": -13.05,
+   "size": 32.139,
+   "lead": 1.15,
+   "w": 100,
+   "h": 38.807,
+   "maxLines": 1,
+   "maxChars": 24,
+   "fill": "#ffffff",
+   "bold": 0.035
+  }
+ ]
+}

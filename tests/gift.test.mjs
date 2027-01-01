@@ -25,7 +25,8 @@ const wide = (text) => [...text].length * 0.5; // a made-up font: half the size 
 // ---------------------------------------------------------------- templates
 
 test('every template: files, numbered slots, one mask each, photos not stretched', () => {
-  assert.equal(LIST.length, 22);
+  const index = JSON.parse(readFileSync(new URL('../templates-src/index.json', import.meta.url)));
+  assert.deepEqual(LIST.map((t) => t.id), index.map((t) => t.id), 'npm run templates was not run');
   for (const t of LIST.filter((x) => !x.free)) {
     const v = viewOf(t.id);
     assert.equal(v.id, t.id);
@@ -54,6 +55,50 @@ test('templates: message and year spots carry what the editor needs', () => {
     assert.ok(Math.abs(m.box[0] + m.box[2] / 2 - m.center[0]) < 0.1 && Math.abs(m.box[1] + m.box[3] / 2 - m.center[1]) < 0.1);
   });
   LIST.filter((t) => t.text.includes('year')).forEach((t) => assert.match(viewOf(t.id).texts.year.default, /^20\d\d$/));
+});
+
+const LINES = LIST.filter((t) => t.text.includes('lines')).map((t) => viewOf(t.id));
+
+test('templates whose texts can all be rewritten: every text has its place, its font and a name in every language', () => {
+  assert.ok(LINES.length >= 9);
+  const source = readFileSync(new URL('../src/lib/gift-lines.js', import.meta.url), 'utf8');
+  const fonts = [...source.match(/const STYLES = \{([\s\S]*?)\n\};/)[1].matchAll(/(?:'([\w-]+)'|(\w+)): \[/g)].map((m) => m[1] ?? m[2]);
+  const words = ['fr', 'en', 'ar', 'ary'].map((l) => JSON.parse(readFileSync(new URL(`../src/i18n/${l}.json`, import.meta.url))).gift.ed.lines);
+  for (const v of LINES) {
+    const [x, y, w, h] = v.vb;
+    assert.equal(new Set(v.texts.lines.map((f) => f.id)).size, v.texts.lines.length, v.id);
+    v.texts.lines.forEach((f) => {
+      assert.ok(f.x > x && f.x < x + w && f.y > y && f.y < y + h, `${v.id} ${f.id}: on the page`);
+      assert.ok([f.font, f.font2 ?? f.font].every((n) => n === 'cutout' || fonts.includes(n)), `${v.id} ${f.id}: ${f.font}`);
+      assert.ok(words.every((l) => l[f.label]), `${v.id} ${f.id}: ${f.label}`);
+      ['fr', 'en', 'ar'].map((l) => G.lineSample(f, l)).forEach((t) => {
+        assert.ok(t.trim() && [...t].length <= f.maxChars && t.split('\n').length <= f.maxLines, `${v.id} ${f.id}: ${t}`);
+        assert.equal(G.cleanMessage(t, f).text, t);
+      });
+    });
+  }
+});
+
+test('rewritten texts: kept, emptied, cleaned, sent with the order, and our examples are pointed out', () => {
+  const v = viewOf('summer-of-us');
+  const p = G.newProject(v, 'a4', 'fr');
+  assert.equal(G.samplesLeft(v, p).length, v.texts.lines.filter((f) => f.own).length);
+  p.texts.lines.title = 'Notre été';
+  p.texts.lines.name1 = '';
+  p.texts.lines.director = 'لينا 💐';
+  p.texts.lines.other = 'x';
+  const back = G.readProject(JSON.parse(JSON.stringify(p)), v);
+  assert.equal(back.texts.lines.title, 'Notre été');
+  assert.equal(back.texts.lines.name1, '', 'an emptied text stays empty');
+  assert.equal(back.texts.lines.director.trim(), 'لينا');
+  assert.equal(back.texts.lines.other, undefined);
+  assert.equal(G.samplesLeft(v, back).length, G.samplesLeft(v, p).length);
+  const file = G.toFile(back, () => 'x.jpg');
+  assert.equal(file.texts.lines.title, 'Notre été');
+  assert.ok(G.writtenText(back).includes('Notre été') && file.message.text.length <= 300);
+  // A design opened in French says it in French.
+  assert.match(G.newProject(viewOf('movie-of-us'), 'a4', 'fr').texts.lines.play, /Lecture/);
+  assert.match(G.newProject(viewOf('movie-of-us'), 'a4', 'ar').texts.lines.play, /[\u0600-\u06FF]/);
 });
 
 test('svg: transforms add up, slots are filled in place', () => {
