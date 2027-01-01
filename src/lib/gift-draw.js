@@ -1,7 +1,6 @@
 // Drawing a "Design your gift" project on a canvas: the same photo, black and
 // white and text code serves the phone's preview and the admin's print file.
 import { place, layoutMessage, lineDir, yearBox } from './gift.js';
-import { BEHIND, DECO, PAGE, decoRatio, freeSlots } from './gift-free.js';
 import playfair400 from '../assets/fonts/gift/playfair-display-latin-400-normal.woff2?url';
 import playfair800 from '../assets/fonts/gift/playfair-display-latin-800-normal.woff2?url';
 import poppins500 from '../assets/fonts/gift/poppins-latin-500-normal.woff2?url';
@@ -54,7 +53,7 @@ export const loadMessageFont = (font) =>
 export function loadFonts(view, project) {
   const jobs = [];
   if (view.texts.message) jobs.push(loadMessageFont(project.message?.font ?? 'simple'));
-  new Set((project.free?.texts ?? []).map((t) => t.font)).forEach((f) => jobs.push(loadMessageFont(f)));
+  new Set((project.free?.items ?? []).filter((t) => t.type === 'text').map((t) => t.font)).forEach((f) => jobs.push(loadMessageFont(f)));
   const y = view.texts.year;
   if (y) jobs.push(face(yearFamily(y), YEAR_FONTS[`${y.font} ${y.weight}`]));
   return Promise.all(jobs);
@@ -164,7 +163,8 @@ export const giftUrl = (id, file, v = '') => `/gift/${id}/${file}${v ? `?v=${v}`
 /** Everything the preview needs of one template: geometry, the design, the masks. */
 export async function loadView(t) {
   if (t.free) { // nothing to fetch: it is drawn from the customer's choices
-    return { free: true, id: t.id, name: t.name, vb: [0, 0, ...PAGE], w: 1240, h: 1754, slots: [], texts: {}, masks: new Map() };
+    const { rules } = await import('./gift-starts.js');
+    return { free: true, id: t.id, name: t.name, vb: [0, 0, 595.28, 841.89], w: 1240, h: 1754, slots: [], texts: {}, rules };
   }
   const [view, over] = await Promise.all([
     fetch(giftUrl(t.id, 'view.json', t.v)).then((r) => { if (!r.ok) throw new Error('view'); return r.json(); }),
@@ -287,156 +287,9 @@ export const toBlob = (canvas, type = 'image/png', quality) =>
 /** The project as a picture `height` pixels high (the preview sent with the order, the cart's thumbnail). */
 export async function snapshot(view, project, images, height = 1200) {
   await loadFonts(view, project);
-  const stage = view.free ? new FreeStage(canvasOf(1, 1), freeView(view, project.free)) : new Stage(canvasOf(1, 1), view);
+  if (view.free) return (await import('./gift-free-draw.js')).freeSnapshot(view, project, images, height);
+  const stage = new Stage(canvasOf(1, 1), view);
   stage.resize((height * view.w) / view.h);
   stage.draw(project, images);
   return stage.canvas;
-}
-
-// ---------------------------------------------------------------- the fully editable gift
-
-/** The view of these choices: the slots with what cuts them, and a small mask each (what is under a finger, the line around a photo). */
-export function freeView(base, free) {
-  const s = base.w / base.vb[2];
-  const masks = new Map();
-  const slots = freeSlots(free).map((slot) => {
-    const [a, b, c, d, e, f] = slot.m;
-    const [x, y, w, h] = slot.box;
-    const xs = [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].map(([u, v]) => [(a * u + c * v + e) * s, (b * u + d * v + f) * s]);
-    const x0 = Math.floor(Math.min(...xs.map((p) => p[0])));
-    const y0 = Math.floor(Math.min(...xs.map((p) => p[1])));
-    const at = [x0, y0, Math.ceil(Math.max(...xs.map((p) => p[0]))) - x0, Math.ceil(Math.max(...xs.map((p) => p[1]))) - y0];
-    const k = Math.min(1, 420 / Math.max(at[2], at[3]));
-    const mask = canvasOf(at[2] * k, at[3] * k);
-    const ctx = mask.getContext('2d');
-    ctx.setTransform(s * k, 0, 0, s * k, -x0 * k, -y0 * k);
-    ctx.transform(...slot.m);
-    ctx.fill(new Path2D(slot.clip));
-    masks.set(slot.n, mask);
-    return { ...slot, mask: { at }, clipPath: new Path2D(slot.clip), paperPath: slot.paper ? new Path2D(slot.paper) : null };
-  });
-  return { ...base, slots, masks };
-}
-
-const parts = new Map(); // decorations as paths, made once
-function drawDeco(ctx, d) {
-  if (!parts.has(d.kind)) parts.set(d.kind, DECO[d.kind].map((p) => ({ ...p, path: new Path2D(p.d) })));
-  ctx.save();
-  ctx.translate(d.x, d.y);
-  ctx.rotate((d.rot * Math.PI) / 180);
-  ctx.scale(d.size / 100, d.size / 100);
-  ctx.lineCap = ctx.lineJoin = 'round';
-  for (const p of parts.get(d.kind)) {
-    ctx.globalAlpha = p.alpha ?? 1;
-    if (p.line) { ctx.lineWidth = p.line; ctx.strokeStyle = d.ink; ctx.stroke(p.path); } else { ctx.fillStyle = p.fill ?? d.ink; ctx.fill(p.path); }
-  }
-  ctx.restore();
-}
-
-/** How a free text is set: its size may come down so that it stays on the page. { size, lines, dirs, lineHeight, w, h } */
-export function freeText(t) {
-  const spec = { box: [0, 0, PAGE[0] - 40, PAGE[1] * 0.8], size: t.size, maxLines: 12, min: Math.min(1, Math.max(0.2, 10 / t.size)) };
-  const measure = measurer(t.font);
-  const out = layoutMessage(t.text, spec, measure);
-  return { ...out, w: Math.max(...out.lines.map((l) => measure(l) * out.size)), h: out.lines.length * out.lineHeight };
-}
-/** Half the width and height of a text or a decoration, before its turn. */
-export function halfOf(item) {
-  if (item.kind) return [item.size / 2, (item.size * decoRatio(item.kind)) / 2];
-  if (!item.text.trim()) return [40, item.size * 0.7]; // an empty text can still be found
-  const { w, h, size } = freeText(item);
-  const pad = item.tag ? size * 0.4 : 0;
-  return [w / 2 + pad, h / 2 + pad * 0.3];
-}
-function drawFreeText(ctx, t, bg) {
-  if (!t.text.trim()) return;
-  const { size, lines, dirs, lineHeight, h } = freeText(t);
-  ctx.save();
-  ctx.translate(t.x, t.y);
-  ctx.rotate((t.rot * Math.PI) / 180);
-  if (t.tag) {
-    const [hw, hh] = halfOf(t);
-    ctx.fillStyle = bg;
-    ctx.fillRect(-hw, -hh, hw * 2, hh * 2);
-  }
-  ctx.font = `${size}px ${FAMILY[t.font]}`;
-  ctx.textRendering = 'geometricPrecision';
-  ctx.fillStyle = t.ink;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'alphabetic';
-  lines.forEach((line, i) => {
-    ctx.direction = dirs[i];
-    ctx.fillText(line, 0, -h / 2 + (i + 0.5) * lineHeight + size * 0.32);
-  });
-  ctx.restore();
-}
-
-/** One photo in its shape, on its paper if it has one. paint(ctx) draws it in the slot's own coordinates. `k`: pixels per page unit. */
-export function drawFreeSlot(ctx, slot, k, paint) {
-  ctx.save();
-  ctx.transform(...slot.m);
-  if (slot.paperPath) {
-    ctx.save();
-    // Shadows are measured in pixels whatever the scale is: k keeps the print like the screen.
-    ctx.shadowColor = 'rgba(40, 28, 16, 0.32)';
-    ctx.shadowBlur = 7 * k;
-    ctx.shadowOffsetY = 2.5 * k;
-    ctx.fillStyle = '#fffdf8';
-    ctx.fill(slot.paperPath);
-    ctx.restore();
-  }
-  ctx.clip(slot.clipPath);
-  paint(ctx);
-  ctx.restore();
-}
-/** The photo behind everything, over the background's colour as strongly as the customer chose. */
-export function drawBehind(ctx, photo, paint) {
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(...BEHIND.box);
-  ctx.clip();
-  ctx.globalAlpha = photo.show;
-  paint(ctx);
-  ctx.restore();
-}
-export function drawFreeTop(ctx, free) {
-  free.deco.forEach((d) => drawDeco(ctx, d));
-  free.texts.forEach((t) => drawFreeText(ctx, t, free.bg));
-}
-
-/** The live preview of the fully editable gift: Stage's shape, drawn from the choices themselves. */
-export class FreeStage {
-  constructor(canvas, view) { this.canvas = canvas; this.view = view; }
-
-  resize(width) {
-    const w = Math.min(this.view.w, Math.max(200, Math.round(width)));
-    if (w === this.canvas.width) return false;
-    this.canvas.width = w;
-    this.canvas.height = Math.round((w * this.view.h) / this.view.w);
-    return true;
-  }
-
-  draw(project, images) {
-    const { canvas, view } = this;
-    const { free } = project;
-    const k = canvas.width / view.vb[2];
-    const ctx = canvas.getContext('2d');
-    canvas.style.background = free.bg; // the hair's breadth between the canvas and its frame
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = free.bg;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.setTransform(k, 0, 0, k, 0, 0);
-    const back = project.photos[0];
-    if (back && images.get(0)) drawBehind(ctx, back, (c) => drawPhoto(c, images.get(0), back, BEHIND, { white: false }));
-    for (const slot of view.slots) {
-      const photo = project.photos[slot.n];
-      const img = images.get(slot.n);
-      drawFreeSlot(ctx, slot, k, (c) => {
-        if (photo && img) return drawPhoto(c, img, photo, slot);
-        c.fillStyle = EMPTY;
-        c.fillRect(...slot.box);
-      });
-    }
-    drawFreeTop(ctx, free);
-  }
 }

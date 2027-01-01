@@ -840,6 +840,7 @@
   "legal": {
     "updated": "Last updated: December 2026",
     "contact": "A question? Message us on WhatsApp.",
+    "emojis": "Emojis: Twemoji, © Twitter, Inc and contributors, CC BY 4.0 licence.",
     "conditions": {
       "title": "Terms of sale",
       "sections": [
@@ -1240,11 +1241,11 @@
     "pay": "Pay on delivery",
     "own": {
       "tag": "100% customisable",
-      "text": "No set design: place your photos, write your words, choose your colours.",
+      "text": "No set design: place your photos, write your words, add stickers and emojis, choose the background.",
       "can": [
         "Your photos",
         "Your words",
-        "Your colours"
+        "Stickers & emojis"
       ],
       "cta": "Create mine",
       "line": "It's all yours"
@@ -1261,20 +1262,39 @@
       "cta": "See the designs"
     },
     "freePhotos": "1 to 12 photos",
-    "freeWhat": "make it all yours: texts, colours, decorations",
+    "freeWhat": "make it all yours: photos, texts, stickers, background",
     "ed": {
       "own": {
-        "look": "Style",
-        "step": "Texts & decor",
-        "nextLook": "Next: the style",
-        "nextText": "Next: texts and decorations",
-        "empty": "Choose 1 to {n} photos from your gallery. The poster adapts by itself, and you can change everything afterwards.",
-        "count": "Photos on the poster",
-        "fewer": "One photo less",
-        "more": "One photo more",
-        "remove": "Remove",
+        "saved": "Saved",
+        "redo": "Redo",
+        "redone": "Redone",
+        "finish": "Finish",
+        "edit": "Edit",
+        "tabsA": "Tools",
+        "tabs": {
+          "photos": "Photos",
+          "text": "Text",
+          "stickers": "Stickers",
+          "emojis": "Emojis",
+          "bg": "Background",
+          "starts": "Starters"
+        },
+        "tools": "Actions on the chosen item",
+        "copy": "Duplicate",
+        "front": "Bring forward",
+        "behind": "Send back",
+        "isFront": "Already in front",
+        "isBehind": "Already at the back",
+        "remove": "Delete",
+        "removed": "Deleted. “Undo” brings it back.",
+        "colour": "Colour",
+        "anyColour": "Another colour",
+        "keys": "arrows move it, plus and minus resize it, < and > turn it, Delete removes it",
+        "maxItems": "{n} items at most on the poster.",
+        "maxPhotos": "{n} photos at most on the poster.",
         "layout": "Layout",
         "layouts": {
+          "free": "Free",
           "grid": "Grid",
           "hero": "One big",
           "columns": "Columns",
@@ -1282,6 +1302,7 @@
           "full": "Full page"
         },
         "shape": "Photo shape",
+        "shapeAll": "Photo shape",
         "shapes": {
           "straight": "Straight",
           "round": "Rounded",
@@ -1289,42 +1310,100 @@
           "polaroid": "Polaroid",
           "torn": "Torn"
         },
-        "bg": "Background",
-        "bgPhoto": "Background photo",
-        "bgAdd": "Put a photo in the background",
-        "show": "Opacity",
-        "bgHint": "Drag the poster to move the background photo, pinch to zoom.",
-        "bgRead": "A text is hard to read? Tap it in the next step and turn on “Strip behind the text”.",
-        "bgSoft": "This background photo is small: it may print blurry. Lower the opacity or choose a bigger one.",
-        "items": "Your texts",
-        "itemsHint": "Tap a text or a decoration on the poster to change it, drag it to move it.",
-        "addText": "Add a text",
-        "maxTexts": "{n} texts at most.",
-        "maxDeco": "{n} decorations at most.",
-        "deco": "Add a decoration",
-        "kinds": {
-          "heart": "Heart",
-          "heartline": "Drawn heart",
-          "star": "Star",
-          "sparkle": "Sparkle",
-          "flower": "Flower",
-          "sprig": "Leaves",
-          "bow": "Bow",
-          "tape": "Tape"
+        "format": "Format",
+        "formats": {
+          "portrait": "Portrait",
+          "square": "Square",
+          "landscape": "Landscape"
+        },
+        "moveWhat": "What your fingers move",
+        "moveFrame": "Move the frame",
+        "moveInside": "Adjust the photo",
+        "insideHint": "Drag the photo inside its frame, pinch to zoom",
+        "choose": "Choose",
+        "quality": "Small photo for an {size}: make it smaller or change it.",
+        "photosHint": "Up to 12 photos: they place themselves.",
+        "photosDone": "Tap a photo on the poster to adjust it. Twice: change it.",
+        "emptyLeft": {
+          "one": "1 frame is still empty: add a photo or delete it.",
+          "other": "{n} frames are still empty: add photos or delete them."
+        },
+        "fillOrRemove": {
+          "one": "This frame is empty: add a photo or delete it.",
+          "other": "{n} frames are empty: add photos or delete them."
+        },
+        "notPlaced": {
+          "one": "1 photo had no room: it stays in your list.",
+          "other": "{n} photos had no room: they stay in your list."
         },
         "text": "Text",
+        "addText": "Add a text",
         "textPh": "Write here…",
+        "textHint": "Tap a text to write it, drag it to move it. Emojis print too.",
         "fonts": {
           "title": "Title",
           "handwritten": "Handwritten",
           "elegant": "Elegant",
           "simple": "Simple"
         },
-        "colour": "Colour",
         "size": "Size",
-        "tilt": "Tilt",
         "tag": "Strip behind the text",
-        "moveA": "Move it with the arrow keys",
+        "cats": {
+          "heart": "Hearts & bows",
+          "tape": "Washi tape",
+          "frame": "Frames",
+          "flower": "Flowers",
+          "paper": "Papers",
+          "label": "Labels",
+          "post": "Seals & post",
+          "word": "Words",
+          "abc": "Letters & numbers",
+          "doodle": "Doodles",
+          "clip": "Clips",
+          "party": "Birthday",
+          "thing": "Little things"
+        },
+        "find": "Search an emoji",
+        "noEmoji": "No emoji for this word.",
+        "skin": "Skin colour",
+        "skinN": "Skin colour {n}",
+        "groups": {
+          "smileys": "Smileys",
+          "people": "People",
+          "nature": "Nature",
+          "food": "Food",
+          "travel": "Travel",
+          "activities": "Fun & sport",
+          "objects": "Objects",
+          "symbols": "Hearts & symbols",
+          "flags": "Flags"
+        },
+        "bgs": {
+          "color": "Colours",
+          "gradient": "Gradients",
+          "texture": "Papers",
+          "pattern": "Patterns",
+          "photo": "Photo"
+        },
+        "bgAdd": "Put a photo in the background",
+        "bgChange": "Change the background photo",
+        "show": "Opacity",
+        "bgHint": "Drag the background to move it, pinch to zoom.",
+        "bgSoft": "This background photo is small: it may print blurry. Lower the opacity or choose a bigger one.",
+        "starts": {
+          "polaroids": "Polaroids",
+          "letter": "Love letter",
+          "gingham": "Gingham",
+          "birthday": "Birthday",
+          "grid": "Photo dump",
+          "minimal": "Minimal",
+          "scrapbook": "Scrapbook",
+          "film": "Film strip"
+        },
+        "startsHint": "Choose a starting point: everything can be changed afterwards.",
+        "blank": "Blank page",
+        "started": "Your photos are in the new starter. “Undo” goes back.",
+        "startPhotos": "Add your photos: they fill the frames.",
         "cTexts": "Your texts are ready",
         "cNone": "No text (optional)",
         "cExamples": "Our example texts are still there: keep them or change them"

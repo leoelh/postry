@@ -135,17 +135,20 @@ const pages = Object.fromEntries(Object.keys(PHOTO_PAGES).map((k) => [k, lpPath(
     opening = true;
     wait(K.loading);
     try {
+      if (built.free) import('../scripts/gift-free-ui.js').catch(() => {}); // on its way while the rest is read
       const view = await loadView(built);
       document.title = `${built.name} · Postry`;
-      const project = readProject(line ? line.project : readDraft(id), view) ?? newProject(view, q.get('size') === 'a3' ? 'a3' : 'a4', lang);
+      const kept = readProject(line ? line.project : readDraft(id), view);
+      const project = kept ?? newProject(view, q.get('size') === 'a3' ? 'a3' : 'a4', lang);
       if (line) project.size = line.size;
       // A photo always fills its spot here ("Fit" is gone from the editor).
       Object.values(project.photos).forEach((p: any) => { if (p.fit === 'fit') Object.assign(p, { fit: 'fill', zoom: 1, x: 0, y: 0 }); });
       $('[data-wait]').hidden = true;
       $('[data-ed]').hidden = false;
+      $('[data-mk]').classList.toggle('mk--wide', view.free === true); // room for its tools on a computer
       let lost = false;
       ed = await mountEditor($('[data-ed]'), {
-        view, project, files, t: K, lang, title: built.name, back,
+        view, project, files, t: K, lang, title: built.name, back, isNew: !kept,
         sizeText: (size: string) => money(priceOf(size), lang),
         frameText: (size: string) => frameCm(size as any, 'portrait', state.settings),
         cta: () => ({ text: line ? K.save : `${K.toCart} · ${money(priceOf(ed?.project.size ?? project.size), lang)}`, disabled: adding }),
@@ -244,5 +247,6 @@ const pages = Object.fromEntries(Object.keys(PHOTO_PAGES).map((k) => [k, lpPath(
     .mk__ed { height: 100%; }
     .mk__ed:global(.ge) { border-radius: 20px; box-shadow: 0 24px 60px -30px rgb(40 30 20 / 0.5), 0 0 0 1px var(--line); }
   }
+  @media (min-width: 60rem) { .mk--wide > .mk__ed { width: min(82rem, 100% - 3rem); } }
   @media (min-width: 30rem) and (max-height: 43rem) { .mk { background: var(--cream-2); } .mk > * { width: min(28.75rem, 100%); margin-inline: auto; } }
 </style>

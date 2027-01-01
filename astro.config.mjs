@@ -1,5 +1,6 @@
 import { defineConfig } from 'astro/config';
 import earlyScripts from './scripts/early-scripts.mjs';
+import emojiPictures from './scripts/emoji.mjs';
 
 // Static build: `npm run build` writes plain HTML/CSS/JS to dist/ for Netlify.
 export default defineConfig({
@@ -8,5 +9,5 @@ export default defineConfig({
   trailingSlash: 'ignore',
   // The styles are in the page itself: nothing to fetch before the first paint.
   build: { format: 'directory', inlineStylesheets: 'always' },
-  integrations: [earlyScripts()],
+  integrations: [earlyScripts(), emojiPictures()],
 });

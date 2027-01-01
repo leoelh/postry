@@ -846,6 +846,7 @@
   "legal": {
     "updated": "Dernière mise à jour : décembre 2026",
     "contact": "Une question ? Écrivez-nous sur WhatsApp.",
+    "emojis": "Emojis : Twemoji, © Twitter, Inc et contributeurs, licence CC BY 4.0.",
     "conditions": {
       "title": "Conditions de vente",
       "sections": [
@@ -1246,11 +1247,11 @@
     "pay": "Payé à la livraison",
     "own": {
       "tag": "100 % personnalisable",
-      "text": "Pas de modèle imposé : placez vos photos, écrivez vos mots, choisissez vos couleurs.",
+      "text": "Pas de modèle imposé : placez vos photos, écrivez vos mots, ajoutez stickers et emojis, choisissez le fond.",
       "can": [
         "Vos photos",
         "Vos mots",
-        "Vos couleurs"
+        "Stickers & emojis"
       ],
       "cta": "Créer le mien",
       "line": "Tout est à vous"
@@ -1267,27 +1268,47 @@
       "cta": "Voir les modèles"
     },
     "freePhotos": "1 à 12 photos",
-    "freeWhat": "tout se personnalise : textes, couleurs, décorations",
+    "freeWhat": "tout se personnalise : photos, textes, stickers, fond",
     "ed": {
       "own": {
-        "look": "Style",
-        "step": "Textes & déco",
-        "nextLook": "Suivant : le style",
-        "nextText": "Suivant : textes et décorations",
-        "empty": "Choisissez de 1 à {n} photos dans votre galerie. L'affiche s'adapte toute seule, et vous pouvez tout changer ensuite.",
-        "count": "Photos sur l'affiche",
-        "fewer": "Une photo de moins",
-        "more": "Une photo de plus",
-        "remove": "Enlever",
+        "saved": "Enregistré",
+        "redo": "Rétablir",
+        "redone": "Rétabli",
+        "finish": "Terminer",
+        "edit": "Modifier",
+        "tabsA": "Outils",
+        "tabs": {
+          "photos": "Photos",
+          "text": "Texte",
+          "stickers": "Stickers",
+          "emojis": "Emojis",
+          "bg": "Fond",
+          "starts": "Départs"
+        },
+        "tools": "Actions sur l'élément choisi",
+        "copy": "Dupliquer",
+        "front": "Avancer",
+        "behind": "Reculer",
+        "isFront": "Déjà devant",
+        "isBehind": "Déjà derrière",
+        "remove": "Supprimer",
+        "removed": "Supprimé. « Annuler » le remet.",
+        "colour": "Couleur",
+        "anyColour": "Autre couleur",
+        "keys": "les flèches déplacent, plus et moins changent la taille, < et > tournent, Suppr enlève",
+        "maxItems": "{n} éléments au maximum sur l'affiche.",
+        "maxPhotos": "{n} photos au maximum sur l'affiche.",
         "layout": "Disposition",
         "layouts": {
+          "free": "Libre",
           "grid": "Grille",
           "hero": "Une grande",
           "columns": "Colonnes",
           "tilt": "Penchées",
           "full": "Pleine page"
         },
-        "shape": "Forme des photos",
+        "shape": "Forme de la photo",
+        "shapeAll": "Forme des photos",
         "shapes": {
           "straight": "Droite",
           "round": "Arrondie",
@@ -1295,42 +1316,100 @@
           "polaroid": "Polaroid",
           "torn": "Déchirée"
         },
-        "bg": "Fond",
-        "bgPhoto": "Photo de fond",
-        "bgAdd": "Mettre une photo en fond",
-        "show": "Opacité",
-        "bgHint": "Glissez l'affiche pour déplacer la photo de fond, pincez pour zoomer.",
-        "bgRead": "Un texte se lit mal ? Touchez-le à l'étape suivante et activez « Bande derrière le texte ».",
-        "bgSoft": "Cette photo de fond est petite : elle risque d'être floue. Baissez l'opacité ou prenez-en une plus grande.",
-        "items": "Vos textes",
-        "itemsHint": "Touchez un texte ou une décoration sur l'affiche pour le changer, glissez pour le déplacer.",
-        "addText": "Ajouter un texte",
-        "maxTexts": "{n} textes au maximum.",
-        "maxDeco": "{n} décorations au maximum.",
-        "deco": "Ajouter une décoration",
-        "kinds": {
-          "heart": "Cœur",
-          "heartline": "Cœur dessiné",
-          "star": "Étoile",
-          "sparkle": "Éclat",
-          "flower": "Fleur",
-          "sprig": "Feuillage",
-          "bow": "Nœud",
-          "tape": "Ruban adhésif"
+        "format": "Format",
+        "formats": {
+          "portrait": "Portrait",
+          "square": "Carré",
+          "landscape": "Paysage"
+        },
+        "moveWhat": "Ce que vos doigts déplacent",
+        "moveFrame": "Déplacer le cadre",
+        "moveInside": "Recadrer la photo",
+        "insideHint": "Glissez la photo dans son cadre, pincez pour zoomer",
+        "choose": "Choisir",
+        "quality": "Photo petite pour un {size} : réduisez-la ou changez-la.",
+        "photosHint": "Jusqu'à 12 photos : elles se placent toutes seules.",
+        "photosDone": "Touchez une photo sur l'affiche pour la régler. Deux fois : la changer.",
+        "emptyLeft": {
+          "one": "Encore 1 cadre vide : ajoutez une photo ou supprimez-le.",
+          "other": "Encore {n} cadres vides : ajoutez des photos ou supprimez-les."
+        },
+        "fillOrRemove": {
+          "one": "Ce cadre est vide : ajoutez une photo ou supprimez-le.",
+          "other": "{n} cadres sont vides : ajoutez des photos ou supprimez-les."
+        },
+        "notPlaced": {
+          "one": "1 photo n'a pas trouvé de place : elle reste dans votre liste.",
+          "other": "{n} photos n'ont pas trouvé de place : elles restent dans votre liste."
         },
         "text": "Texte",
+        "addText": "Ajouter un texte",
         "textPh": "Écrivez ici…",
+        "textHint": "Touchez un texte pour l'écrire, glissez-le pour le déplacer. Les emojis s'impriment aussi.",
         "fonts": {
           "title": "Titre",
           "handwritten": "Manuscrite",
           "elegant": "Élégante",
           "simple": "Simple"
         },
-        "colour": "Couleur",
         "size": "Taille",
-        "tilt": "Inclinaison",
         "tag": "Bande derrière le texte",
-        "moveA": "Déplacer avec les flèches du clavier",
+        "cats": {
+          "heart": "Cœurs & nœuds",
+          "tape": "Washi tape",
+          "frame": "Cadres",
+          "flower": "Fleurs",
+          "paper": "Papiers",
+          "label": "Étiquettes",
+          "post": "Sceaux & poste",
+          "word": "Mots",
+          "abc": "Lettres & chiffres",
+          "doodle": "Dessins",
+          "clip": "Trombones",
+          "party": "Anniversaire",
+          "thing": "Petits objets"
+        },
+        "find": "Chercher un emoji",
+        "noEmoji": "Aucun emoji pour ce mot.",
+        "skin": "Couleur de peau",
+        "skinN": "Couleur de peau {n}",
+        "groups": {
+          "smileys": "Visages",
+          "people": "Personnes",
+          "nature": "Nature",
+          "food": "Cuisine",
+          "travel": "Voyages",
+          "activities": "Fêtes & sport",
+          "objects": "Objets",
+          "symbols": "Cœurs & symboles",
+          "flags": "Drapeaux"
+        },
+        "bgs": {
+          "color": "Couleurs",
+          "gradient": "Dégradés",
+          "texture": "Papiers",
+          "pattern": "Motifs",
+          "photo": "Photo"
+        },
+        "bgAdd": "Mettre une photo en fond",
+        "bgChange": "Changer la photo de fond",
+        "show": "Opacité",
+        "bgHint": "Glissez le fond pour le déplacer, pincez pour zoomer.",
+        "bgSoft": "Cette photo de fond est petite : elle risque d'être floue. Baissez l'opacité ou prenez-en une plus grande.",
+        "starts": {
+          "polaroids": "Polaroids",
+          "letter": "Lettre d'amour",
+          "gingham": "Vichy",
+          "birthday": "Anniversaire",
+          "grid": "Photo dump",
+          "minimal": "Minimal",
+          "scrapbook": "Scrapbook",
+          "film": "Pellicule"
+        },
+        "startsHint": "Choisissez un point de départ : tout se change ensuite.",
+        "blank": "Page blanche",
+        "started": "Vos photos sont dans le nouveau départ. « Annuler » revient en arrière.",
+        "startPhotos": "Ajoutez vos photos : elles remplissent les cadres.",
         "cTexts": "Vos textes sont prêts",
         "cNone": "Aucun texte (facultatif)",
         "cExamples": "Il reste nos textes d'exemple : gardez-les ou changez-les"

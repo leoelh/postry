@@ -42,6 +42,7 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
           {L.contact}
           <a class="btn btn--outline" href={`https://wa.me/${S.whatsapp}`} target="_blank" rel="noopener" data-wa-link><Icon name="whatsapp" /> WhatsApp</a>
         </p>
+        <p class="legal__credits">{L.emojis}</p>
       </article>
     </div>
   </section>
@@ -57,6 +58,7 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   .legal__nav a[aria-current] { color: var(--green); border-color: currentColor; }
   @media (hover: hover) and (pointer: fine) { .legal__nav a:hover { color: var(--ink-deep); } }
 
+  .legal__credits { margin-block-start: var(--s-5); font-size: var(--fs-xs); color: var(--ink-2); }
   .legal__title { font-size: var(--fs-xl); line-height: 1.05; }
   .legal__updated { margin-block: var(--s-3) var(--s-6); font-size: var(--fs-xs); color: var(--ink-2); }
   .legal__body section { display: grid; gap: var(--s-3); padding-block: var(--s-5); border-block-start: 1px solid var(--line); }
