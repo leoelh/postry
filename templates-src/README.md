@@ -21,7 +21,7 @@ Editable text:
 In the first 21 designs, all other text is drawn as shapes and can't be changed.
 
 `make-it-yours` is different: it has no design.svg. The customer chooses everything (1 to 12 photos, layout, photo shape,
-background colour, a photo behind everything with its opacity, up to 8 texts, up to 12 decorations) and `src/lib/gift-free.js` draws it, on the phone and for the print file.
+background colour, a photo in its place with its opacity, up to 8 texts, up to 12 decorations) and `src/lib/gift-free.js` draws it, on the phone and for the print file.
 
 `index.json` lists all templates with their category, photo count and text fields.
 Categories used: couples, friends-birthdays, family-baby, minimal-text.

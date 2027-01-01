@@ -173,16 +173,27 @@ export async function mountFreeEditor(root, {
   const canvas = $('[data-canvas]');
   const stage = new FreeStage(canvas, view, { ghost: F.textPh, onReady: () => draw() });
   let waiting = false; // a new visitor sees a picture of the starting design until the page itself can be drawn whole
+  let turns = 0;
+  let coming = 0; // a starting design was just chosen: what is on the screen stays until the new one can be drawn whole
   function live() {
-    if (waiting) { waiting = false; canvas.style.background = ''; }
+    waiting = false;
     draw();
   }
+  /** Holds the drawing until the fonts and pictures of the page are there, 1.5 s at most. */
+  function whole() {
+    const mine = coming = ++turns;
+    const go = () => { if (coming === mine) { coming = 0; live(); } };
+    Promise.all([loadFonts(view, project), stage.art.ready(free(), stage.k)]).then(go, go);
+    setTimeout(go, 1500);
+  }
   const draw = () => {
-    if (frame || dead || waiting) return;
+    if (frame || dead || waiting || coming) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
       if (dead) return;
+      if (coming) return;
       stage.draw(project, images, { editing: sel ?? '', whole: g?.on && g.inside ? sel : '' });
+      if (canvas.style.background) canvas.style.background = ''; // the picture shown before
       paintSel();
     });
   };
@@ -847,8 +858,7 @@ export async function mountFreeEditor(root, {
         paint();
       });
     }
-    const now = bg.type === 'photo' ? bg.under : bg;
-    press('bg', now.type === bgType ? now.value : '-');
+    press('bg', bg.type === bgType ? bg.value : '-');
   }
   function paintReview() {
     const size = project.size.toUpperCase();
@@ -975,7 +985,7 @@ export async function mountFreeEditor(root, {
       if (dead) return;
       keep();
       project.photos[0] = { ...fresh(p), show: photoOf(0)?.show ?? SHOW[2] };
-      setFree({ ...free(), bg: withPhotoBg(free().bg, true) });
+      photoBehind(true);
       adding = null;
       changed();
       sync();
@@ -989,13 +999,14 @@ export async function mountFreeEditor(root, {
     const next = id ? startOf(id, lang) : { layout: 'free', shape: 'straight', bg: { type: 'color', value: '#FAF5EA' }, items: [] };
     const back0 = photoOf(0);
     project.photos = back0 ? { 0: back0 } : {};
-    setFree({ ...next, bg: withPhotoBg(next.bg, !!back0) });
+    setFree(next);
+    if (back0) photoBehind(true);
     handmade = false;
     if (!back0) bgType = next.bg.type;
     sel = null;
     inside = false;
     photosOf(free()).forEach((p, i) => { if (mine[i]) project.photos[p.src] = fresh(mine[i], mine[i].bw); });
-    loadFonts(view, project).then(draw, () => {});
+    whole();
     if (!mine.length) tab = 'photos';
     say(mine.length ? F.started : F.startPhotos, 3600);
     changed();
@@ -1040,7 +1051,9 @@ export async function mountFreeEditor(root, {
   root.addEventListener('mousedown', (e) => { if (e.target.closest('[data-font], [data-ink]')) e.preventDefault(); }); // the keyboard stays
 
   // ---------------------------------------------------------------- buttons
-  function setBg(bg) { keep(bg.type === 'color' ? 'bg' : ''); setFree(withBackground(free(), bg, halfOf)); changed(); }
+  /** One background at a time: a photo takes the place of a colour or a pattern, and the other way round. */
+  function setBg(bg) { keep(bg.type === 'color' ? 'bg' : ''); delete project.photos[0]; setFree(withBackground(free(), bg, halfOf)); changed(); }
+  const photoBehind = (on) => setFree(withBackground(free(), withPhotoBg(free().bg, on), halfOf));
   function ink(c, key = '') { change(key, (x) => ({ ...x, ink: c.toUpperCase() })); }
   root.addEventListener('input', (e) => {
     const d = e.target.dataset;
@@ -1101,7 +1114,7 @@ export async function mountFreeEditor(root, {
     } else if (d.bgtype) { bgType = d.bgtype; refresh(); }
     else if (d.bg) setBg({ type: bgType, value: d.bg });
     else if ('bgadd' in d) { bgInput.value = ''; bgInput.click(); }
-    else if ('bgdel' in d) { keep(); delete project.photos[0]; setFree({ ...free(), bg: withPhotoBg(free().bg, false) }); changed(); sync(); }
+    else if ('bgdel' in d) { keep(); delete project.photos[0]; photoBehind(false); changed(); sync(); }
     else if ('start' in d) start(d.start);
     else if (d.size) { if (d.size !== project.size) { keep(); project.size = d.size; changed(); } }
     else if (d.fix) { review = false; const [k, v] = d.fix.split(':'); if (k === 'item') select(v); else { tab = v; if (v === 'bg') bgType = 'photo'; select(null); } }

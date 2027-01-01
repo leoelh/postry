@@ -3,14 +3,15 @@
 // the editor, the print and the tests share it.
 //
 // project.free:
-//   { layout, shape, bg: { type, value, under? }, items: [item] }   drawn in this order, z = its place in the list
+//   { layout, shape, bg: { type, value, under?, was? }, items: [item] }   drawn in this order, z = its place in the list
 //   photo    { id, type, src, x, y, w, h, rot, z, shape }           src: its number in project.photos (1 to 12)
 //   text     { id, type, text, font, ink, size, x, y, rot, z, tag? } tag: a strip of the background's colour behind it
 //   sticker  { id, type, src, x, y, w, h, rot, z, ink? }            src: src/data/stickers.json (or old:<kind>, see OLD)
 //   emoji    { id, type, src, x, y, w, h, rot, z }                  src: its Twemoji code
 // x, y: the middle of the thing on the page. Sizes and places are in page units:
 // 1 = 1 pt on an A4. A photo as the background is project.photos[0]: a photo like
-// the others, in BEHIND, with `show`, how strongly it is seen over bg.under.
+// the others, in BEHIND, with `show`, how strongly it is seen over bg.under: white paper
+// (designs made before 2027-01-02 may have a colour or a pattern there). bg.was: the background it replaced.
 // Designs saved before the items (n, texts, deco) are read by migrate().
 import STICKERS from '../data/stickers.json' with { type: 'json' };
 import { SHOW } from './gift.js';
@@ -376,18 +377,21 @@ export function cleanFree(raw) {
 /** How many texts still say what the design came with. */
 export const examplesLeft = (free) => textsOf(free).filter((t) => START_TEXTS.has(t.text)).length;
 
+const WHITE = { type: 'color', value: '#FFFFFF' };
 /** A background made safe. An unknown one is the paper. */
 function readBg(raw) {
   const one = (b) => {
     if (b?.type === 'color' && /^#[0-9a-f]{6}$/i.test(b.value)) return { type: 'color', value: b.value.toUpperCase() };
     return BACKGROUNDS.some((x) => x.type === b?.type && x.value === b.value) ? { type: b.type, value: b.value } : { type: 'color', value: '#FAF5EA' };
   };
-  return raw?.type === 'photo' ? { type: 'photo', value: 0, under: one(raw.under) } : one(raw);
+  return raw?.type === 'photo' ? { type: 'photo', value: 0, under: raw.under?.value === WHITE.value ? WHITE : one(raw.under), ...(raw.was ? { was: one(raw.was) } : {}) } : one(raw);
 }
-/** What is behind the background photo, or the background itself. */
-export const underOf = (bg) => (bg.type === 'photo' ? bg.under : bg);
-/** The background with or without its photo (project.photos[0]). */
-export const withPhotoBg = (bg, on) => (on ? { type: 'photo', value: 0, under: underOf(bg) } : underOf(bg));
+/** The background without its photo: the one that was there before it. */
+const plainOf = (bg) => (bg.type === 'photo' ? bg.was ?? bg.under : bg);
+/** The background with or without its photo (project.photos[0]). The photo takes its place: nothing of it is seen through. */
+export const withPhotoBg = (bg, on) => (on ? { type: 'photo', value: 0, under: WHITE, was: plainOf(bg) } : plainOf(bg));
+/** The same for a saved design: what was behind its photo stays, it is printed as the customer saw it. */
+export const savedPhotoBg = (bg, on) => (on ? (bg.type === 'photo' ? bg : { type: 'photo', value: 0, under: bg }) : plainOf(bg));
 
 /** The choices of a design saved before the items: { n, layout, shape, bg, texts, deco }. Everything stays where it was. */
 function migrate(raw) {
@@ -462,7 +466,7 @@ function isBare(free, it, halfOf) {
 /** Another background: the texts and drawings that could not be seen on it change colour. */
 export function withBackground(free, bg, halfOf) {
   const tone = toneOf(bg);
-  const next = { ...free, bg: free.bg.type === 'photo' ? { ...free.bg, under: bg } : bg };
+  const next = { ...free, bg };
   next.items = free.items.map((it) => (isTintable(it) && contrast(it.ink, tone) < 3.2 && (it.tag || isBare(free, it, halfOf)) ? { ...it, ink: inkOn(tone) } : it));
   return next;
 }

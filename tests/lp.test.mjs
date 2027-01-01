@@ -297,6 +297,7 @@ test('photo pages: the film and the four pictures exist in every language', () =
   const size = (f) => fs.statSync(new URL(`../public/media/${f}`, import.meta.url)).size;
   for (const l of ['fr', 'en', 'ar']) {
     for (const ext of ['mp4', 'frames', 'webp']) assert.ok(size(`gift-demo-${l}.${ext}`) < 1.5e6, `${l} ${ext}`);
+    for (const ext of ['mp4', 'webp']) assert.ok(size(`own-demo-${l}.${ext}`) < 1.5e6, `the clip of Make it yours, ${l} ${ext}`);
     for (const n of [1, 2, 3, 4]) for (const f of ['360.avif', '640.avif', '640.webp']) assert.ok(size(`howto/${l}-${n}-${f}`) < 120e3, `${l} ${n} ${f}`);
   }
   for (const l of ['fr', 'en', 'ary']) assert.equal(json(`../src/i18n/lp.${l}.json`).gifts.steps.length, 4);
