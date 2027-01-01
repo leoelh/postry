@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { DELIVERY, offerPrice, postersFor, under, valentine, valentineBy } from '../src/lib/lp.js';
+import { DELIVERY, mixOf, offerPrice, ordered, postersFor, under, valentine, valentineBy } from '../src/lib/lp.js';
 import { GROUPS } from '../src/data/lp-posters.js';
 import { lpName } from '../src/lib/track.js';
 import { packOffer } from '../src/lib/tiers.js';
@@ -10,17 +10,17 @@ import { DEFAULT_SETTINGS as S } from '../src/data/defaults.js';
 
 const at = (f) => new URL(f, import.meta.url);
 const json = (f) => JSON.parse(fs.readFileSync(at(f), 'utf8'));
-const NAMES = ['chambre', 'fiancailles', 'maman', 'pour-lui', 'saint-valentin'];
+const NAMES = ['cadeau', 'chambre', 'maman', 'objectifs', 'pour-lui', 'saint-valentin'];
 const files = fs.readdirSync(at('../src/data/sell/')).map((f) => f.replace('.json', '')).sort();
 const pages = Object.fromEntries(files.map((f) => [f, json(`../src/data/sell/${f}.json`)]));
 const shared = Object.fromEntries(['fr', 'en', 'ary'].map((l) => [l, json(`../src/i18n/lp.${l}.json`).sell]));
 const keys = (o, at = '') => (o && typeof o === 'object' ? Object.entries(o).flatMap(([k, v]) => keys(v, `${at}.${k}`)) : [at]);
 const texts = (o) => (typeof o === 'string' ? [o] : o && typeof o === 'object' ? Object.values(o).flatMap(texts) : []);
 
-test('the five pages, each with its own name in the statistics', () => {
+test('the pages, each with its own name in the statistics', () => {
   assert.deepEqual(files, NAMES);
   const names = files.map((lp) => lpName({ lp }));
-  assert.equal(new Set(names).size, 5);
+  assert.equal(new Set(names).size, files.length);
   assert.equal(lpName({ lp: 'saint-valentin' }), 'lp_saint_valentin');
 });
 
@@ -35,7 +35,7 @@ test('the same texts in French, English and Darija', () => {
 });
 
 test('no price, no date and no percentage is typed: they come from Settings and the calendar', () => {
-  const PLACES = ['a4_from', 'gift', 'iris2', 'iris3', 'iris4', 'iris_extra', 'under', 'by', 'day', 'min', 'max', 'free', 'off_from', 'off_pct', 'cm_a5', 'wa', 'size', 'price', 'name', 'page'];
+  const PLACES = ['a4_from', 'gift', 'iris1', 'iris2', 'iris3', 'iris4', 'iris_extra', 'under', 'by', 'day', 'min', 'max', 'free', 'off_from', 'off_pct', 'cm_a5', 'wa', 'size', 'price', 'name', 'page'];
   for (const [f, d] of [...Object.entries(pages), ...Object.entries(shared)]) {
     for (const s of texts(['fr', 'en', 'ar'].some((l) => d[l]) ? [d.fr, d.en, d.ar] : d)) {
       assert.doesNotMatch(s, /\d+\s*(MAD|DH|درهم|%)/i, `${f}: ${s}`);
@@ -54,8 +54,8 @@ test('honest words: no invented urgency, no city', () => {
 test('what a page sells exists', () => {
   const ids = new Set(json('../src/data/templates.json').map((t) => t.id));
   for (const [f, d] of Object.entries(pages)) {
-    for (const g of [...(d.items ?? []).map((x) => x.posters), ...(d.chips ?? []), ...(d.packs ?? []).map((x) => x.group), d.pack?.group].filter(Boolean)) assert.ok(GROUPS[g], `${f}: ${g}`);
-    for (const t of [...(d.items ?? []).map((x) => x.gift), d.hero.frames?.gift].filter(Boolean)) assert.ok(ids.has(t), `${f}: ${t}`);
+    for (const g of [...(d.items ?? []).map((x) => x.posters), ...d.mix, ...(d.packs ?? []).map((x) => x.group), d.pack.group].filter(Boolean)) assert.ok(GROUPS[g], `${f}: ${g}`);
+    for (const t of [...(d.items ?? []).map((x) => x.gift), d.hero.frames?.gift, d.hero.frames?.gift2].filter(Boolean)) assert.ok(ids.has(t), `${f}: ${t}`);
     for (const l of ['fr', 'en', 'ar']) for (const p of d.packs ?? []) assert.ok(d[l].packsT[p.k], `${f} ${l}: ${p.k}`);
   }
 });
@@ -94,4 +94,22 @@ test('"less than" follows the price of three posters, and is always true', () =>
 
 test('a photo gift has its own price on a card', () => {
   assert.equal(offerPrice('gift:make-it-yours:a4', { ...S, template_price_a4: 199 }).goods, 199);
+});
+
+test('every page sells the whole shop: nothing but the order changes', () => {
+  const view = fs.readFileSync(at('../src/views/lp/Sell.astro'), 'utf8');
+  for (const part of ['<LpPosters', '<LpBuilder', '<IrisBuilder', 'id="gifts"', 'data-own-photo']) assert.ok(view.includes(part), part);
+  for (const [f, d] of Object.entries(pages)) {
+    assert.ok(d.mix.includes('pink') && d.mix.includes('cars'), `${f}: posters for her and for him at the top of the list`);
+    if (f !== 'objectifs') assert.ok(d.items.some((x) => x.iris), `${f}: Iris among the first products`);
+  }
+  const list = ['a', 'b', 'c', 'd'].map((id) => ({ id }));
+  assert.deepEqual(ordered(list, ['c', 'zz', 'b']).map((p) => p.id), ['c', 'b', 'a', 'd']);
+});
+
+test('the top of the list takes turns between the groups, without what the page shows already', () => {
+  const P = (id, en, category) => ({ id, name: { en }, category });
+  const list = [P('1', 'Stay Hard', 'Motivation'), P('2', 'Hustle', 'Motivation'), P('3', 'Ciao Bella', 'Girls'), P('4', 'Lucky Me', 'Girls')];
+  assert.deepEqual(mixOf(['motivation', 'pink'], list, 2), ['1', '3', '2', '4']);
+  assert.deepEqual(mixOf(['motivation', 'pink'], list, 2, ['1']), ['2', '3', '4']);
 });

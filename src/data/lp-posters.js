@@ -81,6 +81,11 @@ export const GROUPS = {
     first: ['Hibiscus Flower', 'Coffee & Books', 'Capri, Italy', 'Morocco – Vintage', 'Torii & Cherry Blossom', 'Beauty Comes From Inside'],
     cats: ['Art'], words: /flower|blossom|coffee|hibiscus/i,
   },
+  // A bit of everything, for anyone (/lp/cadeau).
+  gift: {
+    first: ['Coffee & Books', 'Porsche 911 – Red Forest', 'Starry Night Cat', 'Ciao Bella', 'Stay Hard', 'Itachi Uchiha', 'Hibiscus Flower', 'Capri, Italy', 'The Greatest of All Time', 'The Godfather'],
+    cats: ['Art'],
+  },
   dark: {
     first: ['The Wandering Samurai', 'Knight in the Flowers', 'Wolf Among Sheep', 'Reaching Hands', 'The Thinker'],
     cats: ['Art'], words: /samurai|knight|wolf|dark|night|skull|raven/i,

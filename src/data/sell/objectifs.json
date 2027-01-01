@@ -1,0 +1,112 @@
+{
+  "hero": {
+    "frames": {
+      "gift": "vision-board-classic",
+      "gift2": "vision-board-rose"
+    }
+  },
+  "items": [
+    {
+      "gift": "vision-board-classic"
+    },
+    {
+      "gift": "vision-board-rose"
+    },
+    {
+      "gift": "vision-board-torn"
+    },
+    {
+      "gift": "vision-board-note"
+    },
+    {
+      "gift": "make-it-yours"
+    },
+    {
+      "posters": "motivation",
+      "n": 3
+    }
+  ],
+  "mix": [
+    "pink",
+    "cars",
+    "art",
+    "football",
+    "anime",
+    "rap",
+    "couple",
+    "cats"
+  ],
+  "pack": {
+    "n": 3,
+    "mode": "a4",
+    "own": 0,
+    "group": "motivation"
+  },
+  "tuto": [
+    "gift",
+    "iris"
+  ],
+  "fr": {
+    "name": "Vision board",
+    "title": "Votre vision board, encadré",
+    "description": "Vos objectifs en photos, dans un vrai cadre : choisissez un modèle, ajoutez vos photos, on imprime et on encadre. Livré partout au Maroc, payé à la livraison.",
+    "eyebrow": "Vision board",
+    "h": {
+      "a": "Vos rêves au mur, pas oubliés dans le téléphone.",
+      "b": "Vos objectifs sous vos yeux, chaque matin."
+    },
+    "p": "Vos photos et vos projets dans un vrai cadre. On imprime, on encadre, vous accrochez.",
+    "benefits": [
+      "Vous ajoutez vos photos depuis le téléphone",
+      "Vous changez le titre ou l'année",
+      "Il arrive encadré, prêt à accrocher"
+    ],
+    "from": "Vision board dès {gift} · affiches dès {a4_from}",
+    "cta": "Créer mon vision board",
+    "pick": "Choisissez votre vision board",
+    "heroAlt": "Deux vision boards Postry encadrés, remplis de photos",
+    "final": "On commence par quel rêve ?"
+  },
+  "en": {
+    "name": "Vision board",
+    "title": "Your vision board, framed",
+    "description": "Your goals in photos, in a real frame: pick a design, add your photos, we print and frame it. Delivered all over Morocco, cash on delivery.",
+    "eyebrow": "Vision board",
+    "h": {
+      "a": "Your dreams on the wall, not lost in your phone.",
+      "b": "Your goals in front of you, every morning."
+    },
+    "p": "Your photos and your plans in a real frame. We print it, we frame it, you hang it.",
+    "benefits": [
+      "You add your photos from your phone",
+      "You change the title or the year",
+      "It arrives framed, ready to hang"
+    ],
+    "from": "Vision board from {gift} · posters from {a4_from}",
+    "cta": "Make my vision board",
+    "pick": "Pick your vision board",
+    "heroAlt": "Two framed Postry vision boards, full of photos",
+    "final": "Which dream comes first?"
+  },
+  "ar": {
+    "name": "Vision board",
+    "title": "ال vision board ديالكم، مكادري",
+    "description": "الأهداف ديالكم بالتصاور، فكادر حقيقي: ختارو ديزاين، زيدو التصاور، وحنا نطبعو ونكادريو. كنوصلو لكل المغرب والخلاص عند التوصيل.",
+    "eyebrow": "Vision board",
+    "h": {
+      "a": "الأحلام ديالكم فالحيط، ماشي منسيين فالتيليفون.",
+      "b": "الأهداف ديالكم قدّام عينيكم، كل صباح."
+    },
+    "p": "التصاور والمشاريع ديالكم فكادر حقيقي. كنطبعو، كنكادريو، ونتوما كتعلقو.",
+    "benefits": [
+      "كتزيدو التصاور من التيليفون",
+      "كتبدّلو العنوان ولا العام",
+      "كيوصل مكادري، واجد يتعلق"
+    ],
+    "from": "Vision board من {gift} · بوسترات من {a4_from}",
+    "cta": "نصاوب ال vision board ديالي",
+    "pick": "ختارو ال vision board ديالكم",
+    "heroAlt": "جوج vision boards ديال Postry مكادرين وعامرين بالتصاور",
+    "final": "بأشمن حلم نبداو؟"
+  }
+}

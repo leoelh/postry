@@ -1,0 +1,21 @@
+---
+/** An ad page that is gone: its links go on to another one, with the ad's own words (utm_…, ?v=). */
+import { SELL_PAGES } from '../../lib/sell-pages.js';
+import { lpPath } from '../../i18n/lp.js';
+interface Props { lang: 'fr' | 'en' | 'ar'; to: string }
+const { lang, to } = Astro.props;
+const url = lpPath(lang, to);
+const title = (SELL_PAGES[to] as any)[lang].title;
+---
+<!doctype html>
+<html lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>{title} · Postry</title>
+    <script is:inline define:vars={{ url }}>location.replace(url + location.search + location.hash);</script>
+    <noscript><meta http-equiv="refresh" content={`0;url=${url}`} /></noscript>
+  </head>
+  <body><p><a href={url}>{title}</a></p></body>
+</html>

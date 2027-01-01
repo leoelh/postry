@@ -3,17 +3,19 @@
 // shop's, in the cart (CartDrawer.astro).
 import LIST from '../data/templates.json';
 import * as cart from '../lib/cart.js';
-import { state, lang, findProduct, giftTemplates } from '../lib/store.js';
+import { builtIn, state, lang, findProduct, giftTemplates } from '../lib/store.js';
 import { giftsShown } from '../lib/gift-open.js';
 import { money } from '../lib/format.js';
 import { packOffer } from '../lib/tiers.js';
-import { under } from '../lib/lp.js';
+import { eligible, ordered, searchable, searchPosters, under } from '../lib/lp.js';
+import { cardSig, fillCard } from '../lib/card.js';
 import { whatsappText } from '../lib/order.js';
 import { lpName, trackCustom } from '../lib/track.js';
 import { noteTemplate } from '../lib/source.js';
 import { startSteps, step } from '../lib/steps.js';
 import { backgroundVideo } from '../lib/video.js';
 import { quickAdds } from './quick-add.js';
+import { builder, setBuilder } from './lp-packs.js';
 
 const K = JSON.parse(document.getElementById('sell-t').textContent);
 const info = window.postryLp;
@@ -23,36 +25,78 @@ const openOrder = () => document.dispatchEvent(new CustomEvent('cart:open', { de
 // ---------- The products: one tap each ----------
 const grid = document.querySelector('[data-sell-grid]');
 if (grid) quickAdds(grid);
-let chip = 'all';
 function paint() {
   if (grid) {
-    // The first ones still in the shop, of the passion chosen.
+    // The first ones still in the shop.
     let left = Number(grid.dataset.show);
     $$('[data-poster]', grid).forEach((li) => {
-      li.hidden = !(li.dataset.k.split(' ').includes(chip) && findProduct(li.dataset.poster) && left-- > 0);
+      li.hidden = !(findProduct(li.dataset.poster) && left-- > 0);
     });
-    const on = giftsShown(state.settings) ? new Set(giftTemplates(LIST).map((t) => t.id)) : new Set();
-    $$('[data-gift]', grid).forEach((li) => (li.hidden = !on.has(li.dataset.gift)));
   }
+  const on = giftsShown(state.settings) ? new Set(giftTemplates(LIST).map((t) => t.id)) : new Set();
+  $$('[data-gift]').forEach((li) => (li.hidden = !on.has(li.dataset.gift)));
   // "less than 300 DH": follows the price of three posters.
   $$('[data-under]').forEach((n) => (n.textContent = money(under(packOffer('a4', state.settings).total), lang)));
 }
 document.addEventListener('store:update', paint);
 paint();
-$$('[data-chip]').forEach((b) => b.addEventListener('click', () => {
-  chip = b.dataset.chip;
-  $$('[data-chip]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-  paint();
-}));
+
+// ---------- Every poster: search and categories (LpPosters.astro) ----------
+const box = document.querySelector('[data-posters]');
+const listEl = box.querySelector('[data-pp-grid]');
+const quick = quickAdds(listEl);
+const first = box.dataset.first.split(',');
+const SHOW = Number(box.dataset.show) - (matchMedia('(min-width: 64rem)').matches ? 0 : 2);
+const cards = new Map($$('li', listEl).map((li) => [cardSig([findProduct(li.dataset.id) ?? builtIn.find((p) => p.id === li.dataset.id)]), li]));
+let cat = '', query = '', limit = SHOW;
+function cardFor(p) {
+  const key = cardSig([p]);
+  if (!cards.has(key)) {
+    const li = box.querySelector('[data-pp-tpl]').content.firstElementChild.cloneNode(true);
+    li.dataset.id = p.id;
+    fillCard(li, p, { plain: true });
+    quick.wire(li, p);
+    cards.set(key, li);
+  }
+  return cards.get(key);
+}
+function paintList() {
+  const all = ordered(eligible(state.products), first);
+  // A search looks everywhere, as in the packs' window.
+  const list = query || cat ? searchPosters(query ? ordered(searchable(state.products), first) : all, query, cat) : all;
+  const now = list.slice(0, limit).map(cardFor);
+  if (now.length !== listEl.children.length || now.some((li, i) => listEl.children[i] !== li)) listEl.replaceChildren(...now);
+  $$('[data-pp-cat]', box).forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.ppCat === cat));
+    b.hidden = Boolean(b.dataset.ppCat) && !all.some((p) => p.category === b.dataset.ppCat);
+  });
+  box.querySelector('[data-pp-none]').hidden = list.length > 0;
+  box.querySelector('[data-pp-more]').hidden = list.length <= limit;
+}
+box.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-pp-cat], [data-pp-more]');
+  if (!b) return;
+  if (b.hasAttribute('data-pp-more')) limit += SHOW * 2;
+  else { cat = b.dataset.ppCat; limit = SHOW; }
+  paintList();
+});
+box.querySelector('[data-pp-search]').addEventListener('input', (e) => { query = e.target.value.trim(); cat = ''; limit = SHOW; paintList(); });
+document.addEventListener('store:update', paintList);
+paintList();
+listEl.dataset.on = '';
 
 // ---------- Made with their eyes or their photos: it unfolds in the page ----------
 const unfold = (name) => document.querySelector(`[data-fold="${name}"]`)?.removeAttribute('hidden');
 $$('[data-iris-go]').forEach((b) => b.addEventListener('click', () => {
   unfold('iris');
-  // A family first says how many they are.
-  document.dispatchEvent(new CustomEvent('iris:set', { detail: { eyes: Number(b.dataset.irisGo), step: 'family' in b.dataset ? 1 : 2 } }));
+  // One, two or the whole family: the choice comes first, with the page's own one ticked.
+  document.dispatchEvent(new CustomEvent('iris:set', { detail: { eyes: Number(b.dataset.irisGo), step: 1 } }));
 }));
-document.addEventListener('change', (e) => { if (e.target.matches?.('[data-lp-file]') && e.target.files.length) unfold('own'); }, true); // before lp.js puts the photo in its frame
+// "Your photo": one big frame, unless they already started a pack. Before lp.js puts the photo in it.
+document.addEventListener('change', (e) => {
+  if (!e.target.matches?.('[data-own-photo]') || !e.target.files.length) return;
+  if (builder.slots.every((x) => !x || x.auto)) setBuilder({ n: 1, mode: 'a3' });
+}, true);
 
 // ---------- Ordering ----------
 document.querySelector('[data-order-now]').addEventListener('click', () => {

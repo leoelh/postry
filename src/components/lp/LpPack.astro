@@ -31,7 +31,7 @@ const Tag = slim ? 'li' : 'div';
   {title && <h3 class="lpk__t">{title}</h3>}
   {themes.length > 0 && (
     <div class="lpk__themes" role="group" aria-label={K.theme}>
-      <button type="button" data-pk-theme="" aria-pressed="true"><Icon name="image" /> {K.mine}</button>
+      <button type="button" data-pk-theme="" aria-pressed={pool.length ? 'false' : 'true'}><Icon name="image" /> {K.mine}</button>
       {themes.map((x) => <button type="button" data-pk-theme={x.ids.join(',')} data-k={x.k} aria-pressed="false">{(K.themes as any)[x.k]}</button>)}
     </div>
   )}

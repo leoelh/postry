@@ -1,7 +1,10 @@
 ---
 // Ad pages with one angle each, in English. One file per page in src/data/sell/.
 import View from '../../../views/lp/Sell.astro';
-import { sellPagePaths } from '../../../lib/sell-pages.js';
+import Moved from '../../../views/lp/Moved.astro';
+import { MOVED, sellPagePaths } from '../../../lib/sell-pages.js';
 export const getStaticPaths = sellPagePaths;
+const lp = Astro.params.angle!;
+const to = (MOVED as Record<string, string>)[lp];
 ---
-<View lang="en" lp={Astro.params.angle!} />
+{to ? <Moved lang="en" to={to} /> : <View lang="en" lp={lp} />}

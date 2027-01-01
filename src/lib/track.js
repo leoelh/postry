@@ -6,7 +6,7 @@ const TIKTOK_NAMES = { ViewContent: 'ViewContent', AddToCart: 'AddToCart', Initi
 const LP_NAMES = {
   couple: 'lp_couple', iris: 'lp_iris',
   'photo-love': 'lp_photo_love', 'photo-birthday': 'lp_photo_birthday', 'photo-friends': 'lp_photo_friends', 'vision-board': 'lp_vision_board',
-  'saint-valentin': 'lp_saint_valentin', 'pour-lui': 'lp_pour_lui', maman: 'lp_maman', chambre: 'lp_chambre', fiancailles: 'lp_fiancailles',
+  'saint-valentin': 'lp_saint_valentin', 'pour-lui': 'lp_pour_lui', maman: 'lp_maman', chambre: 'lp_chambre', cadeau: 'lp_cadeau', objectifs: 'lp_objectifs',
 };
 
 // Once per page: starting checkout (a retried order must not count twice) and
